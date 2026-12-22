@@ -447,7 +447,7 @@ export function TeamMembersCard({ unitId, team, currentAgentId, currentAgentName
               ) : members.length === 0 ? (
                 <div className="text-center py-4">
                   <Users className="h-8 w-8 text-muted-foreground mx-auto mb-1" />
-                  <p className="text-xs text-muted-foreground">Nenhum membro encontrado.</p>
+                  <p className="text-xs text-muted-foreground">Nenhum agente encontrado.</p>
                 </div>
               ) : (
                 <div className="w-full min-w-0 grid grid-cols-2 gap-2 sm:gap-2.5 overflow-visible">

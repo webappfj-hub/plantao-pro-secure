@@ -426,7 +426,7 @@ Os agentes acima identificados, lotados na mesma Unidade Socioeducativa, solicit
 
 A permuta refere-se a plantão de 24 horas, com início às 07h de um dia e término às 07h do dia seguinte;
 
-Não há alteração de unidade de lotação, apenas troca de datas de plantão;
+Não há alteração de unidade de lotação, apenas permuta de datas de plantão;
 
 Ambos os agentes possuem cargo e atribuições compatíveis.
 
@@ -603,7 +603,7 @@ Data de geração: ${format(now, "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })}
     if (status === 'rejected') {
       const ok = await confirm({
         title: 'Recusar permuta?',
-        description: 'O agente que pediu a troca será notificado da recusa.',
+        description: 'O agente que pediu a permuta será notificado da recusa.',
         confirmText: 'Recusar',
         destructive: true,
       });

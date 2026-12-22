@@ -187,7 +187,7 @@ export function ScheduleEditor({ shiftId, slots, agents, sectors, intervalMinute
 
       {slots.length === 0 && !editing ? (
         <p className="rounded-lg border border-dashed border-border p-4 text-center text-sm text-muted-foreground">
-          Nenhum quarto programado. Use “Dividir / reprogramar” para gerar a grade do turno.
+          Nenhum quarto programado. Use “Escalar / reprogramar” para gerar a grade do turno.
         </p>
       ) : (
         <ol className="space-y-2">

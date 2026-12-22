@@ -115,7 +115,7 @@ export default function Install() {
                 <Bell className="h-5 w-5 text-green-400" />
               </div>
               <div>
-                <p className="font-medium text-sm">Notificações</p>
+                <p className="font-medium text-sm">Alertas</p>
                 <p className="text-xs text-muted-foreground">Alertas de plantões</p>
               </div>
             </CardContent>

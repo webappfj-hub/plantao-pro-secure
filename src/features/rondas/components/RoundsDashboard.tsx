@@ -529,12 +529,12 @@ export function RoundsDashboard({ onShiftActiveChange }: RoundsDashboardProps = 
           <div className="flex flex-wrap items-center gap-1.5 sm:justify-end">
             <Button
               variant="outline" size="sm"
-              aria-label="Dividir ou reprogramar a ronda"
+              aria-label="Escalar ou reprogramar a ronda"
               className="relative h-7 gap-1.5 border-white/15 bg-white/[0.06] px-2 text-[11px] text-white before:absolute before:-inset-y-2.5 before:-inset-x-1 before:content-[''] hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
               onClick={() => setDividerOpen(true)}
             >
               <SplitSquareHorizontal className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Dividir / reprogramar</span>
+              <span className="hidden sm:inline">Escalar / reprogramar</span>
             </Button>
             {agentWindows.length > 0 && (
               <ShareScheduleButton
@@ -1030,7 +1030,7 @@ function CreateShiftDialog({ open, onOpenChange, unitId, team, createdBy, guestD
         rosterAssigned = false;
       }
       onCreated();
-      toast.success('Turno criado. Agora escolha como dividir as rondas.');
+      toast.success('Turno criado. Agora monte a escala das rondas.');
       if (!rosterAssigned) {
         toast.warning('Não foi possível carregar a equipe automaticamente — selecione os agentes na próxima etapa.');
       }
@@ -1124,7 +1124,7 @@ function CreateShiftDialog({ open, onOpenChange, unitId, team, createdBy, guestD
         <DialogFooter className="border-t border-border bg-muted/20 px-6 py-4">
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button>
           <Button onClick={handleCreate} disabled={saving || !!dateError} className="gap-1.5">
-            {saving ? 'Criando...' : <>Criar e dividir <SplitSquareHorizontal className="h-4 w-4" /></>}
+            {saving ? 'Criando...' : <>Criar e escalar <SplitSquareHorizontal className="h-4 w-4" /></>}
           </Button>
         </DialogFooter>
       </DialogContent>

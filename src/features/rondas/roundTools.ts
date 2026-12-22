@@ -56,7 +56,7 @@ export function useKeepAwake() {
   return { on, supported, toggle: () => setOn((v) => !v) };
 }
 
-// ---------- Livro de ronda (só neste aparelho) ----------
+// ---------- Livro de ocorrências (só neste aparelho) ----------
 export type LogKind = 'ok' | 'ocorrencia' | 'observacao';
 export interface LogEntry { at: number; kind: LogKind; agent: string; text: string }
 export const LOG_LABEL: Record<LogKind, string> = { ok: 'Sem alteração', ocorrencia: 'Ocorrência', observacao: 'Observação' };

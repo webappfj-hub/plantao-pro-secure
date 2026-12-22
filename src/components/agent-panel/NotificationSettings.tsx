@@ -67,7 +67,7 @@ export function NotificationSettings() {
         <CardTitle className="flex items-center justify-between text-lg">
           <div className="flex items-center gap-2">
             <BellRing className="h-5 w-5 text-primary" />
-            <span>Notificações Push</span>
+            <span>Alertas no celular</span>
           </div>
           {getStatusBadge()}
         </CardTitle>
@@ -119,7 +119,7 @@ export function NotificationSettings() {
             <div className="p-3 bg-green-500/10 border border-green-500/30 rounded-lg flex items-center gap-3">
               <CheckCircle className="h-5 w-5 text-green-400 shrink-0" />
               <div>
-                <p className="text-sm text-green-400 font-medium">Notificações ativadas!</p>
+                <p className="text-sm text-green-400 font-medium">Alertas ativados!</p>
                 <p className="text-xs text-slate-400 mt-1">
                   Você receberá alertas 24h antes de cada plantão.
                 </p>

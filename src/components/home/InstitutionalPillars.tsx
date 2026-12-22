@@ -72,7 +72,7 @@ const ChartIcon = (
 
 const pillars: Pillar[] = [
   { code: 'OP-01', title: 'Controle Tático', desc: 'Equipes ALFA · BRAVO · CHARLIE · DELTA com isolamento por unidade e RLS auditável.', icon: ShieldIcon, span: 'sm:col-span-2 sm:row-span-2', accent: true },
-  { code: 'OP-02', title: 'Escalas Inteligentes', desc: 'Plantões, trocas e calendário 24/7 com detecção de conflitos.', icon: CalendarIcon },
+  { code: 'OP-02', title: 'Escalas Inteligentes', desc: 'Plantões, permutas e calendário 24/7 com detecção de conflitos.', icon: CalendarIcon },
   { code: 'OP-03', title: 'Banco de Horas', desc: 'Quinzenas independentes com limites hierárquicos.', icon: ClockIcon },
   { code: 'OP-04', title: 'Chat Tático', desc: 'Comunicação por unidade e equipe em tempo real.', icon: RadioIcon },
   { code: 'OP-05', title: 'Painel Master', desc: 'Visão consolidada de 9 unidades socioeducativas do Acre.', icon: ChartIcon },

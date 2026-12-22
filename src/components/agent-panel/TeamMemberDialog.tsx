@@ -14,7 +14,7 @@ import { differenceInYears, parseISO } from 'date-fns';
 
 const quickMessages = [
   { id: 'cover', label: '🛡️ Cobrir', message: 'Olá! Preciso de você para cobrir um plantão. Pode me ajudar?' },
-  { id: 'swap', label: '🔄 Trocar', message: 'Olá! Gostaria de propor uma troca de plantão. Podemos conversar?' },
+  { id: 'swap', label: '🔄 Permutar', message: 'Olá! Gostaria de propor uma permuta de plantão. Podemos conversar?' },
   { id: 'urgent', label: '🚨 Urgente', message: '🚨 URGENTE: Preciso falar com você imediatamente sobre o serviço.' },
 ];
 
@@ -83,8 +83,8 @@ export function TeamMemberDialog({ member, open, onOpenChange, isCurrentUser, on
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="[&>button:last-child]:!h-9 [&>button:last-child]:!w-9 [&>button:last-child]:!min-h-0 [&>button:last-child]:!min-w-0 [&>button:last-child]:border-0 [&>button:last-child]:bg-transparent [&>button:last-child]:text-white [&>button:last-child]:shadow-none [&>button:last-child]:hover:scale-100 [&>button:last-child]:hover:bg-white/20 [&>button:last-child]:hover:text-white bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 border-2 border-slate-600/50 max-w-xs p-0 gap-0 rounded-2xl shadow-2xl overflow-hidden">
         <DialogHeader className="sr-only">
-          <DialogTitle>Perfil de {member.name}</DialogTitle>
-          <DialogDescription>Informações do membro da equipe.</DialogDescription>
+          <DialogTitle>Ficha de {member.name}</DialogTitle>
+          <DialogDescription>Dados do agente da equipe.</DialogDescription>
         </DialogHeader>
         
         {/* Compact Header with Avatar */}

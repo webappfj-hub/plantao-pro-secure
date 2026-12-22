@@ -13,7 +13,7 @@ interface Props { team: string | null; unit?: string | null; names: string[]; tr
   /** Início da passagem atual: os pontos marcados antes disso voltam a ficar abertos. */
   slotStart?: number }
 
-/** Livro de ronda: registro rápido do que aconteceu, com hora e agente, e relatório pronto. */
+/** Livro de ocorrências: registro rápido do que aconteceu, com hora e agente, e relatório pronto. */
 export function RoundLogbook({ team, unit, names, triggerMs, perAgentMs, agent, readOnly, slotStart = 0 }: Props) {
   const id = roundLogId(team, triggerMs);
   const [rows, setRows] = useState(() => readRoundLog(id));
@@ -46,9 +46,9 @@ export function RoundLogbook({ team, unit, names, triggerMs, perAgentMs, agent, 
   };
 
   return (
-    <section className="gr-panel gr-log-card" aria-label="Livro de ronda">
+    <section className="gr-panel gr-log-card" aria-label="Livro de ocorrências">
       <header className="gr-card-h">
-        <h2>Livro de ronda</h2>
+        <h2>Livro de ocorrências</h2>
         <div>
           <button type="button" className="gr-mini" onClick={() => void copy()}><Copy size={16} aria-hidden />Copiar</button>
           <button type="button" className="gr-mini" onClick={download}><Download size={16} aria-hidden />Baixar</button>

@@ -17,7 +17,7 @@ const ITEMS: BottomNavItem[] = [
   { icon: CalendarDays, label: 'Escala', href: '/agent-panel?tab=plantoes', match: (p) => p.includes('tab=plantoes'), requiresAuth: true },
   { icon: ShieldCheck, label: 'Rondas', href: '/rondas', match: (p) => p.startsWith('/rondas') },
   { icon: ArrowLeftRight, label: 'Permutas', href: '/agent-panel?tab=permutas', match: (p) => p.startsWith('/agent-panel') && p.includes('permutas'), requiresAuth: true },
-  { icon: UserCircle, label: 'Perfil', href: '/agent-profile', match: (p) => p.startsWith('/agent-profile'), requiresAuth: true },
+  { icon: UserCircle, label: 'Ficha', href: '/agent-profile', match: (p) => p.startsWith('/agent-profile'), requiresAuth: true },
 ];
 
 /**

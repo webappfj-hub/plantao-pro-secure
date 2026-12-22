@@ -227,7 +227,7 @@ export function RecentRegistrationsAudit({ daysWindow = 30, onChange }: Props) {
     }
     const result = await Notification.requestPermission();
     if (result === 'granted') {
-      toast.success('Notificações ativadas!', { icon: <BellRing className="w-5 h-5" /> });
+      toast.success('Alertas ativados!', { icon: <BellRing className="w-5 h-5" /> });
     }
   };
 

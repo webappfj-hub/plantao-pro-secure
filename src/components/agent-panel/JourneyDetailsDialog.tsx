@@ -179,7 +179,7 @@ export function JourneyDetailsDialog({
         a.click();
         a.remove();
         URL.revokeObjectURL(url);
-        toast({ title: 'Imagem baixada', description: 'Envie a imagem para seus colegas.' });
+        toast({ title: 'Imagem baixada', description: 'Envie a imagem para a sua equipe.' });
       }
     } catch (e) {
       console.error(e);

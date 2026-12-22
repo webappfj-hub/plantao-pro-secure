@@ -678,7 +678,7 @@ export function LeaveRequestCard({ agentId, agentTeam, agentUnitId }: LeaveReque
                     </div>
 
                     {teamToday.length === 0 ? (
-                      <p className="text-xs text-slate-400 mt-2">Nenhum colega de folga hoje.</p>
+                      <p className="text-xs text-slate-400 mt-2">Efetivo completo: ninguém de folga hoje.</p>
                     ) : (
                       <div className="mt-3 flex flex-wrap gap-2.5">
                         <TooltipProvider delayDuration={200}>
@@ -834,7 +834,7 @@ export function LeaveRequestCard({ agentId, agentTeam, agentUnitId }: LeaveReque
                     <div className="flex items-center gap-4 text-xs">
                       <div className="flex items-center gap-2">
                         <div className="w-3 h-3 rounded-full bg-blue-500/50" />
-                        <span className="text-slate-400">Colegas de folga</span>
+                        <span className="text-slate-400">Efetivo de folga</span>
                       </div>
                       <span className="text-slate-500">Toque em um dia para ver quem sai</span>
                     </div>
@@ -883,7 +883,7 @@ export function LeaveRequestCard({ agentId, agentTeam, agentUnitId }: LeaveReque
                     <EmptyState
                       icon={Users}
                       title="Equipe sem folgas próximas"
-                      description="Nenhum membro da equipe possui folga programada nos próximos 30 dias."
+                      description="Ninguém do efetivo tem folga programada nos próximos 30 dias."
                     />
                   ) : (
                     <div className="space-y-2 max-h-48 overflow-y-auto">

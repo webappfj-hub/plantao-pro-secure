@@ -216,7 +216,7 @@ export function NotificationsPanel({ agentId }: NotificationsPanelProps) {
 
       <PopoverContent className="w-80 p-0 bg-slate-800 border-slate-700" align="end" sideOffset={8}>
         <div className="flex items-center justify-between px-3 py-2 border-b border-slate-700">
-          <h4 className="text-sm font-semibold text-white">Notificações</h4>
+          <h4 className="text-sm font-semibold text-white">Alertas</h4>
           {unreadCount > 0 && (
             <Button
               variant="ghost"

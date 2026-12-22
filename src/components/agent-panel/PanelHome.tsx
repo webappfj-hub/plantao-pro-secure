@@ -93,7 +93,7 @@ export function PanelHome({ agent, onOpen, onTeam, notices }: Props) {
             <p className="ph0-count" role="timer" aria-live="off">
               {d > 0 && <span><b>{d}</b>{d === 1 ? 'dia' : 'dias'}</span>}
               <span><b>{p2(h)}</b>h</span><span><b>{p2(m)}</b>min</span>{d === 0 && <span><b>{p2(left % 60)}</b>s</span>}
-              <em>{current ? 'para terminar' : 'para começar'}</em>
+              <em>{current ? 'para a rendição' : 'para assumir'}</em>
             </p>
           )}
           {current && <div className="ph0-bar" role="img" aria-label={`${Math.round(done * 100)}% do plantão cumprido`}><i style={{ width: `${done * 100}%` }} /></div>}
@@ -125,7 +125,7 @@ export function PanelHome({ agent, onOpen, onTeam, notices }: Props) {
             <li key={a.id}><span className="pn-ava">{a.avatar_url ? <img src={a.avatar_url} alt="" /> : a.name[0]}</span><b>{short(a.name)}</b><span>{a.id === agent.id ? 'Você' : ROLE[a.role ?? ''] ?? ''}</span></li>
           ))}
         </ul>
-        {data && !data.members.length && <p>Nenhum colega cadastrado nesta equipe.</p>}
+        {data && !data.members.length && <p>Nenhum agente cadastrado nesta equipe.</p>}
       </section>
 
       <section className="ph0-card ph0-ev">

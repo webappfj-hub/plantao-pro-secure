@@ -129,7 +129,7 @@ export function usePushNotifications() {
       setPermission(result);
 
       if (result === 'granted') {
-        toast.success('Notificações ativadas com sucesso!');
+        toast.success('Alertas ativados com sucesso!');
         return true;
       } else if (result === 'denied') {
         toast.error('Permissão de notificações negada');

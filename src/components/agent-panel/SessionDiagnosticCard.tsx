@@ -152,7 +152,7 @@ export function SessionDiagnosticCard() {
           {/* Profile Status */}
           <div className="p-2 bg-zinc-800/50 rounded-lg border border-zinc-700/40 space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-xs text-zinc-400">Perfil do Agente</span>
+              <span className="text-xs text-zinc-400">Ficha do agente</span>
               {isLoading ? (
                 <Badge variant="outline" className="text-[10px] text-amber-400 border-amber-500/40">
                   <Loader2 className="h-3 w-3 mr-1 animate-spin" /> Carregando
@@ -203,7 +203,7 @@ export function SessionDiagnosticCard() {
             <div className="p-2 bg-zinc-800/50 rounded-lg border border-zinc-700/40">
               <div className="flex items-center gap-2 mb-2">
                 <Shield className="h-3.5 w-3.5 text-primary" />
-                <span className="text-xs text-zinc-300 font-medium">Resumo do Perfil</span>
+                <span className="text-xs text-zinc-300 font-medium">Resumo da ficha</span>
               </div>
               <div className="grid grid-cols-2 gap-1 text-[10px]">
                 <div className="text-zinc-500">ID:</div>

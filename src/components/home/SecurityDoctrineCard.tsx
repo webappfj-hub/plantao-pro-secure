@@ -35,7 +35,7 @@ export function SecurityDoctrineCard({ color }: { color: string }) {
       Icon: Users2,
       label: 'Equipes segregadas',
       title: 'Isolamento por equipe',
-      body: 'ALFA · BRAVO · CHARLIE · DELTA operam em canais segregados. Trocas exigem aprovação formal.',
+      body: 'ALFA · BRAVO · CHARLIE · DELTA operam em canais segregados. Permutas exigem aprovação formal.',
     },
   ];
 

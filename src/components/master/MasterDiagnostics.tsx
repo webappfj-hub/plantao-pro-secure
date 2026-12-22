@@ -63,7 +63,7 @@ const PROBES: TabProbe[] = [
   { key: 'password-requests', label: 'Senhas',           table: 'password_change_requests',     actionLabel: 'responder solicitação',       actionRequiresMutation: true },
   { key: 'licenses',          label: 'Licenças',         table: 'license_activation_codes',     actionLabel: 'emitir/renovar/revogar',      actionRequiresMutation: true },
   { key: 'announcements',     label: 'Comunicações',     table: 'admin_announcements',          actionLabel: 'criar/editar aviso',          actionRequiresMutation: true },
-  { key: 'swaps',             label: 'Permutas',         table: 'shift_swaps',                  actionLabel: 'aprovar troca de turno',      actionRequiresMutation: true },
+  { key: 'swaps',             label: 'Permutas',         table: 'shift_swaps',                  actionLabel: 'aprovar permuta de turno',      actionRequiresMutation: true },
   { key: 'logs',              label: 'Logs',             table: 'activity_logs',                actionLabel: 'filtrar por tipo/data',       actionRequiresMutation: false,
     actionProbe: async () => ({ ok: true, info: 'filtro é client-side' }) },
   { key: 'transfers',         label: 'Transferências',   table: 'transfer_requests',            actionLabel: 'aprovar transferência',       actionRequiresMutation: true },

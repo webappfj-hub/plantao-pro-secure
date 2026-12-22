@@ -30,7 +30,7 @@ const SHORTCUTS = [
 ];
 const TABS = [
   { id: 'escala', label: 'Escala do mês' },
-  { id: 'divisao', label: 'Dividir ronda' },
+  { id: 'divisao', label: 'Escalar ronda' },
   { id: 'unidades', label: 'Unidades' },
 ] as const;
 type TabId = (typeof TABS)[number]['id'];

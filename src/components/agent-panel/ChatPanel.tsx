@@ -111,7 +111,7 @@ const chatRoomConfig: Record<ChatType, {
   team: {
     icon: <Users className="h-4 w-4" />,
     label: 'Equipe',
-    description: 'Apenas membros da sua equipe',
+    description: 'Somente o efetivo da sua equipe',
     color: 'text-emerald-400',
   },
   unit: {

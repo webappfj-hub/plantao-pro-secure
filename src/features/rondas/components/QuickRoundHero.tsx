@@ -26,7 +26,7 @@ interface Props {
   actions?: ReactNode;
 }
 
-/** Ronda ao vivo em uma tela: quem está na ronda, quanto falta, a escala e o livro de ronda. */
+/** Ronda ao vivo em uma tela: quem está na ronda, quanto falta, a escala e o livro de ocorrências. */
 export function QuickRoundHero({ team, unitName, names, phase, now, triggerMs, perAgentMs, totalMs, onStop, actions }: Props) {
   const [tab, setTab] = useState<'escala' | 'livro'>('escala');
   const [hover, setHover] = useState(-1);
@@ -57,7 +57,7 @@ export function QuickRoundHero({ team, unitName, names, phase, now, triggerMs, p
         <img src={ronda} alt="" className="gr-photo" />
         <RoundRing radar start={minuteOfDay(triggerMs)} duration={totalMs / 60_000} now={minuteOfDay(now)} count={n} progress={running ? elapsed / perAgentMs : 0} active={hover >= 0 ? hover : cur} onHover={setHover} label={running ? `${names[cur]} em ronda, faltam ${fmtClock(left)}` : `Começa em ${fmtClock(left)}`}>
           <b className="gr-big">{fmtClock(left)}</b>
-          <span>{running ? (last ? 'para encerrar' : 'para a rendição') : 'para começar'}</span>
+          <span>{running ? (last ? 'para encerrar' : 'para a rendição') : 'para assumir'}</span>
         </RoundRing>
         <div className="gr-live-now">
           <p className="gr-live-k">{running ? 'Na ronda agora' : 'Ronda programada'}</p>
@@ -66,7 +66,7 @@ export function QuickRoundHero({ team, unitName, names, phase, now, triggerMs, p
             {!running ? `${names[0]} é o primeiro. A contagem começa sozinha.`
               : last ? `Último agente. A ronda termina às ${hm(triggerMs + totalMs)}.`
                 : state === 'ok' ? `${names[cur + 1]} assume às ${hm(triggerMs + (cur + 1) * perAgentMs)}.`
-                  : `Chame ${names[cur + 1]}. A rendição é agora, às ${hm(triggerMs + (cur + 1) * perAgentMs)}.`}
+                  : `Acione ${names[cur + 1]}. A rendição é agora, às ${hm(triggerMs + (cur + 1) * perAgentMs)}.`}
           </p>
           <div className="gr-live-act">
             {actions}
@@ -78,7 +78,7 @@ export function QuickRoundHero({ team, unitName, names, phase, now, triggerMs, p
 
       <div className="gr-seg-tabs" role="tablist" aria-label="Detalhes da ronda">
         <button type="button" role="tab" aria-selected={tab === 'escala'} onClick={() => setTab('escala')}>Escala</button>
-        <button type="button" role="tab" aria-selected={tab === 'livro'} onClick={() => setTab('livro')}>Livro de ronda</button>
+        <button type="button" role="tab" aria-selected={tab === 'livro'} onClick={() => setTab('livro')}>Livro de ocorrências</button>
       </div>
 
       <section className="gr-panel gr-pane" data-on={tab === 'escala'} aria-label="Escala da ronda">

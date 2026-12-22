@@ -132,10 +132,10 @@ function TeamCard({
 }
 
 const FEATURES: { Icon: typeof CalendarDays; title: string; desc: string }[] = [
-  { Icon: CalendarDays, title: 'Escalas e plantões', desc: 'Consulte a escala da equipe, folgas e trocas atualizadas, no celular ou no computador.' },
+  { Icon: CalendarDays, title: 'Escalas e plantões', desc: 'Consulte a escala da equipe, folgas e permutas atualizadas, no celular ou no computador.' },
   { Icon: Clock3, title: 'Banco de horas', desc: 'Saldo, extrato e horas extras calculados automaticamente a partir dos plantões registrados.' },
   { Icon: ShieldCheck, title: 'Gestor de rondas', desc: 'Divisão do tempo por agente, cronômetro, ocorrências e histórico de cada turno.' },
-  { Icon: ArrowLeftRight, title: 'Permutas', desc: 'Solicite trocas de plantão com aprovação e registro de quem autorizou.' },
+  { Icon: ArrowLeftRight, title: 'Permutas', desc: 'Solicite permutas de plantão com aprovação e registro de quem autorizou.' },
 ];
 
 function SectionHeader({ eyebrow, title, desc, aside }: { eyebrow: string; title: string; desc?: string; aside?: string }) {
