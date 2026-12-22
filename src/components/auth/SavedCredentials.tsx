@@ -275,12 +275,12 @@ export function SavedCredentials({ onSelectCredential, onSaveChange, saveCpf, sa
       {credentials.length > 0 && (
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
-            <Label className="text-[10px] text-muted-foreground uppercase tracking-wide">Acesso Rápido</Label>
+            <Label className="text-sm text-muted-foreground">Acesso rápido</Label>
             <Button
               type="button"
               variant="ghost"
               size="sm"
-              className="h-5 text-[10px] text-destructive/70 hover:text-destructive px-1"
+              className="h-5 text-sm text-destructive/70 hover:text-destructive px-1"
               onClick={handleClearAll}
             >
               <Trash2 className="h-2.5 w-2.5 mr-0.5" />
@@ -308,16 +308,16 @@ export function SavedCredentials({ onSelectCredential, onSaveChange, saveCpf, sa
                   ) : (
                     <User className="h-3 w-3 text-muted-foreground" />
                   )}
-                  <span className="font-mono text-[11px]">
+                  <span className="font-mono text-sm">
                     ***{cred.cpf.slice(-4)}
                   </span>
                   {cred.name && (
-                    <span className="text-[10px] text-muted-foreground hidden sm:inline">
+                    <span className="text-sm text-muted-foreground hidden sm:inline">
                       {cred.name.split(' ')[0]}
                     </span>
                   )}
                   {canQuick && timeLeft && (
-                    <span className="text-[9px] text-green-400 flex items-center gap-0.5">
+                    <span className="text-xs text-green-400 flex items-center gap-0.5">
                       <Clock className="h-2.5 w-2.5" />
                       {timeLeft}
                     </span>
@@ -349,15 +349,15 @@ export function SavedCredentials({ onSelectCredential, onSaveChange, saveCpf, sa
         </div>
       )}
       
-      <div className="flex items-center gap-3 pt-1">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1">
         <div className="flex items-center gap-1.5">
           <Checkbox
             id="save-cpf"
             checked={saveCpf}
             onCheckedChange={(checked) => handleSaveCpfChange(!!checked)}
-            className="h-3.5 w-3.5"
+            className="h-5 w-5"
           />
-          <Label htmlFor="save-cpf" className="text-[10px] text-muted-foreground cursor-pointer">
+          <Label htmlFor="save-cpf" className="text-sm text-muted-foreground cursor-pointer">
             Lembrar matrícula
           </Label>
         </div>
@@ -368,11 +368,11 @@ export function SavedCredentials({ onSelectCredential, onSaveChange, saveCpf, sa
             checked={savePassword}
             disabled={!saveCpf}
             onCheckedChange={(checked) => handleSavePasswordChange(!!checked)}
-            className="h-3.5 w-3.5"
+            className="h-5 w-5"
           />
           <Label 
             htmlFor="save-password" 
-            className={`text-[10px] cursor-pointer ${saveCpf ? 'text-muted-foreground' : 'text-muted-foreground/40'}`}
+            className={`text-sm cursor-pointer ${saveCpf ? 'text-muted-foreground' : 'text-muted-foreground/40'}`}
           >
             Login rápido (3 dias)
           </Label>

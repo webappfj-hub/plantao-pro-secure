@@ -14,16 +14,10 @@ import type { TeamKey } from '@/lib/teamColors';
 import { RoundSplitter } from './RoundSplitter';
 import { ScaleCalendar } from './ScaleCalendar';
 import { UnitsRoad } from './UnitsRoad';
-import { TEAM_NAME, TZ, rotationFrom } from './schedule';
+import { TeamCall } from './TeamCall';
+import { TEAM_NAME, TZ } from './schedule';
 
 import rondaPhoto from '@/assets/midias/ronda-noturna.webp';
-import alfa from '@/assets/midias/turma-alfa.webp';
-import bravo from '@/assets/midias/turma-bravo.webp';
-import charlie from '@/assets/midias/turma-charlie.webp';
-import delta from '@/assets/midias/turma-delta.webp';
-
-const PHOTOS: Record<TeamKey, string> = { ALFA: alfa, BRAVO: bravo, CHARLIE: charlie, DELTA: delta };
-const STARTS = ['De plantão agora', 'Assume às 07:00', 'Assume em 2 dias', 'Assume em 3 dias'];
 
 const SHORTCUTS = [
   { name: 'Banco de horas', icon: Clock, to: '/agent-panel?tab=bh' },
@@ -67,13 +61,8 @@ export function HomePage(p: Props) {
   const duty = getDutyTeam(now);
   const metrics = useOperationalMetrics();
   const online = useVisitorPresence();
-  const order = rotationFrom(duty.team);
-  const mins = Math.max(1, Math.ceil(duty.msToChange / 60_000));
-  const left = mins >= 60 ? `${Math.floor(mins / 60)}h${String(mins % 60).padStart(2, '0')}` : `${mins} min`;
   const mine = (p.agentTeam ?? '').toUpperCase() as TeamKey;
 
-  const [openTeam, setOpenTeam] = useState<TeamKey | null>(null);
-  const shownTeam = openTeam ?? duty.team;
   const [tab, setTab] = useState<TabId>('escala');
   const openTab = (id: TabId) => { setTab(id); goTo('consulta'); };
 
@@ -138,27 +127,9 @@ export function HomePage(p: Props) {
         </div>
       </header>
 
-      <section className="ph-start ph-night" id="inicio" ref={hero}>
+      <section className="ph-start" id="inicio" ref={hero}>
         <div className="ph-wrap">
-          <h1>{p.loggedIn ? 'Equipes de plantão' : 'Toque na sua equipe para entrar'}</h1>
-          <div className="ph-teams">
-            {order.map((t, i) => (
-              <button
-                key={t}
-                type="button"
-                className="ph-team"
-                data-team={t}
-                data-open={t === shownTeam}
-                data-duty={i === 0}
-                onMouseEnter={() => setOpenTeam(t)}
-                onFocus={() => setOpenTeam(t)}
-                onClick={() => (p.loggedIn ? p.onOpenPanel() : p.onTeamClick(t))}
-              >
-                <img src={PHOTOS[t]} alt="" />
-                <span><b>{TEAM_NAME[t]}</b><small className="ph-num">{i === 0 ? `De plantão, troca em ${left}` : STARTS[i]}</small><em>{p.loggedIn ? 'Abrir painel' : 'Entrar'}</em></span>
-              </button>
-            ))}
-          </div>
+          <TeamCall loggedIn={p.loggedIn} onPick={(t) => (p.loggedIn ? p.onOpenPanel() : p.onTeamClick(t))} />
           <div className="ph-quick">
             <div className="ph-box">
             {p.loggedIn ? (
@@ -174,7 +145,7 @@ export function HomePage(p: Props) {
               </div>
             ) : (
               <form className="ph-access" onSubmit={submit} noValidate>
-                <label htmlFor="ph-matricula">Ou digite a sua matrícula</label>
+                <label htmlFor="ph-matricula">Entre com a sua matrícula</label>
                 <div className="ph-access-row">
                   <input
                     ref={field}
@@ -189,7 +160,8 @@ export function HomePage(p: Props) {
                     aria-describedby="ph-matricula-note"
                     onChange={(e) => { setMatricula(e.target.value.replace(/\D/g, '').slice(0, 6)); setError(''); }}
                   />
-                  <button type="submit" className="ph-btn ph-btn-main" disabled={p.checking}>{p.checking ? 'Verificando…' : 'Continuar'}</button>
+                  <span className="ph-digits" aria-hidden>{Array.from({ length: 6 }, (_, i) => <i key={i} data-on={i < matricula.length} />)}</span>
+                  <button type="submit" className="ph-btn ph-btn-main" data-ready={matricula.length === 6} disabled={p.checking}>{p.checking ? 'Verificando…' : 'Continuar'}</button>
                 </div>
                 <p id="ph-matricula-note" className={`ph-note${error ? ' ph-err' : ''}`} role={error ? 'alert' : undefined}>
                   {error || 'Os 6 primeiros números.'}
@@ -204,7 +176,7 @@ export function HomePage(p: Props) {
             </button>
             {SHORTCUTS.map((x) => (
               <button key={x.name} type="button" className="ph-tile" onClick={() => (p.loggedIn ? navigate(x.to) : p.onRestricted(x.name))}>
-                <x.icon size={24} aria-hidden /><b>{x.name}</b>
+                <x.icon size={24} aria-hidden data-icon={x.to.split("=")[1]} /><b>{x.name}</b>
                 {!p.loggedIn && <Lock size={14} aria-label="Exige matrícula" className="ph-tile-lock" />}
               </button>
             ))}

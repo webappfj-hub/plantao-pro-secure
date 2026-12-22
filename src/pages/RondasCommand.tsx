@@ -48,7 +48,6 @@ export default function RondasCommand() {
     <div className="rounds-command-shell flex h-[100dvh] flex-col overflow-hidden bg-background">
       <main
         className="gr-page"
-        style={{ paddingBottom: 'calc(56px + env(safe-area-inset-bottom))' }}
       >
         {checkingAccess ? (
           <div className="flex min-h-[70dvh] items-center justify-center">

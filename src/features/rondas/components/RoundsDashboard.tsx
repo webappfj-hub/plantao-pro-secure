@@ -230,6 +230,7 @@ export function RoundsDashboard({ onShiftActiveChange }: RoundsDashboardProps = 
     enabled: !!unitId && !!team && !shiftQuery.data,
   });
   const scheduledRounds = scheduledQuery.data ?? [];
+  const [scheduledOpen, setScheduledOpen] = useState(false);
   const [activatingId, setActivatingId] = useState<string | null>(null);
 
   const handleActivateScheduled = async (row: api.ScheduledRoundRow) => {
@@ -449,7 +450,7 @@ export function RoundsDashboard({ onShiftActiveChange }: RoundsDashboardProps = 
 
   if (!shift) {
     return (
-      <div className="rounds-dashboard gr">
+      <div className="rounds-dashboard gr gr-fit">
         <RondasHero team={team} unitName={unitName} unitControl={user || quickRoundActive ? undefined : (
           <Select value={guestUnitId || '__loading__'} onValueChange={(v) => setGuestUnitId(v || null)}>
             <SelectTrigger id="guest-unit-select" aria-label="Escolher unidade" className="gr-unit"><SelectValue placeholder="Carregando…" /></SelectTrigger>
@@ -462,49 +463,28 @@ export function RoundsDashboard({ onShiftActiveChange }: RoundsDashboardProps = 
 
         <CreateShiftDialog open={dividerOpen} onOpenChange={setDividerOpen} unitId={unitId} team={team} createdBy={user?.id ?? null} guestDeviceId={guestDeviceId} onCreated={() => shiftQuery.refetch()} />
 
-        <QuickRoundsMode unitId={unitId} unitName={unitName} team={team} onSessionActiveChange={setQuickRoundActive} />
+        <QuickRoundsMode
+          unitId={unitId} unitName={unitName} team={team} onSessionActiveChange={setQuickRoundActive}
+          tools={<>
+            <button type="button" className="gr-tool" onClick={() => setDividerOpen(true)}><CalendarPlus size={19} aria-hidden />Turno com setores</button>
+            {scheduledRounds.length > 0 && <button type="button" className="gr-tool" onClick={() => setScheduledOpen(true)}><CalendarClock size={19} aria-hidden />Programações da unidade ({scheduledRounds.length})</button>}
+          </>}
+        />
 
-        {!quickRoundActive && (
-          <section className="gr-card gr-shift">
-            <div>
-              <h3>Turno completo, com setores</h3>
-              <p>Para rondas com quartos de hora, setores da unidade, ocorrências e acompanhamento de toda a equipe.</p>
-            </div>
-            <button type="button" className="gr-btn-line" onClick={() => setDividerOpen(true)}><CalendarPlus size={18} aria-hidden />Programar turno</button>
-          </section>
-        )}
-
-        {!quickRoundActive && scheduledRounds.length > 0 && (
-          <section className="rounded-2xl border border-border bg-card p-4">
-            <h3 className="mb-3 flex items-center gap-2 text-[13px] font-semibold uppercase tracking-wide text-foreground">
-              <CalendarClock className="h-4 w-4 text-primary" />
-              Programações desta unidade
-            </h3>
-            <div className="space-y-2">
+        <Dialog open={scheduledOpen} onOpenChange={setScheduledOpen}>
+          <DialogContent>
+            <DialogTitle>Programações da unidade</DialogTitle>
+            <DialogDescription>Cadastradas pela administração. Ative a do plantão de hoje.</DialogDescription>
+            <ul className="gr-prog">
               {scheduledRounds.map((row) => (
-                <div key={row.id} className="flex items-center justify-between gap-3 rounded-xl border border-border bg-background/40 px-3.5 py-3">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-foreground">{row.name}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {row.round_start_time && row.round_end_time
-                        ? `${row.round_start_time} – ${row.round_end_time}`
-                        : `${row.ronda_duration_min} min`}
-                      {' · '}quartos de {row.round_interval_min} min
-                    </p>
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    disabled={activatingId === row.id}
-                    onClick={() => handleActivateScheduled(row)}
-                  >
-                    {activatingId === row.id ? 'Ativando...' : 'Ativar agora'}
-                  </Button>
-                </div>
+                <li key={row.id}>
+                  <div><b>{row.name}</b><span>{row.round_start_time && row.round_end_time ? `${row.round_start_time} às ${row.round_end_time}` : `${row.ronda_duration_min} min`}, quartos de {row.round_interval_min} min</span></div>
+                  <Button disabled={activatingId === row.id} onClick={() => handleActivateScheduled(row)}>{activatingId === row.id ? 'Ativando…' : 'Ativar'}</Button>
+                </li>
               ))}
-            </div>
-          </section>
-        )}
+            </ul>
+          </DialogContent>
+        </Dialog>
       </div>
     );
   }

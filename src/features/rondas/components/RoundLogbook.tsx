@@ -41,9 +41,9 @@ export function RoundLogbook({ team, unit, names, triggerMs, perAgentMs, agent, 
   };
 
   return (
-    <section className="gr-card" aria-label="Livro de ronda">
+    <section className="gr-panel gr-log-card" aria-label="Livro de ronda">
       <header className="gr-card-h">
-        <h3>Livro de ronda</h3>
+        <h2>Livro de ronda</h2>
         <div>
           <button type="button" className="gr-mini" onClick={() => void copy()}><Copy size={16} aria-hidden />Copiar</button>
           <button type="button" className="gr-mini" onClick={download}><Download size={16} aria-hidden />Baixar</button>
@@ -68,7 +68,7 @@ export function RoundLogbook({ team, unit, names, triggerMs, perAgentMs, agent, 
       {rows.length === 0 ? (
         <p className="gr-empty">{readOnly ? 'Nenhum registro nesta ronda.' : 'Registre cada passagem. Hora e agente entram sozinhos.'}</p>
       ) : (
-        <ul className="gr-log">
+        <ul className="gr-log gr-scroll">
           {rows.map((r) => {
             const I = ICON[r.kind];
             return (
@@ -80,7 +80,7 @@ export function RoundLogbook({ team, unit, names, triggerMs, perAgentMs, agent, 
           })}
         </ul>
       )}
-      <p className="gr-foot">Fica guardado só neste aparelho. Baixe o relatório ao fim da ronda.</p>
+      <p className="gr-foot">Guardado só neste aparelho. Baixe o relatório no fim.</p>
     </section>
   );
 }

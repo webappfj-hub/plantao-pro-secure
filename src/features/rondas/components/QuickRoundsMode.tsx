@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState, type ClipboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowDown, ArrowUp, CalendarClock, CheckCircle2, Play, Plus, ShieldAlert, Shuffle, Trash2, Users, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, CalendarClock, CheckCircle2, History, Play, Plus, ShieldAlert, Shuffle, Trash2, Users, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import {
   AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle,
   AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction,
@@ -15,7 +16,7 @@ import { ShareScheduleButton } from './ShareScheduleButton';
 import { QuickRoundHero } from './QuickRoundHero';
 import { RoundLogbook } from './RoundLogbook';
 import { RoundRing } from './RoundRing';
-import { splitNames } from '../roundTools';
+import { minuteOfDay, splitNames } from '../roundTools';
 import { addLocalHistory, clearLocalHistory, fmtClockTime, fmtDuration, needsSeconds, readLocalHistory, type LocalHistoryRow } from '../quickSession';
 
 /** Início/fim em "HH:mm" → duração em minutos. Vira o dia (fim < início) soma 24h. */
@@ -27,22 +28,8 @@ function diffMinutes(start: string, end: string): number {
   return diff;
 }
 
-/** "HH:mm" atual no fuso do Acre, a partir do relógio do servidor. */
-function nowHm(): string {
-  const fmt = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'America/Rio_Branco', hour12: false, hour: '2-digit', minute: '2-digit',
-  });
-  const parts = fmt.formatToParts(getServerDate());
-  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '00';
-  const h = get('hour') === '24' ? '00' : get('hour');
-  return `${h}:${get('minute')}`;
-}
-
-function addHours(hm: string, hours: number): string {
-  const [h, m] = hm.split(':').map(Number);
-  const total = (h * 60 + m + hours * 60) % (24 * 60);
-  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
-}
+const toMin = (hm: string) => { const [h, m] = hm.split(':').map(Number); return h * 60 + m; };
+const toHm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
 /** Próxima ocorrência de "HH:mm" (fuso do Acre) a partir do relógio do
  * servidor — hoje, ou amanhã se já passou. Nunca usa a hora do dispositivo
@@ -88,6 +75,8 @@ interface QuickRoundsModeProps {
    * acontece para um turno estruturado. "done" não conta: a ronda já
    * terminou, só falta o cartão de conclusão fechar sozinho. */
   onSessionActiveChange?: (active: boolean) => void;
+  /** Outras ferramentas do gestor, na coluna de conferência. */
+  tools?: ReactNode;
 }
 
 interface Session {
@@ -107,7 +96,7 @@ interface Session {
  * horário), o estado é salvo no localStorage — sobrevive a refresh e só
  * libera a tela de configuração quando a programação termina ou é cancelada.
  */
-export function QuickRoundsMode({ unitId, unitName, team, onSessionActiveChange }: QuickRoundsModeProps) {
+export function QuickRoundsMode({ unitId, unitName, team, onSessionActiveChange, tools }: QuickRoundsModeProps) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const storageKey = `quick-rounds-session-${unitId ?? 'x'}-${team ?? 'x'}`;
@@ -118,8 +107,9 @@ export function QuickRoundsMode({ unitId, unitName, team, onSessionActiveChange 
   const store = user ? localStorage : sessionStorage;
 
   const [names, setNames] = useState<string[]>(['', '']);
-  const [startTime, setStartTime] = useState(() => nowHm());
-  const [endTime, setEndTime] = useState(() => addHours(nowHm(), 12));
+  // Sugestão inicial: o período de ronda mais usado.
+  const [startTime, setStartTime] = useState('22:00');
+  const [endTime, setEndTime] = useState('06:00');
   const [session, setSession] = useState<Session | null>(() => {
     try {
       const raw = store.getItem(storageKey);
@@ -154,6 +144,7 @@ export function QuickRoundsMode({ unitId, unitName, team, onSessionActiveChange 
   useEffect(() => { setLocalHistory(readLocalHistory(unitId, team)); }, [unitId, team]);
   const history: Array<{ id: string; agent_names: string[]; started_at?: string; completed_at: string; duration_minutes?: number; per_agent_minutes?: number; team?: string | null }> =
     user ? (historyQuery.data ?? []) : localHistory;
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [clearHistoryOpen, setClearHistoryOpen] = useState(false);
 
   const persist = (s: Session | null) => {
@@ -259,6 +250,7 @@ export function QuickRoundsMode({ unitId, unitName, team, onSessionActiveChange 
   }, [session?.phase, closeInMs]);
 
   const [hover, setHover] = useState(-1);
+  const focusLast = useRef(false);
   const [loadingTeam, setLoadingTeam] = useState(false);
   const moveName = (i: number, d: -1 | 1) => setNames((prev) => { const n = [...prev]; [n[i], n[i + d]] = [n[i + d], n[i]]; return n; });
   const shuffle = () => setNames((prev) => {
@@ -473,7 +465,7 @@ export function QuickRoundsMode({ unitId, unitName, team, onSessionActiveChange 
   // ---------- Concluída: cartão compacto por 1 minuto, depois fecha sozinha ----------
   if (session && session.phase === 'done') {
     return (
-      <div className="gr-live">
+      <div className="gr-ended">
         <section className="gr-done">
           <CheckCircle2 size={34} aria-hidden />
           <div>
@@ -535,35 +527,45 @@ export function QuickRoundsMode({ unitId, unitName, team, onSessionActiveChange 
 
   return (
     <div className="gr-build">
-      <section className="gr-card gr-form" aria-label="Montar a ronda">
-        <h2>Montar a ronda</h2>
+      <section className="gr-panel gr-when" aria-label="Horário da ronda">
+        <header className="gr-card-h"><h2>Horário</h2><span>Arraste o início e o fim</span></header>
+        <RoundRing start={toMin(startTime)} duration={durationMinutes} now={minuteOfDay(now)} count={activeNames.length} active={shownSlice} onHover={setHover} onChange={(a, b) => { setStartTime(toHm(a)); setEndTime(toHm(b)); }} label={activeNames.length ? `${activeNames.length} agentes, ${fmtDuration(perAgentMsPreview)} para cada` : 'Aguardando os nomes'}>
+          {shownSlice >= 0 ? (
+            <><b className="gr-mid">{activeNames[shownSlice]}</b><span>{slotOf(shownSlice)}</span></>
+          ) : (
+            <><b className="gr-big">{fmtDuration(total)}</b><span>de ronda</span></>
+          )}
+        </RoundRing>
+        <div className="gr-times">
+          <label>Início<input type="time" value={startTime} onChange={(e) => e.target.value && setStartTime(e.target.value)} aria-label="Horário de início do rodízio" /></label>
+          <label>Fim<input type="time" value={endTime} onChange={(e) => e.target.value && setEndTime(e.target.value)} aria-label="Horário de término do rodízio" /></label>
+        </div>
         <div className="gr-presets" role="group" aria-label="Horários prontos">
           {PRESETS.map(([a, b]) => (
-            <button key={a + b} type="button" aria-pressed={startTime === a && endTime === b} onClick={() => { setStartTime(a); setEndTime(b); }}>{a} às {b}</button>
+            <button key={a + b} type="button" aria-pressed={startTime === a && endTime === b} onClick={() => { setStartTime(a); setEndTime(b); }}>{a.slice(0, 2)}h às {b.slice(0, 2)}h</button>
           ))}
         </div>
-        <div className="gr-times">
-          <label>Início<input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} aria-label="Horário de início do rodízio" /></label>
-          <label>Fim<input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} aria-label="Horário de término do rodízio" /></label>
-        </div>
-        {sameStartEnd && <p className="gr-warn">Início e fim iguais: a ronda vai durar 24 horas. Confira o horário de fim.</p>}
+      </section>
 
-        <div className="gr-agents-h">
-          <h3>Agentes, na ordem da ronda</h3>
+      <section className="gr-panel gr-who" aria-label="Agentes da ronda">
+        <header className="gr-card-h">
+          <h2>Agentes{activeNames.length > 0 && <span className="gr-count" key={activeNames.length}>{activeNames.length}</span>}</h2>
           <div>
             {user && <button type="button" className="gr-mini" onClick={() => void loadTeam()} disabled={loadingTeam}><Users size={16} aria-hidden />{loadingTeam ? 'Carregando…' : 'Trazer equipe'}</button>}
             <button type="button" className="gr-mini" onClick={shuffle} disabled={activeNames.length < 2}><Shuffle size={16} aria-hidden />Sortear</button>
           </div>
-        </div>
-        <ol className="gr-agents">
+        </header>
+        <ol className="gr-agents gr-scroll">
           {names.map((name, i) => {
             const win = rowWindow(name);
             const idx = names.slice(0, i).filter((x) => x.trim()).length;
             return (
               <li key={i} data-hot={!!win && idx === shownSlice} onMouseEnter={() => win && setHover(idx)} onMouseLeave={() => setHover(-1)}>
-                <span className="gr-pos">{i + 1}</span>
-                <input value={name} onChange={(e) => updateName(i, e.target.value)} onPaste={(e) => pasteNames(i, e)} placeholder={i === 0 ? 'Nome, ou cole a lista inteira' : 'Nome do agente'} aria-label={`Agente ${i + 1}`} />
-                <span className="gr-num">{win ? `${fmtRowTime(win.start)} às ${fmtRowTime(win.end)}` : ''}</span>
+                <span className="gr-pos" data-on={!!win}>{i + 1}</span>
+                <span className="gr-agent">
+                  <input value={name} onChange={(e) => updateName(i, e.target.value)} onPaste={(e) => pasteNames(i, e)} onKeyDown={(e) => { if (e.key === 'Enter' && name.trim()) { e.preventDefault(); if (i === names.length - 1) { addName(); focusLast.current = true; } else (e.currentTarget.closest('li')?.nextElementSibling?.querySelector('input') as HTMLInputElement | null)?.focus(); } }} ref={i === names.length - 1 ? (el) => { if (el && focusLast.current) { focusLast.current = false; el.focus(); } } : undefined} placeholder={i === 0 ? 'Nome, ou cole a lista inteira' : 'Nome do agente'} aria-label={`Agente ${i + 1}`} />
+                  {win && <span className="gr-num">{fmtRowTime(win.start)} às {fmtRowTime(win.end)}</span>}
+                </span>
                 <button type="button" className="gr-ico" aria-label={`Subir agente ${i + 1}`} disabled={i === 0} onClick={() => moveName(i, -1)}><ArrowUp size={17} /></button>
                 <button type="button" className="gr-ico" aria-label={`Descer agente ${i + 1}`} disabled={i === names.length - 1} onClick={() => moveName(i, 1)}><ArrowDown size={17} /></button>
                 <button type="button" className="gr-ico" aria-label={`Remover agente ${i + 1}`} disabled={names.length < 2} onClick={() => removeName(i)}><X size={17} /></button>
@@ -571,22 +573,24 @@ export function QuickRoundsMode({ unitId, unitName, team, onSessionActiveChange 
             );
           })}
         </ol>
-        <button type="button" className="gr-add" onClick={addName}><Plus size={18} aria-hidden />Adicionar agente</button>
+        <button type="button" className="gr-add" onClick={() => { addName(); focusLast.current = true; }}><Plus size={18} aria-hidden />Adicionar agente</button>
       </section>
 
-      <section className="gr-preview" aria-label="Prévia da divisão">
-        <RoundRing count={activeNames.length} progress={shownSlice >= 0 ? 0 : activeNames.length} active={shownSlice} onHover={setHover} label={activeNames.length ? `${activeNames.length} agentes, ${fmtDuration(perAgentMsPreview)} para cada` : 'Aguardando os nomes'}>
-          {shownSlice >= 0 ? (
-            <><b className="gr-mid">{activeNames[shownSlice]}</b><span>{slotOf(shownSlice)}</span></>
-          ) : activeNames.length ? (
-            <><b className="gr-big">{fmtDuration(perAgentMsPreview)}</b><span>para cada agente</span></>
-          ) : (
-            <><b className="gr-big">{fmtDuration(total)}</b><span>de ronda para dividir</span></>
-          )}
-        </RoundRing>
-        <p className="gr-sum">{startTime} às {endTime}, {activeNames.length ? `${activeNames.length} ${activeNames.length === 1 ? 'agente' : 'agentes'}` : 'nenhum agente ainda'}</p>
-        <button type="button" className="gr-btn gr-go" onClick={() => startSession('now')}><Play size={19} fill="currentColor" aria-hidden />Iniciar ronda</button>
-        <button type="button" className="gr-btn-line gr-go" onClick={handleScheduleClick}><CalendarClock size={18} aria-hidden />Programar para {startTime}</button>
+      <section className="gr-panel gr-check" aria-label="Conferência">
+        <h2>Conferência</h2>
+        <dl>
+          <div><dt>Período</dt><dd>{startTime} às {endTime}</dd></div>
+          <div><dt>Cada agente</dt><dd key={perAgentMsPreview}>{activeNames.length ? fmtDuration(perAgentMsPreview) : 'Falta informar'}</dd></div>
+          <div><dt>Começa</dt><dd>{activeNames[0] ?? 'Falta informar'}</dd></div>
+          <div><dt>Encerra</dt><dd>{activeNames[activeNames.length - 1] ?? 'Falta informar'}</dd></div>
+        </dl>
+        {sameStartEnd && <p className="gr-warn">Início e fim iguais: a ronda vai durar 24 horas.</p>}
+        <div className="gr-check-tools">
+          <button type="button" className="gr-tool" onClick={handleScheduleClick}><CalendarClock size={19} aria-hidden />Programar para {startTime}</button>
+          {tools}
+          <button type="button" className="gr-tool" onClick={() => setHistoryOpen(true)}><History size={19} aria-hidden />Últimas rondas</button>
+        </div>
+        <button type="button" className="gr-btn gr-go" data-ready={activeNames.length > 0} onClick={() => startSession('now')}><Play size={19} fill="currentColor" aria-hidden />Iniciar ronda</button>
       </section>
 
       <AlertDialog open={confirmScheduleOpen} onOpenChange={setConfirmScheduleOpen}>
@@ -620,10 +624,11 @@ export function QuickRoundsMode({ unitId, unitName, team, onSessionActiveChange 
         </AlertDialogContent>
       </AlertDialog>
 
-      {(user || localHistory.length > 0) && (
-        <section className="gr-card gr-hist" aria-label="Últimas rondas">
-          <header className="gr-card-h">
-            <h3>Últimas rondas</h3>
+      <Dialog open={historyOpen} onOpenChange={setHistoryOpen}>
+        <DialogContent className="gr gr-hist">
+          <DialogTitle>Últimas rondas</DialogTitle>
+          <DialogDescription>{user ? 'Rondas concluídas pela equipe.' : 'Só neste aparelho, as 4 mais recentes.'}</DialogDescription>
+          <header>
             {history.length > 0 && <button type="button" className="gr-mini" onClick={() => setClearHistoryOpen(true)}><Trash2 size={16} aria-hidden />Limpar</button>}
           </header>
           {history.length === 0 ? (
@@ -643,7 +648,6 @@ export function QuickRoundsMode({ unitId, unitName, team, onSessionActiveChange 
               })}
             </ul>
           )}
-          {!user && <p className="gr-foot">Só neste aparelho, as 4 mais recentes.</p>}
           <AlertDialog open={clearHistoryOpen} onOpenChange={setClearHistoryOpen}>
             <AlertDialogContent>
               <AlertDialogHeader>
@@ -665,8 +669,8 @@ export function QuickRoundsMode({ unitId, unitName, team, onSessionActiveChange 
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
-        </section>
-      )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

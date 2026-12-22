@@ -1,7 +1,7 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Check, Square } from 'lucide-react';
 import { fmtClockTime, fmtDuration, needsSeconds } from '../quickSession';
-import { roundBeep } from '../roundTools';
+import { minuteOfDay, roundBeep } from '../roundTools';
 import { RoundLogbook } from './RoundLogbook';
 import { RoundRing } from './RoundRing';
 
@@ -24,8 +24,10 @@ interface Props {
   actions?: ReactNode;
 }
 
-/** Console ao vivo do rodízio: quem está na ronda, quanto falta, quem assume e o livro de ronda. */
+/** Ronda ao vivo em uma tela: quem está na ronda, quanto falta, a escala e o livro de ronda. */
 export function QuickRoundHero({ team, unitName, names, phase, now, triggerMs, perAgentMs, totalMs, onStop, actions }: Props) {
+  const [tab, setTab] = useState<'escala' | 'livro'>('escala');
+  const [hover, setHover] = useState(-1);
   const n = names.length;
   const running = phase === 'running';
   const hm = (ms: number) => fmtClockTime(ms, needsSeconds(perAgentMs));
@@ -46,11 +48,14 @@ export function QuickRoundHero({ team, unitName, names, phase, now, triggerMs, p
 
   return (
     <div className="gr-live">
-      <section className="gr-live-main" data-state={state} aria-label={running ? 'Ronda em andamento' : 'Ronda programada'}>
+      <section className="gr-panel gr-live-main" data-state={state} aria-label={running ? 'Ronda em andamento' : 'Ronda programada'}>
+        <RoundRing start={minuteOfDay(triggerMs)} duration={totalMs / 60_000} now={minuteOfDay(now)} count={n} progress={running ? elapsed / perAgentMs : 0} active={hover >= 0 ? hover : cur} onHover={setHover} label={running ? `${names[cur]} em ronda, faltam ${fmtClock(left)}` : `Começa em ${fmtClock(left)}`}>
+          <b className="gr-big">{fmtClock(left)}</b>
+          <span>{running ? (last ? 'para encerrar' : 'para a troca') : 'para começar'}</span>
+        </RoundRing>
         <div className="gr-live-now">
           <p className="gr-live-k">{running ? 'Na ronda agora' : 'Ronda programada'}</p>
           <p className="gr-live-name" key={cur}>{running ? names[cur] : `Começa às ${hm(triggerMs)}`}</p>
-          <p className="gr-live-slot">{running ? slot(cur) : `${n} ${n === 1 ? 'agente' : 'agentes'}, ${fmtDuration(perAgentMs)} para cada`}</p>
           <p className="gr-live-msg" role="status">
             {!running ? `${names[0]} é o primeiro. A contagem começa sozinha.`
               : last ? `Último agente. A ronda termina às ${hm(triggerMs + totalMs)}.`
@@ -59,36 +64,29 @@ export function QuickRoundHero({ team, unitName, names, phase, now, triggerMs, p
           </p>
           <div className="gr-live-act">
             {actions}
-            <button type="button" className="gr-stop" onClick={onStop}><Square size={15} fill="currentColor" aria-hidden />Parar ronda</button>
+            <button type="button" className="gr-stop" onClick={onStop}><Square size={14} fill="currentColor" aria-hidden />Parar ronda</button>
           </div>
         </div>
-        <RoundRing count={n} progress={running ? elapsed / perAgentMs : 0} active={cur} label={running ? `${names[cur]} em ronda, faltam ${fmtClock(left)}` : `Começa em ${fmtClock(left)}`}>
-          <b className="gr-big">{fmtClock(left)}</b>
-          <span>{running ? (last ? 'para encerrar' : 'para a troca') : 'para começar'}</span>
-        </RoundRing>
       </section>
 
-      <div className="gr-track" aria-hidden>
-        {names.map((name, i) => (
-          <div key={`${name}-${i}`} data-s={i < cur ? 'done' : i === cur ? 'now' : 'next'}>
-            <i style={{ width: `${i < cur ? 100 : i === cur ? ((elapsed - i * perAgentMs) / perAgentMs) * 100 : 0}%` }} />
-            <span>{name}</span><small>{hm(triggerMs + i * perAgentMs)}</small>
-          </div>
-        ))}
+      <div className="gr-seg-tabs" role="tablist" aria-label="Detalhes da ronda">
+        <button type="button" role="tab" aria-selected={tab === 'escala'} onClick={() => setTab('escala')}>Escala</button>
+        <button type="button" role="tab" aria-selected={tab === 'livro'} onClick={() => setTab('livro')}>Livro de ronda</button>
       </div>
 
-      <div className="gr-cols">
-        <section className="gr-card" aria-label="Escala da ronda">
-          <header className="gr-card-h"><h3>Escala da ronda</h3><span>{fmtDuration(totalMs)} no total</span></header>
-          <ol className="gr-table">
-            {names.map((name, i) => (
-              <li key={`${name}-${i}`} data-s={i < cur ? 'done' : i === cur ? 'now' : 'next'} aria-current={i === cur ? 'step' : undefined}>
-                <span className="gr-pos">{i < cur ? <Check size={16} aria-label="Concluído" /> : i + 1}</span>
-                <b>{name}</b><span className="gr-num">{slot(i)}</span>
-              </li>
-            ))}
-          </ol>
-        </section>
+      <section className="gr-panel gr-pane" data-on={tab === 'escala'} aria-label="Escala da ronda">
+        <header className="gr-card-h"><h2>Escala</h2><span>{fmtDuration(perAgentMs)} para cada</span></header>
+        <ol className="gr-table gr-scroll">
+          {names.map((name, i) => (
+            <li key={`${name}-${i}`} data-s={i < cur ? 'done' : i === cur ? 'now' : 'next'} data-hot={i === hover} aria-current={i === cur ? 'step' : undefined} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(-1)}>
+              <span className="gr-pos">{i < cur ? <Check size={16} aria-label="Concluído" /> : i + 1}</span>
+              <b>{name}</b><span className="gr-num">{slot(i)}</span>
+              {i === cur && <i style={{ width: `${((elapsed - i * perAgentMs) / perAgentMs) * 100}%` }} aria-hidden />}
+            </li>
+          ))}
+        </ol>
+      </section>
+      <div className="gr-pane" data-on={tab === 'livro'}>
         <RoundLogbook team={team} unit={unitName} names={names} triggerMs={triggerMs} perAgentMs={perAgentMs} agent={running ? names[cur] : names[0]} />
       </div>
     </div>

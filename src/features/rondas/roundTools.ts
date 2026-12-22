@@ -95,3 +95,8 @@ export function buildRoundReport(i: { team: string | null; unit?: string | null;
 export function splitNames(text: string): string[] {
   return text.split(/[\n,;]+/).map((s) => s.replace(/^\s*\d+[.)-]\s*/, '').trim()).filter(Boolean);
 }
+
+/** Minuto do dia (0 a 1439) no fuso do Acre, com fração. */
+export function minuteOfDay(ms: number): number {
+  return ((((ms / 60_000 - 300) % 1440) + 1440) % 1440);
+}

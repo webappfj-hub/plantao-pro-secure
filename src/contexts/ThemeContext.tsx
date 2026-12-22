@@ -65,17 +65,17 @@ export const themes: Record<ThemeType, ThemeConfig> = {
     },
     colors: {
       // Farda: caqui (ação e destaque) sobre azul-marinho (base)
-      primary: '38 43% 66%',
-      primaryForeground: '218 55% 11%',
-      accent: '38 43% 66%',
-      background: '218 50% 9%',
-      card: '218 43% 14%',
-      border: '218 30% 25%',
-      gradientFrom: '38 43% 66%',
-      gradientTo: '36 36% 52%',
+      primary: '34 44% 66%',
+      primaryForeground: '226 62% 13%',
+      accent: '34 44% 66%',
+      background: '226 60% 11%',
+      card: '226 55% 18%',
+      border: '226 38% 31%',
+      gradientFrom: '34 44% 66%',
+      gradientTo: '30 34% 50%',
       foreground: '40 24% 94%',
-      muted: '218 38% 18%',
-      mutedForeground: '218 16% 70%',
+      muted: '226 48% 24%',
+      mutedForeground: '226 26% 77%',
       isLight: false,
     },
     effects: {
@@ -380,19 +380,19 @@ const COLOR_MODE_KEY = 'plantaopro_color_mode';
 // components styled with plain Tailwind `dark:` utilities) responds to it.
 // Azul de acento no modo claro: mais escuro que o do escuro (205 88% 46%) para
 // manter ≥4.5:1 em texto pequeno sobre fundo claro.
-const LIGHT_PRIMARY = '218 58% 23%';
+const LIGHT_PRIMARY = '226 62% 32%';
 
 const LIGHT_SURFACE = {
-  background: '220 14% 97%',
-  foreground: '222 25% 12%',
+  background: '224 36% 97%',
+  foreground: '226 55% 15%',
   card: '0 0% 100%',
-  border: '220 13% 87%',
-  muted: '220 14% 94%',
-  mutedForeground: '220 14% 30%',
+  border: '226 26% 86%',
+  muted: '226 34% 93%',
+  mutedForeground: '226 20% 36%',
   sidebarBackground: '0 0% 100%',
-  sidebarForeground: '222 20% 16%',
-  sidebarAccent: '210 20% 94%',
-  sidebarBorder: '214 18% 89%',
+  sidebarForeground: '226 45% 18%',
+  sidebarAccent: '226 34% 93%',
+  sidebarBorder: '226 26% 88%',
 };
 
 function getInitialColorMode(): ColorMode {

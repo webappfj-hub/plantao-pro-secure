@@ -1542,8 +1542,8 @@ export default function Index() {
         open={showCpfCheck}
         onOpenChange={(open) => !open && closeAllDialogs()}
         variant="check"
-        title="Identificação de Agente"
-        subtitle={restrictedFeatureLabel ? `${restrictedFeatureLabel} exige login — digite sua matrícula` : 'Digite os 6 primeiros dígitos da sua matrícula'}
+        title="Entrar"
+        subtitle={restrictedFeatureLabel ? `Para abrir ${restrictedFeatureLabel}, digite a sua matrícula.` : 'Digite os 6 primeiros números da sua matrícula.'}
         team={selectedTeam}
       >
         <div className="space-y-5">
@@ -1558,65 +1558,31 @@ export default function Index() {
                 variant="centered"
                 icon={<Fingerprint className="h-5 w-5" />}
                 rightIcon={isSearchingAgent ? (
-                  <Loader2 className="h-5 w-5 animate-spin text-emerald-400" />
+                  <Loader2 className="h-5 w-5 animate-spin " />
                 ) : undefined}
               />
-              <p className="text-center text-[11px] text-slate-500 -mt-3">
-                Os 6 primeiros dígitos da sua matrícula funcional — é também sua senha inicial.
-              </p>
             </>
           )}
           
           {/* Found agent feedback */}
           <div>
-          {foundAgent && (
-            <div className={cn(
-              "p-4 rounded-xl border-2",
-              foundAgent.team && selectedTeam && foundAgent.team !== selectedTeam 
-                ? 'bg-gradient-to-r from-red-500/15 to-red-600/10 border-red-500/40' 
-                : 'bg-gradient-to-r from-emerald-500/15 to-green-500/10 border-emerald-500/40'
-            )}>
-              <div className="flex items-center gap-3">
-                {foundAgent.team && selectedTeam && foundAgent.team !== selectedTeam ? (
-                  <>
-                    <div className="p-2 rounded-lg bg-red-500/20">
-                      <AlertTriangle className="h-5 w-5 text-red-400" />
-                    </div>
-                    <div className="min-w-0">
-                      <span className="font-bold text-red-400 text-base block">EQUIPE INCORRETA</span>
-                      <span className="text-red-300/80 text-sm block">Você pertence à {foundAgent.team}</span>
-                      {foundAgent.unit && (
-                        <span className="text-red-200/70 text-xs block mt-0.5 font-mono uppercase tracking-wider">
-                          Unidade · {foundAgent.unit}
-                        </span>
-                      )}
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <div className="p-2 rounded-lg bg-emerald-500/20">
-                      <UserCheck className="h-5 w-5 text-emerald-400" />
-                    </div>
-                    <div className="min-w-0">
-                      <span className="font-bold text-emerald-400 text-base block truncate">{foundAgent.name}</span>
-                      {foundAgent.team && (
-                        <span className="text-emerald-300/80 text-sm">Equipe {foundAgent.team}</span>
-                      )}
-                    </div>
-                  </>
-                )}
+          {foundAgent && (() => {
+            const wrong = !!foundAgent.team && !!selectedTeam && foundAgent.team !== selectedTeam;
+            return (
+              <div className="fd-id" data-tone={wrong ? 'bad' : 'ok'}>
+                {wrong ? <AlertTriangle size={22} aria-hidden /> : <UserCheck size={22} aria-hidden />}
+                <p>
+                  <b>{wrong ? 'Esta não é a sua equipe' : foundAgent.name}</b>
+                  <span>{wrong ? `O seu cadastro é da equipe ${foundAgent.team}${foundAgent.unit ? `, ${foundAgent.unit}` : ''}.` : foundAgent.team ? `Equipe ${foundAgent.team}` : 'Cadastro encontrado'}</span>
+                </p>
               </div>
-            </div>
-          )}
-          
+            );
+          })()}
+
           {checkCpf.replace(/\D/g, '').length === 6 && !foundAgent && !isSearchingAgent && (
-            <div className="p-4 bg-gradient-to-r from-amber-500/15 to-orange-500/10 rounded-xl border-2 border-amber-500/40">
-              <div className="flex items-center gap-3">
-                <div className="p-2 rounded-lg bg-amber-500/20">
-                  <AlertTriangle className="h-5 w-5 text-amber-400" />
-                </div>
-                <span className="text-amber-400 font-bold text-base">Matrícula não cadastrada</span>
-              </div>
+            <div className="fd-id" data-tone="warn">
+              <AlertTriangle size={22} aria-hidden />
+              <p><b>Matrícula não cadastrada</b><span>Toque em Continuar para fazer o cadastro.</span></p>
             </div>
           )}
           </div>
@@ -1628,10 +1594,10 @@ export default function Index() {
             disabled={isCheckingCpf || checkCpf.replace(/\D/g, '').length !== 6}
             variant="master"
             loading={isCheckingCpf}
-            loadingText="Verificando..."
+            loadingText="Verificando…"
             icon={foundAgent ? <Lock className="h-5 w-5" /> : <UserCheck className="h-5 w-5" />}
           >
-            {foundAgent ? 'Fazer Login' : 'Continuar'}
+            Continuar
           </AuthButton>
         </div>
       </AuthDialog>
@@ -1641,8 +1607,8 @@ export default function Index() {
         open={showLogin}
         onOpenChange={(open) => !open && closeAllDialogs()}
         variant="agent"
-        title="Autenticação de Agente"
-        subtitle="Confirme sua senha para entrar"
+        title="Digite a sua senha"
+        subtitle="São 6 números."
         team={selectedTeam}
       >
         <form onSubmit={handleLogin} className="space-y-4" data-login-form="true" autoComplete="off" spellCheck={false}>
@@ -1650,30 +1616,16 @@ export default function Index() {
           <input type="text" name="fakeuser" autoComplete="username" tabIndex={-1} aria-hidden="true" style={{ position: 'absolute', left: '-9999px', width: 1, height: 1, opacity: 0 }} readOnly />
           <input type="password" name="fakepass" autoComplete="current-password" tabIndex={-1} aria-hidden="true" style={{ position: 'absolute', left: '-9999px', width: 1, height: 1, opacity: 0 }} readOnly />
           {foundAgent?.name ? (
-            <div className="space-y-2">
-              <label className="block text-sm font-semibold text-slate-300 uppercase tracking-wider">
-                Identidade Confirmada
-              </label>
-              <div className="relative rounded-xl border-2 border-emerald-500/40 bg-gradient-to-r from-emerald-500/10 via-slate-800/80 to-emerald-500/5 h-14 px-4 flex items-center gap-3 overflow-hidden">
-                <div className="absolute inset-y-0 left-0 w-1 bg-emerald-500/70" />
-                <div className="shrink-0 h-9 w-9 rounded-lg bg-emerald-500/15 border border-emerald-500/40 grid place-items-center">
-                  <ShieldCheck className="h-5 w-5 text-emerald-300" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="text-[10px] font-bold uppercase tracking-widest text-emerald-400/80">Agente</div>
-                  <div className="text-white font-semibold truncate leading-tight">{foundAgent.name}</div>
-                </div>
-                {foundAgent.team && (
-                  <span className="shrink-0 text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">
-                    {foundAgent.team}
-                  </span>
-                )}
+            <div>
+              <div className="fd-id" data-tone="ok">
+                <ShieldCheck size={22} aria-hidden />
+                <p><b>{foundAgent.name}</b><span>{foundAgent.team ? `Equipe ${foundAgent.team}` : 'Cadastro encontrado'}</span></p>
               </div>
               <input type="hidden" value={loginCpf} readOnly />
             </div>
           ) : (
             <AuthInput
-              label="Matrícula (6 dígitos)"
+              label="Matrícula"
               value={loginCpf}
               onChange={(e) => setLoginCpf(e.target.value.replace(/\D/g, '').slice(0, 6))}
               placeholder="000000"
@@ -1684,13 +1636,9 @@ export default function Index() {
               icon={<Fingerprint className="h-5 w-5" />}
             />
           )}
-          <p className="text-[11px] text-slate-500 -mt-2">
-            Use os 6 primeiros dígitos da sua matrícula funcional.
-          </p>
-
           
           <AuthInput
-            label="Senha (6 dígitos)"
+            label="Senha"
             value={loginPassword}
             onChange={(e) => {
               const digits = e.target.value.replace(/\D/g, '').slice(0, 6);
@@ -1706,8 +1654,8 @@ export default function Index() {
             inputMode="numeric"
             error={loginErrors.password}
           />
-          <p className="text-[11px] text-slate-500 -mt-1">
-            Primeiro acesso? Sua senha padrão são os 6 primeiros dígitos da sua matrícula. Você pode alterá-la no seu painel.
+          <p className="fd-hint">
+            Primeiro acesso? Use os 6 primeiros números da matrícula e troque a senha no seu painel.
           </p>
 
           <SavedCredentials
@@ -1726,7 +1674,7 @@ export default function Index() {
           />
           
           {/* Salvar / limpar credenciais deste aparelho — para não digitar sempre */}
-          <div className="grid grid-cols-2 gap-2 pt-3 border-t border-slate-800/70 mt-1">
+          <div className="fd-two">
             <button
               type="button"
               onClick={() => {
@@ -1744,16 +1692,16 @@ export default function Index() {
                   description: withPassword ? 'Matrícula e senha lembradas para o próximo acesso.' : 'Matrícula lembrada. Digite a senha para salvá-la também.',
                 });
               }}
-              className="flex h-11 items-center justify-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-xs font-semibold text-emerald-300 transition-colors hover:bg-emerald-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
+              className="fd-line"
             >
-              <Save className="h-4 w-4" aria-hidden /> Salvar credenciais
+              <Save className="h-4 w-4" aria-hidden />Salvar acesso
             </button>
             <button
               type="button"
               onClick={() => setShowClearCredsConfirm(true)}
-              className="flex h-11 items-center justify-center gap-2 rounded-lg border border-red-500/40 bg-red-500/10 text-xs font-semibold text-red-300 transition-colors hover:bg-red-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400/60"
+              className="fd-line"
             >
-              <Trash2 className="h-4 w-4" aria-hidden /> Limpar credenciais
+              <Trash2 className="h-4 w-4" aria-hidden />Apagar salvos
             </button>
           </div>
           <div className="flex items-center justify-start">
@@ -1765,31 +1713,15 @@ export default function Index() {
             disabled={isSubmitting}
             variant="primary"
             loading={isSubmitting}
-            loadingText="Entrando..."
+            loadingText="Entrando…"
             icon={<Lock className="h-5 w-5" />}
           >
             Entrar
           </AuthButton>
 
-          {/* Divisor + Atalho para Acesso Master (Administrador) */}
-          <div className="pt-3 mt-1 border-t border-primary/20">
-            <button
-              type="button"
-              onClick={() => {
-                setShowLogin(false);
-                setShowMasterLogin(true);
-              }}
-              className="group w-full flex items-center justify-center gap-2 py-2.5 rounded-md border border-primary/40 bg-gradient-to-r from-primary/10 via-primary/5 to-primary/10 hover:from-primary/20 hover:to-primary/20 hover:border-primary/70 transition-all"
-            >
-              <ShieldCheck className="h-4 w-4 text-primary group-hover:text-primary" />
-              <span className="text-[11px] font-mono font-bold tracking-[0.24em] uppercase text-primary group-hover:text-primary">
-                Acesso Master
-              </span>
-            </button>
-            <p className="mt-1.5 text-center text-[9px] font-mono tracking-[0.2em] uppercase text-slate-500">
-              Área do Administrador
-            </p>
-          </div>
+          <button type="button" className="fd-link" onClick={() => { setShowLogin(false); setShowMasterLogin(true); }}>
+            <ShieldCheck size={17} aria-hidden />Sou da administração
+          </button>
         </form>
       </AuthDialog>
 
@@ -1799,7 +1731,7 @@ export default function Index() {
           <AlertDialogHeader>
             <AlertDialogTitle>Limpar credenciais salvas?</AlertDialogTitle>
             <AlertDialogDescription>
-              Esta ação remove <strong>todos os CPFs e senhas</strong> armazenados neste dispositivo.
+              Todas as matrículas e senhas guardadas neste aparelho serão apagadas.
               Você precisará digitar novamente no próximo acesso. A ação é irreversível.
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -1853,46 +1785,17 @@ export default function Index() {
         open={showRegistration}
         onOpenChange={(open) => !open && safeCloseRegistration()}
         variant="register"
-        title="Cadastro de Novo Agente"
-        subtitle="Novo Agente"
+        title="Criar cadastro"
+        subtitle="O CPF será o seu usuário. A administração aprova o cadastro antes do primeiro acesso."
         team={selectedTeam}
       >
-        {/* Info alerts — compact on mobile, expanded on desktop */}
-        <div className="space-y-2 mb-4 sm:mb-6">
-          <div className="p-2.5 sm:p-4 bg-gradient-to-r from-amber-500/15 to-orange-500/10 rounded-lg sm:rounded-xl border border-amber-500/40 sm:border-2">
-            <div className="flex items-center gap-2 sm:gap-3">
-              <div className="p-1.5 sm:p-2 rounded-md sm:rounded-lg bg-amber-500/20 shrink-0">
-                <AlertTriangle className="h-4 w-4 sm:h-5 sm:w-5 text-amber-400" />
-              </div>
-              <p className="text-amber-300/90 text-xs sm:text-sm font-semibold leading-snug">
-                <strong className="text-amber-400">CPF</strong> será seu usuário de acesso
-              </p>
-            </div>
-          </div>
-
-          <div className="p-2.5 sm:p-4 bg-gradient-to-r from-cyan-500/15 to-teal-500/10 rounded-lg sm:rounded-xl border border-cyan-500/40 sm:border-2">
-            <div className="flex items-start gap-2 sm:gap-3">
-              <div className="p-1.5 sm:p-2 rounded-md sm:rounded-lg bg-cyan-500/20 shrink-0">
-                <Clock className="h-4 w-4 sm:h-5 sm:w-5 text-cyan-400" />
-              </div>
-              <div className="space-y-0.5 sm:space-y-1">
-                <p className="text-cyan-300 text-xs sm:text-sm font-bold">Aprovação Necessária</p>
-                <p className="text-cyan-200/70 text-[11px] sm:text-sm leading-snug sm:leading-relaxed">
-                  Cadastro será analisado antes da liberação.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-
-        <form onSubmit={handleSignUp} className="space-y-3 sm:space-y-5">
+        <form onSubmit={handleSignUp} className="fd-form">
           {/* Nome */}
           <AuthInput
-            label="Nome Completo *"
+            label="Nome completo"
             value={formData.name}
             onChange={(e) => setFormData({ ...formData, name: e.target.value.replace(/\d/g, '').toUpperCase() })}
-            placeholder="NOME COMPLETO"
+            placeholder="Como está no documento"
             className="uppercase"
             error={regErrors.name}
           />
@@ -1902,7 +1805,7 @@ export default function Index() {
 
 
             <AuthInput
-              label="CPF *"
+              label="CPF"
               value={formData.cpf}
               onChange={(e) => setFormData({ ...formData, cpf: formatCPF(e.target.value) })}
               placeholder="000.000.000-00"
@@ -1925,28 +1828,17 @@ export default function Index() {
             />
           </div>
           {cpfValidation.exists && cpfValidation.existingAgent && (
-            <div className="p-3 rounded-lg bg-gradient-to-r from-emerald-500/15 to-green-500/10 border border-emerald-500/40 flex items-center gap-3 -mt-2">
-              <div className="p-1.5 rounded-md bg-emerald-500/20">
-                <UserCheck className="h-4 w-4 text-emerald-400" />
-              </div>
-              <div className="min-w-0">
-                <span className="block text-[11px] uppercase tracking-wider text-emerald-300/80 font-semibold">Agente já cadastrado</span>
-                <span className="block text-sm font-bold text-emerald-200 truncate">{cpfValidation.existingAgent.name}</span>
-                {cpfValidation.existingAgent.team && (
-                  <span className="text-[11px] text-emerald-300/70">Equipe {cpfValidation.existingAgent.team}</span>
-                )}
-              </div>
+            <div className="fd-id" data-tone="ok">
+              <UserCheck size={22} aria-hidden />
+              <p><b>{cpfValidation.existingAgent.name}</b><span>Já tem cadastro{cpfValidation.existingAgent.team ? `, equipe ${cpfValidation.existingAgent.team}` : ''}.</span></p>
             </div>
           )}
-          <p className="text-[11px] text-slate-400 -mt-1">
-            A matrícula poderá ser cadastrada depois, no seu painel do agente.
-          </p>
 
           
           {/* Unidade — trava após selecionada */}
           <div className="space-y-2">
-            <label className="block text-sm font-semibold text-slate-300 uppercase tracking-wider">
-              Unidade *
+            <label className="fd-label">
+              Unidade
             </label>
             <Select
               value={formData.unit_id}
@@ -1956,7 +1848,7 @@ export default function Index() {
               }}
               disabled={Boolean(formData.unit_id)}
             >
-              <SelectTrigger className="h-11 sm:h-14 text-base sm:text-lg bg-slate-800/80 border-2 border-slate-700/80 hover:border-slate-600 disabled:opacity-100 disabled:cursor-not-allowed">
+              <SelectTrigger className="fd-select" aria-label="Unidade">
                 <SelectValue placeholder={units.length === 0 ? "Carregando..." : "Selecione a unidade"} />
               </SelectTrigger>
               <SelectContent
@@ -1969,12 +1861,12 @@ export default function Index() {
                   <div className="px-3 py-2 text-slate-400 text-base">Carregando...</div>
                 ) : (
                   units.map((unit) => (
-                    <SelectItem key={unit.id} value={unit.id} className="py-2.5 pl-3 pr-8 focus:bg-cyan-500/10">
+                    <SelectItem key={unit.id} value={unit.id} className="py-2.5 pl-3 pr-8">
                       <div className="flex flex-col items-start gap-0.5 min-w-0">
-                        <span className="font-semibold text-white text-[13px] sm:text-sm leading-tight truncate max-w-full uppercase tracking-wide">
+                        <span className="font-semibold text-foreground text-base leading-tight truncate max-w-full">
                           {unit.name}
                         </span>
-                        <span className="text-[11px] sm:text-xs text-cyan-300/70 leading-tight truncate max-w-full font-medium">
+                        <span className="text-sm text-muted-foreground leading-tight truncate max-w-full font-medium">
                           {unit.municipality}
                         </span>
                       </div>
@@ -1984,8 +1876,8 @@ export default function Index() {
               </SelectContent>
             </Select>
             {formData.unit_id && (
-              <p className="text-[11px] text-amber-400/80 flex items-center gap-1">
-                <Lock className="h-3 w-3" /> Unidade bloqueada. Solicite ao Master para alterar.
+              <p className="fd-hint">
+                Para trocar de unidade depois, fale com a administração.
               </p>
             )}
             {regErrors.unit_id && <p className="text-sm text-red-400">{regErrors.unit_id}</p>}
@@ -2005,7 +1897,7 @@ export default function Index() {
                 error={regErrors.birth_date}
               />
               {calculatedAge !== null && !regErrors.birth_date && (
-                <p className="text-sm text-primary font-bold mt-2">{calculatedAge} anos</p>
+                <p className="fd-hint">{calculatedAge} anos</p>
               )}
             </div>
             <AuthInput
@@ -2021,7 +1913,7 @@ export default function Index() {
           <div className="space-y-2">
             <div className="grid grid-cols-2 gap-2 sm:gap-4">
               <AuthInput
-                label="Senha (6 dígitos) *"
+                label="Senha, 6 números"
                 value={formData.password}
                 onChange={(e) => setFormData({ ...formData, password: e.target.value.replace(/\D/g, '').slice(0, 6) })}
                 placeholder="••••••"
@@ -2031,7 +1923,7 @@ export default function Index() {
                 error={regErrors.password}
               />
               <AuthInput
-                label="Confirmar *"
+                label="Repita a senha"
                 value={formData.confirmPassword}
                 onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value.replace(/\D/g, '').slice(0, 6) })}
                 placeholder="••••••"
@@ -2041,8 +1933,8 @@ export default function Index() {
                 error={regErrors.confirmPassword}
               />
             </div>
-            <p className="text-[11px] text-cyan-300/80 flex items-center gap-1.5">
-              <Info className="h-3 w-3" /> Dica: crie uma senha de <strong>6 números</strong> fácil de lembrar (evite datas óbvias e sequências).
+            <p className="fd-hint">
+              Evite a data de nascimento e sequências como 123456.
             </p>
           </div>
           
@@ -2051,10 +1943,10 @@ export default function Index() {
             disabled={isSubmitting}
             variant="register"
             loading={isSubmitting}
-            loadingText="Cadastrando..."
+            loadingText="Enviando…"
             icon={<UserCheck className="h-5 w-5" />}
           >
-            Cadastrar Agente
+            Enviar cadastro
           </AuthButton>
         </form>
       </AuthDialog>
@@ -2086,10 +1978,10 @@ export default function Index() {
             disabled={isSubmitting || !masterUsername || !masterPassword}
             variant="master"
             loading={isSubmitting}
-            loadingText="Autenticando..."
+            loadingText="Entrando…"
             icon={<Lock className="h-5 w-5" />}
           >
-            Acessar Painel
+            Entrar
           </AuthButton>
         </form>
       </MasterLoginDialog>
@@ -2100,9 +1992,8 @@ export default function Index() {
         open={showAdminLogin}
         onOpenChange={(open) => !open && closeAllDialogs()}
         variant="admin"
-        title="Login Administrativo"
-        subtitle="Credenciais de administrador"
-        icon={<Shield className="h-6 w-6 text-indigo-400" />}
+        title="Administração da unidade"
+        subtitle="Entre com o e-mail de administrador."
       >
         <form onSubmit={handleAdminLogin} className="space-y-5">
           <AuthInput
@@ -2124,7 +2015,7 @@ export default function Index() {
             disabled={isSubmitting || !adminEmail || !adminPassword}
             variant="admin"
             loading={isSubmitting}
-            loadingText="Autenticando..."
+            loadingText="Entrando…"
             icon={<Lock className="h-5 w-5" />}
           >
             Entrar
