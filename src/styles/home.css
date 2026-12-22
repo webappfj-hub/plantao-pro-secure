@@ -562,3 +562,11 @@ body.home-route { background: hsl(var(--background)) !important; }
   .ph-foot { font-size: .9375rem; } .ph-legal { font-size: .8125rem; }
   .ph-end .ph-qr figcaption b { font-size: .9375rem; } .ph-end .ph-qr figcaption span { font-size: .8125rem; }
 }
+
+/* Celular: abertura estável, sem nada se deslocando */
+@media (max-width: 640px), (pointer: coarse) {
+  .tc-word i, .tc-line, .tc-count i, .tc-team, .ph-team, .ph-team img, .ph-team[data-open='true'] img, .tc-sweep::after, .ph-team[data-duty='true']::before, .ph-team[data-called='true']::after, .ph-bg, .ph-start > .ph-wrap > * { animation: none !important; }
+  .ph-team, .ph-team img, .ph-team > span, .tc-aim, .tc-ring { transition: none !important; }
+  .tc-sweep { display: none; }
+}
+@media (max-width: 640px) { .tc-top h1 .tc-word, .tc-top h1 .tc-line { display: block; } }

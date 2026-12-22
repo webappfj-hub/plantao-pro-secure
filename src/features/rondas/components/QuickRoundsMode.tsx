@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ClipboardEvent, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowDown, ArrowUp, CalendarClock, CheckCircle2, Gamepad2, History, Play, Plus, ShieldAlert, Shuffle, Trash2, Users, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, CalendarClock, CheckCircle2, Gamepad2, History, Play, Plus, ShieldAlert, Dices, Trash2, Users, X } from 'lucide-react';
 import { SorteioOverlay } from './SorteioOverlay';
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
@@ -554,10 +554,11 @@ export function QuickRoundsMode({ unitId, unitName, team, onSessionActiveChange,
           <h2>Agentes{activeNames.length > 0 && <span className="gr-count" key={activeNames.length}>{activeNames.length}</span>}</h2>
           <div>
             {user && <button type="button" className="gr-mini" onClick={() => void loadTeam()} disabled={loadingTeam}><Users size={16} aria-hidden />{loadingTeam ? 'Carregando…' : 'Trazer equipe'}</button>}
-            <button type="button" className="gr-mini" onClick={() => setDrawing(activeNames)} disabled={activeNames.length < 2}><Shuffle size={16} aria-hidden />Sortear</button>
+            <button type="button" className="gr-mini gr-draw" onClick={() => setDrawing(activeNames)} disabled={activeNames.length < 2} title="O sistema sorteia a ordem ao acaso"><Dices size={18} aria-hidden />Sortear ordem</button>
           </div>
         </header>
-        {drawing && <SorteioOverlay names={drawing} onDone={(order) => { setNames(order); setDrawing(null); }} />}
+        {drawing && <SorteioOverlay names={drawing} slots={drawing.map((_, i) => slotOf(i))} onDone={(order) => { setNames(order); setDrawing(null); }} onCancel={() => setDrawing(null)} />}
+        {activeNames.length > 1 && <p className="gr-draw-hint">Quer decidir sem escolha de ninguém? <b>Sortear ordem</b> deixa o sistema definir ao acaso quem fica em cada horário.</p>}
         <ol className="gr-agents gr-scroll">
           {names.map((name, i) => {
             const win = rowWindow(name);

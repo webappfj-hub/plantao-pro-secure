@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { AGENDA, assign, newShift, rest, step as turno } from './plantao';
 import { POINTS, apply as oncaApply, best, moves, start } from './onca';
 import { newTable, release, step } from './pinball';
 import { apply, bestMove, legalMoves, newBoard } from './damas';
@@ -51,5 +52,27 @@ describe('Pinball', () => {
     }
     expect(entrou).toBe(true);
     expect(t.score).toBeGreaterThan(0);
+  });
+});
+
+describe('Plantão 24 horas', () => {
+  it('tem a rotina pedida e termina entregue quando tudo é atendido', () => {
+    const titles = AGENDA.map((d) => d.title);
+    for (const t of ['Café da manhã', 'Almoço', 'Janta', 'Ceia', 'Medicação', 'Escola', 'Atendimento técnico', 'Conselho disciplinar', 'Solário', 'Revista estrutural', 'Saída externa', 'Lavagem da viatura', 'Irrigação da horta', 'Educação física', 'Ronda noturna', 'Rendição do plantão']) expect(titles).toContain(t);
+    const s = newShift(1);
+    for (let i = 0; i < 20000 && !s.over; i++) {
+      s.agents.forEach((a, n) => { if (a.task === null && a.energy < 30) rest(s, n); });
+      s.tasks.filter((t) => t.agent === null).forEach((t) => assign(s, t.id));
+      turno(s, 0.05);
+    }
+    expect(s.over).toBe(true);
+    expect(s.rotina).toBeGreaterThan(0);
+    expect(s.seguranca).toBeGreaterThan(0);
+    console.log('plantao', s.done, s.lost, AGENDA.length, Math.round(s.t));
+  });
+  it('sem ninguém atender, a unidade sofre intervenção', () => {
+    const s = newShift(1);
+    for (let i = 0; i < 20000 && !s.over; i++) turno(s, 0.05);
+    expect(Math.min(s.rotina, s.seguranca)).toBe(0);
   });
 });

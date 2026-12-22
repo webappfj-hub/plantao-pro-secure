@@ -20,7 +20,8 @@ const dayMonth = fmt({ day: 'numeric', month: 'long' });
 const dayMonthShort = fmt({ day: 'numeric', month: 'short' });
 const feira = (ms: number) => week(ms).replace('-feira', '');
 const p2 = (n: number) => String(n).padStart(2, '0');
-const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+// No celular a chamada animada fazia a tela tremer: lá a página abre parada.
+const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce), (max-width: 640px), (pointer: coarse)').matches ?? false;
 
 /** Texto que entra letra a letra: cada letra sobe e se alarga até o corpo final. */
 function Letters({ text }: { text: string }) {

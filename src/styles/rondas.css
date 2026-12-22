@@ -295,3 +295,5 @@
   .gr-fit { height: auto !important; max-height: none !important; overflow: visible !important; }
   .gr-build { grid-template-rows: auto auto auto !important; height: auto !important; }
 }
+.gr-mini.gr-draw { border: 1px solid hsl(var(--act)); background: hsl(var(--act)); color: #0d0f12; font-weight: 750; } .gr-mini.gr-draw:hover { filter: brightness(1.1); }
+.gr-draw-hint { margin: 0 0 4px; font-size: .8125rem; line-height: 1.35; color: hsl(var(--muted-foreground)); } .gr-draw-hint b { color: hsl(var(--foreground)); }
