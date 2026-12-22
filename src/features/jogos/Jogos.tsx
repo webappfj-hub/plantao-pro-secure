@@ -4,15 +4,22 @@ import { FullscreenButton } from '@/components/FullscreenButton';
 import { Damas } from './Damas';
 import { Paciencia } from './Paciencia';
 import { CacaPalavras } from './CacaPalavras';
+import { AssinaturaQR } from '@/components/AssinaturaQR';
+import fundo from '@/assets/abertura/bandeira.webp';
+import fundoJogo from '@/assets/midias/hero-banner.webp';
+import artRonda from '@/assets/abertura/ronda.webp';
+import artDamas from '@/assets/abertura/comando.webp';
+import artCartas from '@/assets/abertura/equipe.webp';
+import artCaca from '@/assets/abertura/viatura.webp';
 import './jogos.css';
 
 const RondaNoturna = lazy(() => import('@/features/jogo/RondaNoturna'));
 
 const GAMES = [
-  { id: 'ronda', name: 'Ronda Noturna', text: 'Percorra o labirinto com a lanterna antes da carga acabar.', Icon: Flashlight },
-  { id: 'damas', name: 'Damas', text: 'Regra brasileira, contra o computador, em três patentes.', Icon: Grid2x2 },
-  { id: 'paciencia', name: 'Paciência', text: 'Cartas com os naipes do plantão.', Icon: Spade },
-  { id: 'caca', name: 'Caça-palavras', text: 'Vocabulário da segurança, com cronômetro.', Icon: TextSearch },
+  { id: 'ronda', art: artRonda, name: 'Ronda Noturna', text: 'Percorra o labirinto com a lanterna antes da carga acabar.', Icon: Flashlight },
+  { id: 'damas', art: artDamas, name: 'Damas', text: 'Regra brasileira, contra o computador, em três patentes.', Icon: Grid2x2 },
+  { id: 'paciencia', art: artCartas, name: 'Paciência', text: 'Cartas com os naipes do plantão.', Icon: Spade },
+  { id: 'caca', art: artCaca, name: 'Caça-palavras', text: 'Vocabulário da segurança, com cronômetro.', Icon: TextSearch },
 ] as const;
 type Id = (typeof GAMES)[number]['id'];
 
@@ -22,7 +29,8 @@ export function Jogos({ onClose, status, overlay }: { onClose: () => void; statu
   if (id === 'ronda') return <Suspense fallback={null}><RondaNoturna open onOpenChange={(v) => { if (!v) setId(null); }} status={status} /></Suspense>;
   const game = GAMES.find((g) => g.id === id);
   return (
-    <div className={overlay ? 'jx jx-over' : 'jx'}>
+    <div className={`jx${overlay ? ' jx-over' : ''}${game ? ' jx-play' : ' jx-home'}`}>
+      <img src={game ? fundoJogo : fundo} alt="" className="jx-bg" />
       <header>
         <button type="button" onClick={() => (game ? setId(null) : onClose())}><ArrowLeft size={18} aria-hidden />{game ? 'Jogos' : 'Voltar'}</button>
         <h1>{game?.name ?? 'Jogos do plantão'}</h1>
@@ -32,10 +40,19 @@ export function Jogos({ onClose, status, overlay }: { onClose: () => void; statu
       {id === 'damas' && <Damas />}
       {id === 'paciencia' && <Paciencia />}
       {id === 'caca' && <CacaPalavras />}
+      {game && <p className="jx-credit">Desenvolvido por Franc Denis · Unidade Socioeducativa de Feijó</p>}
       {!id && (
-        <div className="jx-menu">
-          {GAMES.map((g) => <button key={g.id} type="button" onClick={() => setId(g.id)}><g.Icon size={30} aria-hidden /><b>{g.name}</b><span>{g.text}</span></button>)}
-        </div>
+        <>
+          <div className="jx-menu">
+            {GAMES.map((g) => (
+              <button key={g.id} type="button" onClick={() => setId(g.id)}>
+                <img src={g.art} alt="" />
+                <g.Icon size={34} aria-hidden /><b>{g.name}</b><span>{g.text}</span><em>Jogar</em>
+              </button>
+            ))}
+          </div>
+          <footer className="jx-sign"><AssinaturaQR /></footer>
+        </>
       )}
     </div>
   );
