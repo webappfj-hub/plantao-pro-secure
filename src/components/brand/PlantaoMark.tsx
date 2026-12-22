@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { cn } from '@/lib/utils';
-import { SHIELD_CHEV, SHIELD_IN, SHIELD_OUT, SHIELD_STAR } from './markPaths';
+import { MARK } from './markPaths';
 
 interface MarkProps {
   size?: number | string;
@@ -12,14 +12,7 @@ interface MarkProps {
 
 /** Escudo com as cores fixas da marca; o destaque acompanha a unidade. */
 function Shield() {
-  return (
-    <>
-      <path d={SHIELD_OUT} fill="var(--ac)" />
-      <path d={SHIELD_IN} fill="#0B0D11" />
-      <path d={SHIELD_STAR} fill="var(--ac)" />
-      <path d={SHIELD_CHEV} fill="#F1F3F5" />
-    </>
-  );
+  return <>{MARK.map((c, i) => <path key={i} d={c.d} fill={c.fill} opacity={c.opacity} />)}</>;
 }
 
 /** Símbolo PlantãoPro: o escudo tático. */

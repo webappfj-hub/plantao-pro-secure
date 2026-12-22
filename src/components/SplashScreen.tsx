@@ -1,43 +1,25 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useState } from 'react';
 import { pushDiagEvent } from '@/lib/diagLog';
 import { getDutyTeam } from '@/lib/dutyTeam';
 import { getServerDate } from '@/hooks/useServerTime';
-import { SHIELD_CHEV, SHIELD_IN, SHIELD_OUT, SHIELD_STAR } from '@/components/brand/markPaths';
+import { MARK } from '@/components/brand/markPaths';
 import { DeveloperSignature } from '@/components/DeveloperSignature';
 import { useUnit } from '@/lib/unitTheme';
 import { TEAM_NAME } from '@/components/landing/schedule';
-import alfa from '@/assets/abertura/alfa.webp';
-import bandeira from '@/assets/abertura/bandeira.webp';
-import bravo from '@/assets/abertura/bravo.webp';
-import charlie from '@/assets/abertura/charlie.webp';
-import comando from '@/assets/abertura/comando.webp';
-import equipe from '@/assets/abertura/equipe.webp';
-import ronda from '@/assets/abertura/ronda.webp';
-import viatura from '@/assets/abertura/viatura.webp';
+import fundo from '@/assets/abertura/equipe.webp';
 
-const TOTAL_MS = 3850;
+const TOTAL_MS = 2900;
 const REDUCED_MS = 1100;
-/** Conexão lenta: começa mesmo sem todas as fotos. */
-const MAX_WAIT_MS = 1400;
-
-/** Posições em % da tela. d = deitada [x, largura]; m = em pé [x, linha, largura]. i = ordem de abertura. */
-const SCENES: { src: string; row: 0 | 1; d: [number, number]; m: [number, number, number]; i: number; p?: string }[] = [
-  { src: ronda, row: 0, d: [-6, 28], m: [-10, 0, 62], i: 0, p: '60% 40%' },
-  { src: alfa, row: 0, d: [22, 21], m: [52, 0, 60], i: 3, p: '50% 12%' },
-  { src: bandeira, row: 0, d: [43, 33], m: [-10, 1, 72], i: 5, p: '50% 10%' },
-  { src: charlie, row: 0, d: [76, 32], m: [62, 1, 50], i: 2, p: '50% 14%' },
-  { src: equipe, row: 1, d: [-6, 41], m: [-10, 2, 66], i: 4, p: '50% 2%' },
-  { src: comando, row: 1, d: [35, 21], m: [56, 2, 56], i: 1, p: '46% 20%' },
-  { src: viatura, row: 1, d: [56, 27], m: [-10, 3, 66], i: 6, p: '60% 50%' },
-  { src: bravo, row: 1, d: [83, 25], m: [56, 3, 56], i: 7, p: '30% 30%' },
-];
+/** Conexão lenta: começa mesmo sem a foto. */
+const MAX_WAIT_MS = 900;
+const PARTS = ['aro', 'fundo', 'friso', 'campo', 'estrela', 'divisa'] as const;
 
 /** Evita repetir na navegação interna; recarregar ou reabrir zera. */
 let shownThisRuntime = false;
 
 /**
- * Abertura: mosaico de cenas do plantão, a marca cruza a tela e os painéis se
- * retiram revelando a página. Toca toda vez que o site ou o app abre; um toque ou tecla encerra.
+ * Abertura: o escudo se monta peça por peça sobre uma foto do plantão, o nome
+ * aparece e a tela se dissolve na página. Toca toda vez que o site ou o app abre; um toque ou tecla encerra.
  * É só uma camada por cima: o app carrega embaixo enquanto ela roda.
  */
 export function SplashScreen() {
@@ -61,11 +43,9 @@ export function SplashScreen() {
       end = window.setTimeout(close, reduced ? REDUCED_MS : TOTAL_MS);
     };
     const wait = window.setTimeout(start, MAX_WAIT_MS);
-    Promise.all(SCENES.map(({ src }) => {
-      const img = new Image();
-      img.src = src;
-      return img.decode ? img.decode().catch(() => undefined) : new Promise(() => undefined);
-    })).then(start);
+    const img = new Image();
+    img.src = fundo;
+    (img.decode ? img.decode().catch(() => undefined) : new Promise(() => undefined)).then(start);
     window.addEventListener('keydown', close, { once: true });
     return () => {
       started = true;
@@ -79,32 +59,20 @@ export function SplashScreen() {
 
   return (
     <div role="dialog" aria-label="Inicializando PlantãoPro" className={go ? 'sp go' : 'sp'} onClick={() => setVisible(false)}>
-      {SCENES.map((s) => (
-        <div
-          key={s.src}
-          aria-hidden
-          className={s.i % 2 ? 'sp-t up' : 'sp-t'}
-          style={{
-            '--x': s.d[0], '--w': s.d[1], '--y': s.row ? 52 : 0, '--h': s.row ? 48 : 52,
-            '--mx': s.m[0], '--my': s.m[1] * 25, '--mw': s.m[2], '--i': s.i, '--p': s.p,
-          } as CSSProperties}
-        >
-          <img src={s.src} alt="" draggable={false} />
-        </div>
-      ))}
-      <div className="sp-band" aria-hidden>
-        <div className="sp-lock">
-          <svg viewBox="0 0 56 64" className="sp-shield" aria-hidden>
-            <path d={SHIELD_OUT} fill="var(--ac)" />
-            <path d={SHIELD_IN} fill="#0B0D11" />
-            <path className="stem" d={SHIELD_STAR} fill="var(--ac)" />
-            <path d={SHIELD_CHEV} fill="#F1F3F5" />
+      <img className="sp-foto" src={fundo} alt="" draggable={false} aria-hidden />
+      <div className="sp-lock">
+        <div className="sp-crest" aria-hidden>
+          <svg viewBox="0 0 56 64">
+            {PARTS.map((part) => (
+              <g key={part} className={`sp-${part}`}>{MARK.filter((c) => c.part === part).map((c, i) => <path key={i} d={c.d} fill={c.fill} opacity={c.opacity} />)}</g>
+            ))}
+            <path className="sp-traco" d={MARK[0].d} pathLength={1} fill="none" />
           </svg>
-          <div>
-            <div className="sp-word">PlantãoPro</div>
-            <div className="sp-duty">{unit.name}, equipe <b>{TEAM_NAME[getDutyTeam(getServerDate()).team]}</b> de plantão</div>
-          </div>
+          <i />
         </div>
+        <div className="sp-word">Plantão<em>Pro</em></div>
+        <div className="sp-rule" aria-hidden />
+        <div className="sp-duty">{unit.name}, equipe <b>{TEAM_NAME[getDutyTeam(getServerDate()).team]}</b> de plantão</div>
       </div>
       <div className="sp-by"><DeveloperSignature compact onDark /></div>
     </div>

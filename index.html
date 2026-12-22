@@ -53,11 +53,9 @@
       html, body, #root {
         background-color: #0B0D11;
       }
-      /* Espera antes do React: só a haste da marca, na mesma posição em que a
-         abertura (SplashScreen) começa, para a passagem não dar salto. */
-      #boot-brand { position: fixed; inset: 0; z-index: 99; display: grid; place-content: center; justify-items: center; background: #0B0D11; pointer-events: none; }
-      #boot-brand svg { height: 124px; margin-bottom: 68px; animation: bootPulse 1.4s ease-in-out infinite alternate; }
-      @keyframes bootPulse { from { opacity: .35; } }
+      /* Espera antes do React: o escudo apagado, a abertura o monta em seguida. */
+      #boot-brand { position: fixed; inset: 0; z-index: 99; display: grid; place-content: center; justify-items: center; background: #070A11; pointer-events: none; }
+      #boot-brand svg { height: 150px; margin-bottom: 90px; opacity: .22; }
       #root:not(:empty) ~ #boot-brand { display: none; }
 
       /* Trava a altura no mobile para evitar redimensionamento quando a barra de endereço aparece/some */
@@ -105,7 +103,7 @@
   <body class="typoclear">
     <div id="root"></div>
     <div id="boot-brand" aria-hidden="true">
-      <svg viewBox="0 0 56 64"><path d="M28 1 54 9v22c0 15.500-10 26-26 32C12 57 2 46.500 2 31V9z" fill="#D3AE75"/><path d="M28 7 49 13.400V31c0 12-7.600 20.500-21 26C14.600 51.500 7 43 7 31V13.400z" fill="#0B0D11"/><path d="M28 16l3.3 8.2 8.8.6-6.8 5.7 2.2 8.6L28 34.4l-7.5 4.7 2.2-8.6-6.8-5.7 8.8-.6z" fill="#D3AE75"/><path d="M15 40.500 28 47l13-6.500v4.6L28 51.600l-13-6.500z" fill="#F1F3F5"/></svg>
+      <svg viewBox="0 0 56 64"><path d="M28 .6 54.6 8.6V31c0 16-10.400 26.800-26.600 32.800C11.800 57.800 1.400 47 1.400 31V8.600z" fill="#D3AE75"/><path d="M28 .6 54.6 8.6V31c0 16-10.400 26.800-26.600 32.800z" fill="#000" opacity="0.28"/><path d="M28 .6 1.400 8.600V31c0 16 10.400 26.800 26.600 32.800z" fill="#fff" opacity="0.14"/><path d="M28 4.2 51.2 11.200V31c0 13.800-8.800 23.200-23.200 28.900C13.600 54.200 4.800 44.800 4.800 31V11.200z" fill="#080B12"/><path d="M28 6.2 49.3 12.600V31c0 12.600-8 21.400-21.3 26.800C14.7 52.4 6.700 43.600 6.700 31V12.600z" fill="#D3AE75"/><path d="M28 7.600 48 13.600V31c0 11.800-7.400 20-20 25.300C15.400 51 8 42.800 8 31V13.600z" fill="#14223F"/><path d="M28 7.600 48 13.600V31c0 11.800-7.400 20-20 25.300z" fill="#000" opacity="0.3"/><path d="M28.00 14.90L31.00 23.37L39.98 23.61L32.85 29.08L35.41 37.69L28.00 32.60L20.59 37.69L23.15 29.08L16.02 23.61L25.00 23.37z" fill="#D3AE75"/><path d="M28 27.5L31.00 23.37L39.98 23.61zM28 27.5L32.85 29.08L35.41 37.69zM28 27.5L28.00 32.60L20.59 37.69zM28 27.5L23.15 29.08L16.02 23.61zM28 27.5L25.00 23.37L28.00 14.90z" fill="#fff" opacity="0.38"/><path d="M28 27.5L28.00 14.90L31.00 23.37zM28 27.5L39.98 23.61L32.85 29.08zM28 27.5L35.41 37.69L28.00 32.60zM28 27.5L20.59 37.69L23.15 29.08zM28 27.5L16.02 23.61L25.00 23.37z" fill="#000" opacity="0.22"/><path d="M15.500 40.200 28 45.800l12.500-5.600v3.700L28 49.500l-12.500-5.600z" fill="#F4F1EA"/><path d="M19.500 46.600 28 50.400l8.5-3.8v3.200L28 53.600l-8.5-3.800z" fill="#D3AE75"/></svg>
     </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
