@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Check, Square } from 'lucide-react';
-import { fmtClockTime, fmtDuration, needsSeconds } from '../quickSession';
+import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Check, Gamepad2, Square } from 'lucide-react';
+import ronda from '@/assets/midias/ronda-noturna.webp';
+import { fmtClockTime, fmtDuration } from '../quickSession';
 import { minuteOfDay, roundBeep } from '../roundTools';
 import { RoundLogbook } from './RoundLogbook';
 import { RoundRing } from './RoundRing';
 
+const RondaNoturna = lazy(() => import('@/features/jogo/RondaNoturna'));
 const p2 = (n: number) => String(n).padStart(2, '0');
 function fmtClock(ms: number): string {
   const t = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60);
@@ -28,9 +30,10 @@ interface Props {
 export function QuickRoundHero({ team, unitName, names, phase, now, triggerMs, perAgentMs, totalMs, onStop, actions }: Props) {
   const [tab, setTab] = useState<'escala' | 'livro'>('escala');
   const [hover, setHover] = useState(-1);
+  const [game, setGame] = useState(false);
   const n = names.length;
   const running = phase === 'running';
-  const hm = (ms: number) => fmtClockTime(ms, needsSeconds(perAgentMs));
+  const hm = (ms: number) => fmtClockTime(ms, false);
   const elapsed = running ? Math.min(totalMs, Math.max(0, now - triggerMs)) : 0;
   const cur = running ? Math.min(Math.floor(elapsed / perAgentMs), n - 1) : -1;
   const left = running ? (cur + 1) * perAgentMs - elapsed : triggerMs - now;
@@ -45,11 +48,14 @@ export function QuickRoundHero({ team, unitName, names, phase, now, triggerMs, p
     else if (prev.current.state === 'ok' && state !== 'ok' && running) roundBeep(1);
     prev.current = { cur, state };
   }, [cur, state, running]);
+  // A ronda vem primeiro: o jogo fecha a 2 minutos da troca.
+  useEffect(() => { if (state !== 'ok') setGame(false); }, [state]);
 
   return (
     <div className="gr-live">
-      <section className="gr-panel gr-live-main" data-state={state} aria-label={running ? 'Ronda em andamento' : 'Ronda programada'}>
-        <RoundRing start={minuteOfDay(triggerMs)} duration={totalMs / 60_000} now={minuteOfDay(now)} count={n} progress={running ? elapsed / perAgentMs : 0} active={hover >= 0 ? hover : cur} onHover={setHover} label={running ? `${names[cur]} em ronda, faltam ${fmtClock(left)}` : `Começa em ${fmtClock(left)}`}>
+      <section className="gr-panel gr-live-main" data-state={state} data-photo aria-label={running ? 'Ronda em andamento' : 'Ronda programada'}>
+        <img src={ronda} alt="" className="gr-photo" />
+        <RoundRing radar start={minuteOfDay(triggerMs)} duration={totalMs / 60_000} now={minuteOfDay(now)} count={n} progress={running ? elapsed / perAgentMs : 0} active={hover >= 0 ? hover : cur} onHover={setHover} label={running ? `${names[cur]} em ronda, faltam ${fmtClock(left)}` : `Começa em ${fmtClock(left)}`}>
           <b className="gr-big">{fmtClock(left)}</b>
           <span>{running ? (last ? 'para encerrar' : 'para a troca') : 'para começar'}</span>
         </RoundRing>
@@ -65,6 +71,7 @@ export function QuickRoundHero({ team, unitName, names, phase, now, triggerMs, p
           <div className="gr-live-act">
             {actions}
             <button type="button" className="gr-stop" onClick={onStop}><Square size={14} fill="currentColor" aria-hidden />Parar ronda</button>
+            <button type="button" className="gr-play" disabled={state !== 'ok'} onClick={() => setGame(true)}><Gamepad2 size={18} aria-hidden />Jogar</button>
           </div>
         </div>
       </section>
@@ -85,10 +92,15 @@ export function QuickRoundHero({ team, unitName, names, phase, now, triggerMs, p
             </li>
           ))}
         </ol>
+        <div className="gr-nextup">
+          <img src={ronda} alt="" />
+          <p><span>{running && last ? 'Fim da ronda' : running ? 'Próximo a assumir' : 'Primeiro da escala'}</span><b>{running && last ? hm(triggerMs + totalMs) : names[running ? cur + 1 : 0]}</b><span>{running && last ? 'Baixe o relatório ao encerrar' : `às ${hm(triggerMs + (running ? cur + 1 : 0) * perAgentMs)}`}</span></p>
+        </div>
       </section>
       <div className="gr-pane" data-on={tab === 'livro'}>
-        <RoundLogbook team={team} unit={unitName} names={names} triggerMs={triggerMs} perAgentMs={perAgentMs} agent={running ? names[cur] : names[0]} />
+        <RoundLogbook slotStart={running ? triggerMs + cur * perAgentMs : 0} team={team} unit={unitName} names={names} triggerMs={triggerMs} perAgentMs={perAgentMs} agent={running ? names[cur] : names[0]} />
       </div>
+      {game && <Suspense fallback={null}><RondaNoturna open onOpenChange={setGame} status={`${running ? 'Troca' : 'Ronda'} em ${fmtClock(left)}`} /></Suspense>}
     </div>
   );
 }

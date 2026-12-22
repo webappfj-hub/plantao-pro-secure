@@ -43,7 +43,6 @@ const Settings = lazy(() => import("./pages/Settings"));
 const Master = lazy(() => import("./pages/Master"));
 const Install = lazy(() => import("./pages/Install"));
 const About = lazy(() => import("./pages/About"));
-const Agenda = lazy(() => import("./pages/Agenda"));
 
 const NotFound = lazy(() => import("./pages/NotFound"));
 const Diretorio = lazy(() => import("./pages/Diretorio"));
@@ -130,7 +129,6 @@ function RoutePrefetcher() {
     const handle = idle(() => {
       // Fire-and-forget dynamic imports; Vite will fetch the chunks.
       import("./pages/AgentPanel");
-      import("./pages/Agenda");
       if (isAdmin) { import("./pages/Dashboard"); import("./pages/Admin"); import("./pages/Agents"); }
       if (isMaster || masterSession) import("./pages/Master");
     });
@@ -235,7 +233,7 @@ const App = () => (
 
                       <Route path="/install" element={<Install />} />
                       <Route path="/about" element={<About />} />
-                      <Route path="/agenda" element={<Agenda />} />
+                      <Route path="/agenda" element={<Navigate to="/agent-panel?tab=agenda" replace />} />
                       <Route
                         path="/diretorio"
                         element={

@@ -18,7 +18,7 @@ export function GlobalUtilityDock() {
   const { user, masterSession } = useAuth();
   const { pathname } = useLocation();
   const isAuthed = !!user || !!masterSession;
-  const hasHeaderControls = ['/', '/rondas', '/about'].includes(pathname);
+  const hasHeaderControls = ['/', '/rondas', '/about', '/agent-panel'].includes(pathname);
 
   if (hasHeaderControls) return null;
 

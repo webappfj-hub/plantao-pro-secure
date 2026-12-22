@@ -5,12 +5,16 @@ import { getServerDate } from '@/hooks/useServerTime';
 import { fmtClockTime } from '../quickSession';
 import { LOG_LABEL, buildRoundReport, readRoundLog, roundLogId, writeRoundLog, type LogKind } from '../roundTools';
 
+/** Pontos conferidos em cada passagem. */
+const POINTS = ['Portão principal', 'Alojamentos', 'Pátio', 'Muro e perímetro', 'Salas e corredores', 'Cozinha'];
 const ICON = { ok: Check, ocorrencia: AlertTriangle, observacao: PencilLine };
 
-interface Props { team: string | null; unit?: string | null; names: string[]; triggerMs: number; perAgentMs: number; agent: string; readOnly?: boolean }
+interface Props { team: string | null; unit?: string | null; names: string[]; triggerMs: number; perAgentMs: number; agent: string; readOnly?: boolean;
+  /** Início da passagem atual: os pontos marcados antes disso voltam a ficar abertos. */
+  slotStart?: number }
 
 /** Livro de ronda: registro rápido do que aconteceu, com hora e agente, e relatório pronto. */
-export function RoundLogbook({ team, unit, names, triggerMs, perAgentMs, agent, readOnly }: Props) {
+export function RoundLogbook({ team, unit, names, triggerMs, perAgentMs, agent, readOnly, slotStart = 0 }: Props) {
   const id = roundLogId(team, triggerMs);
   const [rows, setRows] = useState(() => readRoundLog(id));
   const [kind, setKind] = useState<Exclude<LogKind, 'ok'> | null>(null);
@@ -21,6 +25,7 @@ export function RoundLogbook({ team, unit, names, triggerMs, perAgentMs, agent, 
     if (!writeRoundLog(id, next)) toast.error('Este aparelho não deixou guardar o registro. Copie o relatório antes de fechar.');
   };
   const add = (k: LogKind, t = '') => save([{ at: getServerDate().getTime(), kind: k, agent, text: t.trim() }, ...rows]);
+  const checked = (p: string) => rows.some((r) => r.kind === 'ok' && r.text === p && r.agent === agent && r.at >= slotStart);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!kind || !text.trim()) return;
@@ -65,8 +70,14 @@ export function RoundLogbook({ team, unit, names, triggerMs, perAgentMs, agent, 
           )}
         </>
       )}
+      {!readOnly && (
+        <div className="gr-points">
+          <p>Pontos desta passagem<span>{POINTS.filter(checked).length} de {POINTS.length}</span></p>
+          <div>{POINTS.map((p) => <button key={p} type="button" aria-pressed={checked(p)} disabled={checked(p)} onClick={() => add('ok', p)}><i aria-hidden><Check size={14} /></i>{p}</button>)}</div>
+        </div>
+      )}
       {rows.length === 0 ? (
-        <p className="gr-empty">{readOnly ? 'Nenhum registro nesta ronda.' : 'Registre cada passagem. Hora e agente entram sozinhos.'}</p>
+        <p className="gr-empty">{readOnly ? 'Nenhum registro nesta ronda.' : 'Toque em um ponto ou registre a passagem. Hora e agente entram sozinhos.'}</p>
       ) : (
         <ul className="gr-log gr-scroll">
           {rows.map((r) => {

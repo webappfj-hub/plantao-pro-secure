@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type ReactNode } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ClipboardEvent, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowDown, ArrowUp, CalendarClock, CheckCircle2, History, Play, Plus, ShieldAlert, Shuffle, Trash2, Users, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, CalendarClock, CheckCircle2, Gamepad2, History, Play, Plus, ShieldAlert, Shuffle, Trash2, Users, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -28,6 +28,7 @@ function diffMinutes(start: string, end: string): number {
   return diff;
 }
 
+const RondaNoturna = lazy(() => import('@/features/jogo/RondaNoturna'));
 const toMin = (hm: string) => { const [h, m] = hm.split(':').map(Number); return h * 60 + m; };
 const toHm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
@@ -144,6 +145,7 @@ export function QuickRoundsMode({ unitId, unitName, team, onSessionActiveChange,
   useEffect(() => { setLocalHistory(readLocalHistory(unitId, team)); }, [unitId, team]);
   const history: Array<{ id: string; agent_names: string[]; started_at?: string; completed_at: string; duration_minutes?: number; per_agent_minutes?: number; team?: string | null }> =
     user ? (historyQuery.data ?? []) : localHistory;
+  const [game, setGame] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [clearHistoryOpen, setClearHistoryOpen] = useState(false);
 
@@ -588,6 +590,7 @@ export function QuickRoundsMode({ unitId, unitName, team, onSessionActiveChange,
         <div className="gr-check-tools">
           <button type="button" className="gr-tool" onClick={handleScheduleClick}><CalendarClock size={19} aria-hidden />Programar para {startTime}</button>
           {tools}
+          <button type="button" className="gr-tool" onClick={() => setGame(true)}><Gamepad2 size={19} aria-hidden />Jogo Ronda Noturna</button>
           <button type="button" className="gr-tool" onClick={() => setHistoryOpen(true)}><History size={19} aria-hidden />Últimas rondas</button>
         </div>
         <button type="button" className="gr-btn gr-go" data-ready={activeNames.length > 0} onClick={() => startSession('now')}><Play size={19} fill="currentColor" aria-hidden />Iniciar ronda</button>
@@ -624,6 +627,7 @@ export function QuickRoundsMode({ unitId, unitName, team, onSessionActiveChange,
         </AlertDialogContent>
       </AlertDialog>
 
+      {game && <Suspense fallback={null}><RondaNoturna open onOpenChange={setGame} /></Suspense>}
       <Dialog open={historyOpen} onOpenChange={setHistoryOpen}>
         <DialogContent className="gr gr-hist">
           <DialogTitle>Últimas rondas</DialogTitle>

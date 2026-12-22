@@ -17,6 +17,7 @@ import { UnitsRoad } from './UnitsRoad';
 import { TeamCall } from './TeamCall';
 import { TEAM_NAME, TZ } from './schedule';
 
+import fundo from '@/assets/home/equipe.webp';
 import rondaPhoto from '@/assets/midias/ronda-noturna.webp';
 
 const SHORTCUTS = [
@@ -127,7 +128,8 @@ export function HomePage(p: Props) {
         </div>
       </header>
 
-      <section className="ph-start" id="inicio" ref={hero}>
+      <section className="ph-start ph-night" id="inicio" ref={hero}>
+        <img src={fundo} alt="" className="ph-bg" />
         <div className="ph-wrap">
           <TeamCall loggedIn={p.loggedIn} onPick={(t) => (p.loggedIn ? p.onOpenPanel() : p.onTeamClick(t))} />
           <div className="ph-quick">
@@ -192,8 +194,8 @@ export function HomePage(p: Props) {
           </div>
           <div id="ph-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
             {tab === 'escala' && <ScaleCalendar now={now} initialTeam={TEAM_NAME[mine] ? mine : duty.team} />}
-            {tab === 'divisao' && <RoundSplitter />}
-            {tab === 'unidades' && <UnitsRoad people={people} />}
+            {tab === 'divisao' && <><img src={rondaPhoto} alt="" className="ph-scene" /><RoundSplitter /></>}
+            {tab === 'unidades' && <><img src={fundo} alt="" className="ph-scene" /><UnitsRoad people={people} /></>}
           </div>
         </div>
       </section>

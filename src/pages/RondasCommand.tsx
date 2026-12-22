@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom';
+import ronda from '@/assets/midias/ronda-noturna.webp';
 import { RoundsDashboard } from '@/features/rondas/components/RoundsDashboard';
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
 import { useAuth } from '@/contexts/AuthContext';
@@ -46,6 +47,7 @@ export default function RondasCommand() {
     // conteúdo abaixo da dobra fica inacessível (era exatamente o bug: a
     // tela "travava" sem dar pra navegar até os controles/formulário).
     <div className="rounds-command-shell flex h-[100dvh] flex-col overflow-hidden bg-background">
+      <img src={ronda} alt="" className="gr-page-bg" />
       <main
         className="gr-page"
       >

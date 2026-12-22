@@ -14,7 +14,6 @@ import equipe from '@/assets/abertura/equipe.webp';
 import ronda from '@/assets/abertura/ronda.webp';
 import viatura from '@/assets/abertura/viatura.webp';
 
-const SEEN_KEY = 'plantaopro_splash_shown';
 const TOTAL_MS = 3850;
 const REDUCED_MS = 1100;
 /** Conexão lenta: começa mesmo sem todas as fotos. */
@@ -32,27 +31,22 @@ const SCENES: { src: string; row: 0 | 1; d: [number, number]; m: [number, number
   { src: bravo, row: 1, d: [83, 25], m: [56, 3, 56], i: 7, p: '30% 30%' },
 ];
 
+/** Evita repetir na navegação interna; recarregar ou reabrir zera. */
 let shownThisRuntime = false;
-
-function alreadyShown() {
-  if (shownThisRuntime) return true;
-  try { return sessionStorage.getItem(SEEN_KEY) === '1'; } catch { return false; }
-}
 
 /**
  * Abertura: mosaico de cenas do plantão, a marca cruza a tela e os painéis se
- * retiram revelando a página. Uma vez por aba; um toque ou tecla encerra.
+ * retiram revelando a página. Toca toda vez que o site ou o app abre; um toque ou tecla encerra.
  * É só uma camada por cima: o app carrega embaixo enquanto ela roda.
  */
 export function SplashScreen() {
-  const [visible, setVisible] = useState(() => !alreadyShown());
+  const [visible, setVisible] = useState(() => !shownThisRuntime);
   const [go, setGo] = useState(false);
 
   useEffect(() => {
     if (!visible) return;
     pushDiagEvent('info', 'splash_mount', { willRender: true });
     shownThisRuntime = true;
-    try { sessionStorage.setItem(SEEN_KEY, '1'); } catch { /* modo privado */ }
 
     let started = false;
     let end = 0;

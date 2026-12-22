@@ -19,14 +19,13 @@ describe("SplashScreen", () => {
     const { SplashScreen: Fresh } = await import("@/components/SplashScreen");
     render(<Fresh />);
     expect(screen.getByRole("dialog", { name: /Inicializando/i })).toBeInTheDocument();
-    expect(sessionStorage.getItem("plantaopro_splash_shown")).toBe("1");
   });
 
-  it("does not render again after being shown in the same tab", async () => {
+  it("renders again when the page is reopened", async () => {
     sessionStorage.setItem("plantaopro_splash_shown", "1");
     const { SplashScreen: Fresh } = await import("@/components/SplashScreen");
-    const { container } = render(<Fresh />);
-    expect(container.firstChild).toBeNull();
+    render(<Fresh />);
+    expect(screen.getByRole("dialog", { name: /Inicializando/i })).toBeInTheDocument();
   });
 
   it("only renders once under StrictMode double-invoke", async () => {

@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback, useRef, Suspense, type ReactNode } from 'react';
 import { lazyRetry } from '@/lib/lazyRetry';
 import { LoadingBackdrop } from '@/components/ui/loading-backdrop';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAgentProfile } from '@/hooks/useAgentProfile';
 import { useBackNavigation } from '@/hooks/useBackNavigation';
@@ -42,7 +42,10 @@ import { AdminAnnouncementsPanel } from '@/components/agent-panel/AdminAnnouncem
 const AdDisplaySystem = lazyRetry(() => import('@/components/agent-panel/AdDisplaySystem').then(m => ({ default: m.AdDisplaySystem })));
 import { usePromosEnabled } from '@/hooks/usePromosEnabled';
 import { AgentHeroPanel } from '@/components/agent-panel/AgentHeroPanel';
-import { PanelHeroHUD } from '@/components/panel/PanelHeroHUD';
+import { PanelHome } from '@/components/agent-panel/PanelHome';
+import { PanelShell, type PanelTab } from '@/components/agent-panel/PanelShell';
+import { FontSizeControl } from '@/components/FontSizeControl';
+import rondaPhoto from '@/assets/midias/ronda-noturna.webp';
 import { AutoRoundBanner } from '@/components/rounds/AutoRoundBanner';
 import { useCompactMode } from '@/hooks/useCompactMode';
 import { cn } from '@/lib/utils';
@@ -70,7 +73,7 @@ const SmartAlarmClock = lazyRetry(() => import('@/components/agent-panel/SmartAl
 const RoundsHistoryCard = lazyRetry(() => import('@/components/agent-panel/RoundsHistoryCard').then(m => ({ default: m.RoundsHistoryCard })));
 // AgentsDirectoryCard agora vive somente na rota /diretorio (abas Equipe/Unidade/Sistema).
 import { supabase } from '@/integrations/supabase/client';
-import { Loader2, Users, MessageCircle, Calendar, Clock, ArrowRightLeft, CalendarOff, Settings, User, CalendarDays, Shield, Zap, Key, Bell, BellRing, Megaphone, Radio, ChevronDown } from 'lucide-react';
+import { ClipboardList, Home, Loader2, Users, MessageCircle, Calendar, Clock, ArrowRightLeft, CalendarOff, Settings, User, CalendarDays, Shield, Zap, Key, Bell, BellRing, Megaphone, Radio, ChevronDown } from 'lucide-react';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -80,6 +83,18 @@ import { toast } from '@/hooks/use-toast';
 import { notify } from '@/lib/notify';
 import { SectionBoundary } from '@/components/ui/section-boundary';
 import { LoadingState } from '@/components/ui/data-states';
+
+const PANEL_TABS: PanelTab[] = [
+  { value: 'equipe', label: 'Início', title: 'Início', icon: Home },
+  { value: 'plantoes', label: 'Plantões', title: 'Meus plantões', icon: Calendar },
+  { value: 'bh', label: 'Banco de horas', title: 'Banco de horas', icon: Clock },
+  { value: 'folgas', label: 'Folgas', title: 'Folgas e férias', icon: CalendarOff },
+  { value: 'agenda', label: 'Agenda', title: 'Agenda pessoal', icon: CalendarDays },
+  { value: 'permutas', label: 'Permutas', title: 'Permutas de plantão', icon: ArrowRightLeft },
+  { value: 'rondas', label: 'Rondas', title: 'Rondas', icon: ClipboardList },
+  { value: 'chat', label: 'Chat', title: 'Chat', icon: MessageCircle },
+  { value: 'config', label: 'Ajustes', title: 'Configurações', icon: Settings },
+];
 
 function ModuleFallback({ compact = false }: { compact?: boolean }) {
   return (
@@ -102,9 +117,11 @@ export default function AgentPanel() {
   // ?tab=bh abre direto a aba (atalhos da home e do app instalado).
   const [activeTab, setActiveTab] = useState(() => {
     const tab = new URLSearchParams(window.location.search).get('tab') ?? '';
-    return ['plantoes', 'bh', 'folgas', 'agenda', 'permutas', 'rondas', 'chat', 'config'].includes(tab) ? tab : 'equipe';
+    return PANEL_TABS.some((t) => t.value === tab) ? tab : 'equipe';
   });
-  const [shiftsFilter, setShiftsFilter] = useState<'hoje' | 'semana' | 'mes'>('semana');
+  const [homeView, setHomeView] = useState<'resumo' | 'equipe' | 'passagem'>('resumo');
+  const [configView, setConfigView] = useState<'conta' | 'avisos' | 'lembretes' | 'ajuda'>('conta');
+  const [shiftsFilter, setShiftsFilter] = useState<'hoje' | 'semana' | 'mes'>('mes');
 
   const [mountedTabs, setMountedTabs] = useState<Set<string>>(() => new Set(['equipe', activeTab]));
   const { compact, toggle: toggleCompact } = useCompactMode();
@@ -161,6 +178,12 @@ export default function AgentPanel() {
       return next;
     });
   }, []);
+  // Atalhos do menu lateral trocam a aba mesmo com o painel já aberto.
+  const { search } = useLocation();
+  useEffect(() => {
+    const tab = new URLSearchParams(search).get('tab');
+    if (tab && PANEL_TABS.some((t) => t.value === tab)) handleTabChange(tab);
+  }, [search, handleTabChange]);
 
   useEffect(() => {
     if (!isOnline) {
@@ -578,468 +601,129 @@ export default function AgentPanel() {
 
   return (
     <>
-    <ThemedPanelBackground team={agent?.team || null} showTeamImage={false} lowEffects>
-      <PublicSecurityBackdrop minimal />
-      <NetworkStatusPill />
-      <div className="hud-scope typoclear flex-1 flex flex-col w-full min-w-0 min-h-0">
-
-
-
-
-      {/* Session Monitor Banner - Visual session status */}
       <SessionMonitorBanner />
-
-      {/* Auto-Round Banner — ronda iniciada automaticamente pelo sistema */}
       <AutoRoundBanner />
-
-
-
-      <div className="flex-1 flex flex-col w-full min-w-0 min-h-0 no-swipe-back">
-        <main 
-          data-compact={compact ? 'true' : 'false'}
-          className={`flex-1 w-full min-w-0 overflow-y-auto overflow-x-hidden no-swipe-back ${compact ? 'px-1.5 py-1.5 sm:p-2 md:p-2.5' : 'px-2 py-1.5 sm:p-2.5 md:p-3 lg:p-4'}`}
-          style={{
-            WebkitOverflowScrolling: 'touch',
-            overscrollBehavior: 'contain',
-            overscrollBehaviorX: 'none',
-            scrollBehavior: 'auto',
-            touchAction: 'pan-y pinch-zoom',
-            paddingTop: 'max(env(safe-area-inset-top, 0px), 6px)',
-            paddingLeft: 'max(env(safe-area-inset-left, 0px), 6px)',
-            paddingRight: 'max(env(safe-area-inset-right, 0px), 6px)',
-            paddingBottom: 'max(env(safe-area-inset-bottom, 12px), 24px)',
-          }}
-        >
-          <div className={`agent-panel-inner w-full mx-auto pb-12 sm:pb-16 ${compact ? 'max-w-[820px] space-y-1.5 md:space-y-2' : 'max-w-[960px] space-y-2 md:space-y-2.5'}`}>
-            {/* Main Tabs - sticky combined block (header + tabs) */}
-            <Tabs value={activeTab} onValueChange={handleTabChange} className={compact ? 'space-y-1.5 md:space-y-2' : 'space-y-2 md:space-y-2.5'}>
-              {/* Sticky combined block: Professional Header + Tabs Control Panel */}
-              <div
-                role="region"
-                aria-label="Cabeçalho e navegação do painel"
-                className={cn(
-                  // Full-bleed sticky wrapper — background REMOVIDO para que o
-                  // backdrop SVG (escudo/radar/grade) apareça atrás. Os cards
-                  // internos já têm bg escuro próprio, então legibilidade
-                  // permanece intacta.
-                  'sticky top-0 z-50 relative left-1/2 -translate-x-1/2 w-screen',
-                  'focus-within:ring-1 focus-within:ring-primary/40',
-                  'pt-0.5 pb-0.5'
-                )}
-              >
-
-                <div
-                  className={cn(
-                    'mx-auto w-full',
-                    compact ? 'max-w-[820px] space-y-1 px-1.5 sm:px-2 md:px-2.5' : 'max-w-[960px] space-y-1.5 px-2 sm:px-2.5 md:px-3 lg:px-3.5'
-                  )}
-                >
-
-
-                {/* Professional Header Bar */}
-                <AgentPanelHeader 
-                  agent={{
-                    id: agent.id,
-                    name: agent.name,
-                    team: agent.team,
-                    role: (agent as any).role,
-                    blood_type: (agent as any).blood_type,
-                    avatar_url: (agent as any).avatar_url,
-                    unit_id: (agent as any).unit_id
-                  }}
-                  isOnline={isOnline}
-                  onReactivateShiftBanner={reactivateShiftBanner}
-                  isShiftBannerDismissed={isShiftBannerDismissed}
-                  compact={compact}
-                  onToggleCompact={toggleCompact}
-                />
-
-                {/* Control Panel Container - Modern Glass Design */}
-                <div className="relative tactical-strip bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 rounded-xl border border-primary/40 shadow-md overflow-hidden">
-
-                {/* Decorative accent (removed the always-on gradient overlay to cut repaints during scroll) */}
-
-
-                
-                {/* Control Panel Header - Compact & Professional */}
-                <div className={cn(
-                  'relative flex items-center justify-between gap-2 border-b border-primary/20',
-                  compact ? 'px-1.5 py-0.5 md:px-2 md:py-1' : 'px-2 py-1 md:px-2.5 md:py-1.5'
-                )}>
-                  <div className="flex items-center gap-1.5 md:gap-2 min-w-0">
-                    <div className="p-0.5 md:p-1 rounded-md bg-gradient-to-br from-primary via-primary to-primary/70 shadow-sm shadow-primary/30 ring-1 ring-primary/30 shrink-0">
-                      <Shield className="h-3 w-3 md:h-3.5 md:w-3.5 text-primary-foreground" />
-                    </div>
-                    <div className="leading-tight min-w-0">
-                      <h2 className="text-[10px] md:text-xs font-black text-primary-foreground tracking-wider uppercase truncate">
-                        Painel de Controle
-                      </h2>
-                      <p className="hidden lg:block text-[9px] md:text-[10px] text-primary/80 font-medium tracking-wide">
-                        Sistema Operacional Integrado
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1 bg-emerald-500/15 px-1 py-0.5 md:px-1.5 rounded border border-emerald-500/40 shrink-0">
-                    <Zap className="h-2 w-2 md:h-2.5 md:w-2.5 text-emerald-400" />
-                    <span className="text-[8px] md:text-[9px] font-bold text-emerald-300 tracking-wider">ONLINE</span>
-                  </div>
-                </div>
-
-                
-                {/* Tabs Grid - Compact, readable */}
-                <div className={compact ? 'p-1 md:p-1.5' : 'p-1.5 md:p-2'}>
-                  <TabsList className={cn(
-                    'bg-gradient-to-br from-slate-800/95 via-slate-900/90 to-slate-800/95 border border-primary/20 h-auto grid grid-cols-5 sm:grid-cols-5 lg:grid-cols-10 rounded-lg shadow-inner w-full',
-                    compact ? 'p-0.5 gap-0.5 md:p-1 md:gap-1' : 'p-1 gap-1 md:p-1.5 md:gap-1.5'
-                  )}>
-
-                    {(() => {
-                      // Acento único (Color Consistency Lock): todas as abas
-                      // compartilham o mesmo estilo ativo, só o ícone muda.
-                      const tabStyle = {
-                        trigger: 'hover:bg-primary/10 hover:border-primary/40 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:border-primary',
-                        icon: 'text-muted-foreground group-data-[state=active]:text-primary-foreground',
-                        text: 'text-muted-foreground group-data-[state=active]:text-primary-foreground',
-                      };
-                      return [
-                      { value: 'equipe', label: 'Equipe', full: 'Minha Equipe', Icon: Users, ...tabStyle },
-                      { value: 'plantoes', label: 'Plantões', full: 'Meus Plantões', Icon: Calendar, ...tabStyle },
-                      { value: 'bh', label: 'B.Horas', full: 'Banco de Horas', Icon: Clock, ...tabStyle },
-                      { value: 'folgas', label: 'Folgas', full: 'Folgas e Férias', Icon: CalendarOff, ...tabStyle },
-                      { value: 'agenda', label: 'Agenda', full: 'Agenda Operacional', Icon: CalendarDays, ...tabStyle },
-                      { value: 'permutas', label: 'Permutas', full: 'Permutas de Plantão', Icon: ArrowRightLeft, ...tabStyle },
-                      { value: 'rondas', label: 'Rondas', full: 'Histórico de Rondas', Icon: Radio, ...tabStyle },
-                      { value: 'chat', label: 'Chat', full: 'Chat Interno', Icon: MessageCircle, ...tabStyle },
-                      { value: 'config', label: 'Config', full: 'Configurações', Icon: Settings, ...tabStyle },
-                      ];
-                    })().map(({ value, label, full, Icon, trigger, icon, text }) => (
-                      <TabsTrigger
-                        key={value}
-                        value={value}
-                        aria-label={full}
-                        title=""
-                        onPointerEnter={() => handleTabPointerEnter(value)}
-                        onFocus={() => handleTabPointerEnter(value)}
-                        className={cn(
-                          'group flex flex-col items-center justify-center gap-1.5 md:gap-1.5 rounded-lg font-medium border border-slate-600/50 bg-slate-800/60',
-                          'px-2 py-3 md:px-2 md:py-2.5 min-h-[76px] sm:min-h-[80px] md:min-h-[58px]',
-                          trigger
-                        )}
-                      >
-                        <Icon className={cn('h-6 w-6 md:h-[18px] md:w-[18px]', icon)} strokeWidth={1.75} />
-                        <span className={cn('text-[13px] leading-tight md:text-[13px] font-semibold tracking-normal truncate max-w-full', text)}>
-                          {label}
-                        </span>
-                      </TabsTrigger>
-
-                    ))}
-                  </TabsList>
-                </div>
-
-              </div>
-              </div>
-              </div>
-
-
-              <TabsContent value="equipe" forceMount hidden={activeTab !== 'equipe'} className="space-y-2 md:space-y-2.5 mt-0 overflow-visible data-[state=inactive]:hidden">
+      <NetworkStatusPill />
+      <PanelShell
+        agent={{ id: agent.id, name: agent.name, team: agent.team, avatar_url: agent.avatar_url, unitName: agent.unit?.name }}
+        tabs={PANEL_TABS} active={activeTab} onChange={handleTabChange} onHint={handleTabPointerEnter} isOnline={isOnline}
+      >
+            <Tabs value={activeTab} onValueChange={handleTabChange} className="contents">
+              <TabsContent value="equipe" forceMount hidden={activeTab !== 'equipe'} className="pn-tab data-[state=inactive]:hidden">
                 {mountedTabs.has('equipe') && <>
-                {/* Shift Alerts Banner */}
-                <ShiftAlertsBanner
-                  agentId={agent.id}
-                  onDismissedChange={setShiftBannerDismissed}
-                  forceShow={forceShowShiftBanner}
-                />
-
-                {/* On Duty Overlay - Discreto e minimizável */}
-                <OnDutyOverlay agentId={agent.id} />
-
-                {/* Centro de Operações (checklist, radar, PDF, HUD 3-2-1) */}
-                <Suspense fallback={null}>
-                  <ShiftOperationsCenter
-                    agentId={agent.id}
-                    agentName={agent.name}
-                    agentTeam={agent.team}
-                    unitId={agent.unit_id}
+                <div className="pn-seg" role="group" aria-label="Partes do início">
+                  {([['resumo', 'Resumo'], ['equipe', 'Equipe'], ['passagem', 'Passagem de plantão']] as const).map(([id, label]) => (
+                    <button key={id} type="button" aria-pressed={homeView === id} onClick={() => setHomeView(id)}>{label}</button>
+                  ))}
+                </div>
+                {homeView === 'resumo' && (
+                  <PanelHome
+                    agent={agent} onOpen={handleTabChange} onTeam={() => setHomeView('equipe')}
+                    notices={<div className="pn-notices">
+                      <ShiftAlertsBanner agentId={agent.id} onDismissedChange={setShiftBannerDismissed} forceShow={forceShowShiftBanner} />
+                      <ProfileCompletionAlert agentId={agent.id} agentName={agent.name} />
+                      <ShiftSetupPrompt agentId={agent.id} agentName={agent.name} hasShifts={hasShifts} onComplete={checkAgentShifts} />
+                      <AdminAnnouncementsPanel agentId={agent.id} agentUnitId={agent.unit_id} agentTeam={agent.team} />
+                      {promosEnabled && <Suspense fallback={null}><AdDisplaySystem /></Suspense>}
+                    </div>}
                   />
-                </Suspense>
-
-                {/* Briefing de Entrada (Chefe/Apoio) */}
-                <Suspense fallback={null}>
-                  <ShiftBriefingCard
-                    agentId={agent.id}
-                    agentName={agent.name}
-                    agentTeam={agent.team}
-                    unitId={agent.unit_id}
-                    agentRole={(agent as any).role}
-                  />
-                </Suspense>
-
-                {/* HERO PANEL - Futuristic Status Dashboard */}
-                <AgentHeroPanel
-                  agentId={agent.id}
-                  agentName={agent.name}
-                  agentTeam={agent.team}
-                />
-
-                {/* Status de plantão em tempo real — antes só aparecia na aba
-                    "Plantões"; trazido pra cá pra ser a primeira coisa que o
-                    agente vê ao entrar no painel: contagem até o próximo
-                    plantão (se ainda não começou), tempo decorrido/restante
-                    em destaque (se já estiver em serviço), ou o próximo
-                    plantão (assim que o atual for encerrado). */}
-                <Suspense fallback={<ModuleFallback compact={compact} />}>
-                  <ProfessionalShiftTimer agentId={agent.id} />
-                </Suspense>
-
-                {/* Profile Completion Alert */}
-                <ProfileCompletionAlert agentId={agent.id} agentName={agent.name} />
-
-                {/* Shift Setup Prompt */}
-                <ShiftSetupPrompt
-                  agentId={agent.id}
-                  agentName={agent.name}
-                  hasShifts={hasShifts}
-                  onComplete={checkAgentShifts}
-                />
-
-                {/* Ad Display System temporariamente desativado a pedido do administrador */}
-                {promosEnabled && (
-                  <Suspense fallback={<ModuleFallback compact={compact} />}>
-                    <AdDisplaySystem />
+                )}
+                {homeView === 'equipe' && (
+                  <div className="pn-cols">
+                    <div className="pn-pane">
+                      <TeamMembersCard unitId={agent.unit_id} team={agent.team} currentAgentId={agent.id} currentAgentName={agent.name} unitName={agent.unit?.name} onOpenChat={() => handleTabChange('chat')} />
+                    </div>
+                    <div className="pn-pane">
+                      <BirthdayCard agentId={agent.id} team={agent.team} unitId={agent.unit_id} />
+                      <UnitSummaryCard unitId={agent.unit_id} />
+                      <button type="button" className="fd-line" onClick={() => navigate('/diretorio')}><Users size={18} aria-hidden />Todos os agentes e unidades</button>
+                    </div>
+                  </div>
+                )}
+                {homeView === 'passagem' && (
+                  <Suspense fallback={<ModuleFallback />}>
+                    <div className="pn-cols">
+                      <div className="pn-pane">
+                        <OnDutyOverlay agentId={agent.id} />
+                        <ShiftOperationsCenter agentId={agent.id} agentName={agent.name} agentTeam={agent.team} unitId={agent.unit_id} />
+                      </div>
+                      <div className="pn-pane">
+                        <ShiftBriefingCard agentId={agent.id} agentName={agent.name} agentTeam={agent.team} unitId={agent.unit_id} agentRole={agent.role} />
+                      </div>
+                    </div>
                   </Suspense>
                 )}
-
-
-
-                
-                {/* Admin Announcements Panel - Priority Display */}
-                <AdminAnnouncementsPanel 
-                  agentId={agent.id}
-                  agentUnitId={agent.unit_id}
-                  agentTeam={agent.team}
-                />
-
-                {/* Unit Summary Card */}
-                <UnitSummaryCard unitId={agent.unit_id} />
-                
-                <div className="flex w-full min-w-0 flex-col gap-4 overflow-visible xl:grid xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start xl:gap-3">
-                  <div className="w-full min-w-0 overflow-visible">
-                    <TeamMembersCard 
-                      unitId={agent.unit_id} 
-                      team={agent.team} 
-                      currentAgentId={agent.id}
-                      currentAgentName={agent.name}
-                      unitName={agent.unit?.name}
-                      onOpenChat={() => handleTabChange('chat')}
-                    />
-                  </div>
-                  <div className="grid w-full min-w-0 grid-cols-1 gap-4 overflow-visible sm:grid-cols-2 xl:grid-cols-1 xl:gap-3">
-                    <BirthdayCard 
-                      agentId={agent.id}
-                      team={agent.team}
-                      unitId={agent.unit_id}
-                    />
-                    {/* Atalho para o diretório agregado (equipe/unidade/sistema).
-                        Radar tático e diretório completo foram movidos para a página
-                        /diretorio para eliminar duplicidade dentro do painel. */}
-                    <a
-                      href="/diretorio"
-                      className="flex items-center justify-between gap-2 rounded-lg border border-primary/25 bg-slate-900/70 backdrop-blur-xl px-3 py-2.5 text-xs hover:border-primary/50 hover:bg-slate-900/85 transition-colors"
-                    >
-                      <div>
-                        <div className="font-semibold text-primary text-[12.5px]">Diretório Agregado</div>
-                        <div className="text-[10.5px] text-muted-foreground leading-tight">
-                          Equipe · Unidade · Sistema
-                        </div>
-                      </div>
-                      <span className="text-primary">→</span>
-                    </a>
-                  </div>
-                </div>
                 </>}
               </TabsContent>
 
-              <TabsContent value="plantoes" forceMount hidden={activeTab !== 'plantoes'} className="mt-0 data-[state=inactive]:hidden">
+              <TabsContent value="plantoes" forceMount hidden={activeTab !== 'plantoes'} className="pn-tab data-[state=inactive]:hidden">
                 {mountedTabs.has('plantoes') && <SectionBoundary label="plantoes" loadingLabel="Carregando plantões" fallback={<ModuleFallback compact={compact} />}>
-                <div className="flex flex-col gap-3 md:gap-4">
-                  {/* Filtros rápidos por período */}
-                  <div
-                    role="tablist"
-                    aria-label="Filtro de período"
-                    className="flex items-center gap-1 p-1 rounded-lg bg-slate-900/70 border border-slate-700/70 w-full"
-                  >
-                    {([
-                      { id: 'hoje', label: 'Hoje' },
-                      { id: 'semana', label: 'Semana' },
-                      { id: 'mes', label: 'Mês' },
-                    ] as const).map((f) => {
-                      const active = shiftsFilter === f.id;
-                      return (
-                        <button
-                          key={f.id}
-                          role="tab"
-                          aria-selected={active}
-                          onClick={() => setShiftsFilter(f.id)}
-                          className={
-                            'flex-1 min-w-0 px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold uppercase tracking-widest rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 ' +
-                            (active
-                              ? 'bg-primary text-slate-950 shadow'
-                              : 'text-slate-300 hover:bg-slate-800/70')
-                          }
-                        >
-                          {f.label}
-                        </button>
-                      );
-                    })}
+                <div className="pn-cols">
+                  <div className="pn-pane">
+                    <ProfessionalShiftTimer agentId={agent.id} />
+                    <NextShiftCountdown agentId={agent.id} agentName={agent.name} agentUnitId={agent.unit_id} agentTeam={agent.team} />
                   </div>
-
-                  {/* Linha 1 — Cronômetro + Próximo plantão (sempre lado a lado a partir de lg) */}
-                  <section
-                    aria-label="Status do plantão"
-                    className="grid grid-cols-1 lg:grid-cols-2 gap-3 md:gap-4 items-stretch"
-                  >
-                    <div className="min-w-0 flex rounded-xl bg-gradient-to-br from-emerald-500/10 via-slate-900/40 to-slate-900/10 border border-emerald-500/20 p-1">
-                      <div className="w-full flex flex-col [&>*]:flex-1 [&>*]:h-full">
-                        <ProfessionalShiftTimer agentId={agent.id} />
-                      </div>
+                  <div className="pn-pane">
+                    <div className="pn-seg" role="group" aria-label="Período">
+                      {([['mes', 'Calendário'], ['semana', 'Lista e edição'], ['hoje', 'Histórico']] as const).map(([id, label]) => (
+                        <button key={id} type="button" aria-pressed={shiftsFilter === id} onClick={() => setShiftsFilter(id)}>{label}</button>
+                      ))}
                     </div>
-                    <div className="min-w-0 flex rounded-xl bg-gradient-to-br from-primary/10 via-slate-900/40 to-slate-900/10 border border-primary/20 p-1">
-                      <div className="w-full flex flex-col [&>*]:flex-1 [&>*]:h-full">
-                        <NextShiftCountdown agentId={agent.id} agentName={agent.name} agentUnitId={agent.unit_id} agentTeam={agent.team} />
-                      </div>
-                    </div>
-                  </section>
-
-                  {/* Linha 2 — Escala da semana + Visão mensal (Semana/Mês) */}
-                  {(shiftsFilter === 'semana' || shiftsFilter === 'mes') && (
-                    <section
-                      aria-label="Escala e visão mensal"
-                      className="grid grid-cols-1 lg:grid-cols-2 gap-3 md:gap-4 items-stretch"
-                    >
-                      <div className="min-w-0 flex">
-                        <div className="w-full flex flex-col [&>*]:flex-1 [&>*]:h-full">
-                          <ShiftScheduleCard agentId={agent.id} />
-                        </div>
-                      </div>
-                      {shiftsFilter === 'mes' && (
-                        <div className="min-w-0 flex">
-                          <div className="w-full flex flex-col [&>*]:flex-1 [&>*]:h-full">
-                            <ShiftCalendarOverview agentId={agent.id} />
-                          </div>
-                        </div>
-                      )}
-                    </section>
-                  )}
-
-                  {/* Linha 3 — Histórico de ciclos (apenas Mês) */}
-                  {shiftsFilter === 'mes' && (
-                    <section aria-label="Ciclos recentes" className="w-full">
-                      <RecentShiftCyclesCard agentId={agent.id} />
-                    </section>
-                  )}
-
-                  {/* Dica quando o filtro esconde blocos */}
-                  {shiftsFilter === 'hoje' && (
-                    <p className="text-[11px] text-slate-500 text-center italic">
-                      Mostrando apenas o plantão de hoje. Use <span className="text-primary">Semana</span> ou <span className="text-primary">Mês</span> para ver a escala completa.
-                    </p>
-                  )}
+                    {shiftsFilter === 'semana' && <ShiftScheduleCard agentId={agent.id} />}
+                    {shiftsFilter === 'mes' && <ShiftCalendarOverview agentId={agent.id} />}
+                    {shiftsFilter === 'hoje' && <RecentShiftCyclesCard agentId={agent.id} />}
+                  </div>
                 </div>
-
                 </SectionBoundary>}
               </TabsContent>
 
 
-              <TabsContent value="bh" forceMount hidden={activeTab !== 'bh'} className="space-y-2.5 md:space-y-3 mt-0 data-[state=inactive]:hidden">
+              <TabsContent value="bh" forceMount hidden={activeTab !== 'bh'} className="pn-tab data-[state=inactive]:hidden">
                 {mountedTabs.has('bh') && <SectionBoundary label="bh" loadingLabel="Carregando bh" fallback={<ModuleFallback compact={compact} />}>
-                <BHTracker agentId={agent.id} />
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5 md:gap-3">
-                  <BHEvolutionChart agentId={agent.id} />
-                  <BHHistoryTracker agentId={agent.id} />
+                <div className="pn-cols">
+                  <div className="pn-pane"><BHTracker agentId={agent.id} /></div>
+                  <div className="pn-pane"><BHEvolutionChart agentId={agent.id} /><BHHistoryTracker agentId={agent.id} /></div>
                 </div>
                 </SectionBoundary>}
               </TabsContent>
 
-              <TabsContent value="folgas" forceMount hidden={activeTab !== 'folgas'} className="space-y-2.5 md:space-y-3 mt-0 data-[state=inactive]:hidden">
+              <TabsContent value="folgas" forceMount hidden={activeTab !== 'folgas'} className="pn-tab data-[state=inactive]:hidden">
                 {mountedTabs.has('folgas') && <SectionBoundary label="folgas" loadingLabel="Carregando folgas" fallback={<ModuleFallback compact={compact} />}>
-                <LeaveRequestCard 
-                  agentId={agent.id} 
-                  agentTeam={agent.team}
-                  agentUnitId={agent.unit_id}
-                />
+                <div className="pn-pane"><LeaveRequestCard agentId={agent.id} agentTeam={agent.team} agentUnitId={agent.unit_id} /></div>
                 </SectionBoundary>}
               </TabsContent>
 
-              <TabsContent value="agenda" forceMount hidden={activeTab !== 'agenda'} className="space-y-2.5 md:space-y-3 mt-0 data-[state=inactive]:hidden">
+              <TabsContent value="agenda" forceMount hidden={activeTab !== 'agenda'} className="pn-tab data-[state=inactive]:hidden">
                 {mountedTabs.has('agenda') && <SectionBoundary label="agenda" loadingLabel="Carregando agenda" fallback={<ModuleFallback compact={compact} />}>
-                <AgentEventsCard agentId={agent.id} />
+                <div className="pn-pane"><AgentEventsCard agentId={agent.id} /></div>
                 </SectionBoundary>}
               </TabsContent>
 
 
-              <TabsContent value="permutas" forceMount hidden={activeTab !== 'permutas'} className="space-y-2.5 md:space-y-3 mt-0 data-[state=inactive]:hidden">
+              <TabsContent value="permutas" forceMount hidden={activeTab !== 'permutas'} className="pn-tab data-[state=inactive]:hidden">
                 {mountedTabs.has('permutas') && <SectionBoundary label="permutas" loadingLabel="Carregando permutas" fallback={<ModuleFallback compact={compact} />}>
-                <SwapRequestsCard 
-                  agentId={agent.id} 
-                  unitId={agent.unit_id}
-                  team={agent.team}
-                />
+                <div className="pn-pane"><SwapRequestsCard agentId={agent.id} unitId={agent.unit_id} team={agent.team} /></div>
                 </SectionBoundary>}
               </TabsContent>
 
-              <TabsContent value="rondas" forceMount hidden={activeTab !== 'rondas'} className="space-y-4 md:space-y-3 mt-0 overflow-visible data-[state=inactive]:hidden">
+              <TabsContent value="rondas" forceMount hidden={activeTab !== 'rondas'} className="pn-tab data-[state=inactive]:hidden">
                 {mountedTabs.has('rondas') && <SectionBoundary label="rondas" loadingLabel="Carregando rondas" fallback={<ModuleFallback compact={compact} />}>
-                <div className="relative z-10 w-full min-w-0 max-w-full overflow-hidden rounded-2xl border-2 border-primary/50 bg-gradient-to-br from-slate-900/98 via-slate-950/98 to-primary/10 p-3 shadow-xl shadow-primary/10 sm:p-4 md:p-5">
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-                    <div className="flex min-w-0 items-start gap-3">
-                      <div className="shrink-0 rounded-xl border border-primary/40 bg-primary/15 p-2.5 sm:p-3">
-                        <Radio className="h-5 w-5 text-primary sm:h-6 sm:w-6" />
-                      </div>
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <h3 className="text-lg font-black leading-tight text-primary tracking-tight sm:text-xl md:text-lg break-words">
-                          Gestor de Rondas
-                        </h3>
-                        <p className="text-xs leading-relaxed text-slate-300 sm:text-sm break-words">
-                          Monte a escala, inicie o cronômetro e acompanhe as rondas em tempo real.
-                        </p>
-                      </div>
-                    </div>
-                    <div className="self-start shrink-0 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-[10px] font-black text-emerald-300 sm:self-auto sm:px-3 sm:text-xs whitespace-nowrap">
-                      PRONTO PARA OPERAR
-                    </div>
-                  </div>
-                  <div className="mt-4 flex w-full min-w-0 max-w-full sm:mt-5">
-                    <button
-                      type="button"
-                      onClick={() => navigate('/rondas')}
-                      className="group flex min-h-[64px] w-full min-w-0 max-w-full items-center justify-between gap-2 rounded-xl border border-primary/50 bg-primary/15 px-3 py-3 text-left shadow-lg shadow-primary/10 transition-all duration-200 hover:border-primary/70 hover:bg-primary/20 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:gap-3 sm:px-4"
-                    >
-                      <span className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
-                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-primary/45 bg-slate-950/70 sm:h-11 sm:w-11">
-                          <Radio className="h-4 w-4 text-primary sm:h-5 sm:w-5" />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-sm font-black leading-tight text-primary-foreground sm:text-base break-words">
-                            Abrir Gestor de Rondas
-                          </span>
-                          <span className="block text-[11px] font-semibold text-slate-300 sm:text-xs break-words">
-                            Central tática de escala e acompanhamento
-                          </span>
-                        </span>
-                      </span>
-                      <Zap className="h-4 w-4 shrink-0 text-primary transition-transform group-hover:scale-110 sm:h-5 sm:w-5" />
-                    </button>
-                  </div>
+                <div className="pn-cols" data-ratio="round">
+                  <button type="button" className="pn-round" onClick={() => navigate('/rondas')}>
+                    <img src={rondaPhoto} alt="" />
+                    <span><b>Gestor de rondas</b>Monte a escala da ronda, acompanhe a troca e registre o livro.<em>Abrir gestor</em></span>
+                  </button>
+                  <div className="pn-pane"><RoundsHistoryCard agentId={agent.id} /></div>
                 </div>
-                <RoundsHistoryCard agentId={agent.id} />
                 </SectionBoundary>}
               </TabsContent>
 
 
 
 
-              <TabsContent value="chat" forceMount hidden={activeTab !== 'chat'} className="space-y-2.5 md:space-y-3 mt-0 data-[state=inactive]:hidden">
+              <TabsContent value="chat" forceMount hidden={activeTab !== 'chat'} className="pn-tab data-[state=inactive]:hidden">
                 {mountedTabs.has('chat') && <SectionBoundary label="chat" loadingLabel="Carregando chat" fallback={<ModuleFallback compact={compact} />}>
+                <div className="pn-pane pn-chat">
                 <ChatPanel 
                   agentId={agent.id} 
                   unitId={agent.unit_id}
@@ -1048,115 +732,43 @@ export default function AgentPanel() {
                   agentRole={(agent as any).role}
                   agentAvatarUrl={(agent as any).avatar_url}
                 />
+                </div>
                 </SectionBoundary>}
               </TabsContent>
 
-              <TabsContent value="config" forceMount hidden={activeTab !== 'config'} className="space-y-1.5 md:space-y-2 mt-0 data-[state=inactive]:hidden">
+              <TabsContent value="config" forceMount hidden={activeTab !== 'config'} className="pn-tab data-[state=inactive]:hidden">
                 {mountedTabs.has('config') && <SectionBoundary label="config" loadingLabel="Carregando configurações" fallback={<ModuleFallback compact={compact} />}>
-                {/* ══════════ SEÇÃO 1: CONTA & SEGURANÇA ══════════ */}
-                <Collapsible defaultOpen>
-                  <CollapsibleTrigger className="group w-full flex items-center justify-between gap-2 px-2.5 py-1.5 md:px-3 md:py-2 rounded-md border border-purple-500/25 bg-purple-500/[0.06] hover:bg-purple-500/[0.10] transition-colors">
-                    <span className="flex items-center gap-2 text-[11px] md:text-xs font-bold uppercase tracking-wider text-purple-300/90">
-                      <Key className="h-3.5 w-3.5" />
-                      Conta &amp; Segurança
-                    </span>
-                    <ChevronDown className="h-3.5 w-3.5 text-purple-300/70 transition-transform group-data-[state=open]:rotate-180" />
-                  </CollapsibleTrigger>
-                  <CollapsibleContent className="pt-1.5 md:pt-2">
-                    <div className="grid grid-cols-1 xl:grid-cols-2 gap-2">
-                      <AgentSettingsCard
-                        agentId={agent.id}
-                        agentName={agent.name}
-                        currentEmail={agent.email}
-                        currentAvatarUrl={(agent as any).avatar_url}
-                        onUpdate={() => window.location.reload()}
-                      />
-                      <div className="bg-gradient-to-br from-purple-900/40 to-slate-900/90 border border-purple-500/40 rounded-lg p-2.5 md:p-3 space-y-1.5 shadow-md">
-                        <h3 className="font-semibold text-xs md:text-sm flex items-center gap-1.5 text-slate-100">
-                          <Key className="h-3.5 w-3.5 text-purple-400" />
-                          Segurança da Conta
-                        </h3>
-                        <p className="text-[11px] md:text-xs text-slate-400 leading-snug">
-                          Altere sua senha via solicitação ao administrador.
-                        </p>
-                        <div className="flex flex-wrap gap-1.5 md:gap-2">
-                          <PasswordChangeRequest
-                            agentId={agent.id}
-                            agentName={agent.name}
-                          />
-                        </div>
-                      </div>
+                <div className="pn-seg" role="group" aria-label="Partes das configurações">
+                  {([['conta', 'Conta'], ['avisos', 'Avisos'], ['lembretes', 'Lembretes'], ['ajuda', 'Ajuda técnica']] as const).map(([id, label]) => (
+                    <button key={id} type="button" aria-pressed={configView === id} onClick={() => setConfigView(id)}>{label}</button>
+                  ))}
+                </div>
+                {configView === 'conta' && (
+                  <div className="pn-cols">
+                    <div className="pn-pane">
+                      <AgentSettingsCard agentId={agent.id} agentName={agent.name} currentEmail={agent.email} currentAvatarUrl={agent.avatar_url} onUpdate={() => window.location.reload()} />
                     </div>
-                  </CollapsibleContent>
-                </Collapsible>
-
-                {/* ══════════ SEÇÃO 2: NOTIFICAÇÕES & ALERTAS ══════════ */}
-                <Collapsible>
-                  <CollapsibleTrigger className="group w-full flex items-center justify-between gap-2 px-2.5 py-1.5 md:px-3 md:py-2 rounded-md border border-primary/25 bg-primary/[0.06] hover:bg-primary/[0.10] transition-colors">
-                    <span className="flex items-center gap-2 text-[11px] md:text-xs font-bold uppercase tracking-wider text-primary/90">
-                      <BellRing className="h-3.5 w-3.5" />
-                      Notificações &amp; Alertas
-                    </span>
-                    <ChevronDown className="h-3.5 w-3.5 text-primary/70 transition-transform group-data-[state=open]:rotate-180" />
-                  </CollapsibleTrigger>
-                  <CollapsibleContent className="pt-1.5 md:pt-2">
-                    <NotificationsAndAlertsCard agentId={agent.id} />
-                  </CollapsibleContent>
-                </Collapsible>
-
-                {/* ══════════ SEÇÃO 3: LEMBRETES INTELIGENTES ══════════ */}
-                <Collapsible>
-                  <CollapsibleTrigger className="group w-full flex items-center justify-between gap-2 px-2.5 py-1.5 md:px-3 md:py-2 rounded-md border border-cyan-500/25 bg-cyan-500/[0.06] hover:bg-cyan-500/[0.10] transition-colors">
-                    <span className="flex items-center gap-2 text-[11px] md:text-xs font-bold uppercase tracking-wider text-cyan-300/90">
-                      <Clock className="h-3.5 w-3.5" />
-                      Lembretes Inteligentes
-                    </span>
-                    <ChevronDown className="h-3.5 w-3.5 text-cyan-300/70 transition-transform group-data-[state=open]:rotate-180" />
-                  </CollapsibleTrigger>
-                  <CollapsibleContent className="pt-1.5 md:pt-2">
-                    <div className="grid grid-cols-1 xl:grid-cols-2 gap-2">
-                      <SmartAlarmClock agentId={agent.id} />
-                      <BHReminderSettings agentId={agent.id} />
+                    <div className="pn-pane pn-set">
+                      <section><h3>Senha</h3><p>A troca passa pela aprovação da administração.</p><PasswordChangeRequest agentId={agent.id} agentName={agent.name} /></section>
+                      <section><h3>Função na equipe</h3><p>Define o que aparece na passagem de plantão.</p><AgentRoleSelector agentId={agent.id} currentRole={agent.role || 'agent'} /></section>
+                      <section><h3>Tamanho do texto</h3><p>Vale para todo o aplicativo neste aparelho.</p><FontSizeControl /></section>
                     </div>
-                  </CollapsibleContent>
-                </Collapsible>
-
-                {/* ══════════ SEÇÃO 4: DIAGNÓSTICO ══════════ */}
-                <Collapsible>
-                  <CollapsibleTrigger className="group w-full flex items-center justify-between gap-2 px-2.5 py-1.5 md:px-3 md:py-2 rounded-md border border-slate-500/25 bg-slate-500/[0.06] hover:bg-slate-500/[0.10] transition-colors">
-                    <span className="flex items-center gap-2 text-[11px] md:text-xs font-bold uppercase tracking-wider text-slate-300/90">
-                      <Settings className="h-3.5 w-3.5" />
-                      Diagnóstico
-                    </span>
-                    <ChevronDown className="h-3.5 w-3.5 text-slate-300/70 transition-transform group-data-[state=open]:rotate-180" />
-                  </CollapsibleTrigger>
-                  <CollapsibleContent className="pt-1.5 md:pt-2">
-                    <div className="bg-gradient-to-br from-slate-800/90 to-slate-900/90 border border-slate-600/50 rounded-lg p-2.5 md:p-3 space-y-1.5 shadow-md">
-                      <p className="text-[11px] md:text-xs text-slate-400 leading-snug">
-                        Resolva problemas de conexão ou sessão.
-                      </p>
-                      <div className="flex flex-wrap gap-1.5 md:gap-2">
-                        <DiagnosticReportButton />
-                        <SafeModeToggle variant="compact" />
-                      </div>
-                    </div>
-                  </CollapsibleContent>
-                </Collapsible>
+                  </div>
+                )}
+                {configView === 'avisos' && <div className="pn-pane"><NotificationsAndAlertsCard agentId={agent.id} /></div>}
+                {configView === 'lembretes' && <div className="pn-cols"><div className="pn-pane"><SmartAlarmClock agentId={agent.id} /></div><div className="pn-pane"><BHReminderSettings agentId={agent.id} /></div></div>}
+                {configView === 'ajuda' && (
+                  <div className="pn-pane pn-set">
+                    <section><h3>Relatório de diagnóstico</h3><p>Envie para o suporte quando algo não carregar.</p><DiagnosticReportButton /></section>
+                    <section><h3>Modo de segurança</h3><p>Desliga efeitos e recursos extras em aparelhos lentos.</p><SafeModeToggle variant="compact" /></section>
+                  </div>
+                )}
                 </SectionBoundary>}
               </TabsContent>
 
             </Tabs>
 
-            {/* Mural de Comunicados Rápidos */}
-            <AnnouncementsMural className="mt-4" />
-
-            {/* Footer Copyright - Compacto */}
-            <CopyrightFooter className="border-t border-border/30 mt-2" />
-          </div>
-        </main>
-      </div>
-      </div>
-    </ThemedPanelBackground>
+      </PanelShell>
 
     </>
   );

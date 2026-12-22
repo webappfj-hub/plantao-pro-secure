@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeftRight, CalendarDays, ClipboardList, Clock, ExternalLink, IdCard, Lock, LogIn, Menu, MessageCircle, Settings, type LucideIcon } from 'lucide-react';
+import { ArrowLeftRight, CalendarDays, ChevronRight, ClipboardList, Clock, IdCard, Lock, LogIn, Menu, MessageCircle, Settings, type LucideIcon } from 'lucide-react';
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { PlantaoMark } from '@/components/brand/PlantaoMark';
 import { useAuth } from '@/contexts/AuthContext';
@@ -8,26 +8,26 @@ import { getDutyTeam } from '@/lib/dutyTeam';
 import { TEAM_COLORS } from '@/lib/teamColors';
 import { TEAM_NAME } from '@/components/landing/schedule';
 import { cn } from '@/lib/utils';
-import equipe from '@/assets/abertura/equipe.webp';
+import { TEAM_PHOTO } from '@/components/landing/TeamCall';
 
 interface Shortcut { label: string; icon: LucideIcon; href: string; open?: boolean }
 
 const TOOLS: Shortcut[] = [
-  { label: 'Minha escala', icon: CalendarDays, href: '/agenda' },
-  { label: 'Banco de horas', icon: Clock, href: '/overtime' },
+  { label: 'Minha escala', icon: CalendarDays, href: '/agent-panel?tab=plantoes' },
+  { label: 'Banco de horas', icon: Clock, href: '/agent-panel?tab=bh' },
   { label: 'Permutas', icon: ArrowLeftRight, href: '/agent-panel?tab=permutas' },
   { label: 'Chat da equipe', icon: MessageCircle, href: '/agent-panel?tab=chat' },
   { label: 'Meus contatos', icon: IdCard, href: '/agent-profile' },
-  { label: 'Configurações', icon: Settings, href: '/settings' },
+  { label: 'Configurações', icon: Settings, href: '/agent-panel?tab=config' },
 ];
 const EMERGENCY = [
-  { n: '190', label: 'Polícia Militar' }, { n: '192', label: 'SAMU' }, { n: '193', label: 'Bombeiros' },
-  { n: '100', label: 'Direitos Humanos' }, { n: '188', label: 'CVV, apoio emocional' },
+  { n: '190', label: 'Polícia' }, { n: '192', label: 'SAMU' }, { n: '193', label: 'Bombeiros' },
+  { n: '100', label: 'Direitos' }, { n: '188', label: 'CVV' },
 ];
 const LAWS = [
-  { label: 'Estatuto da Criança e do Adolescente', href: 'https://www.planalto.gov.br/ccivil_03/leis/l8069.htm' },
-  { label: 'Lei do SINASE', href: 'https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2012/lei/l12594.htm' },
-  { label: 'Portal do ISE Acre', href: 'https://ise.ac.gov.br/' },
+  { label: 'ECA', href: 'https://www.planalto.gov.br/ccivil_03/leis/l8069.htm' },
+  { label: 'SINASE', href: 'https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2012/lei/l12594.htm' },
+  { label: 'Portal do ISE', href: 'https://ise.ac.gov.br/' },
 ];
 
 /** Menu lateral: atalhos do app, telefones de emergência e legislação. */
@@ -46,54 +46,34 @@ export function AgentQuickServicesMenu({ className, variant = 'floating' }: { cl
           <Menu className="h-5 w-5" aria-hidden />
         </button>
       </SheetTrigger>
-      <SheetContent side="left" className="fd-drawer">
-        <div className="fd-drawer-top">
-          <img src={equipe} alt="" />
-          <div>
-            <PlantaoMark size={30} />
-            <SheetTitle className="fd-drawer-title">PlantãoPro</SheetTitle>
-            <SheetDescription className="fd-drawer-duty">
-              <i aria-hidden style={{ background: TEAM_COLORS[duty.team].hex }} />Equipe {TEAM_NAME[duty.team]} de plantão
-            </SheetDescription>
-          </div>
-        </div>
-
-        <SheetClose asChild>
-          <button type="button" className="fd-drawer-main" onClick={() => navigate('/rondas')}>
-            <ClipboardList size={22} aria-hidden />
-            <span><b>Gestor de rondas</b>Montar e acompanhar a ronda</span>
-          </button>
-        </SheetClose>
-
-        <div className="fd-tiles">
-          {TOOLS.map((s) => (
-            <SheetClose asChild key={s.label}>
-              <button type="button" onClick={() => go(s)}>
-                <s.icon size={20} aria-hidden />
-                <span>{s.label}</span>
-                {!isAuthed && <Lock size={13} aria-label="Exige matrícula" className="fd-lock" />}
-              </button>
-            </SheetClose>
-          ))}
-        </div>
-
-        <h3>Emergência</h3>
-        <div className="fd-calls">
-          {EMERGENCY.map((e) => <a key={e.n} href={`tel:${e.n}`} aria-label={`Ligar para ${e.label}, ${e.n}`}><b>{e.n}</b>{e.label}</a>)}
-        </div>
-
-        <h3>Legislação</h3>
-        <ul className="fd-laws">
-          {LAWS.map((l) => <li key={l.href}><a href={l.href} target="_blank" rel="noopener noreferrer">{l.label}<ExternalLink size={15} aria-hidden /></a></li>)}
-        </ul>
-
-        {!isAuthed && (
+      <SheetContent side="left" className="fd-drawer" style={{ ['--t' as string]: TEAM_COLORS[duty.team].hex }}>
+        <img src={TEAM_PHOTO[duty.team]} alt="" className="fd-drawer-bg" />
+        <div className="fd-drawer-in">
+          <header>
+            <SheetTitle className="fd-drawer-title"><PlantaoMark size={30} />PlantãoPro</SheetTitle>
+            <SheetDescription className="fd-drawer-duty"><b>{TEAM_NAME[duty.team]}</b>de plantão agora</SheetDescription>
+          </header>
           <SheetClose asChild>
-            <button type="button" className="fd-drawer-login" onClick={() => navigate(`/?login=1&feature=${encodeURIComponent('Seu painel')}`)}>
-              <LogIn size={18} aria-hidden />Entrar com a matrícula
-            </button>
+            <button type="button" className="fd-drawer-main" onClick={() => navigate('/rondas')}><ClipboardList size={22} aria-hidden /><b>Gestor de rondas</b><ChevronRight size={20} aria-hidden /></button>
           </SheetClose>
-        )}
+          <nav className="fd-rows" aria-label="Ferramentas">
+            {TOOLS.map((s) => (
+              <SheetClose asChild key={s.label}>
+                <button type="button" onClick={() => go(s)}><s.icon size={20} aria-hidden /><span>{s.label}</span>{isAuthed ? <ChevronRight size={17} aria-hidden /> : <Lock size={14} aria-label="Exige matrícula" />}</button>
+              </SheetClose>
+            ))}
+          </nav>
+          <section aria-label="Telefones de emergência">
+            <h3>Emergência</h3>
+            <div className="fd-calls">{EMERGENCY.map((e) => <a key={e.n} href={`tel:${e.n}`} aria-label={`Ligar para ${e.label}, ${e.n}`}><b>{e.n}</b>{e.label}</a>)}</div>
+          </section>
+          <div className="fd-links">{LAWS.map((l) => <a key={l.href} href={l.href} target="_blank" rel="noopener noreferrer">{l.label}</a>)}</div>
+          {!isAuthed && (
+            <SheetClose asChild>
+              <button type="button" className="fd-drawer-login" onClick={() => navigate(`/?login=1&feature=${encodeURIComponent('Seu painel')}`)}><LogIn size={18} aria-hidden />Entrar com a matrícula</button>
+            </SheetClose>
+          )}
+        </div>
       </SheetContent>
     </Sheet>
   );

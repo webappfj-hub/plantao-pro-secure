@@ -21,12 +21,14 @@ interface Props {
   onHover?: (i: number) => void;
   /** Quando presente, o início e o fim podem ser arrastados (ou movidos pelas setas). */
   onChange?: (start: number, end: number) => void;
+  /** Varredura de radar girando no miolo. */
+  radar?: boolean;
   children?: ReactNode;
   label: string;
 }
 
 /** Relógio de 24 horas com a ronda na posição real do dia, uma fatia por agente. */
-export function RoundRing({ start, duration, count, progress = 0, active = -1, now, onHover, onChange, children, label }: Props) {
+export function RoundRing({ start, duration, count, progress = 0, active = -1, now, onHover, onChange, radar, children, label }: Props) {
   const svg = useRef<SVGSVGElement>(null);
   const n = Math.max(1, count);
   const len = duration / DAY / n;
@@ -51,6 +53,7 @@ export function RoundRing({ start, duration, count, progress = 0, active = -1, n
 
   return (
     <div className="gr-ring" role="group" aria-label={label}>
+      {radar && <div className="gr-radar" aria-hidden />}
       <svg viewBox="-4 -4 208 208" ref={svg}>
         <g aria-hidden>
           <circle cx="100" cy="100" r="82" className="gr-rail" />
