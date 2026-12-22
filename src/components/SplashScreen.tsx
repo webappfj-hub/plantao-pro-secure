@@ -26,8 +26,8 @@ const SCENES: { src: string; row: 0 | 1; d: [number, number]; m: [number, number
   { src: alfa, row: 0, d: [22, 21], m: [52, 0, 60], i: 3, p: '50% 12%' },
   { src: bandeira, row: 0, d: [43, 33], m: [-10, 1, 72], i: 5, p: '50% 10%' },
   { src: charlie, row: 0, d: [76, 32], m: [62, 1, 50], i: 2, p: '50% 14%' },
-  { src: equipe, row: 1, d: [-6, 41], m: [-10, 2, 66], i: 4, p: '50% 20%' },
-  { src: comando, row: 1, d: [35, 21], m: [56, 2, 56], i: 1, p: '16% 40%' },
+  { src: equipe, row: 1, d: [-6, 41], m: [-10, 2, 66], i: 4, p: '50% 2%' },
+  { src: comando, row: 1, d: [35, 21], m: [56, 2, 56], i: 1, p: '46% 20%' },
   { src: viatura, row: 1, d: [56, 27], m: [-10, 3, 66], i: 6, p: '60% 50%' },
   { src: bravo, row: 1, d: [83, 25], m: [56, 3, 56], i: 7, p: '30% 30%' },
 ];

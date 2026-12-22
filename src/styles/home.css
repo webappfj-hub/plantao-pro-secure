@@ -436,3 +436,9 @@ body.home-route { background: hsl(var(--background)) !important; }
 @media (prefers-reduced-motion: reduce) { .ph *, .ph *::after { animation: none !important; } }
 .light-theme .ph-team[data-team='ALFA'] { --t: #5B97F5; } .light-theme .ph-team[data-team='BRAVO'] { --t: #3DBB80; } .light-theme .ph-team[data-team='CHARLIE'] { --t: #EE6A6E; } .light-theme .ph-team[data-team='DELTA'] { --t: #E8B448; }
 @media (max-width: 640px) { .ph-tile-main img { object-position: 50% 24%; } }
+
+/* Painel aberto: a pessoa vai para a direita e o texto fica sobre o azul */
+@media (min-width: 641px) {
+  .ph-team { background: #0C1531; }
+  .ph-team[data-open='true'] img { left: 20%; width: 84%; object-position: 50% 10%; -webkit-mask-image: linear-gradient(90deg, transparent, #000 34%); mask-image: linear-gradient(90deg, transparent, #000 34%); }
+}
