@@ -50,3 +50,11 @@
 .jg { grid-template-columns: minmax(0, 1fr); }
 .jg > * { min-width: 0; max-width: 100vw; }
 @media (max-width: 640px) { .jg-bar { flex-wrap: wrap; height: auto; min-height: 56px; row-gap: 4px; padding: 6px 8px; gap: 8px; } .jg-bar > b { display: none; } .jg-bar[data-screen='menu'] > b { display: block; } }
+
+/* Pavilhão em 3D: mão com a lanterna e mapa por cima da cena */
+.jg-cena { position: absolute; inset: 0; overflow: hidden; background: #020305; }
+.jg-cena .jg-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.jg-mao { position: absolute; right: -2%; bottom: -7%; width: min(46%, 62vh, 470px); pointer-events: none; filter: brightness(.62) contrast(1.08); will-change: transform; transform-origin: 100% 100%; }
+.jg-mapa { position: absolute; top: 10px; right: 10px; width: min(32%, 190px); height: auto; padding: 6px; border-radius: 8px; background: rgb(6 9 15 / .74); border: 1px solid rgb(255 255 255 / .14); pointer-events: none; }
+.jg-erro { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; color: #fff; text-align: center; }
+@media (max-width: 640px) { .jg-mapa { width: 27%; } .jg-mao { width: 58%; } }

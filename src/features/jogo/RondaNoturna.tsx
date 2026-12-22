@@ -4,6 +4,12 @@ import { Dialog, DialogClose, DialogDescription, DialogPortal, DialogTitle } fro
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { FullscreenButton } from '@/components/FullscreenButton';
 import maoImg from '@/assets/jogos2/mao.webp';
+import paredeImg from '@/assets/jogos3d/parede.webp';
+import portaImg from '@/assets/jogos3d/porta.webp';
+import pisoImg from '@/assets/jogos3d/piso.webp';
+import { T, criarPalco, pintar, tex } from '@/features/jogos/tres';
+import { criarCorrida } from '@/features/jogos/corrida';
+import { play } from '@/features/jogos/sfx';
 import capa from '@/assets/midias/ronda-noturna.webp';
 import { LEVELS, TILES_PER_SECOND, buildLevel, readStars, saveStars, starsFor, type Level } from './maze';
 import './jogo.css';
@@ -16,9 +22,14 @@ function Stars({ n, size = 18 }: { n: number; size?: number }) {
   return <span className="jg-stars" role="img" aria-label={`${n} de 3 estrelas`}>{[1, 2, 3].map((i) => <Star key={i} size={size} data-on={i <= n} fill="currentColor" aria-hidden />)}</span>;
 }
 
-/** Uma partida: o mapa no escuro, a lanterna com sombras e o agente. */
+const CEL = 2.3, ALT = 2.75, OLHO = 1.62; // metros
+
+/** Uma partida: o pavilhão em 3D, só com a luz da lanterna e das emergências. */
 function Board({ level, paused, onHud, onEnd }: { level: Level; paused: boolean; onHud: (h: Hud) => void; onEnd: (won: boolean, left: number) => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const mapa = useRef<HTMLCanvasElement>(null);
+  const mao = useRef<HTMLImageElement>(null);
+  const [erro, setErro] = useState(false);
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
   const cb = useRef({ onHud, onEnd });
@@ -26,49 +37,80 @@ function Board({ level, paused, onHud, onEnd }: { level: Level; paused: boolean;
 
   useEffect(() => {
     const cv = canvas.current;
-    const ctx = cv?.getContext('2d');
-    if (!cv || !ctx) return;
+    if (!cv) return;
+    let palco: ReturnType<typeof criarPalco>;
+    try { palco = criarPalco(cv); } catch { setErro(true); return; }
+    const { r, cena, camera } = palco;
+    r.toneMappingExposure = 1.25;
     const { wall, w, h } = level;
     const solid = (x: number, y: number) => wall[Math.floor(y)]?.[Math.floor(x)] !== false;
-    const me = { x: level.start.x + 0.5, y: level.start.y + 0.5, a: 0, walk: 0 };
+    const me = { x: level.start.x + 0.5, y: level.start.y + 0.5, a: 0, va: 0, v: 0, anda: 0 };
     const livre = [[1, 0], [0, 1], [-1, 0], [0, -1]].findIndex(([dx, dy]) => !solid(me.x + dx, me.y + dy));
     me.a = Math.max(0, livre) * (Math.PI / 2);
-    // Parede de blocos com rodapé; a segunda é uma porta de alojamento.
-    const textura = (porta: boolean) => {
-      const t = document.createElement('canvas'); t.width = t.height = 64;
-      const g = t.getContext('2d')!;
-      g.fillStyle = '#8d8a82'; g.fillRect(0, 0, 64, 64);
-      for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(${Math.random() > 0.5 ? '255,255,255' : '0,0,0'},.07)`; g.fillRect(Math.random() * 64, Math.random() * 64, 2, 2); }
-      g.fillStyle = 'rgba(0,0,0,.35)';
-      for (let y = 0; y < 64; y += 16) { g.fillRect(0, y, 64, 1); for (let x = (y / 16) % 2 ? 0 : 16; x < 64; x += 32) g.fillRect(x, y, 1, 16); }
-      g.fillStyle = '#23324f'; g.fillRect(0, 50, 64, 14); g.fillStyle = '#c9a86a'; g.fillRect(0, 48, 64, 2);
-      if (porta) {
-        g.fillStyle = '#2c3440'; g.fillRect(12, 8, 40, 56); g.fillStyle = '#48566b'; g.fillRect(15, 11, 34, 53);
-        g.fillStyle = '#0b0f16'; g.fillRect(21, 17, 22, 14); g.fillStyle = '#8b97a8';
-        for (let x = 24; x < 43; x += 5) g.fillRect(x, 17, 1.5, 14);
-        g.fillRect(40, 40, 5, 3);
-      }
-      return t;
-    };
-    const paredes = [textura(false), textura(true)];
-    const fundo: number[] = [];
-    const done = level.posts.map(() => false);
-    const packs = level.packs.map(() => false);
+    const px = (c: number) => c * CEL;
+
+    cena.background = new T.Color(0x020305); cena.fog = new T.Fog(0x020305, 6, 28);
+    const ambiente = new T.HemisphereLight(0x7f93c0, 0x2a2824, 0.8); cena.add(ambiente);
+    let abertura = 4; // metros livres à frente, suavizados
+    const rel = (t: T.Texture, k = 2, rough = 0.8) => new T.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: k, roughness: rough });
+
+    // Paredes, piso e forro.
+    const cheias: [number, number][] = [];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (wall[y][x] && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => wall[y + b]?.[x + a] === false)) cheias.push([x, y]);
+    const blocos = new T.InstancedMesh(new T.BoxGeometry(CEL, ALT, CEL), rel(tex(paredeImg), 2.4, 0.72), cheias.length), o3 = new T.Object3D();
+    cheias.forEach(([x, y], i) => { o3.position.set(px(x + 0.5), ALT / 2, px(y + 0.5)); o3.rotation.set(0, 0, 0); o3.updateMatrix(); blocos.setMatrixAt(i, o3.matrix); });
+    blocos.castShadow = true; blocos.receiveShadow = true; cena.add(blocos);
+    const plano = (t: T.Texture, y: number, cima: boolean, cor: number, rough: number) => { const p = new T.Mesh(new T.PlaneGeometry(px(w), px(h)), rel(t, 1.6, rough)); (p.material as T.MeshStandardMaterial).color.set(cor); p.rotation.x = cima ? Math.PI / 2 : -Math.PI / 2; p.position.set(px(w) / 2, y, px(h) / 2); p.receiveShadow = true; cena.add(p); };
+    plano(tex(pisoImg, w, h), 0, false, 0xffffff, 0.42);
+    plano(tex(pisoImg, w * 0.5, h * 0.5), ALT, true, 0x8d9096, 0.95);
+
+    // Portas de alojamento, luminárias apagadas e canos, distribuídos sempre do mesmo jeito em cada nível.
+    const sorte = (x: number, y: number, k: number) => { const v = Math.sin(x * 127.1 + y * 311.7 + k * 74.7 + level.n) * 43758.5453; return v - Math.floor(v); };
+    const portas: { x: number; z: number; ry: number }[] = [], tubos: { x: number; z: number; ry: number }[] = [];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      if (wall[y][x]) continue;
+      [[0, -1, 0], [1, 0, -Math.PI / 2], [0, 1, Math.PI], [-1, 0, Math.PI / 2]].forEach(([dx, dy, ry], k) => { if (wall[y + dy]?.[x + dx] && sorte(x, y, k) < 0.3) portas.push({ x: px(x + 0.5 + dx * 0.5) - dx * 0.03, z: px(y + 0.5 + dy * 0.5) - dy * 0.03, ry }); });
+      if (sorte(x, y, 9) < 0.34) tubos.push({ x: px(x + 0.5), z: px(y + 0.5), ry: wall[y][x - 1] === false || wall[y][x + 1] === false ? Math.PI / 2 : 0 });
+    }
+    const instancias = (geo: T.BufferGeometry, mat: T.Material, itens: { x: number; z: number; ry: number }[], y: number, sombra = false) => { if (!itens.length) return; const m = new T.InstancedMesh(geo, mat, itens.length); itens.forEach((p, i) => { o3.position.set(p.x, y, p.z); o3.rotation.set(0, p.ry, 0); o3.updateMatrix(); m.setMatrixAt(i, o3.matrix); }); m.receiveShadow = true; m.castShadow = sombra; cena.add(m); };
+    const ferro = new T.MeshStandardMaterial({ color: 0x39414d, roughness: 0.5, metalness: 0.6 });
+    const pt = tex(portaImg), portaMat = new T.MeshStandardMaterial({ map: pt, bumpMap: pt, bumpScale: 4, roughness: 0.6, metalness: 0.2, color: 0x7f8b9e });
+    instancias(new T.BoxGeometry(1.24, 2.26, 0.1), ferro, portas, 1.13); instancias(new T.BoxGeometry(1.08, 2.14, 0.15), portaMat, portas, 1.08);
+    instancias(new T.BoxGeometry(0.24, 0.09, 1.3), new T.MeshStandardMaterial({ color: 0xb9c0c9, roughness: 0.4, emissive: 0x20262f }), tubos, ALT - 0.05);
+
+    // Postos de controle: totem com leitor numerado. Saída: porta com letreiro.
+    const done = level.posts.map(() => false), packs = level.packs.map(() => false);
+    const visor = (t: string, cor: string) => pintar(256, 256, (c) => { c.fillStyle = '#0b1016'; c.fillRect(0, 0, 256, 256); c.strokeStyle = cor; c.lineWidth = 12; c.strokeRect(14, 14, 228, 228); c.fillStyle = cor; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '850 140px Archivo, Arial, sans-serif'; c.fillText(t, 128, 122); c.font = '700 30px Archivo, Arial, sans-serif'; c.fillText('POSTO', 128, 212); });
+    const totens = level.posts.map((c, i) => {
+      const g = new T.Group(), haste = new T.Mesh(new T.CylinderGeometry(0.045, 0.06, 1.05, 14), ferro), base = new T.Mesh(new T.CylinderGeometry(0.2, 0.23, 0.05, 22), ferro), caixa = new T.Mesh(new T.BoxGeometry(0.36, 0.36, 0.08), ferro);
+      haste.position.y = 0.53; base.position.y = 0.025; caixa.position.y = 1.2; caixa.rotation.x = -0.35;
+      const tela = new T.Mesh(new T.PlaneGeometry(0.31, 0.31), new T.MeshBasicMaterial({ map: visor(String(i + 1), '#ffc24a'), toneMapped: false })); tela.position.set(0, 1.215, 0.043); tela.rotation.x = -0.35;
+      g.add(haste, base, caixa, tela); g.traverse((o) => { o.castShadow = true; }); g.position.set(px(c.x + 0.5), 0, px(c.y + 0.5)); cena.add(g);
+      return { g, tela };
+    });
+    const pilhas = level.packs.map((c) => { const g = new T.Group(), corpo = new T.Mesh(new T.CylinderGeometry(0.075, 0.075, 0.27, 20), new T.MeshStandardMaterial({ color: 0x1fae62, emissive: 0x0d7a3e, emissiveIntensity: 1.3, roughness: 0.35 })), topo = new T.Mesh(new T.CylinderGeometry(0.032, 0.032, 0.04, 14), ferro); topo.position.y = 0.155; g.add(corpo, topo); g.rotation.z = 0.3; g.position.set(px(c.x + 0.5), 0.95, px(c.y + 0.5)); cena.add(g); return g; });
+    const letreiro = (txt: string, cor: string) => pintar(512, 160, (c) => { c.fillStyle = cor; c.fillRect(0, 0, 512, 160); c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '850 96px Archivo, Arial, sans-serif'; c.fillText(txt, 256, 86, 480); });
+    const saida = new T.Group(); {
+      const viz = [[0, -1, 0], [1, 0, -Math.PI / 2], [0, 1, Math.PI], [-1, 0, Math.PI / 2]].find(([dx, dy]) => wall[level.exit.y + dy]?.[level.exit.x + dx]) ?? [0, -1, 0];
+      saida.position.set(px(level.exit.x + 0.5 + viz[0] * 0.5) - viz[0] * 0.05, 0, px(level.exit.y + 0.5 + viz[1] * 0.5) - viz[1] * 0.05); saida.rotation.y = viz[2];
+      saida.add(new T.Mesh(new T.BoxGeometry(1.7, 2.34, 0.16), ferro).translateY(1.17)); for (const x of [-0.39, 0.39]) { const f = new T.Mesh(new T.BoxGeometry(0.76, 2.2, 0.24), portaMat); f.position.set(x, 1.1, 0); saida.add(f); }
+    }
+    const placa = new T.Mesh(new T.PlaneGeometry(0.92, 0.29), new T.MeshBasicMaterial({ map: letreiro('FECHADO', '#a3372f'), toneMapped: false })); placa.position.set(0, 2.51, 0.14); saida.add(placa); cena.add(saida);
+    const luzSaida = new T.PointLight(0xff5a48, 2.2, 7, 1.7); luzSaida.position.copy(saida.position).setY(2.3).add(new T.Vector3(Math.sin(saida.rotation.y), 0, Math.cos(saida.rotation.y)).multiplyScalar(0.7)); cena.add(luzSaida);
+    // Duas luzes acompanham os postos mais próximos: barato e sempre onde se vê.
+    const luzes = [0, 1].map(() => { const l = new T.PointLight(0xffb545, 0, 5.5, 1.7); cena.add(l); return l; });
+
+    // Lanterna: foco com anéis, sombra e um pequeno atraso em relação ao olhar.
+    const foco = pintar(256, 256, (c) => { c.fillStyle = '#000'; c.fillRect(0, 0, 256, 256); const g = c.createRadialGradient(128, 128, 0, 128, 128, 126); for (const [p, v] of [[0, 255], [0.22, 240], [0.34, 168], [0.42, 186], [0.6, 96], [0.82, 46], [1, 0]]) g.addColorStop(p, `rgb(${v},${Math.round(v * 0.97)},${Math.round(v * 0.88)})`); c.fillStyle = g; c.fillRect(0, 0, 256, 256); });
+    const lanterna = new T.SpotLight(0xfff3dc, 120, 26, 0.56, 0.5, 1.45); lanterna.map = foco; lanterna.castShadow = true; lanterna.shadow.mapSize.set(1024, 1024); lanterna.shadow.bias = -0.002; lanterna.shadow.normalBias = 0.03; lanterna.shadow.camera.near = 0.2; lanterna.shadow.camera.far = 22; cena.add(lanterna, lanterna.target);
+    const mira = new T.Vector3();
+    // Poeira suspensa no facho.
+    const pts = new Float32Array(270 * 3).map(() => Math.random()); const po = new T.Points(new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(pts.map((v, i) => (i % 3 === 1 ? v * ALT : (v - 0.5) * 9)), 3)), new T.PointsMaterial({ color: 0xfff0d0, size: 0.014, transparent: true, opacity: 0.4, depthWrite: false })); cena.add(po);
+
+    const som = criarCorrida();
     const held = new Set<string>();
     let drag: { x: number; y: number; dx: number; dy: number } | null = null;
-    let left = level.battery, last = performance.now(), hudAt = 0, frame = 0, over = false;
-    let W = 0, H = 0, dpr = 1;
-
-    const fit = () => {
-      const r = cv.getBoundingClientRect();
-      dpr = Math.min(2, window.devicePixelRatio || 1);
-      W = r.width; H = r.height;
-      cv.width = Math.round(W * dpr);
-      cv.height = Math.round(H * dpr);
-    };
-    const ro = new ResizeObserver(fit);
-    ro.observe(cv);
-    fit();
+    let left = level.battery, last = performance.now(), hudAt = 0, mapAt = 0, frame = 0, over = false, pe = 0;
 
     const down = (e: KeyboardEvent) => { const k = e.key.toLowerCase(); if (KEYS[k]) { held.add(k); e.preventDefault(); } };
     const up = (e: KeyboardEvent) => held.delete(e.key.toLowerCase());
@@ -91,131 +133,90 @@ function Board({ level, paused, onHud, onEnd }: { level: Level; paused: boolean;
         if (Math.abs(drag.dx) > 10) gira = Math.max(-1, Math.min(1, drag.dx / 50));
         if (Math.abs(drag.dy) > 10) anda = Math.max(-1, Math.min(1, -drag.dy / 40));
       }
-      me.a += Math.max(-1, Math.min(1, gira)) * 2.4 * dt;
-      if (anda) {
-        const v = Math.max(-1, Math.min(1, anda)) * TILES_PER_SECOND * 0.62 * dt;
-        const vx = Math.cos(me.a) * v, vy = Math.sin(me.a) * v;
-        const free = (x: number, y: number) => !solid(x - 0.22, y - 0.22) && !solid(x + 0.22, y - 0.22) && !solid(x - 0.22, y + 0.22) && !solid(x + 0.22, y + 0.22);
+      // Corpo com peso: acelera e freia, em vez de ligar e desligar.
+      me.va += (Math.max(-1, Math.min(1, gira)) * 2.3 - me.va) * Math.min(1, dt * 9); me.a += me.va * dt;
+      me.v += (Math.max(-0.6, Math.min(1, anda)) * TILES_PER_SECOND * 0.62 - me.v) * Math.min(1, dt * 7);
+      if (Math.abs(me.v) > 0.02) {
+        const v = me.v * dt, vx = Math.cos(me.a) * v, vy = Math.sin(me.a) * v, k = 0.25;
+        const free = (x: number, y: number) => !solid(x - k, y - k) && !solid(x + k, y - k) && !solid(x - k, y + k) && !solid(x + k, y + k);
         if (free(me.x + vx, me.y)) me.x += vx;
         if (free(me.x, me.y + vy)) me.y += vy;
-        me.walk += dt * 9;
+        me.anda += Math.abs(v) * CEL;
+        const p = Math.floor(me.anda / 1.25); if (p !== pe) { pe = p; som.passo(p % 2 === 0); }
       }
       left -= dt;
       const at = (c: { x: number; y: number }) => Math.hypot(c.x + 0.5 - me.x, c.y + 0.5 - me.y) < 0.62;
       const nextPost = done.indexOf(false);
-      level.posts.forEach((c, i) => { if (!done[i] && at(c) && (!level.ordered || i === nextPost)) { done[i] = true; hudAt = 0; } });
-      level.packs.forEach((c, i) => { if (!packs[i] && at(c)) { packs[i] = true; left = Math.min(level.battery, left + level.battery * 0.22); hudAt = 0; } });
-      if (done.every(Boolean) && at(level.exit)) { over = true; cb.current.onEnd(true, left); }
-      else if (left <= 0) { over = true; cb.current.onEnd(false, 0); }
+      level.posts.forEach((c, i) => {
+        if (done[i] || !at(c) || (level.ordered && i !== nextPost)) return;
+        done[i] = true; hudAt = 0; play('target');
+        const t = totens[i].tela.material as T.MeshBasicMaterial; t.map?.dispose(); t.map = visor('OK', '#41e08a');
+        if (done.every(Boolean)) { const q = placa.material as T.MeshBasicMaterial; q.map?.dispose(); q.map = letreiro('SAÍDA', '#168a4d'); luzSaida.color.set(0x4dff9e); som.radio(); }
+      });
+      level.packs.forEach((c, i) => { if (!packs[i] && at(c)) { packs[i] = true; pilhas[i].visible = false; left = Math.min(level.battery, left + level.battery * 0.22); hudAt = 0; play('flip'); } });
+      if (done.every(Boolean) && at(level.exit)) { over = true; cb.current.onEnd(true, left); play('win'); }
+      else if (left <= 0) { over = true; cb.current.onEnd(false, 0); play('lose'); }
     };
 
-    const mao = new Image(); mao.src = maoImg;
-    const FOV = 1.15;
-    const draw = (t: number) => {
-      const passo = Math.sin(me.walk) * H * 0.008;
-      const meio = H / 2 + passo;
-      const proj = W / 2 / Math.tan(FOV / 2);
-      const power = Math.max(0.5, Math.min(1, 0.55 + left / level.battery));
-      const alcance = 7.5 * power * (left < level.battery * 0.15 ? 0.85 + Math.random() * 0.15 : 1);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      // Teto e piso.
-      let g = ctx.createLinearGradient(0, 0, 0, meio); g.addColorStop(0, '#1a1d24'); g.addColorStop(1, '#030406');
-      ctx.fillStyle = g; ctx.fillRect(0, 0, W, meio);
-      g = ctx.createLinearGradient(0, meio, 0, H); g.addColorStop(0, '#040506'); g.addColorStop(1, '#4a453c');
-      ctx.fillStyle = g; ctx.fillRect(0, meio, W, H - meio);
-      // Paredes: um raio por faixa da tela.
-      const col = Math.max(2, W / 420);
-      fundo.length = 0;
-      for (let i = 0; i * col < W; i++) {
-        const tela = i * col + col / 2 - W / 2;
-        const ang = me.a + Math.atan(tela / proj);
-        const dx = Math.cos(ang), dy = Math.sin(ang);
-        let mx = Math.floor(me.x), my = Math.floor(me.y);
-        const ddx = Math.abs(1 / dx), ddy = Math.abs(1 / dy), sx = dx < 0 ? -1 : 1, sy = dy < 0 ? -1 : 1;
-        let tx = (dx < 0 ? me.x - mx : mx + 1 - me.x) * ddx, ty = (dy < 0 ? me.y - my : my + 1 - me.y) * ddy, lado = 0;
-        for (let k = 0; k < 64; k++) {
-          if (tx < ty) { tx += ddx; mx += sx; lado = 0; } else { ty += ddy; my += sy; lado = 1; }
-          if (solid(mx, my)) break;
-        }
-        const d = lado === 0 ? tx - ddx : ty - ddy;
-        const perp = Math.max(0.05, d * Math.cos(ang - me.a));
-        fundo[i] = perp;
-        const alt = proj / perp, topo = meio - alt / 2;
-        let u = lado === 0 ? me.y + d * dy : me.x + d * dx; u -= Math.floor(u);
-        const tex = paredes[(mx * 7 + my * 13) % 5 === 0 ? 1 : 0];
-        ctx.drawImage(tex, Math.min(63, Math.floor(u * 64)), 0, 1, 64, i * col, topo, col + 0.6, alt);
-        const escuro = Math.min(0.97, Math.max(0, perp / alcance) ** 1.3 + (lado ? 0.12 : 0));
-        ctx.fillStyle = `rgba(3,4,8,${escuro})`; ctx.fillRect(i * col, topo - 1, col + 0.6, alt + 2);
+    const draw = (t: number, dt: number) => {
+      const passo = Math.sin((me.anda / 1.25) * Math.PI), forca = Math.min(1, Math.abs(me.v) / 2.4), dx = Math.cos(me.a), dz = Math.sin(me.a);
+      const retrato = camera.aspect < 1, fov = retrato ? 74 : 62;
+      if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
+      camera.position.set(px(me.x) - dz * passo * 0.022 * forca, OLHO - Math.abs(passo) * 0.045 * forca, px(me.y) + dx * passo * 0.022 * forca);
+      camera.lookAt(camera.position.x + dx, camera.position.y - 0.05, camera.position.z + dz); camera.rotation.z -= me.va * 0.008;
+      const carga = left / level.battery, falha = carga < 0.15 && Math.sin(t / 47) * Math.sin(t / 131) > 0.35 ? 0.25 : 1;
+      // Perto da parede a mão recua o foco e a luz rebatida clareia o corredor, como na vida real.
+      let livreM = 0; while (livreM < 7 && !solid(me.x + (dx * livreM) / CEL, me.y + (dz * livreM) / CEL)) livreM += 0.15;
+      abertura += (livreM - abertura) * Math.min(1, dt * 6);
+      const junto = Math.max(0.05, Math.min(1, (abertura / 5) ** 1.6)); ambiente.intensity = 0.75 + (1 - Math.min(1, abertura / 4)) * 1.5 * Math.min(1, 0.3 + carga);
+      lanterna.intensity = 84 * junto * Math.max(0.45, Math.min(1, 0.5 + carga)) * falha * (over && left <= 0 ? 0 : 1);
+      const lado = 0.05 + 0.13 * Math.min(1, abertura / 4); lanterna.position.set(camera.position.x - dz * lado - dx * 0.25, OLHO - lado, camera.position.z + dx * lado - dz * 0.25);
+      mira.lerp(new T.Vector3(dx, 0, dz), 1 - Math.exp(-dt * 11)); if (mira.lengthSq() < 0.01) mira.set(dx, 0, dz);
+      lanterna.target.position.set(lanterna.position.x + mira.x * 6 + dz * lado, OLHO - 0.4 + passo * 0.09 * forca, lanterna.position.z + mira.z * 6 - dx * lado);
+      const prox = done.indexOf(false);
+      const perto = level.posts.map((c, i) => ({ i, d: Math.hypot(c.x + 0.5 - me.x, c.y + 0.5 - me.y) })).sort((a, b) => a.d - b.d);
+      luzes.forEach((l, k) => { const p = perto[k]; if (!p) { l.intensity = 0; return; } const c = level.posts[p.i], ativo = !level.ordered || p.i === prox; l.position.set(px(c.x + 0.5), 1.45, px(c.y + 0.5)); l.color.set(done[p.i] ? 0x3fe08a : 0xffb545); l.intensity = done[p.i] ? 1.2 : ativo ? 2.2 + Math.sin(t / 260) * 0.8 : 0.6; });
+      totens.forEach((q) => { q.g.rotation.y = Math.atan2(camera.position.x - q.g.position.x, camera.position.z - q.g.position.z); });
+      pilhas.forEach((g, i) => { g.rotation.y = t / 600; g.position.y = 0.95 + Math.sin(t / 420 + i) * 0.05; });
+      po.position.set(camera.position.x, Math.sin(t / 3000) * 0.1, camera.position.z); po.rotation.y = t / 26000;
+      r.render(cena, camera);
+      if (mao.current) mao.current.style.transform = `translate(${(passo * 1.6 * forca - me.va * 1.3).toFixed(2)}%, ${(Math.abs(passo) * 2.6 * forca).toFixed(2)}%) rotate(${(-me.va * 0.8).toFixed(2)}deg)`;
+      const mc = mapa.current, ctx = mc?.getContext('2d');
+      if (mc && ctx && t - mapAt > 90) {
+        mapAt = t; const m = Math.floor(Math.min(320 / w, 280 / h)); if (mc.width !== w * m) { mc.width = w * m; mc.height = h * m; }
+        ctx.clearRect(0, 0, mc.width, mc.height); ctx.fillStyle = 'rgba(198,210,232,.3)';
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (!wall[y][x]) ctx.fillRect(x * m, y * m, m, m);
+        level.posts.forEach((c, i) => { ctx.fillStyle = done[i] ? '#2fbf73' : !level.ordered || i === prox ? '#ffc24a' : '#8b7a52'; ctx.beginPath(); ctx.arc((c.x + 0.5) * m, (c.y + 0.5) * m, m * 0.5, 0, 7); ctx.fill(); });
+        level.packs.forEach((c, i) => { if (packs[i]) return; ctx.fillStyle = '#35d07f'; ctx.fillRect((c.x + 0.33) * m, (c.y + 0.15) * m, m * 0.34, m * 0.7); });
+        ctx.fillStyle = done.every(Boolean) ? '#2fbf73' : '#d4574e'; ctx.fillRect(level.exit.x * m, level.exit.y * m, m, m);
+        ctx.save(); ctx.translate(me.x * m, me.y * m); ctx.rotate(me.a); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(m * 0.95, 0); ctx.lineTo(-m * 0.6, -m * 0.62); ctx.lineTo(-m * 0.3, 0); ctx.lineTo(-m * 0.6, m * 0.62); ctx.fill(); ctx.restore();
       }
-      // Postos, pilhas e saída, do mais longe ao mais perto.
-      const nextPost = done.indexOf(false);
-      const coisas: { x: number; y: number; tipo: 'posto' | 'pilha' | 'saida'; i: number }[] = [
-        ...level.posts.map((c, i) => ({ x: c.x + 0.5, y: c.y + 0.5, tipo: 'posto' as const, i })),
-        ...level.packs.map((c, i) => ({ x: c.x + 0.5, y: c.y + 0.5, tipo: 'pilha' as const, i })).filter((c) => !packs[c.i]),
-        { x: level.exit.x + 0.5, y: level.exit.y + 0.5, tipo: 'saida' as const, i: 0 },
-      ];
-      coisas.sort((a, b) => Math.hypot(b.x - me.x, b.y - me.y) - Math.hypot(a.x - me.x, a.y - me.y));
-      for (const o of coisas) {
-        const rx = o.x - me.x, ry = o.y - me.y;
-        const frente = rx * Math.cos(me.a) + ry * Math.sin(me.a), lateral = -rx * Math.sin(me.a) + ry * Math.cos(me.a);
-        if (frente < 0.25 || frente > alcance + 1) continue;
-        const x = W / 2 + (lateral / frente) * proj, alt = proj / frente, faixa = Math.floor(x / col);
-        if (x < 0 || x >= W || fundo[faixa] < frente - 0.3) continue;
-        ctx.save(); ctx.globalAlpha = Math.max(0.25, 1 - frente / (alcance + 1)); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        if (o.tipo === 'pilha') {
-          ctx.fillStyle = '#35D07F'; ctx.fillRect(x - alt * 0.06, meio + alt * 0.22, alt * 0.12, alt * 0.22); ctx.fillRect(x - alt * 0.025, meio + alt * 0.19, alt * 0.05, alt * 0.04);
-        } else if (o.tipo === 'posto') {
-          const on = !done[o.i] && (!level.ordered || o.i === nextPost);
-          const y = meio - alt * 0.04 + Math.sin(t / 280) * alt * 0.02, r = alt * 0.14;
-          ctx.fillStyle = done[o.i] ? '#1F9D5F' : on ? '#F2C14E' : '#5A6796'; ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = on ? 24 : 0;
-          ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
-          ctx.fillStyle = '#0C1531'; ctx.font = `800 ${r * 1.2}px Archivo, sans-serif`; ctx.fillText(done[o.i] ? '✓' : String(o.i + 1), x, y);
-        } else {
-          const open = done.every(Boolean);
-          ctx.fillStyle = open ? '#1F9D5F' : '#8C3029'; ctx.fillRect(x - alt * 0.28, meio - alt * 0.3, alt * 0.56, alt * 0.8);
-          ctx.fillStyle = '#fff'; ctx.font = `800 ${alt * 0.1}px Archivo, sans-serif`; ctx.fillText(open ? 'SAÍDA' : 'FECHADO', x, meio - alt * 0.12, alt * 0.5);
-        }
-        ctx.restore();
-      }
-      // Facho da lanterna.
-      const raio = Math.max(W, H) * 0.62;
-      g = ctx.createRadialGradient(W / 2, meio, raio * 0.12, W / 2, meio, raio);
-      g.addColorStop(0, 'rgba(255,228,170,.10)'); g.addColorStop(0.45, 'rgba(0,0,0,.12)'); g.addColorStop(1, 'rgba(0,0,0,.86)');
-      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-      // Mão com a lanterna, balançando com o passo.
-      if (mao.complete && mao.width) {
-        const mw = Math.min(W * 0.62, H * 0.6), mh = (mw * mao.height) / mao.width;
-        ctx.drawImage(mao, W - mw * 0.96 + Math.cos(me.walk / 2) * mw * 0.025, H - mh * 0.94 + Math.abs(passo) * 1.6, mw, mh);
-      }
-      // Mapa pequeno no canto.
-      const m = Math.min(W * 0.34, H * 0.3, 190) / Math.max(w, h), ox = W - w * m - 8, oy = 8;
-      ctx.fillStyle = 'rgba(5,8,14,.72)'; ctx.fillRect(ox - 4, oy - 4, w * m + 8, h * m + 8);
-      ctx.fillStyle = 'rgba(200,210,230,.3)';
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (!wall[y][x]) ctx.fillRect(ox + x * m, oy + y * m, m + 0.5, m + 0.5);
-      level.posts.forEach((c, i) => { ctx.fillStyle = done[i] ? '#1F9D5F' : '#F2C14E'; ctx.fillRect(ox + (c.x + 0.2) * m, oy + (c.y + 0.2) * m, m * 0.6, m * 0.6); });
-      ctx.fillStyle = done.every(Boolean) ? '#1F9D5F' : '#D4574E'; ctx.fillRect(ox + level.exit.x * m, oy + level.exit.y * m, m, m);
-      ctx.save(); ctx.translate(ox + me.x * m, oy + me.y * m); ctx.rotate(me.a); ctx.fillStyle = '#fff';
-      ctx.beginPath(); ctx.moveTo(m * 0.8, 0); ctx.lineTo(-m * 0.5, -m * 0.55); ctx.lineTo(-m * 0.5, m * 0.55); ctx.fill(); ctx.restore();
-      if (drag) { ctx.strokeStyle = 'rgba(255,255,255,.4)'; ctx.lineWidth = 2; const r = cv.getBoundingClientRect(); ctx.beginPath(); ctx.arc(drag.x - r.left, drag.y - r.top, 46, 0, 7); ctx.stroke(); }
     };
 
     const loop = (t: number) => {
-      const dt = Math.min(.05, (t - last) / 1000);
+      const dt = Math.min(.05, Math.max(0, (t - last) / 1000));
       last = t;
       if (!pausedRef.current && !over) step(dt);
-      draw(t);
+      draw(t, dt);
       if (t - hudAt > 180) { hudAt = t; cb.current.onHud({ left: Math.max(0, left), done: done.filter(Boolean).length }); }
       frame = requestAnimationFrame(loop);
     };
     frame = requestAnimationFrame(loop);
     return () => {
-      cancelAnimationFrame(frame); ro.disconnect();
+      cancelAnimationFrame(frame); palco.fechar(); som.parar();
       window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', blur);
       cv.removeEventListener('pointerdown', pd); cv.removeEventListener('pointermove', pm); cv.removeEventListener('pointerup', pu); cv.removeEventListener('pointercancel', pu);
     };
   }, [level]);
 
-  return <canvas ref={canvas} className="jg-canvas" aria-label="Visão do agente. Para cima anda, para os lados vira." />;
+  return (
+    <div className="jg-cena">
+      <canvas ref={canvas} className="jg-canvas" aria-label="Visão do agente. Para cima anda, para os lados vira." />
+      <img ref={mao} src={maoImg} alt="" className="jg-mao" />
+      <canvas ref={mapa} className="jg-mapa" aria-hidden />
+      {erro && <p className="jg-erro" role="alert">Este aparelho não conseguiu abrir o jogo em 3D.</p>}
+    </div>
+  );
 }
 
 /** Direcional na tela, para celular: manda as mesmas teclas que o computador usa. */

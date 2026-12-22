@@ -310,4 +310,12 @@
 
 /* Evasão: aparece só quando dá para alcançar com a mão */
 .pg-pad .pg-abordar { position: absolute; left: 50%; bottom: calc(100% + 14px); display: flex; align-items: center; gap: 8px; width: auto; height: 52px; padding: 0 24px; border-radius: 26px; border-color: hsl(var(--act)); background: hsl(var(--act)); color: #0d0f12; font-weight: 750; font-size: 1.0625rem; translate: -50% 0; transition: opacity .15s, scale .2s; }
-.pg-pad .pg-abordar[data-on='false'] { opacity: 0; scale: .9; pointer-events: none; }
+/* Sempre à vista: apagado de longe, aceso e pulsando quando dá para abordar */
+.pg-pad .pg-abordar[data-on='false'] { background: rgb(8 11 17 / .6); border-color: rgb(255 255 255 / .3); color: rgb(255 255 255 / .6); }
+.pg-pad .pg-abordar[data-on='true'] { animation: pg-chama .7s ease-in-out infinite alternate; } @keyframes pg-chama { to { scale: 1.09; box-shadow: 0 0 26px hsl(var(--act) / .7); } }
+.pg-abordar kbd { padding: 0 7px; border: 1px solid currentColor; border-radius: 5px; font: inherit; font-size: .8125rem; opacity: .75; } @media (pointer: coarse) { .pg-abordar kbd { display: none; } }
+.pg-aviso { position: absolute; left: 12px; right: 12px; top: clamp(84px, 15%, 130px); display: grid; justify-items: center; gap: 4px; text-align: center; color: #fff; text-shadow: 0 2px 14px rgb(0 0 0 / .8); pointer-events: none; }
+.pg-aviso b { font-size: clamp(2rem, 7vw, 3.5rem); font-weight: 820; line-height: 1.05; } .pg-aviso span { font-size: clamp(1rem, 3vw, 1.375rem); font-weight: 620; }
+.pg-carrega { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; background: #0a0d13; color: #d6d3cc; font-weight: 600; text-align: center; }
+@media (min-width: 620px) { .pg-pad .pg-abordar { bottom: 12px; } }
+@media (max-width: 480px) { .pg-aviso { top: 130px; } }
