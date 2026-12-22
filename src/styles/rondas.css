@@ -234,8 +234,9 @@
 /* Cena da ronda ao fundo, radar no relógio e luz de giroflex */
 .rounds-command-shell { position: relative; isolation: isolate; }
 .gr-page-bg { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 70% 50%; opacity: .55; }
-.light-theme .gr-page-bg { opacity: .16; }
-.dark .gr-fit .gr-panel { background: hsl(var(--card) / .88); }
+.light-theme .gr-page-bg { display: none; }
+.light-theme .rounds-command-shell { background: hsl(var(--uh) calc(14% * var(--us)) 93%); }
+.dark .gr-fit .gr-panel { background: hsl(var(--card) / .96); }
 .gr-photo { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 80% 60%; opacity: .5; }
 .gr-live-main { position: relative; isolation: isolate; overflow: hidden; }
 .dark .gr-fit .gr-live-main, .gr-live-main { background: hsl(var(--uh) calc(62% * var(--us)) 30%); }
@@ -257,7 +258,11 @@
 .gr-points > div { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .gr-points button { display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 4px 10px; border-radius: 8px; background: hsl(var(--muted) / .7); font-size: .9375rem; line-height: 1.2; font-weight: 560; text-align: left; transition: background-color .15s, transform .14s; } .gr-points button:hover:not(:disabled) { background: hsl(var(--muted)); } .gr-points button:active { transform: scale(.98); }
 .gr-points i { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; border: 2px solid hsl(var(--foreground) / .45); color: transparent; transition: background-color .15s; } .gr-points [aria-pressed='true'] i { background: var(--good); border-color: var(--good); color: #fff; animation: gr-pop .3s cubic-bezier(.3,1.7,.5,1); }
-.gr-who { position: relative; isolation: isolate; overflow: hidden; } .gr-who::before { content: ''; position: absolute; z-index: -1; inset: 38% 0 0; background: url('../assets/abertura/equipe.webp') 50% 18% / cover; -webkit-mask-image: linear-gradient(transparent, #000 90%); mask-image: linear-gradient(transparent, #000 90%); opacity: .5; }
+/* Foto da equipe em moldura própria, nítida; encolhe quando a lista cresce. */
+.gr-who { display: flex; flex-direction: column; min-height: 0; }
+.gr-who .gr-agents { flex: 0 1 auto; min-height: 96px; }
+.gr-who::after { content: ''; flex: 0 100 210px; min-height: 0; margin-top: auto; border: 1px solid hsl(var(--border)); border-bottom: 3px solid var(--ac); border-radius: 4px; background: url('../assets/abertura/equipe.webp') 50% 12% / cover; }
+@media (max-width: 760px) { .gr-who::after { display: none; } }
 .gr-who .gr-add { width: fit-content; padding: 0 16px 0 12px; border-radius: 8px; background: var(--ac); color: hsl(var(--uh) calc(61% * var(--us)) 12%); } .gr-who .gr-add:hover { background: var(--ac2); }
 
 /* Giroflex: um fio de luz azul e vermelha no topo, em ritmo lento */
