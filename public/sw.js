@@ -6,7 +6,7 @@
 // IMPORTANT: bump APP_VERSION on every UI/theme/header/footer release so that
 // installed clients evict the previous cached shell and apply changes without
 // reload loops.
-const APP_VERSION = 'v68-2026-12-22-evasao';
+const APP_VERSION = 'v70-2026-12-22-abordagem';
 const STATIC_CACHE = `plantao-pro-static-${APP_VERSION}`;
 const DYNAMIC_CACHE = `plantao-pro-dynamic-${APP_VERSION}`;
 const VALID_CACHES = new Set([STATIC_CACHE, DYNAMIC_CACHE]);

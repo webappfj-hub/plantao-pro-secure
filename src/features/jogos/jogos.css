@@ -302,3 +302,12 @@
 .pg-pad .pg-pular { margin-left: auto; border-color: hsl(var(--act)); background: hsl(var(--act) / .4); }
 .pg-pad .pg-pular + .pg-nitro { margin-left: 0; }
 @media (max-width: 380px) { .pg-pad { gap: 7px; padding: 0 8px; } .pg-pad button { width: 68px; height: 68px; } }
+
+/* Perseguição: freio ao lado do turbo; buzina e sirene acima */
+.pg-pad .pg-freio { margin-left: auto; border-color: hsl(4 62% 57%); background: hsl(4 58% 38% / .6); } .pg-pad .pg-freio + .pg-nitro { margin-left: 0; }
+.pg-mini { position: absolute; right: 12px; bottom: calc(100% + 10px); display: flex; gap: 10px; }
+.pg-pad .pg-mini button { width: 54px; height: 54px; } .pg-pad .pg-mini button[data-off='true'] { opacity: .5; }
+
+/* Evasão: aparece só quando dá para alcançar com a mão */
+.pg-pad .pg-abordar { position: absolute; left: 50%; bottom: calc(100% + 14px); display: flex; align-items: center; gap: 8px; width: auto; height: 52px; padding: 0 24px; border-radius: 26px; border-color: hsl(var(--act)); background: hsl(var(--act)); color: #0d0f12; font-weight: 750; font-size: 1.0625rem; translate: -50% 0; transition: opacity .15s, scale .2s; }
+.pg-pad .pg-abordar[data-on='false'] { opacity: 0; scale: .9; pointer-events: none; }

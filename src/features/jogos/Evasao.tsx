@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUp, ChevronLeft, ChevronRight, RotateCcw, Star, Wind } from 'lucide-react';
+import { ArrowUp, ChevronLeft, ChevronRight, Hand, RotateCcw, Star, Wind } from 'lucide-react';
 import capa from '@/assets/jogos2/capa-fuga.webp';
 import agenteImg from '@/assets/jogos2/corre-agente.webp';
 import fugaImg from '@/assets/jogos2/corre-fuga.webp';
@@ -13,15 +13,15 @@ import arvoreImg from '@/assets/jogos2/arvore.webp';
 import moitaImg from '@/assets/jogos2/moita.webp';
 import { CENARIOS, arte, textura, type CenarioId } from './cenarios';
 import { criarCorrida } from './corrida';
-import { play } from './sfx';
+import { isMuted, play } from './sfx';
 
 /** Evasão: corrida a pé, em terceira pessoa, até alcançar quem fugiu. Sem arma e sem agressão: termina em recondução. */
 const MISSOES: { unidade: string; nome: string; cena: CenarioId; fugas: number; gap: number; vFuga: number; espaco: number; tempo: number }[] = [
-  { unidade: 'CS Feijó', nome: 'Fundos da unidade, à noite', cena: 'noite', fugas: 1, gap: 20, vFuga: 7.7, espaco: 15, tempo: 60 },
-  { unidade: 'CS Brasiléia', nome: 'Pasto na beira da estrada', cena: 'dia', fugas: 1, gap: 26, vFuga: 7.8, espaco: 13.5, tempo: 65 },
-  { unidade: 'CS Purus', nome: 'Trilha na mata, ao amanhecer', cena: 'amanhecer', fugas: 2, gap: 22, vFuga: 7.8, espaco: 12.5, tempo: 95 },
-  { unidade: 'CS Juruá', nome: 'Barranco do rio, ao pôr do sol', cena: 'rio', fugas: 2, gap: 25, vFuga: 7.9, espaco: 11.5, tempo: 100 },
-  { unidade: 'CS Acre', nome: 'Periferia de Rio Branco', cena: 'cidade', fugas: 3, gap: 23, vFuga: 8, espaco: 11, tempo: 130 },
+  { unidade: 'CS Feijó', nome: 'Fundos da unidade, à noite', cena: 'noite', fugas: 1, gap: 20, vFuga: 6.8, espaco: 15, tempo: 60 },
+  { unidade: 'CS Brasiléia', nome: 'Pasto na beira da estrada', cena: 'dia', fugas: 1, gap: 26, vFuga: 6.9, espaco: 13.5, tempo: 65 },
+  { unidade: 'CS Purus', nome: 'Trilha na mata, ao amanhecer', cena: 'amanhecer', fugas: 2, gap: 22, vFuga: 6.9, espaco: 12.5, tempo: 95 },
+  { unidade: 'CS Juruá', nome: 'Barranco do rio, ao pôr do sol', cena: 'rio', fugas: 2, gap: 25, vFuga: 7.0, espaco: 11.5, tempo: 100 },
+  { unidade: 'CS Acre', nome: 'Periferia de Rio Branco', cena: 'cidade', fugas: 3, gap: 23, vFuga: 7.1, espaco: 11, tempo: 130 },
 ];
 const OBST = [
   { src: cerca, larg: 0.62, baixo: true }, { src: pneus, larg: 0.46, baixo: true }, { src: tora, larg: 0.6, baixo: true },
@@ -29,13 +29,25 @@ const OBST = [
 ];
 const FAIXA = 0.62; // distância entre as três faixas
 const LONGE = 48; // além disso, a pessoa some de vista
-const GRAV = 19, IMPULSO = 6.6;
+const GRAV = 17, IMPULSO = 6.4;
+const PASSADA = 1.3; // metros por quadro da corrida
+const ALCANCE = 3.6; // distância em que dá para abordar
 
 const KEY = 'plantaopro_evasao_v1';
 const ler = (): number[] => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } };
 type Fim = { venceu: boolean; estrelas: number; motivo: string };
 type Obst = { z: number; lane: number; k: number; batido: boolean };
-type Acao = 'esq' | 'dir' | 'pular';
+type Acao = 'esq' | 'dir' | 'pular' | 'abordar';
+
+/** Voz do próprio aparelho, em português. Sem voz instalada, o jogo segue só com os sons. */
+function falar(texto: string, tom = 0.8, ritmo = 1.12) {
+  if (isMuted() || typeof speechSynthesis === 'undefined') return;
+  const v = new SpeechSynthesisUtterance(texto), voz = speechSynthesis.getVoices().find((o) => o.lang.replace('_', '-').toLowerCase().startsWith('pt'));
+  if (voz) v.voice = voz;
+  v.lang = 'pt-BR'; v.pitch = tom; v.rate = ritmo;
+  speechSynthesis.cancel(); speechSynthesis.speak(v);
+}
+const ORDENS = ['Parado! Agente socioeducativo!', 'Pare de correr!', 'Para aí! Vamos conversar!', 'Não adianta correr!'];
 
 export function Evasao() {
   const [fase, setFase] = useState<number | null>(null);
@@ -46,6 +58,7 @@ export function Evasao() {
   const hud = useRef<HTMLDivElement>(null);
   const agir = useRef<(a: Acao) => void>(() => {});
   const forca = useRef(false);
+  const botao = useRef<HTMLButtonElement>(null);
   const comecar = (k: number) => { forca.current = false; setFim(null); setFase(k); setRun((r) => r + 1); };
 
   useEffect(() => {
@@ -67,19 +80,25 @@ export function Evasao() {
     const po: { x: number; y: number; vx: number; vy: number; t: number; r: number }[] = [];
     const medir = () => { const r = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); W = r.width; H = r.height; cv.width = W * d; cv.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0); };
     const ro = new ResizeObserver(medir); ro.observe(cv); medir();
-    som.radio();
+    let ordem = 5, drible = 0, folga = 0, ordemN = 0;
+    som.radio(); falar(`Central, evasão confirmada. ${m.unidade.replace('CS', 'Unidade')}. Iniciando busca.`, 0.7, 1.15);
 
     agir.current = (a) => {
       if (acabou || largada > 0 || captura > 0) return;
       if (a === 'esq') lane = Math.max(-1, lane - 1);
       else if (a === 'dir') lane = Math.min(1, lane + 1);
-      else if (y <= 0) { vy = IMPULSO; y = 0.001; som.pulo(); }
+      else if (a === 'abordar') {
+        if (gap > ALCANCE || y > 0) return;
+        // Precisa estar na mesma faixa; fora dela a mão passa no vazio.
+        if (Math.abs(x - f.x) < 0.45) { captura = 1.9; obst.length = 0; play('target'); falar('Calma, acabou. Vamos voltar.', 0.75, 1); }
+        else { tropeco = 0.35; som.pulo(); }
+      } else if (y <= 0) { vy = IMPULSO; y = 0.001; som.pulo(); }
     };
     const down = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
       if (k === 'shift') { forca.current = true; return; }
-      const a: Acao | null = k === 'arrowleft' || k === 'a' ? 'esq' : k === 'arrowright' || k === 'd' ? 'dir' : k === 'arrowup' || k === ' ' || k === 'w' ? 'pular' : null;
-      if (!a) return;
+      const a: Acao | null = k === 'arrowleft' || k === 'a' ? 'esq' : k === 'arrowright' || k === 'd' ? 'dir' : k === 'arrowup' || k === ' ' || k === 'w' ? 'pular' : k === 'e' || k === 'enter' ? 'abordar' : null;
+      if (!a || (k === 'enter' && acabou)) return;
       e.preventDefault();
       if (!e.repeat) agir.current(a);
     };
@@ -100,7 +119,7 @@ export function Evasao() {
     cv.addEventListener('pointerdown', td); cv.addEventListener('pointermove', tm); cv.addEventListener('pointerup', tu); cv.addEventListener('pointercancel', tu);
 
     const terminar = (venceu: boolean, motivo: string) => {
-      acabou = true; som.parar();
+      acabou = true; som.parar(); falar(venceu ? 'Central, evadido reconduzido. Retornando à unidade.' : 'Central, perdi o contato. Solicito apoio.', 0.7, 1.12);
       const n = venceu ? vida : 0;
       if (venceu) setEstrelas((v) => { const novo = Array.from(MISSOES, (_, i) => v[i] ?? 0); novo[fase] = Math.max(novo[fase], n); try { localStorage.setItem(KEY, JSON.stringify(novo)); } catch { /* vale até fechar */ } return novo; });
       play(venceu ? 'win' : 'lose');
@@ -113,38 +132,45 @@ export function Evasao() {
     };
 
     const passo = (dt: number) => {
+      if (botao.current) botao.current.dataset.on = String(largada <= 0 && captura <= 0 && !acabou && gap < ALCANCE);
       const { meia, base } = geo();
       for (let i = po.length - 1; i >= 0; i--) { const p = po[i]; p.t -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 60 * dt; p.r += dt * 16; if (p.t <= 0) po.splice(i, 1); }
       tremor = Math.max(0, tremor - dt);
       if (largada > 0) { largada -= dt; return; }
       if (captura > 0) {
         // Alcançou: os dois desaceleram juntos.
-        captura -= dt; vel = Math.max(0, vel - dt * 9); passada += (vel * dt) / 0.87; f.fase = passada; gap += (1.1 - gap) * dt * 5; andou += vel * dt; lane = f.lane === 1 ? 0 : f.lane + 1;
-        x += (lane * FAIXA * 0.75 - x) * dt * 5; som.vento(0);
+        captura -= dt; vel = Math.max(0, vel - dt * 9); passada += (vel * dt) / PASSADA; f.fase = passada; gap += (0.5 - gap) * dt * 4; andou += vel * dt; lane = f.lane;
+        x += (f.x + (f.x > 0.1 ? -0.34 : 0.34) - x) * dt * 6; vx = 0; som.vento(0);
         for (const o of obst) o.z -= vel * dt;
         if (captura <= 0) {
           pegos++;
           if (pegos >= m.fugas) { terminar(true, m.fugas > 1 ? `Os ${m.fugas} evadidos foram alcançados e reconduzidos à unidade.` : 'Evadido alcançado e reconduzido à unidade em segurança.'); return; }
-          gap = m.gap; f.lane = Math.floor(Math.random() * 3) - 1; f.x = f.lane * FAIXA; obst.length = 0; prox = 24; som.radio();
+          gap = m.gap; f.lane = Math.floor(Math.random() * 3) - 1; f.x = f.lane * FAIXA; obst.length = 0; prox = 24; folga = 3; som.radio(); falar('Um alcançado. Seguindo atrás do próximo.', 0.7, 1.15);
         }
         return;
       }
       tropeco = Math.max(0, tropeco - dt);
       const corre = forca.current && folego > 0.03 && tropeco <= 0;
       folego = Math.max(0, Math.min(1, folego + (corre ? -dt * 0.3 : dt * 0.1)));
-      const alvo = tropeco > 0 ? 3.4 : corre ? 10.6 : 8.4;
+      const alvo = tropeco > 0 ? 3.2 : corre ? 9.3 : 7.4;
       vel += (alvo - vel) * Math.min(1, dt * (tropeco > 0 ? 9 : 2.6));
-      andou += vel * dt; resta -= dt; gap += (m.vFuga - vel) * dt;
+      andou += vel * dt; resta -= dt;
+      // Encurralado, ele dribla: arranca e troca de faixa de tempos em tempos.
+      drible = Math.max(0, drible - dt); folga -= dt;
+      if (gap < ALCANCE && folga <= 0) { folga = 2.6; if (Math.random() < 0.55) drible = 0.55; f.lane = f.lane === 0 ? (Math.random() < 0.5 ? -1 : 1) : 0; }
+      if (gap >= ALCANCE) folga = Math.max(folga, 1.5);
+      gap = Math.max(1.3, gap + (m.vFuga + (drible > 0 ? 5 : 0) - vel) * dt);
+      ordem -= dt; if (ordem <= 0 && gap < 22) { ordem = 7 + Math.random() * 3; falar(ORDENS[ordemN++ % ORDENS.length]); }
       // Troca de faixa com peso: mola amortecida.
-      vx += ((lane * FAIXA - x) * 120 - vx * 19) * dt; x += vx * dt; camX += (x * 0.55 - camX) * Math.min(1, dt * 5);
+      vx += ((lane * FAIXA - x) * 58 - vx * 14) * dt; x += vx * dt; camX += (x * 0.55 - camX) * Math.min(1, dt * 5);
       if (y > 0) { vy -= GRAV * dt; y += vy * dt; if (y <= 0) { y = 0; vy = 0; som.passo(true); poeira(W / 2 + (x - camX) * meia, base, 8, 1.2); } }
       else {
-        passada += (vel * dt) / 0.87; // seis quadros por ciclo de 5,2 m
+        passada += (vel * dt) / PASSADA; // seis quadros por ciclo
         const pe = Math.floor(passada / 3);
         if (pe !== pePrev) { pePrev = pe; som.passo(pe % 2 === 0); poeira(W / 2 + (x - camX) * meia + (pe % 2 ? 10 : -10), base, 3); }
       }
       respiro -= dt; if (respiro <= 0) { solta = !solta; respiro = 0.32 + folego * 0.3; som.folego(1 - folego, solta); }
-      som.vento(vel / 10.6);
+      som.vento(vel / 9.3);
       curva += (alvoCurva - curva) * dt * 0.5; if (Math.random() < dt * 0.25) alvoCurva = (Math.random() * 2 - 1) * 0.8;
       // Obstáculos: no máximo duas faixas de três.
       prox -= vel * dt;
@@ -163,13 +189,12 @@ export function Evasao() {
       // Quem foge também pula e desvia, olhando poucos metros à frente.
       const perto = obst.filter((o) => o.z - gap > 0 && o.z - gap < 5.5), frente = perto.find((o) => o.lane === f.lane);
       if (frente) {
-        if (OBST[frente.k].baixo) { if (frente.z - gap < 1.7 * (m.vFuga / 7) && f.y <= 0) { f.vy = IMPULSO; f.y = 0.001; } }
+        if (OBST[frente.k].baixo) { if (frente.z - gap < 1.7 * (m.vFuga / 6.4) && f.y <= 0) { f.vy = IMPULSO; f.y = 0.001; } }
         else { const livre = [-1, 0, 1].filter((l) => Math.abs(l - f.lane) === 1 && !perto.some((o) => o.lane === l)); if (livre.length) f.lane = livre[Math.floor(Math.random() * livre.length)]; }
       }
       f.x += (f.lane * FAIXA - f.x) * Math.min(1, dt * 6);
-      if (f.y > 0) { f.vy -= GRAV * dt; f.y = Math.max(0, f.y + f.vy * dt); } else f.fase += (m.vFuga * dt) / 0.87;
+      if (f.y > 0) { f.vy -= GRAV * dt; f.y = Math.max(0, f.y + f.vy * dt); } else f.fase += (m.vFuga * dt) / PASSADA;
       if (vida <= 0) terminar(false, 'Você se machucou nos obstáculos e perdeu o contato.');
-      else if (gap <= 1.5) { captura = 1.3; obst.length = 0; y = 0; play('target'); }
       else if (gap > LONGE) terminar(false, 'O evadido sumiu de vista.');
       else if (resta <= 0) terminar(false, 'O tempo acabou. A busca segue com o apoio.');
     };
@@ -220,11 +245,12 @@ export function Evasao() {
       const pessoa = (img: HTMLImageElement, z: number, px0: number, pulo: number, quadroN: number, h0: number, inclina: number, no_ar: boolean) => {
         if (!img.complete || !img.width) return;
         const s = esc(z), h = h0 * s, fw = img.width / 6, w = (h * fw) / img.height, px = centro(s) + px0 * meia * s, py = yDe(s);
-        const n = no_ar ? 2 : ((Math.floor(quadroN) % 6) + 6) % 6, balanco = no_ar ? 0 : Math.abs(Math.sin((quadroN / 3) * Math.PI)) * h * 0.028;
+        const n = no_ar ? 2 : vel < 1.2 && captura > 0 ? 0 : ((Math.floor(quadroN) % 6) + 6) % 6, balanco = no_ar ? 0 : Math.abs(Math.sin((quadroN / 3) * Math.PI)) * h * 0.02;
         const sm = Math.max(0.4, 1 - pulo * 0.6);
         ctx.fillStyle = `rgba(0,0,0,${0.5 * sm})`; ctx.beginPath(); ctx.ellipse(px, py, w * 0.36 * sm, w * 0.075 * sm, 0, 0, 7); ctx.fill();
         ctx.save(); ctx.translate(px, py - pulo * h * 0.55 - balanco); ctx.rotate(inclina);
-        ctx.drawImage(img, n * fw, 0, fw, img.height, -w / 2, -h, w, h); ctx.restore();
+        ctx.drawImage(img, n * fw, 0, fw, img.height, -w / 2, -h, w, h);
+        ctx.restore();
       };
       lista.push({ z: gap, d: () => {
         if (largada <= 0 || Math.floor(t / 160) % 2 === 0 || largada < 0.8) pessoa(fuga, gap, f.x, f.y, f.fase, alt * 0.97, (f.lane * FAIXA - f.x) * 0.18, f.y > 0.05);
@@ -234,14 +260,19 @@ export function Evasao() {
       } });
       lista.push({ z: 0, d: () => {
         const px = W / 2 + (x - camX) * meia;
-        // Facho da lanterna: só quando escurece.
+        // Lanterna: mancha de luz macia no chão à frente, acompanhando o corpo.
         if (cn.noite > 0.5) {
-          const g = ctx.createRadialGradient(px, base - alt * 0.75, alt * 0.1, px, hz + (base - hz) * 0.2, meia * 0.95);
-          g.addColorStop(0, `rgba(255,244,214,${0.3 * cn.noite})`); g.addColorStop(1, 'rgba(255,244,214,0)');
-          ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(px - alt * 0.12, base - alt * 0.55); ctx.lineTo(px - meia * 0.75, hz + 8); ctx.lineTo(px + meia * 0.75, hz + 8); ctx.lineTo(px + alt * 0.12, base - alt * 0.55); ctx.fill(); ctx.restore();
+          const s = 0.4, cx = centro(s) + (x + 0.12) * meia * s, cy = yDe(s), rx = meia * 0.62, ry = (base - hz) * 0.3;
+          ctx.save(); ctx.globalCompositeOperation = 'lighter';
+          for (const [k, a] of [[1, 0.26], [0.5, 0.24]]) {
+            ctx.save(); ctx.translate(cx, cy); ctx.scale(rx * k, ry * k);
+            const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, `rgba(255,240,205,${a * cn.noite})`); g.addColorStop(0.55, `rgba(255,236,196,${a * 0.45 * cn.noite})`); g.addColorStop(1, 'rgba(255,236,196,0)');
+            ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 1, 0, 7); ctx.fill(); ctx.restore();
+          }
+          ctx.restore();
         }
         for (const p of po) { ctx.fillStyle = `rgba(190,160,125,${Math.min(0.32, p.t * 0.6)})`; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill(); }
-        pessoa(agente, 0, x, y, passada, alt, vx * 0.045 + (tropeco > 0 ? Math.sin(tropeco * 16) * 0.13 : 0), y > 0.05);
+        pessoa(agente, 0, x, y, passada, alt, vx * 0.03 + (tropeco > 0 ? Math.sin(tropeco * 16) * 0.13 : 0), y > 0.05);
       } });
       lista.sort((a, b) => b.z - a.z).forEach((o) => o.d());
       if (forca.current && folego > 0.03 && captura <= 0 && largada <= 0) {
@@ -257,7 +288,7 @@ export function Evasao() {
       const vin = ctx.createRadialGradient(W / 2, H * 0.55, Math.min(W, H) * 0.38, W / 2, H * 0.55, Math.max(W, H) * 0.75);
       vin.addColorStop(0, 'rgba(0,0,0,0)'); vin.addColorStop(1, `rgba(0,0,0,${0.2 + cn.noite * 0.4})`); ctx.fillStyle = vin; ctx.fillRect(-40, -40, W + 80, H + 80);
       ctx.restore();
-      const aviso = largada > 0 ? [m.unidade, 'Evasão confirmada'] : captura > 0 ? ['Alcançado', 'Pare. Vamos voltar com calma.'] : null;
+      const aviso = largada > 0 ? [m.unidade, 'Evasão confirmada'] : captura > 0 ? ['Alcançado', 'Calma, acabou. Vamos voltar.'] : null;
       if (aviso) {
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.lineJoin = 'round';
         aviso.forEach((txt, i) => { ctx.font = `${i ? 650 : 850} ${Math.min(W, H) * (i ? 0.045 : 0.09)}px Archivo, sans-serif`; ctx.lineWidth = i ? 4 : 6; const yy = H * (i ? 0.33 : 0.25); ctx.strokeText(txt, W / 2, yy, W * 0.92); ctx.fillText(txt, W / 2, yy, W * 0.92); });
@@ -281,7 +312,7 @@ export function Evasao() {
     };
     quadro = requestAnimationFrame(loop);
     return () => {
-      cancelAnimationFrame(quadro); ro.disconnect(); som.parar(); agir.current = () => {};
+      cancelAnimationFrame(quadro); ro.disconnect(); som.parar(); agir.current = () => {}; if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
       window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', soltar);
       cv.removeEventListener('pointerdown', td); cv.removeEventListener('pointermove', tm); cv.removeEventListener('pointerup', tu); cv.removeEventListener('pointercancel', tu);
     };
@@ -297,7 +328,7 @@ export function Evasao() {
       <div>
         <h2>Evasão</h2>
         <p>Alguém fugiu da unidade. Corra atrás, desvie das caixas e dos tambores, pule cercas, pneus e troncos, e leve a pessoa de volta em segurança.</p>
-        <p className="pg-how">No computador: setas para os lados, seta para cima ou espaço para pular, Shift para correr mais. No celular: arraste o dedo ou use os botões.</p>
+        <p className="pg-how">No computador: setas para os lados, seta para cima ou espaço para pular, Shift para correr mais e E para abordar. No celular: arraste o dedo ou use os botões. Chegou perto, fique na mesma faixa e aborde.</p>
       </div>
       <ol className="pg-missoes mi-list">{MISSOES.map((m, i) => (
         <li key={m.unidade}><button type="button" onClick={() => comecar(i)}>
@@ -317,6 +348,7 @@ export function Evasao() {
       </div>
       {!fim && (
         <div className="pg-pad">
+          <button type="button" ref={botao} className="pg-abordar" data-on="false" {...toque('abordar')}><Hand size={22} aria-hidden />Abordar</button>
           <button type="button" aria-label="Ir para a esquerda" {...toque('esq')}><ChevronLeft size={34} /></button>
           <button type="button" aria-label="Ir para a direita" {...toque('dir')}><ChevronRight size={34} /></button>
           <button type="button" className="pg-pular" aria-label="Pular" {...toque('pular')}><ArrowUp size={32} /></button>

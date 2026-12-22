@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, RotateCcw, Star, Zap } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Megaphone, OctagonMinus, RotateCcw, Siren, Star, Zap } from 'lucide-react';
 import caminhonete from '@/assets/jogos2/of-caminhonete.webp';
 import van from '@/assets/jogos2/of-van.webp';
 import suv from '@/assets/jogos2/of-suv.webp';
@@ -13,7 +13,7 @@ import moitaImg from '@/assets/jogos2/moita.webp';
 import posteImg from '@/assets/jogos2/poste.webp';
 import { CENARIOS, arte, textura, type CenarioId } from './cenarios';
 import { play } from './sfx';
-import { criarMotor } from './motor';
+import { SIRENES, criarMotor } from './motor';
 
 /** Uma missão por unidade socioeducativa do Acre, cada uma com cenário próprio. */
 const MISSOES: { unidade: string; nome: string; cena: CenarioId; dist: number; transito: number; vel: number; curva: number; tempo: number }[] = [
@@ -21,10 +21,10 @@ const MISSOES: { unidade: string; nome: string; cena: CenarioId; dist: number; t
   { unidade: 'CS Brasiléia', nome: 'Estrada da fronteira', cena: 'dia', dist: 300, transito: 1.35, vel: 35, curva: 0.7, tempo: 63 },
   { unidade: 'CS Purus', nome: 'Amanhecer em Sena Madureira', cena: 'amanhecer', dist: 330, transito: 1.2, vel: 36, curva: 1, tempo: 65 },
   { unidade: 'CS Juruá', nome: 'Beira do rio em Cruzeiro do Sul', cena: 'rio', dist: 370, transito: 1.05, vel: 37, curva: 0.8, tempo: 69 },
-  { unidade: 'CS Acre', nome: 'Entardecer em Rio Branco', cena: 'cidade', dist: 400, transito: 0.95, vel: 38, curva: 0.7, tempo: 71 },
-  { unidade: 'CS Aquiri', nome: 'Ramal com chuva', cena: 'noite', dist: 440, transito: 0.88, vel: 39, curva: 1.3, tempo: 74 },
-  { unidade: 'CS Mocinha Magalhães', nome: 'Via Verde ao entardecer', cena: 'cidade', dist: 480, transito: 0.8, vel: 40, curva: 1, tempo: 76 },
-  { unidade: 'CS Santa Juliana', nome: 'BR-364 ao pôr do sol', cena: 'rio', dist: 520, transito: 0.74, vel: 41, curva: 1.2, tempo: 79 },
+  { unidade: 'CS Acre', nome: 'Entardecer em Rio Branco', cena: 'cidade', dist: 400, transito: 1, vel: 38, curva: 0.7, tempo: 71 },
+  { unidade: 'CS Aquiri', nome: 'Ramal com chuva', cena: 'noite', dist: 440, transito: 0.95, vel: 39, curva: 1.3, tempo: 74 },
+  { unidade: 'CS Mocinha Magalhães', nome: 'Via Verde ao entardecer', cena: 'cidade', dist: 480, transito: 0.9, vel: 40, curva: 1, tempo: 76 },
+  { unidade: 'CS Santa Juliana', nome: 'BR-364 ao pôr do sol', cena: 'rio', dist: 520, transito: 0.86, vel: 41, curva: 1.2, tempo: 79 },
 ];
 
 /** `placa` (centro x, y e largura), `lant` (altura das lanternas) e `corte` (início das rodas) são frações do desenho. */
@@ -39,7 +39,7 @@ const ler = (): number[] => { try { return JSON.parse(localStorage.getItem(KEY) 
 const lerCarro = () => { try { return Math.max(0, VEICULOS.findIndex((v) => v.id === localStorage.getItem(KEY_CARRO))); } catch { return 0; } };
 
 type Fim = { venceu: boolean; estrelas: number; motivo: string };
-type Obst = { z: number; lane: number; img: number; batido: boolean };
+type Obst = { z: number; lane: number; alvo: number; passou: boolean; img: number; batido: boolean };
 
 export function Perseguicao() {
   const [fase, setFase] = useState<number | null>(null);
@@ -48,10 +48,14 @@ export function Perseguicao() {
   const [estrelas, setEstrelas] = useState<number[]>(ler);
   const canvas = useRef<HTMLCanvasElement>(null);
   const hud = useRef<HTMLDivElement>(null);
-  const comando = useRef({ esq: false, dir: false, nitro: false });
+  const comando = useRef({ esq: false, dir: false, nitro: false, freio: false });
+  const [toque, setToque] = useState(0);
+  const acao = useRef<{ buzina: () => void; sirene: (n: number) => void }>({ buzina: () => {}, sirene: () => {} });
+  const trocarSirene = useRef(() => {});
+  trocarSirene.current = () => { const n = (toque + 1) % SIRENES.length; setToque(n); acao.current.sirene(n); };
   const [carroEscolhido, setCarro] = useState(lerCarro);
   const escolher = (i: number) => { setCarro(i); try { localStorage.setItem(KEY_CARRO, VEICULOS[i].id); } catch { /* vale até fechar */ } };
-  const comecar = (k: number) => { comando.current = { esq: false, dir: false, nitro: false }; setFim(null); setFase(k); setRun((r) => r + 1); };
+  const comecar = (k: number) => { comando.current = { esq: false, dir: false, nitro: false, freio: false }; setFim(null); setToque(0); setFase(k); setRun((r) => r + 1); };
 
   useEffect(() => {
     if (fase === null) return;
@@ -78,13 +82,31 @@ export function Perseguicao() {
       if (k === 'arrowleft' || k === 'a') comando.current.esq = v;
       else if (k === 'arrowright' || k === 'd') comando.current.dir = v;
       else if (k === 'arrowup' || k === ' ' || k === 'w') comando.current.nitro = v;
+      else if (k === 'arrowdown' || k === 's') comando.current.freio = v;
+      else if (k === 'h' || k === 'b') { if (v && !e.repeat) acao.current.buzina(); }
+      else if (k === 'q') { if (v && !e.repeat) trocarSirene.current(); }
       else return;
       e.preventDefault();
     };
     const down = (e: KeyboardEvent) => tecla(e, true), up = (e: KeyboardEvent) => tecla(e, false);
-    const soltar = () => { comando.current = { esq: false, dir: false, nitro: false }; };
+    const soltar = () => { comando.current = { esq: false, dir: false, nitro: false, freio: false }; };
     const oculto = () => motor.atualizar(0, false, 0);
     window.addEventListener('keydown', down); window.addEventListener('keyup', up); window.addEventListener('blur', soltar); document.addEventListener('visibilitychange', oculto);
+
+    let semBuzina = 0, avisouPerto = false;
+    acao.current = {
+      sirene: (n) => motor.sirene(n),
+      // Buzinar abre caminho: o carro logo à frente, na sua faixa, muda de faixa.
+      buzina: () => {
+        if (semBuzina > 0 || acabou) return;
+        semBuzina = 0.9; motor.buzina();
+        const o = obst.filter((b) => b.z > 4 && b.z < 75 && Math.abs(b.alvo * 0.66 - x) < 0.42).sort((p, q) => p.z - q.z)[0];
+        if (!o) return;
+        const livre = [-1, 0, 1].filter((l) => Math.abs(l - o.alvo) === 1 && !obst.some((b) => b !== o && b.alvo === l && Math.abs(b.z - o.z) < 14));
+        if (livre.length) o.alvo = livre[Math.floor(Math.random() * livre.length)];
+      },
+    };
+    motor.radio();
 
     const terminar = (venceu: boolean, motivo: string) => {
       acabou = true;
@@ -99,7 +121,7 @@ export function Perseguicao() {
       const hz = H * (retrato ? 0.38 : 0.42);
       const meia = retrato ? W * 0.74 : Math.min(W * 0.48, H * 0.95);
       const fator = retrato ? 0.56 : 0.46;
-      return { retrato, hz, meia, fator };
+      return { retrato, hz, meia, fator, base: H * (retrato ? 0.83 : 0.93) }; // em pé, fica acima dos botões
     };
 
     const passo = (dt: number) => {
@@ -111,9 +133,11 @@ export function Perseguicao() {
         return;
       }
       const c = comando.current;
-      const turbo = c.nitro && nitro > 0.02;
+      const turbo = c.nitro && nitro > 0.02 && !c.freio;
+      semBuzina = Math.max(0, semBuzina - dt);
+      if (gap < 90 && !avisouPerto) { avisouPerto = true; motor.radio(); }
       nitro = Math.max(0, Math.min(1, nitro + (turbo ? (-dt * 0.42) / ve.nitro : dt * 0.09)));
-      vel += (m.vel + ve.extra + (turbo ? 20 : 8) - vel) * Math.min(1, dt * 0.9);
+      vel += ((c.freio ? 20 : m.vel + ve.extra + (turbo ? 20 : 8)) - vel) * Math.min(1, dt * (c.freio ? 2.4 : 0.9));
       andou += vel * dt; resta -= dt;
       curva += (alvoX - curva) * dt * 0.6;
       if (Math.random() < dt * 0.3) alvoX = (Math.random() * 2 - 1) * m.curva;
@@ -123,36 +147,38 @@ export function Perseguicao() {
       camX += (x * 0.62 - camX) * Math.min(1, dt * 3.5);
       // Carroceria: inclina para fora da curva e volta balançando pouco.
       rolagemV += ((-vx * 0.55 - rolagem) * 90 - rolagemV * 13) * dt; rolagem += rolagemV * dt;
+      if (c.freio && vel > 22) saltoV -= dt * 260; // o nariz afunda ao frear
       saltoV += (-salto * 160 - saltoV * 11) * dt; salto += saltoV * dt;
       const fora = Math.abs(x) > 1.08;
       if (fora) { vel = Math.min(vel, m.vel * 0.7); tremor = Math.max(tremor, 0.15); }
       fundoX += curva * dt * 30;
       gap = Math.min(m.dist * 1.5, gap - (vel - m.vel) * dt);
       spawn -= dt;
-      if (spawn <= 0) { spawn = m.transito * (0.7 + Math.random() * 0.6); obst.push({ z: 160, lane: Math.floor(Math.random() * 3) - 1, img: Math.random() < 0.3 ? 1 : Math.random() < 0.5 ? 2 : 0, batido: false }); }
+      if (spawn <= 0) { spawn = m.transito * (0.7 + Math.random() * 0.6); obst.push({ z: 160, lane: 0, alvo: Math.floor(Math.random() * 3) - 1, passou: false, img: Math.random() < 0.3 ? 1 : Math.random() < 0.5 ? 2 : 0, batido: false }); const n = obst[obst.length - 1]; n.lane = n.alvo; }
       for (let i = obst.length - 1; i >= 0; i--) {
         const o = obst[i];
-        o.z -= (vel - 18) * dt;
+        o.z -= (vel - 18) * dt; o.lane += (o.alvo - o.lane) * Math.min(1, dt * 3);
+        if (!o.passou && o.z < 1) { o.passou = true; if (!o.batido) motor.passagem(o.lane * 0.66 - x, Math.abs(x - o.lane * 0.66) < 0.62); }
         if (!o.batido && o.z < 3.5 && o.z > -1 && Math.abs(x - o.lane * 0.66) < 0.42) {
           o.batido = true; vida--; vel *= 0.45; vx = x < o.lane * 0.66 ? -1.5 : 1.5; saltoV = -90; rolagemV += vx; tremor = 0.7; motor.batida(); navigator.vibrate?.(120);
-          const { meia } = geo();
-          for (let k = 0; k < 46; k++) faiscas.push({ x: W / 2 + (o.lane * 0.66 - x > 0 ? 1 : -1) * meia * 0.14, y: H * 0.82, vx: (Math.random() - 0.5) * 620, vy: -Math.random() * 480, t: 0.4 + Math.random() * 0.5, cor: Math.random() < 0.7 ? '#ffd27a' : '#fff' });
+          const { meia, base } = geo();
+          for (let k = 0; k < 46; k++) faiscas.push({ x: W / 2 + (o.lane * 0.66 - x > 0 ? 1 : -1) * meia * 0.14, y: base - H * 0.11, vx: (Math.random() - 0.5) * 620, vy: -Math.random() * 480, t: 0.4 + Math.random() * 0.5, cor: Math.random() < 0.7 ? '#ffd27a' : '#fff' });
         }
         if (o.z < -12) obst.splice(i, 1);
       }
       for (let i = faiscas.length - 1; i >= 0; i--) { const f = faiscas[i]; f.t -= dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 900 * dt; if (f.t <= 0) faiscas.splice(i, 1); }
       tremor = Math.max(0, tremor - dt);
-      motor.atualizar(Math.min(0.999, vel / (m.vel + 20)), turbo, fora ? 0.6 : Math.abs(vx) > 1.45 ? (Math.abs(vx) - 1.45) * 1.6 : 0);
+      motor.atualizar(Math.min(0.999, vel / (m.vel + 20)), turbo, fora ? 0.6 : Math.abs(vx) > 1.45 ? (Math.abs(vx) - 1.45) * 1.6 : 0, c.freio && vel > 21.5 ? 1 : 0);
       if (vida <= 0) terminar(false, 'A viatura não aguentou as batidas.');
       else if (gap <= 4) terminar(true, 'Veículo interceptado.');
       else if (resta <= 0) terminar(false, 'O tempo acabou e o veículo escapou.');
     };
 
     const desenhar = (t: number) => {
-      const { hz, meia, fator, retrato } = geo();
+      const { hz, meia, fator, retrato, base } = geo();
       const cam = 9;
       const esc = (z: number) => cam / (cam + z);
-      const yDe = (s: number) => hz + (H * 0.93 - hz) * s;
+      const yDe = (s: number) => hz + (base - hz) * s;
       const centro = (s: number) => W / 2 - camX * meia * 0.66 * s + curva * (1 - s) ** 2 * W * 0.42;
       const giro = Math.floor(t / 130) % 2 === 0;
       const turbo = comando.current.nitro && nitro > 0.02 && largada <= 0;
@@ -166,7 +192,7 @@ export function Perseguicao() {
       }
       // Pista com textura em perspectiva.
       for (let y = Math.floor(hz) + 1; y < H + 20; y += 2) {
-        const s = (y - hz) / (H * 0.93 - hz);
+        const s = (y - hz) / (base - hz);
         const z = cam / s - cam, zz = z + andou, zebra = Math.floor(zz / 3) % 2 === 0, traco = zz % 12 < 6;
         const c = centro(s), w = meia * s, nevoa = Math.max(0, 1 - z / 120);
         ctx.fillStyle = cn.mato[Math.floor(zz / 9) % 2 ? 0 : 1]; ctx.fillRect(-40, y, W + 80, 3);
@@ -250,7 +276,7 @@ export function Perseguicao() {
       // Viatura: desloca na pista, aponta para onde vai e a carroceria rola sobre as rodas.
       if (iv.complete && iv.width) {
         const larg = meia * fator * (ve.id === 'van' ? 0.92 : 1), alt = (larg * iv.height) / iv.width;
-        const px = W / 2 + (x - camX) * meia * 0.66, py = H * 0.93, pulo = salto + Math.sin(andou * 1.7) * 0.5;
+        const px = W / 2 + (x - camX) * meia * 0.66, py = base, pulo = salto + Math.sin(andou * 1.7) * 0.5;
         for (const d of [-0.37, 0.37]) reflexo(px + larg * d, py - alt * 0.04, larg * 0.08, H - py + alt * 0.4, '255,45,35', 0.5);
         reflexo(px, py - alt * 0.02, larg * 0.16, H - py + alt * 0.3, giro ? '255,40,45' : '45,110,255', 0.28);
         ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.beginPath(); ctx.ellipse(px, py - 2, larg * 0.55, alt * 0.075, 0, 0, 7); ctx.fill();
@@ -278,7 +304,7 @@ export function Perseguicao() {
         const topo = -alt * (corte - 0.04);
         luz(-larg * 0.22, topo, larg * (giro ? 0.35 + cn.noite * 0.75 : 0.3), giro ? 'rgba(255,45,40,.55)' : 'rgba(255,45,40,.2)');
         luz(larg * 0.22, topo, larg * (giro ? 0.3 : 0.35 + cn.noite * 0.75), giro ? 'rgba(40,110,255,.2)' : 'rgba(40,110,255,.6)');
-        for (const d of [-0.37, 0.37]) luz(larg * d, alt * (ve.lant - corte), larg * 0.14, 'rgba(255,50,35,.55)');
+        for (const d of [-0.37, 0.37]) luz(larg * d, alt * (ve.lant - corte), larg * (comando.current.freio ? 0.26 : 0.14), comando.current.freio ? 'rgba(255,60,40,.95)' : 'rgba(255,50,35,.55)');
         if (turbo) for (const d of [-0.2, 0.2]) luz(larg * d, alt * 0.04, larg * (0.09 + Math.random() * 0.05), 'rgba(110,190,255,.95)');
         ctx.restore();
       }
@@ -325,12 +351,12 @@ export function Perseguicao() {
       quadro = requestAnimationFrame(loop);
     };
     quadro = requestAnimationFrame(loop);
-    return () => { cancelAnimationFrame(quadro); ro.disconnect(); motor.parar(); window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', soltar); document.removeEventListener('visibilitychange', oculto); };
+    return () => { cancelAnimationFrame(quadro); ro.disconnect(); motor.parar(); acao.current = { buzina: () => {}, sirene: () => {} }; window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', soltar); document.removeEventListener('visibilitychange', oculto); };
     // O carro só muda no menu; `run` reinicia a pista.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fase, run]);
 
-  const segurar = (k: 'esq' | 'dir' | 'nitro') => ({
+  const segurar = (k: 'esq' | 'dir' | 'nitro' | 'freio') => ({
     onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => { e.currentTarget.setPointerCapture(e.pointerId); comando.current[k] = true; },
     onPointerUp: () => { comando.current[k] = false; },
     onPointerCancel: () => { comando.current[k] = false; },
@@ -345,7 +371,7 @@ export function Perseguicao() {
       <div>
         <h2>Perseguição</h2>
         <p>Escolha a viatura e a unidade. Alcance o veículo em fuga antes do tempo acabar, desviando do trânsito.</p>
-        <p className="pg-how">No computador: setas para virar, seta para cima ou espaço para o turbo. No celular: botões na tela.</p>
+        <p className="pg-how">No computador: setas para virar, para cima para o turbo, para baixo para frear, H para buzinar e Q para trocar a sirene. No celular: botões na tela. A buzina abre caminho.</p>
         <fieldset className="pg-carros">
           <legend>Escolha a viatura</legend>
           {VEICULOS.map((v, i) => (
@@ -376,6 +402,11 @@ export function Perseguicao() {
         <div className="pg-pad">
           <button type="button" aria-label="Virar para a esquerda" {...segurar('esq')}><ChevronLeft size={34} /></button>
           <button type="button" aria-label="Virar para a direita" {...segurar('dir')}><ChevronRight size={34} /></button>
+          <div className="pg-mini">
+            <button type="button" aria-label="Buzinar" onPointerDown={() => acao.current.buzina()} onContextMenu={(e) => e.preventDefault()}><Megaphone size={22} /></button>
+            <button type="button" aria-label={`Sirene: ${SIRENES[toque]}. Trocar`} data-off={toque === 3} onClick={() => trocarSirene.current()}><Siren size={22} /></button>
+          </div>
+          <button type="button" className="pg-freio" aria-label="Freio" {...segurar('freio')}><OctagonMinus size={28} /></button>
           <button type="button" className="pg-nitro" aria-label="Turbo" {...segurar('nitro')}><Zap size={30} /></button>
         </div>
       )}
