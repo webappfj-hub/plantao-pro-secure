@@ -13,7 +13,7 @@ import arvoreImg from '@/assets/jogos2/arvore.webp';
 import moitaImg from '@/assets/jogos2/moita.webp';
 import { CENARIOS, arte, textura, type CenarioId } from './cenarios';
 import { criarCorrida } from './corrida';
-import { isMuted, play } from './sfx';
+import { play } from './sfx';
 
 /** Evasão: corrida a pé, em terceira pessoa, até alcançar quem fugiu. Sem arma e sem agressão: termina em recondução. */
 const MISSOES: { unidade: string; nome: string; cena: CenarioId; fugas: number; gap: number; vFuga: number; espaco: number; tempo: number }[] = [
@@ -38,16 +38,6 @@ const ler = (): number[] => { try { return JSON.parse(localStorage.getItem(KEY) 
 type Fim = { venceu: boolean; estrelas: number; motivo: string };
 type Obst = { z: number; lane: number; k: number; batido: boolean };
 type Acao = 'esq' | 'dir' | 'pular' | 'abordar';
-
-/** Voz do próprio aparelho, em português. Sem voz instalada, o jogo segue só com os sons. */
-function falar(texto: string, tom = 0.8, ritmo = 1.12) {
-  if (isMuted() || typeof speechSynthesis === 'undefined') return;
-  const v = new SpeechSynthesisUtterance(texto), voz = speechSynthesis.getVoices().find((o) => o.lang.replace('_', '-').toLowerCase().startsWith('pt'));
-  if (voz) v.voice = voz;
-  v.lang = 'pt-BR'; v.pitch = tom; v.rate = ritmo;
-  speechSynthesis.cancel(); speechSynthesis.speak(v);
-}
-const ORDENS = ['Parado! Agente socioeducativo!', 'Pare de correr!', 'Para aí! Vamos conversar!', 'Não adianta correr!'];
 
 export function Evasao() {
   const [fase, setFase] = useState<number | null>(null);
@@ -80,8 +70,8 @@ export function Evasao() {
     const po: { x: number; y: number; vx: number; vy: number; t: number; r: number }[] = [];
     const medir = () => { const r = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); W = r.width; H = r.height; cv.width = W * d; cv.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0); };
     const ro = new ResizeObserver(medir); ro.observe(cv); medir();
-    let ordem = 5, drible = 0, folga = 0, ordemN = 0;
-    som.radio(); falar(`Central, evasão confirmada. ${m.unidade.replace('CS', 'Unidade')}. Iniciando busca.`, 0.7, 1.15);
+    let drible = 0, folga = 0;
+    som.radio();
 
     agir.current = (a) => {
       if (acabou || largada > 0 || captura > 0) return;
@@ -90,7 +80,7 @@ export function Evasao() {
       else if (a === 'abordar') {
         if (gap > ALCANCE || y > 0) return;
         // Precisa estar na mesma faixa; fora dela a mão passa no vazio.
-        if (Math.abs(x - f.x) < 0.45) { captura = 1.9; obst.length = 0; play('target'); falar('Calma, acabou. Vamos voltar.', 0.75, 1); }
+        if (Math.abs(x - f.x) < 0.45) { captura = 1.9; obst.length = 0; play('target'); }
         else { tropeco = 0.35; som.pulo(); }
       } else if (y <= 0) { vy = IMPULSO; y = 0.001; som.pulo(); }
     };
@@ -119,7 +109,7 @@ export function Evasao() {
     cv.addEventListener('pointerdown', td); cv.addEventListener('pointermove', tm); cv.addEventListener('pointerup', tu); cv.addEventListener('pointercancel', tu);
 
     const terminar = (venceu: boolean, motivo: string) => {
-      acabou = true; som.parar(); falar(venceu ? 'Central, evadido reconduzido. Retornando à unidade.' : 'Central, perdi o contato. Solicito apoio.', 0.7, 1.12);
+      acabou = true; som.parar();
       const n = venceu ? vida : 0;
       if (venceu) setEstrelas((v) => { const novo = Array.from(MISSOES, (_, i) => v[i] ?? 0); novo[fase] = Math.max(novo[fase], n); try { localStorage.setItem(KEY, JSON.stringify(novo)); } catch { /* vale até fechar */ } return novo; });
       play(venceu ? 'win' : 'lose');
@@ -145,7 +135,7 @@ export function Evasao() {
         if (captura <= 0) {
           pegos++;
           if (pegos >= m.fugas) { terminar(true, m.fugas > 1 ? `Os ${m.fugas} evadidos foram alcançados e reconduzidos à unidade.` : 'Evadido alcançado e reconduzido à unidade em segurança.'); return; }
-          gap = m.gap; f.lane = Math.floor(Math.random() * 3) - 1; f.x = f.lane * FAIXA; obst.length = 0; prox = 24; folga = 3; som.radio(); falar('Um alcançado. Seguindo atrás do próximo.', 0.7, 1.15);
+          gap = m.gap; f.lane = Math.floor(Math.random() * 3) - 1; f.x = f.lane * FAIXA; obst.length = 0; prox = 24; folga = 3; som.radio();
         }
         return;
       }
@@ -160,7 +150,6 @@ export function Evasao() {
       if (gap < ALCANCE && folga <= 0) { folga = 2.6; if (Math.random() < 0.55) drible = 0.55; f.lane = f.lane === 0 ? (Math.random() < 0.5 ? -1 : 1) : 0; }
       if (gap >= ALCANCE) folga = Math.max(folga, 1.5);
       gap = Math.max(1.3, gap + (m.vFuga + (drible > 0 ? 5 : 0) - vel) * dt);
-      ordem -= dt; if (ordem <= 0 && gap < 22) { ordem = 7 + Math.random() * 3; falar(ORDENS[ordemN++ % ORDENS.length]); }
       // Troca de faixa com peso: mola amortecida.
       vx += ((lane * FAIXA - x) * 58 - vx * 14) * dt; x += vx * dt; camX += (x * 0.55 - camX) * Math.min(1, dt * 5);
       if (y > 0) { vy -= GRAV * dt; y += vy * dt; if (y <= 0) { y = 0; vy = 0; som.passo(true); poeira(W / 2 + (x - camX) * meia, base, 8, 1.2); } }
@@ -312,7 +301,7 @@ export function Evasao() {
     };
     quadro = requestAnimationFrame(loop);
     return () => {
-      cancelAnimationFrame(quadro); ro.disconnect(); som.parar(); agir.current = () => {}; if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
+      cancelAnimationFrame(quadro); ro.disconnect(); som.parar(); agir.current = () => {};
       window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', soltar);
       cv.removeEventListener('pointerdown', td); cv.removeEventListener('pointermove', tm); cv.removeEventListener('pointerup', tu); cv.removeEventListener('pointercancel', tu);
     };
