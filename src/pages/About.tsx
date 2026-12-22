@@ -1,12 +1,13 @@
 import { AssinaturaQR } from '@/components/AssinaturaQR';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, ArrowLeftRight, CalendarDays, ChevronRight, ClipboardList, Clock, Mail, MessageCircle } from 'lucide-react';
+import { ArrowLeft, ArrowLeftRight, CalendarDays, ChevronRight, ClipboardList, Clock, Mail, MessageCircle, RadioTower } from 'lucide-react';
 import { FullscreenButton } from '@/components/FullscreenButton';
 import { DeveloperSignature } from '@/components/DeveloperSignature';
 import equipe from '@/assets/home/equipe.webp';
 
 const TOOLS = [
   { icon: ClipboardList, name: 'Gestor de rondas', text: 'Divide o horário, avisa a rendição e guarda o livro de ocorrências.', to: '/rondas' },
+  { icon: RadioTower, name: 'Códigos de rádio', text: 'Código Q para consulta rápida no rádio.', to: '/codigos' },
   { icon: CalendarDays, name: 'Escala', text: 'Os plantões de cada equipe, mês a mês.', to: '/?home=1#consulta' },
   { icon: Clock, name: 'Banco de horas', text: 'Créditos, débitos e saldo do agente.', to: '/agent-panel?tab=bh' },
   { icon: ArrowLeftRight, name: 'Permutas e folgas', text: 'Pedidos de troca e dias de folga.', to: '/agent-panel?tab=permutas' },

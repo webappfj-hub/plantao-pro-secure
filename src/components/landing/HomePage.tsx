@@ -15,6 +15,7 @@ import type { TeamKey } from '@/lib/teamColors';
 import { RoundSplitter } from './RoundSplitter';
 import { ScaleCalendar } from './ScaleCalendar';
 import { UnitsRoad } from './UnitsRoad';
+import { RadioCodes } from '@/features/codigos/RadioCodes';
 import { TeamCall } from './TeamCall';
 import { TEAM_NAME, TZ } from './schedule';
 
@@ -31,6 +32,7 @@ const SHORTCUTS = [
 const TABS = [
   { id: 'escala', label: 'Escala do mês' },
   { id: 'divisao', label: 'Escalar ronda' },
+  { id: 'codigos', label: 'Códigos de rádio' },
   { id: 'unidades', label: 'Unidades' },
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
@@ -125,6 +127,7 @@ export function HomePage(p: Props) {
             <button type="button" onClick={() => navigate('/rondas')}>Rondas</button>
             <button type="button" onClick={() => openTab('escala')}>Escala</button>
             <button type="button" onClick={() => openTab('unidades')}>Unidades</button>
+            <button type="button" onClick={() => openTab('codigos')}>Códigos</button>
           </nav>
           <span className="ph-clock"><b className="ph-num">{hourFmt.format(now)}</b> no Acre</span>
           <OperatorHeaderControls />
@@ -200,6 +203,7 @@ export function HomePage(p: Props) {
           <div id="ph-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
             {tab === 'escala' && <ScaleCalendar key={unit.slug} now={now} initialTeam={TEAM_NAME[mine] ? mine : duty.team} />}
             {tab === 'divisao' && <><img src={rondaPhoto} alt="" className="ph-scene" /><RoundSplitter /></>}
+            {tab === 'codigos' && <RadioCodes />}
             {tab === 'unidades' && <><img key={unit.slug} src={unit.photo} alt="" className="ph-scene" /><UnitsRoad people={people} /></>}
           </div>
         </div>

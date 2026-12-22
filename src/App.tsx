@@ -44,6 +44,7 @@ const UnitsAudit = lazy(() => import("./pages/UnitsAudit"));
 const Settings = lazy(() => import("./pages/Settings"));
 const Master = lazy(() => import("./pages/Master"));
 const Install = lazy(() => import("./pages/Install"));
+const Codigos = lazy(() => import("./pages/Codigos"));
 const Jogo = lazy(() => import("./pages/Jogo"));
 const About = lazy(() => import("./pages/About"));
 
@@ -236,6 +237,7 @@ const App = () => (
                       />
 
                       <Route path="/install" element={<Install />} />
+                      <Route path="/codigos" element={<Codigos />} />
                       <Route path="/jogo" element={<Jogo />} />
                       <Route path="/about" element={<About />} />
                       <Route path="/agenda" element={<Navigate to="/agent-panel?tab=agenda" replace />} />

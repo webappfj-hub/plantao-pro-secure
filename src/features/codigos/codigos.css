@@ -1,0 +1,31 @@
+.rc { display: grid; grid-template-columns: minmax(250px, 320px) minmax(0, 1fr); gap: 14px; align-items: start; }
+.rc-visor, .rc-main { border: 1px solid hsl(var(--border)); border-radius: 4px; background: hsl(var(--card)); color: hsl(var(--foreground)); }
+.rc-visor { position: sticky; top: calc(var(--app-header-height, 0px) + 8px); z-index: 2; padding: 22px 20px; border-top: 3px solid hsl(var(--act)); min-height: 230px; }
+.rc-visor b { display: block; font-size: clamp(3rem, 6vw, 4.5rem); line-height: 1; font-stretch: 112%; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+.rc-visor p { margin: 14px 0 10px; font-size: 1.375rem; font-weight: 700; line-height: 1.25; }
+.rc-visor span { color: hsl(var(--muted-foreground)); font-size: 1rem; }
+.rc-main { padding: 14px; }
+.rc-bar { margin-bottom: 14px; }
+.rc-bar input { width: 100%; min-height: 44px; border: 1px solid hsl(var(--border)); border-radius: 4px; background: hsl(var(--background)); color: inherit; padding: 0 16px; font: inherit; font-size: 1rem; }
+.rc-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 16px; }
+.rc-groups h3 { margin: 0 0 8px; font-size: .9375rem; font-weight: 700; border-left: 3px solid hsl(var(--act)); padding-left: 8px; }
+.rc-groups section[data-group='ocorrencia'] h3 { border-color: hsl(0 72% 56%); }
+.rc-groups section > div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.rc-groups section button { min-height: 50px; border: 1px solid hsl(var(--muted-foreground) / .35); border-radius: 4px; background: hsl(var(--background)); color: inherit; font-weight: 800; font-size: 1.125rem; letter-spacing: .03em; cursor: pointer; transition: background-color .12s, border-color .12s; }
+.rc-groups section button:hover { border-color: hsl(var(--act)); }
+.rc-groups section button[aria-pressed='true'] { background: hsl(var(--act)); border-color: hsl(var(--act)); color: #0d0f12; }
+.rc-empty, .rc-note { color: hsl(var(--muted-foreground)); }
+.rc-note { margin: 14px 0 0; font-size: .8125rem; }
+.rc-page { min-height: 100dvh; background: hsl(var(--background)); color: hsl(var(--foreground)); padding: 14px clamp(12px, 3vw, 32px) 90px; }
+.rc-page > div { max-width: 1180px; margin: 0 auto; }
+.rc-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.rc-head h1 { margin: 0; flex: 1; font-size: 1.5rem; }
+.rc-head > button:first-child { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 1px solid hsl(var(--border)); border-radius: 4px; background: hsl(var(--card)); color: inherit; cursor: pointer; }
+.rc-page .rc-visor { top: 8px; }
+@media (max-width: 760px) {
+  .rc { grid-template-columns: minmax(0, 1fr); }
+  .rc-visor { min-height: 0; padding: 12px 14px; }
+  .rc-visor b { font-size: 2.25rem; }
+  .rc-visor p { margin: 6px 0 2px; font-size: 1.0625rem; }
+  .rc-groups { grid-template-columns: minmax(0, 1fr); }
+}
