@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowLeft, Car, Cat, CircleDot, Flashlight, Grid2x2, Spade, TextSearch, Volume2, VolumeX } from 'lucide-react';
+import { ArrowLeft, Car, Cat, CircleDot, Flashlight, Footprints, Grid2x2, Spade, TextSearch, Volume2, VolumeX } from 'lucide-react';
 import { FullscreenButton } from '@/components/FullscreenButton';
 import { AssinaturaQR } from '@/components/AssinaturaQR';
 import fundo from '@/assets/abertura/bandeira.webp';
@@ -8,6 +8,8 @@ import artPerseguicao from '@/assets/jogos2/capa.webp';
 import artPatrulha from '@/assets/midias/ronda-noturna.webp';
 import RondaNoturna from '@/features/jogo/RondaNoturna';
 import { Perseguicao } from './Perseguicao';
+import { Evasao } from './Evasao';
+import artEvasao from '@/assets/jogos2/capa-fuga.webp';
 import { Compartilhar } from './Compartilhar';
 import { isMuted, setMuted } from './sfx';
 import { Damas } from './Damas';
@@ -23,7 +25,8 @@ import artPinball from '@/assets/midias/ronda-noturna.webp';
 import './jogos.css';
 
 const GAMES = [
-  { id: 'perseguicao', art: artPerseguicao, name: 'Perseguição', text: 'Alcance o veículo em fuga, desviando do trânsito.', Icon: Car },
+  { id: 'perseguicao', art: artPerseguicao, name: 'Perseguição', text: 'Oito unidades, três viaturas e cenários diferentes.', Icon: Car },
+  { id: 'evasao', art: artEvasao, name: 'Evasão', text: 'Corra a pé atrás de quem fugiu da unidade.', Icon: Footprints },
   { id: 'patrulha', art: artPatrulha, name: 'Patrulha Noturna', text: 'Em primeira pessoa, com a lanterna, pelos corredores.', Icon: Flashlight },
   { id: 'damas', art: artDamas, name: 'Damas', text: 'Regra brasileira, contra o computador, em três patentes.', Icon: Grid2x2 },
   { id: 'paciencia', art: artCartas, name: 'Paciência', text: 'Cartas com os naipes do plantão.', Icon: Spade },
@@ -50,6 +53,7 @@ export function Jogos({ onClose, status, overlay }: { onClose: () => void; statu
         <FullscreenButton />
       </header>
       {id === 'perseguicao' && <Perseguicao />}
+      {id === 'evasao' && <Evasao />}
       {id === 'patrulha' && <RondaNoturna open onOpenChange={(v) => { if (!v) setId(null); }} status={status} />}
       {id === 'damas' && <Damas />}
       {id === 'paciencia' && <Paciencia />}

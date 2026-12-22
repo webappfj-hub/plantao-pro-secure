@@ -1,29 +1,42 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Lock, Play, RotateCcw, Star, Zap } from 'lucide-react';
-import viatura from '@/assets/jogos2/viatura.webp';
+import { ChevronLeft, ChevronRight, RotateCcw, Star, Zap } from 'lucide-react';
+import caminhonete from '@/assets/jogos2/of-caminhonete.webp';
+import van from '@/assets/jogos2/of-van.webp';
+import suv from '@/assets/jogos2/of-suv.webp';
 import suspeito from '@/assets/jogos2/suspeito.webp';
 import carro from '@/assets/jogos2/carro.webp';
 import caminhao from '@/assets/jogos2/caminhao.webp';
-import ceu from '@/assets/jogos2/ceu.webp';
 import capa from '@/assets/jogos2/capa.webp';
 import palmeiraImg from '@/assets/jogos2/palmeira.webp';
 import arvoreImg from '@/assets/jogos2/arvore.webp';
 import moitaImg from '@/assets/jogos2/moita.webp';
 import posteImg from '@/assets/jogos2/poste.webp';
+import { CENARIOS, arte, textura, type CenarioId } from './cenarios';
 import { play } from './sfx';
 import { criarMotor } from './motor';
 
-/** Perseguição: alcance o veículo em fuga, desviando do trânsito. */
-const MISSOES = [
-  { nome: 'Saída da cidade', dist: 260, transito: 1.5, vel: 34, curva: 0.5, tempo: 60 },
-  { nome: 'Estrada da mata', dist: 320, transito: 1.25, vel: 36, curva: 1, tempo: 65 },
-  { nome: 'Ponte do rio', dist: 380, transito: 1.05, vel: 38, curva: 0.7, tempo: 70 },
-  { nome: 'Ramal sem luz', dist: 440, transito: 0.9, vel: 39, curva: 1.3, tempo: 72 },
-  { nome: 'BR-364 de madrugada', dist: 520, transito: 0.75, vel: 41, curva: 1.1, tempo: 78 },
+/** Uma missão por unidade socioeducativa do Acre, cada uma com cenário próprio. */
+const MISSOES: { unidade: string; nome: string; cena: CenarioId; dist: number; transito: number; vel: number; curva: number; tempo: number }[] = [
+  { unidade: 'CS Feijó', nome: 'Saída de Feijó à noite', cena: 'noite', dist: 260, transito: 1.5, vel: 34, curva: 0.5, tempo: 60 },
+  { unidade: 'CS Brasiléia', nome: 'Estrada da fronteira', cena: 'dia', dist: 300, transito: 1.35, vel: 35, curva: 0.7, tempo: 63 },
+  { unidade: 'CS Purus', nome: 'Amanhecer em Sena Madureira', cena: 'amanhecer', dist: 330, transito: 1.2, vel: 36, curva: 1, tempo: 65 },
+  { unidade: 'CS Juruá', nome: 'Beira do rio em Cruzeiro do Sul', cena: 'rio', dist: 370, transito: 1.05, vel: 37, curva: 0.8, tempo: 69 },
+  { unidade: 'CS Acre', nome: 'Entardecer em Rio Branco', cena: 'cidade', dist: 400, transito: 0.95, vel: 38, curva: 0.7, tempo: 71 },
+  { unidade: 'CS Aquiri', nome: 'Ramal com chuva', cena: 'noite', dist: 440, transito: 0.88, vel: 39, curva: 1.3, tempo: 74 },
+  { unidade: 'CS Mocinha Magalhães', nome: 'Via Verde ao entardecer', cena: 'cidade', dist: 480, transito: 0.8, vel: 40, curva: 1, tempo: 76 },
+  { unidade: 'CS Santa Juliana', nome: 'BR-364 ao pôr do sol', cena: 'rio', dist: 520, transito: 0.74, vel: 41, curva: 1.2, tempo: 79 },
+];
+
+/** `placa` (centro x, y e largura), `lant` (altura das lanternas) e `corte` (início das rodas) são frações do desenho. */
+const VEICULOS = [
+  { id: 'caminhonete', nome: 'Caminhonete', dica: 'Equilibrada', src: caminhonete, corte: 0.8, placa: [0.505, 0.7, 0.2], lant: 0.48, extra: 0, giro: 1, nitro: 1 },
+  { id: 'van', nome: 'Van de transporte', dica: 'Firme e com mais turbo', src: van, corte: 0.86, placa: [0.29, 0.725, 0.22], lant: 0.56, extra: -0.8, giro: 0.86, nitro: 1.45 },
+  { id: 'suv', nome: 'Utilitário', dica: 'Mais rápido, turbo curto', src: suv, corte: 0.81, placa: [0.505, 0.565, 0.2], lant: 0.455, extra: 1.4, giro: 1.12, nitro: 0.8 },
 ] as const;
 
-const KEY = 'plantaopro_perseguicao_v1';
+const KEY = 'plantaopro_perseguicao_v1', KEY_CARRO = 'plantaopro_perseguicao_carro';
 const ler = (): number[] => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } };
+const lerCarro = () => { try { return Math.max(0, VEICULOS.findIndex((v) => v.id === localStorage.getItem(KEY_CARRO))); } catch { return 0; } };
 
 type Fim = { venceu: boolean; estrelas: number; motivo: string };
 type Obst = { z: number; lane: number; img: number; batido: boolean };
@@ -36,23 +49,21 @@ export function Perseguicao() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const hud = useRef<HTMLDivElement>(null);
   const comando = useRef({ esq: false, dir: false, nitro: false });
-  const aberta = Math.min(MISSOES.length - 1, estrelas.filter((s) => s > 0).length);
+  const [carroEscolhido, setCarro] = useState(lerCarro);
+  const escolher = (i: number) => { setCarro(i); try { localStorage.setItem(KEY_CARRO, VEICULOS[i].id); } catch { /* vale até fechar */ } };
   const comecar = (k: number) => { comando.current = { esq: false, dir: false, nitro: false }; setFim(null); setFase(k); setRun((r) => r + 1); };
 
   useEffect(() => {
     if (fase === null) return;
     const cv = canvas.current!, ctx = cv.getContext('2d');
     if (!ctx) return;
-    const m = MISSOES[fase];
-    const [iv, is, ic, it, fundo, palmeira, arvore, moita, poste] = [viatura, suspeito, carro, caminhao, ceu, palmeiraImg, arvoreImg, moitaImg, posteImg].map((src) => { const i = new Image(); i.src = src; return i; });
+    const m = MISSOES[fase], cn = CENARIOS[m.cena], ve = VEICULOS[carroEscolhido];
+    const [iv, is, ic, it, fundo] = [ve.src, suspeito, carro, caminhao, cn.fundo].map((src) => arte(src));
+    const [palmeira, arvore, moita, poste] = [palmeiraImg, arvoreImg, moitaImg, posteImg].map((src) => arte(src, cn.claro));
     const transito = [ic, it, is];
     const motor = criarMotor();
-    // Textura do asfalto, desenhada uma vez e projetada linha a linha.
-    const asfalto = document.createElement('canvas'); asfalto.width = asfalto.height = 256;
-    const a = asfalto.getContext('2d')!;
-    a.fillStyle = '#262a32'; a.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 5200; i++) { const c = Math.random(); a.fillStyle = c > 0.5 ? `rgba(190,200,220,${(c - 0.5) * 0.3})` : `rgba(0,0,0,${c * 0.6})`; a.fillRect(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 2, 1 + Math.random() * 3); }
-    for (const px of [62, 100, 156, 194]) { a.fillStyle = 'rgba(0,0,0,.2)'; a.fillRect(px - 8, 0, 16, 256); }
+    const asfalto = textura(cn.asfalto, [62, 100, 156, 194]);
+    const nome = m.unidade.toUpperCase();
 
     let W = 0, H = 0, quadro = 0, antes = performance.now();
     let x = 0, vx = 0, vel = 6, gap: number = m.dist, vida = 3, nitro = 1, resta: number = m.tempo, andou = 0, spawn = 1.5, tremor = 0, curva = 0, alvoX = 0, fundoX = 0, acabou = false;
@@ -101,13 +112,13 @@ export function Perseguicao() {
       }
       const c = comando.current;
       const turbo = c.nitro && nitro > 0.02;
-      nitro = Math.max(0, Math.min(1, nitro + (turbo ? -dt * 0.42 : dt * 0.09)));
-      vel += (m.vel + (turbo ? 20 : 8) - vel) * Math.min(1, dt * 0.9);
+      nitro = Math.max(0, Math.min(1, nitro + (turbo ? (-dt * 0.42) / ve.nitro : dt * 0.09)));
+      vel += (m.vel + ve.extra + (turbo ? 20 : 8) - vel) * Math.min(1, dt * 0.9);
       andou += vel * dt; resta -= dt;
       curva += (alvoX - curva) * dt * 0.6;
       if (Math.random() < dt * 0.3) alvoX = (Math.random() * 2 - 1) * m.curva;
       const volante = (c.dir ? 1 : 0) - (c.esq ? 1 : 0), aderencia = Math.min(1, vel / m.vel);
-      vx += (volante * 1.75 * aderencia - vx) * Math.min(1, dt * (volante ? 4.2 : 6.5));
+      vx += (volante * 1.75 * ve.giro * aderencia - vx) * Math.min(1, dt * (volante ? 4.2 : 6.5));
       x = Math.max(-1.25, Math.min(1.25, x + vx * dt - curva * dt * 0.3 * (vel / m.vel)));
       camX += (x * 0.62 - camX) * Math.min(1, dt * 3.5);
       // Carroceria: inclina para fora da curva e volta balançando pouco.
@@ -158,18 +169,18 @@ export function Perseguicao() {
         const s = (y - hz) / (H * 0.93 - hz);
         const z = cam / s - cam, zz = z + andou, zebra = Math.floor(zz / 3) % 2 === 0, traco = zz % 12 < 6;
         const c = centro(s), w = meia * s, nevoa = Math.max(0, 1 - z / 120);
-        ctx.fillStyle = Math.floor(zz / 9) % 2 ? '#0c1a11' : '#0e1e14'; ctx.fillRect(-40, y, W + 80, 3);
+        ctx.fillStyle = cn.mato[Math.floor(zz / 9) % 2 ? 0 : 1]; ctx.fillRect(-40, y, W + 80, 3);
         ctx.fillStyle = '#3a3a34'; ctx.fillRect(c - w * 1.2, y, w * 2.4, 3);
         ctx.fillStyle = zebra ? '#d9dbe0' : '#9a382f'; ctx.fillRect(c - w * 1.08, y, w * 2.16, 3);
         ctx.imageSmoothingEnabled = false; ctx.drawImage(asfalto, 0, Math.floor((zz * 14) % 255), 256, 1, c - w, y, w * 2, 3); ctx.imageSmoothingEnabled = true;
         ctx.fillStyle = 'rgba(236,240,248,.82)';
         ctx.fillRect(c - w * 0.955, y, w * 0.022, 2); ctx.fillRect(c + w * 0.933, y, w * 0.022, 2);
         if (traco) for (const l of [-0.33, 0.33]) ctx.fillRect(c + w * l - w * 0.009, y, w * 0.018, 2);
-        ctx.fillStyle = `rgba(5,9,18,${(1 - nevoa) * 0.8})`; ctx.fillRect(-40, y, W + 80, 2);
+        ctx.fillStyle = `rgba(${cn.nevoa},${(1 - nevoa) * 0.8})`; ctx.fillRect(-40, y, W + 80, 2);
       }
       // Faróis da viatura no asfalto.
       const luzF = ctx.createRadialGradient(W / 2, H * 0.68, 0, W / 2, H * 0.68, meia * 0.9);
-      luzF.addColorStop(0, 'rgba(255,240,205,.2)'); luzF.addColorStop(1, 'rgba(255,240,205,0)');
+      luzF.addColorStop(0, `rgba(255,240,205,${0.2 * cn.noite})`); luzF.addColorStop(1, 'rgba(255,240,205,0)');
       ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = luzF; ctx.fillRect(-40, hz, W + 80, H - hz); ctx.restore();
       // Defensa metálica dos dois lados.
       for (let k = 30; k >= 0; k--) {
@@ -197,7 +208,7 @@ export function Perseguicao() {
           ctx.save(); ctx.globalAlpha = Math.min(1, Math.max(0.15, 1.25 - z / 140));
           ctx.translate(px, py); if (eposte && lado > 0) ctx.scale(-1, 1);
           ctx.drawImage(img, -w / 2, -h, w, h);
-          if (eposte) {
+          if (eposte && cn.noite > 0.4) {
             const lx = w * 0.3, ly = -h * 0.95, g = ctx.createRadialGradient(lx, ly, 0, lx, ly, h * 0.32);
             g.addColorStop(0, 'rgba(255,214,140,.85)'); g.addColorStop(1, 'rgba(255,190,90,0)'); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(lx - h * 0.32, ly - h * 0.32, h * 0.64, h * 0.64);
           }
@@ -207,9 +218,10 @@ export function Perseguicao() {
       const luz = (px: number, py: number, r: number, cor: string) => {
         const g = ctx.createRadialGradient(px, py, 0, px, py, Math.max(1, r));
         g.addColorStop(0, cor); g.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(px - r, py - r, r * 2, r * 2); ctx.restore();
+        ctx.save(); ctx.globalAlpha = 0.45 + cn.noite * 0.55; ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(px - r, py - r, r * 2, r * 2); ctx.restore();
       };
       const reflexo = (px: number, py: number, w: number, alt: number, rgb: string, forca: number) => {
+        if (!cn.chuva) return; // só asfalto molhado reflete
         const g = ctx.createLinearGradient(0, py, 0, py + alt);
         g.addColorStop(0, `rgba(${rgb},${forca})`); g.addColorStop(1, `rgba(${rgb},0)`);
         ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g;
@@ -237,19 +249,19 @@ export function Perseguicao() {
       lista.sort((q, w) => w.z - q.z).forEach((o) => o.f());
       // Viatura: desloca na pista, aponta para onde vai e a carroceria rola sobre as rodas.
       if (iv.complete && iv.width) {
-        const larg = meia * fator, alt = (larg * iv.height) / iv.width;
+        const larg = meia * fator * (ve.id === 'van' ? 0.92 : 1), alt = (larg * iv.height) / iv.width;
         const px = W / 2 + (x - camX) * meia * 0.66, py = H * 0.93, pulo = salto + Math.sin(andou * 1.7) * 0.5;
         for (const d of [-0.37, 0.37]) reflexo(px + larg * d, py - alt * 0.04, larg * 0.08, H - py + alt * 0.4, '255,45,35', 0.5);
         reflexo(px, py - alt * 0.02, larg * 0.16, H - py + alt * 0.3, giro ? '255,40,45' : '45,110,255', 0.28);
         ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.beginPath(); ctx.ellipse(px, py - 2, larg * 0.55, alt * 0.075, 0, 0, 7); ctx.fill();
         if (largada <= 0) for (const lado of [-1, 1]) for (let i = 0; i < 24; i++) {
           const v = (t / 260 + i / 24 + (lado > 0 ? 0.37 : 0)) % 1;
-          ctx.fillStyle = `rgba(215,228,250,${(1 - v) * 0.2})`; ctx.beginPath(); ctx.arc(px + lado * larg * (0.38 + v * 0.3) - vx * v * larg * 0.12, py - v * alt * (0.12 + (i % 4) * 0.07) + v * v * alt * 0.3, 1.5 + v * larg * (0.025 + (i % 3) * 0.02), 0, 7); ctx.fill();
+          ctx.fillStyle = `rgba(${cn.chuva ? '215,228,250' : '190,165,135'},${(1 - v) * (cn.chuva ? 0.2 : 0.11)})`; ctx.beginPath(); ctx.arc(px + lado * larg * (0.38 + v * 0.3) - vx * v * larg * 0.12, py - v * alt * (0.12 + (i % 4) * 0.07) + v * v * alt * 0.3, 1.5 + v * larg * (0.025 + (i % 3) * 0.02), 0, 7); ctx.fill();
         }
         ctx.save();
         ctx.translate(px, py); ctx.transform(1, 0, -vx * 0.035, 1, 0, 0); // a frente (mais alta na tela) vai para o lado da curva
         // Rodas: faixa de baixo do desenho, sempre assentada no chão.
-        const corte = 0.8;
+        const corte = ve.corte;
         ctx.drawImage(iv, 0, iv.height * corte, iv.width, iv.height * (1 - corte), -larg / 2, -alt * (1 - corte), larg, alt * (1 - corte));
         if (largada <= 0) {
           ctx.strokeStyle = 'rgba(150,158,172,.2)'; ctx.lineWidth = Math.max(1, alt * 0.008); ctx.beginPath();
@@ -259,10 +271,14 @@ export function Perseguicao() {
         // Carroceria sobre a suspensão.
         ctx.translate(0, -alt * (1 - corte) + pulo); ctx.rotate(rolagem * 0.03);
         ctx.drawImage(iv, 0, 0, iv.width, iv.height * corte + 2, -larg / 2, -alt * corte, larg, alt * corte + 2);
+        // Nome da unidade na placa.
+        const [plx, ply, plw] = ve.placa;
+        ctx.fillStyle = '#12203f'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = `800 ${alt * 0.045}px Archivo, sans-serif`; ctx.fillText(nome, larg * (plx - 0.5), -alt * (corte - ply), larg * plw * 0.88);
         const topo = -alt * (corte - 0.04);
-        luz(-larg * 0.22, topo, larg * (giro ? 1.1 : 0.35), giro ? 'rgba(255,45,40,.55)' : 'rgba(255,45,40,.2)');
-        luz(larg * 0.22, topo, larg * (giro ? 0.35 : 1.1), giro ? 'rgba(40,110,255,.2)' : 'rgba(40,110,255,.6)');
-        for (const d of [-0.37, 0.37]) luz(larg * d, alt * (-0.45 + 1 - corte), larg * 0.14, 'rgba(255,50,35,.55)');
+        luz(-larg * 0.22, topo, larg * (giro ? 0.35 + cn.noite * 0.75 : 0.3), giro ? 'rgba(255,45,40,.55)' : 'rgba(255,45,40,.2)');
+        luz(larg * 0.22, topo, larg * (giro ? 0.3 : 0.35 + cn.noite * 0.75), giro ? 'rgba(40,110,255,.2)' : 'rgba(40,110,255,.6)');
+        for (const d of [-0.37, 0.37]) luz(larg * d, alt * (ve.lant - corte), larg * 0.14, 'rgba(255,50,35,.55)');
         if (turbo) for (const d of [-0.2, 0.2]) luz(larg * d, alt * 0.04, larg * (0.09 + Math.random() * 0.05), 'rgba(110,190,255,.95)');
         ctx.restore();
       }
@@ -273,11 +289,13 @@ export function Perseguicao() {
         ctx.stroke();
       }
       // Chuva fina e moldura escura.
+      if (cn.chuva) {
       ctx.strokeStyle = 'rgba(180,200,235,.16)'; ctx.lineWidth = 1; ctx.beginPath();
       for (let i = 0; i < (retrato ? 45 : 90); i++) { const rx = ((i * 97.3 + t * 0.12) % (W + 80)) - 40, ry = (i * 53.7 + t * 1.1) % H; ctx.moveTo(rx, ry); ctx.lineTo(rx - 3, ry + 16); }
       ctx.stroke();
+      }
       const vin = ctx.createRadialGradient(W / 2, H * 0.55, Math.min(W, H) * 0.35, W / 2, H * 0.55, Math.max(W, H) * 0.75);
-      vin.addColorStop(0, 'rgba(0,0,0,0)'); vin.addColorStop(1, 'rgba(0,0,0,.6)'); ctx.fillStyle = vin; ctx.fillRect(-40, -40, W + 80, H + 80);
+      vin.addColorStop(0, 'rgba(0,0,0,0)'); vin.addColorStop(1, `rgba(0,0,0,${0.22 + cn.noite * 0.38})`); ctx.fillStyle = vin; ctx.fillRect(-40, -40, W + 80, H + 80);
       ctx.restore();
       if (largada > -0.7) {
         const n = Math.ceil(largada);
@@ -285,6 +303,8 @@ export function Perseguicao() {
         ctx.font = `900 ${Math.min(W, H) * 0.16}px Archivo, sans-serif`;
         const txt = n > 0 ? String(n) : 'Vai!';
         ctx.strokeText(txt, W / 2, H * 0.3); ctx.fillText(txt, W / 2, H * 0.3);
+        ctx.font = `750 ${Math.min(W, H) * 0.05}px Archivo, sans-serif`; ctx.lineWidth = 4;
+        ctx.strokeText(m.unidade, W / 2, H * 0.43); ctx.fillText(m.unidade, W / 2, H * 0.43);
         if (largada <= 0) largada -= 1 / 60;
       }
       const el = hud.current;
@@ -306,6 +326,8 @@ export function Perseguicao() {
     };
     quadro = requestAnimationFrame(loop);
     return () => { cancelAnimationFrame(quadro); ro.disconnect(); motor.parar(); window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', soltar); document.removeEventListener('visibilitychange', oculto); };
+    // O carro só muda no menu; `run` reinicia a pista.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fase, run]);
 
   const segurar = (k: 'esq' | 'dir' | 'nitro') => ({
@@ -322,15 +344,24 @@ export function Perseguicao() {
       <img src={capa} alt="Viatura em perseguição noturna numa estrada molhada" />
       <div>
         <h2>Perseguição</h2>
-        <p>Alcance o veículo em fuga antes do tempo acabar. Desvie do trânsito e use o turbo na hora certa.</p>
+        <p>Escolha a viatura e a unidade. Alcance o veículo em fuga antes do tempo acabar, desviando do trânsito.</p>
         <p className="pg-how">No computador: setas para virar, seta para cima ou espaço para o turbo. No celular: botões na tela.</p>
-        <ol className="mi-list">{MISSOES.map((m, i) => (
-          <li key={m.nome}><button type="button" disabled={i > aberta} onClick={() => comecar(i)}>
-            {i > aberta ? <Lock size={18} aria-hidden /> : <Play size={18} fill="currentColor" aria-hidden />}
-            <span>{m.nome}</span><Estrelas n={estrelas[i] ?? 0} />
-          </button></li>
-        ))}</ol>
+        <fieldset className="pg-carros">
+          <legend>Escolha a viatura</legend>
+          {VEICULOS.map((v, i) => (
+            <label key={v.id} data-on={i === carroEscolhido}>
+              <input type="radio" name="viatura" checked={i === carroEscolhido} onChange={() => escolher(i)} />
+              <img src={v.src} alt="" /><b>{v.nome}</b><small>{v.dica}</small>
+            </label>
+          ))}
+        </fieldset>
       </div>
+      <ol className="pg-missoes mi-list">{MISSOES.map((m, i) => (
+        <li key={m.unidade}><button type="button" onClick={() => comecar(i)}>
+          <img src={CENARIOS[m.cena].fundo} alt="" />
+          <span><b>{m.unidade}</b><small>{m.nome}</small></span><Estrelas n={estrelas[i] ?? 0} />
+        </button></li>
+      ))}</ol>
     </div>
   );
 
