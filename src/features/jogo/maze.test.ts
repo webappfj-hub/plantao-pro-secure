@@ -21,3 +21,14 @@ describe('Ronda Noturna', () => {
     expect(readStars()).toEqual([0, 3]);
   });
 });
+
+describe('Ronda Noturna em tela larga ou em pé', () => {
+  it('o mapa acompanha a janela e continua com solução', () => {
+    for (const aspect of [0.6, 2.2]) for (let n = 1; n <= LEVELS; n++) {
+      const l = buildLevel(n, aspect), d = distances(l.wall, l.start);
+      expect(aspect > 1 ? l.w > l.h : l.h > l.w).toBe(true);
+      for (const c of [...l.posts, ...l.packs, l.exit]) expect(d[c.y][c.x]).toBeGreaterThan(0);
+      expect(l.posts.length).toBeGreaterThanOrEqual(2);
+    }
+  });
+});

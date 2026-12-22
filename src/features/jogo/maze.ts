@@ -2,7 +2,7 @@
 export const LEVELS = 20;
 export interface Cell { x: number; y: number }
 export interface Level {
-  n: number; size: number; wall: boolean[][];
+  n: number; size: number; w: number; h: number; wall: boolean[][];
   start: Cell; exit: Cell; posts: Cell[]; packs: Cell[];
   /** A partir do nível 5 os postos seguem a ordem numerada. */
   ordered: boolean;
@@ -35,15 +35,19 @@ export function distances(wall: boolean[][], from: Cell): number[][] {
 
 export const TILES_PER_SECOND = 4.6;
 
-export function buildLevel(n: number): Level {
+/** `aspect` (largura/altura da tela) molda o mapa para ele ocupar a janela inteira. */
+export function buildLevel(n: number, aspect = 1): Level {
   const r = rng(n * 7919 + 17);
   const size = Math.min(27, 11 + 2 * Math.floor((n - 1) / 2));
-  const wall = Array.from({ length: size }, () => Array<boolean>(size).fill(true));
+  const shape = Math.sqrt(Math.max(0.6, Math.min(2.4, aspect)));
+  const odd = (v: number) => Math.max(7, Math.round((v - 1) / 2) * 2 + 1);
+  const w = odd(size * shape), h = odd(size / shape);
+  const wall = Array.from({ length: h }, () => Array<boolean>(w).fill(true));
   const stack: Cell[] = [{ x: 1, y: 1 }];
   wall[1][1] = false;
   while (stack.length) {
     const c = stack[stack.length - 1];
-    const opts = DIRS.filter(([dx, dy]) => wall[c.y + dy * 2]?.[c.x + dx * 2] === true && c.x + dx * 2 > 0 && c.y + dy * 2 > 0 && c.x + dx * 2 < size - 1 && c.y + dy * 2 < size - 1);
+    const opts = DIRS.filter(([dx, dy]) => wall[c.y + dy * 2]?.[c.x + dx * 2] === true && c.x + dx * 2 > 0 && c.y + dy * 2 > 0 && c.x + dx * 2 < w - 1 && c.y + dy * 2 < h - 1);
     if (!opts.length) { stack.pop(); continue; }
     const [dx, dy] = opts[Math.floor(r() * opts.length)];
     wall[c.y + dy][c.x + dx] = false;
@@ -52,12 +56,12 @@ export function buildLevel(n: number): Level {
   }
   // Abre atalhos para o mapa ter voltas, como corredores de verdade.
   for (let i = 0; i < size; i++) {
-    const x = 1 + Math.floor(r() * (size - 2)), y = 1 + Math.floor(r() * (size - 2));
+    const x = 1 + Math.floor(r() * (w - 2)), y = 1 + Math.floor(r() * (h - 2));
     if (wall[y][x] && ((!wall[y][x - 1] && !wall[y][x + 1]) !== (!wall[y - 1][x] && !wall[y + 1][x]))) wall[y][x] = false;
   }
   const start = { x: 1, y: 1 };
   const rooms: Cell[] = [];
-  for (let y = 1; y < size; y += 2) for (let x = 1; x < size; x += 2) if (x > 3 || y > 3) rooms.push({ x, y });
+  for (let y = 1; y < h; y += 2) for (let x = 1; x < w; x += 2) if (x > 3 || y > 3) rooms.push({ x, y });
   for (let i = rooms.length - 1; i > 0; i--) { const k = Math.floor(r() * (i + 1)); [rooms[i], rooms[k]] = [rooms[k], rooms[i]]; }
   const spread = (count: number, from: Cell[], gap: number) => {
     const out: Cell[] = [];
@@ -75,7 +79,7 @@ export function buildLevel(n: number): Level {
   for (const p of posts) { steps += distances(wall, at)[p.y][p.x]; at = p; }
   steps += distances(wall, at)[far.y][far.x];
   const slack = Math.max(1.55, 2.9 - n * 0.07);
-  return { n, size, wall, start, exit: far, posts, packs, ordered: n >= 5, battery: Math.round((steps / TILES_PER_SECOND) * slack + 8) };
+  return { n, size, w, h, wall, start, exit: far, posts, packs, ordered: n >= 5, battery: Math.round((steps / TILES_PER_SECOND) * slack + 8) };
 }
 
 /** Estrelas pela carga que sobrou: 3 com metade ou mais, 2 com um quarto ou mais. */

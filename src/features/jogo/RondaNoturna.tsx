@@ -32,13 +32,12 @@ function Board({ level, paused, onHud, onEnd }: { level: Level; paused: boolean;
     // Paredes e piso na cor da unidade.
     const css = getComputedStyle(document.documentElement), hue = css.getPropertyValue('--uh').trim() || '226', sat = Number(css.getPropertyValue('--us')) || 1;
     const tone = (st: number, l: number, a = 1) => `hsla(${hue}, ${Math.min(100, st * sat)}%, ${l}%, ${a})`;
-    const C = { out: tone(65, 8), wall: tone(56, 31), edge: `hsl(${css.getPropertyValue('--act').trim() || '34 44% 66%'})`, a: tone(23, 64), b: tone(25, 68), dark: tone(70, 7, .9), map: tone(60, 11, .88), seen: tone(42, 50) };
-    const { wall, size } = level;
+    const C = { out: tone(65, 8), wall: tone(56, 31), edge: `hsl(${css.getPropertyValue('--act').trim() || '34 44% 66%'})`, a: tone(23, 64), b: tone(25, 68), dark: tone(70, 7, .8) };
+    const { wall, w, h } = level;
     const solid = (x: number, y: number) => wall[Math.floor(y)]?.[Math.floor(x)] !== false;
     const me = { x: level.start.x + 0.5, y: level.start.y + 0.5, a: 0, walk: 0 };
     const done = level.posts.map(() => false);
     const packs = level.packs.map(() => false);
-    const seen = wall.map((r) => r.map(() => false));
     const held = new Set<string>();
     let drag: { x: number; y: number; dx: number; dy: number } | null = null;
     let left = level.battery, last = performance.now(), hudAt = 0, frame = 0, over = false;
@@ -94,12 +93,13 @@ function Board({ level, paused, onHud, onEnd }: { level: Level; paused: boolean;
     };
 
     const draw = (t: number) => {
-      const tile = Math.max(34, Math.min(64, Math.min(W, H) / 9.5));
-      const cx = W / 2 - me.x * tile, cy = H / 2 - me.y * tile;
+      // O mapa inteiro cabe na janela; quem se move é o agente.
+      const tile = Math.min(W / w, H / h);
+      const cx = (W - w * tile) / 2, cy = (H - h * tile) / 2;
+      const ax = cx + me.x * tile, ay = cy + me.y * tile;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.fillStyle = C.out; ctx.fillRect(0, 0, W, H);
-      const x0 = Math.max(0, Math.floor(-cx / tile)), x1 = Math.min(size - 1, Math.ceil((W - cx) / tile)), y0 = Math.max(0, Math.floor(-cy / tile)), y1 = Math.min(size - 1, Math.ceil((H - cy) / tile));
-      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
         const px = cx + x * tile, py = cy + y * tile;
         if (!wall[y][x]) {
           ctx.fillStyle = (x + y) % 2 ? C.a : C.b; ctx.fillRect(px, py, tile + 1, tile + 1);
@@ -133,14 +133,14 @@ function Board({ level, paused, onHud, onEnd }: { level: Level; paused: boolean;
       const ray = (a: number, max: number) => {
         const sx = Math.cos(a) * .06, sy = Math.sin(a) * .06;
         let x = me.x, y = me.y, d = 0, hit = 0;
-        while (d < max) { x += sx; y += sy; d += .06; if (solid(x, y)) { hit += .06; if (hit > .42) break; } else if (hit) break; const sc = seen[Math.floor(y)]; if (sc) sc[Math.floor(x)] = true; }
+        while (d < max) { x += sx; y += sy; d += .06; if (solid(x, y)) { hit += .06; if (hit > .42) break; } else if (hit) break; }
         return [cx + x * tile, cy + y * tile] as const;
       };
       const poly = (from: number, to: number, n: number, max: number, soft: number) => {
-        dk.beginPath(); dk.moveTo(W / 2, H / 2);
+        dk.beginPath(); dk.moveTo(ax, ay);
         for (let i = 0; i <= n; i++) dk.lineTo(...ray(from + ((to - from) * i) / n, max));
         dk.closePath();
-        const g = dk.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, max * tile);
+        const g = dk.createRadialGradient(ax, ay, 0, ax, ay, max * tile);
         g.addColorStop(0, `rgba(0,0,0,${soft})`); g.addColorStop(.55, `rgba(0,0,0,${soft * .8})`); g.addColorStop(1, 'rgba(0,0,0,0)');
         dk.fillStyle = g; dk.fill();
       };
@@ -150,7 +150,7 @@ function Board({ level, paused, onHud, onEnd }: { level: Level; paused: boolean;
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(dark, 0, 0); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       // Agente visto de cima: camiseta azul, colete e boné.
-      ctx.save(); ctx.translate(W / 2, H / 2); ctx.rotate(me.a);
+      ctx.save(); ctx.translate(ax, ay); ctx.rotate(me.a);
       const s = tile * .3, sw = Math.sin(me.walk) * s * .28;
       ctx.fillStyle = '#B79566'; ctx.fillRect(-s * .3 + sw, -s * .62, s * .75, s * .4); ctx.fillRect(-s * .3 - sw, s * .22, s * .75, s * .4);
       ctx.fillStyle = '#2B47A8'; ctx.beginPath(); ctx.ellipse(0, 0, s * .62, s * 1.05, 0, 0, 7); ctx.fill();
@@ -158,13 +158,6 @@ function Board({ level, paused, onHud, onEnd }: { level: Level; paused: boolean;
       ctx.fillStyle = '#2B47A8'; ctx.beginPath(); ctx.arc(0, 0, s * .5, 0, 7); ctx.fill(); ctx.fillRect(s * .25, -s * .36, s * .48, s * .72);
       ctx.fillStyle = '#FFF3C4'; ctx.fillRect(s * .62, s * .62, s * .4, s * .22); ctx.restore();
 
-      // Mapa do que já foi visto.
-      const ms = Math.min(116, W * .27), k = ms / size, mx = W - ms - 12, my = 12;
-      ctx.fillStyle = C.map; ctx.fillRect(mx - 5, my - 5, ms + 10, ms + 10);
-      for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (seen[y][x] && !wall[y][x]) { ctx.fillStyle = C.seen; ctx.fillRect(mx + x * k, my + y * k, k + .5, k + .5); }
-      level.posts.forEach((c, i) => { ctx.fillStyle = done[i] ? '#1F9D5F' : !level.ordered || i === nextPost ? '#F2C14E' : '#6C7AA8'; ctx.fillRect(mx + c.x * k - 1, my + c.y * k - 1, k + 2, k + 2); });
-      if (done.every(Boolean)) { ctx.fillStyle = Math.floor(t / 350) % 2 ? '#35D07F' : '#fff'; ctx.fillRect(mx + level.exit.x * k - 1, my + level.exit.y * k - 1, k + 2, k + 2); }
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(mx + me.x * k, my + me.y * k, Math.max(2.4, k * .55), 0, 7); ctx.fill();
       if (drag) { ctx.strokeStyle = 'rgba(255,255,255,.4)'; ctx.lineWidth = 2; const r = cv.getBoundingClientRect(); ctx.beginPath(); ctx.arc(drag.x - r.left, drag.y - r.top, 46, 0, 7); ctx.stroke(); }
     };
 
@@ -208,6 +201,13 @@ function Pad() {
   );
 }
 
+/** Proporção da área do mapa: janela menos a barra e, no toque, o direcional. */
+function stageAspect() {
+  const touch = window.matchMedia?.('(pointer: coarse), (max-width: 760px)').matches;
+  const pad = touch && window.innerHeight > 520 ? 225 : 0;
+  return window.innerWidth / Math.max(200, window.innerHeight - 58 - pad);
+}
+
 /** Janela do jogo. `status` mostra o andamento da ronda real por cima da partida. */
 export default function RondaNoturna({ open, onOpenChange, status }: { open: boolean; onOpenChange: (v: boolean) => void; status?: string }) {
   const [screen, setScreen] = useState<Screen>('menu');
@@ -215,10 +215,11 @@ export default function RondaNoturna({ open, onOpenChange, status }: { open: boo
   const [run, setRun] = useState(0);
   const [stars, setStars] = useState<number[]>(readStars);
   const [hud, setHud] = useState<Hud>({ left: 0, done: 0 });
-  const level = useMemo(() => buildLevel(n), [n]);
+  const [aspect, setAspect] = useState(stageAspect);
+  const level = useMemo(() => buildLevel(n, aspect), [n, aspect]);
   const unlocked = Math.min(LEVELS, stars.filter((s) => s > 0).length + 1);
   const total = stars.reduce((a, b) => a + b, 0);
-  const start = (k: number) => { setN(k); setRun((r) => r + 1); setHud({ left: buildLevel(k).battery, done: 0 }); setScreen('play'); };
+  const start = (k: number) => { const a = stageAspect(); setAspect(a); setN(k); setRun((r) => r + 1); setHud({ left: buildLevel(k, a).battery, done: 0 }); setScreen('play'); };
   const end = useCallback((won: boolean, left: number) => {
     if (won) setStars(saveStars(level.n, starsFor(left, level.battery)));
     setHud((h) => ({ ...h, left }));
