@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { getDutyTeam } from './dutyTeam';
 import { UNITS, setUnit, unitFromName } from './unitTheme';
 
 describe('tema por unidade', () => {
@@ -16,5 +17,13 @@ describe('tema por unidade', () => {
     expect(document.documentElement.dataset.unit).toBe('jurua');
     expect(document.documentElement.style.getPropertyValue('--uh')).toBe('232');
     expect(localStorage.getItem('plantaopro_unit_v1')).toBe('jurua');
+  });
+});
+
+describe('escala por unidade', () => {
+  it('Feijó e as demais estão em equipes diferentes', () => {
+    const now = new Date('2026-12-22T04:00:00Z');
+    expect(getDutyTeam(now, 'feijo').team).toBe('BRAVO');
+    expect(getDutyTeam(now, 'acre').team).toBe('CHARLIE');
   });
 });

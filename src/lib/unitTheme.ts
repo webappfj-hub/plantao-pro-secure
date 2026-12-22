@@ -1,3 +1,4 @@
+import { setDutyUnit } from '@/lib/dutyTeam';
 import { useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { Binoculars, Compass, Crosshair, Radar, RadioTower, ScanEye, Shield, Siren, type LucideIcon } from 'lucide-react';
@@ -42,6 +43,7 @@ function initial(): UnitTheme {
   try { return UNITS.find((u) => u.slug === localStorage.getItem(KEY)) ?? UNITS[0]; } catch { return UNITS[0]; }
 }
 let current = initial();
+setDutyUnit(current.slug);
 const subs = new Set<() => void>();
 
 /** Aplica o tema na página inteira. Chamado antes do primeiro desenho, para não piscar. */
@@ -51,6 +53,7 @@ export function applyUnitTheme(u: UnitTheme = current) {
   s.setProperty('--us', String(u.sat));
   s.setProperty('--act', u.accent);
   document.documentElement.dataset.unit = u.slug;
+  setDutyUnit(u.slug);
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', `hsl(${u.hue}, ${Math.round(60 * u.sat)}%, 7%)`);
 }
 
@@ -69,12 +72,6 @@ export function setUnit(slug: UnitSlug, from?: { x: number; y: number }) {
 
 export function useUnit(): UnitTheme {
   return useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => current, () => UNITS[0]);
-}
-
-/** Feijó acompanha a escala real. As demais unidades começam na equipe Charlie. */
-export const DEFAULT_TEAM_OTHER_UNITS = 'CHARLIE';
-export function defaultTeamFor(slug: UnitSlug | undefined, dutyTeam: string): string {
-  return !slug || slug === 'feijo' ? dutyTeam : DEFAULT_TEAM_OTHER_UNITS;
 }
 
 const LOCK_KEY = 'plantaopro_unit_lock_v1';

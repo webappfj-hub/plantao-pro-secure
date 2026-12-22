@@ -509,3 +509,18 @@ body.home-route { background: hsl(var(--background)) !important; }
 .light-theme .ph-start .tc-days button[data-on='true'] { background: var(--t); box-shadow: none; }
 .light-theme .ph-start .ph-field { background: hsl(var(--card)); }
 .ph-qr { margin: 22px 0 8px; }
+
+/* Escala legível e compacta: a foto vira fundo discreto e o texto fica num painel sólido. */
+.ph-consult { min-height: 0; padding-block: 18px 28px; }
+.ph-consult .ph-scene { opacity: .16; filter: grayscale(.6); }
+.ph-consult::before { background: hsl(var(--background) / .55); }
+.ph-scale > section:first-of-type { padding: 16px; border-radius: 4px; background: hsl(var(--card)); box-shadow: inset 0 0 0 1px hsl(var(--border)); }
+.ph-scale .ph-lead1 { margin: 0; padding-top: 14px; } .ph-scale .ph-lead1 h2 { font-size: clamp(2rem, 3.4vw, 2.75rem); line-height: 1; letter-spacing: -0.03em; }
+.ph-scale .ph-lead1 p { margin-top: 6px; } .ph-scale .ph-lead1 .ph-when { margin: 0; font-size: 1.25rem; }
+.ph-scale .ph-next { margin: 12px 0; grid-template-columns: repeat(4, 62px); }
+.ph-tabbar { margin-bottom: 10px; }
+.un-btn[data-variant='hero'] { gap: 10px; padding: 5px 12px 5px 8px; }
+.un-btn[data-variant='hero'] i { width: 34px; height: 34px; }
+.un-btn[data-variant='hero'] b { font-size: 1.25rem; letter-spacing: -0.02em; }
+.un-btn[data-variant='hero'] small { margin-top: 1px; font-size: .8125rem; }
+@media (max-width: 640px) { .ph-start .un-btn[data-variant='hero'] { min-height: 46px; width: auto; } .ph-start .un-btn[data-variant='hero'] i { width: 32px; height: 32px; } }

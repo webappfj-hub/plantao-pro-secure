@@ -29,7 +29,7 @@ export function RoundsCommandCenter({ team, unitName, unitControl, active, child
   const navigate = useNavigate();
   const duty = getDutyTeam(useServerTime(30_000));
   const shown = (team && team in TEAM_COLORS ? team : duty.team) as TeamKey;
-  const unitDefault = useUnit().slug !== 'feijo';
+  useUnit(); // redesenha ao trocar de unidade
   const { hours, minutes, seconds } = useServerClockParts();
   const sound = useRoundSound();
   const awake = useKeepAwake();
@@ -52,7 +52,7 @@ export function RoundsCommandCenter({ team, unitName, unitControl, active, child
         <button type="button" className="gr-back" aria-label="Voltar ao início" onClick={() => navigate('/?home=1')}><ArrowLeft size={21} aria-hidden /></button>
         <div className="gr-bar-title">
           <h1>Gestor de rondas</h1>
-          <p><i aria-hidden />{TEAM_NAME[shown]}{shown === duty.team ? ' de plantão' : unitDefault ? ', equipe padrão da unidade' : ', plantão anterior'}<span>, troca em {Math.floor(mins / 60)}h{p2(mins % 60)}</span></p>
+          <p><i aria-hidden />{TEAM_NAME[shown]}{shown === duty.team ? ' de plantão' : ', plantão anterior'}<span>, troca em {Math.floor(mins / 60)}h{p2(mins % 60)}</span></p>
         </div>
         <div className="gr-bar-unit">{unitControl ?? unitName ?? 'Unidade não informada'}</div>
         {!online && <span className="gr-off"><WifiOff size={16} aria-hidden />Sem internet</span>}

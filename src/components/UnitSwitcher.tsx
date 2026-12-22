@@ -2,7 +2,7 @@ import { useRef, useState, type CSSProperties } from 'react';
 import { Check, ChevronDown, Lock, LockOpen } from 'lucide-react';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { UNITS, defaultTeamFor, setUnit, setUnitLocked, useUnit, useUnitLocked, type UnitTheme } from '@/lib/unitTheme';
+import { UNITS, setUnit, setUnitLocked, useUnit, useUnitLocked, type UnitTheme } from '@/lib/unitTheme';
 import { getDutyTeam } from '@/lib/dutyTeam';
 import { cn } from '@/lib/utils';
 
@@ -15,9 +15,8 @@ export function UnitSwitcher({ variant = 'bar', className }: { variant?: 'hero' 
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState<{ u: UnitTheme; at: { x: number; y: number } } | null>(null);
   const list = useRef<HTMLDivElement>(null);
-  const duty = getDutyTeam(new Date()).team;
-  const teamNow = nome(defaultTeamFor(unit.slug, duty));
-  const teamNext = pending ? nome(defaultTeamFor(pending.u.slug, duty)) : '';
+  const teamNow = nome(getDutyTeam(new Date(), unit.slug).team);
+  const teamNext = pending ? nome(getDutyTeam(new Date(), pending.u.slug).team) : '';
 
   return (
     <>
@@ -53,7 +52,7 @@ export function UnitSwitcher({ variant = 'bar', className }: { variant?: 'hero' 
               </button>
             ))}
           </div>
-          <p className="un-note">CS Feijó segue a escala real (hoje, equipe {nome(duty)}). As demais unidades começam na equipe Charlie.</p>
+          <p className="un-note">Hoje: CS Feijó com a equipe {nome(getDutyTeam(new Date(), 'feijo').team)}; as demais unidades com a {nome(getDutyTeam(new Date(), 'acre').team)}.</p>
         </PopoverContent>
       </Popover>
 
@@ -62,7 +61,7 @@ export function UnitSwitcher({ variant = 'bar', className }: { variant?: 'hero' 
           <AlertDialogHeader>
             <AlertDialogTitle>Destravar e trocar de unidade?</AlertDialogTitle>
             <AlertDialogDescription>
-              A unidade {unit.name} está travada neste aparelho. Ao trocar para {pending?.u.name}, a equipe padrão das rondas muda de {teamNow} para {teamNext}.
+              A unidade {unit.name} está travada neste aparelho. Ao trocar para {pending?.u.name}, o plantão do dia muda de {teamNow} para {teamNext}.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

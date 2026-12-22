@@ -7,7 +7,7 @@ import { useAgentProfile } from '@/hooks/useAgentProfile';
 import { useServerTime } from '@/hooks/useServerTime';
 import { DUTY_ORDER, getDutyTeam } from '@/lib/dutyTeam';
 import * as api from '@/features/rondas/api';
-import { defaultTeamFor, unitFromName, useUnit } from '@/lib/unitTheme';
+import { unitFromName, useUnit } from '@/lib/unitTheme';
 import { quickRoundStatus, readQuickSession } from '@/features/rondas/quickSession';
 
 const DEFAULT_GUEST_UNIT = 'dd77c458-92fb-49e2-819d-7a32288cc390';
@@ -41,13 +41,13 @@ export function HomeRoundAlert({ className }: { className?: string }) {
   const { user } = useAuth();
   const { agent } = useAgentProfile();
   const now = useServerTime(1000).getTime();
-  const dutyNow = getDutyTeam(new Date(now)).team;
   // Uma ronda iniciada no plantão anterior continua travada nele após as 07h
   // (mesma regra do Gestor) — então também procura a equipe anterior.
   const theme = useUnit();
   const unitsQ = useQuery({ queryKey: ['units-picker'], queryFn: () => api.listUnitsForPicker(), enabled: !user });
-  const team = defaultTeamFor(unitFromName(agent?.unit?.name)?.slug ?? theme.slug, dutyNow) as typeof dutyNow;
-  const prevTeam = DUTY_ORDER[(DUTY_ORDER.indexOf(dutyNow) + 3) % 4];
+  const unitSlug = unitFromName(agent?.unit?.name)?.slug ?? theme.slug;
+  const team = getDutyTeam(new Date(now), unitSlug).team;
+  const prevTeam = DUTY_ORDER[(DUTY_ORDER.indexOf(team) + 3) % 4];
   const unitId = agent?.unit_id ?? unitsQ.data?.find((u) => unitFromName(u.name)?.slug === theme.slug)?.id ?? ls('plantaopro_guest_unit_v1') ?? DEFAULT_GUEST_UNIT;
   const guestDeviceId = user ? null : ls('plantaopro_guest_device_id_v1');
 

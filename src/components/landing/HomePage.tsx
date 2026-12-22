@@ -198,7 +198,7 @@ export function HomePage(p: Props) {
             {TABS.map((x) => <button key={x.id} type="button" role="tab" id={`tab-${x.id}`} aria-selected={tab === x.id} aria-controls="ph-panel" onClick={() => setTab(x.id)}>{x.label}</button>)}
           </div>
           <div id="ph-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
-            {tab === 'escala' && <ScaleCalendar now={now} initialTeam={TEAM_NAME[mine] ? mine : duty.team} />}
+            {tab === 'escala' && <ScaleCalendar key={unit.slug} now={now} initialTeam={TEAM_NAME[mine] ? mine : duty.team} />}
             {tab === 'divisao' && <><img src={rondaPhoto} alt="" className="ph-scene" /><RoundSplitter /></>}
             {tab === 'unidades' && <><img key={unit.slug} src={unit.photo} alt="" className="ph-scene" /><UnitsRoad people={people} /></>}
           </div>

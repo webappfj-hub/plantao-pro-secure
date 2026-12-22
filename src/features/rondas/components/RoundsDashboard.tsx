@@ -40,7 +40,7 @@ import { RoundHistory } from './RoundHistory';
 import { enqueuePatrolAction, flushPatrolQueue, getQueueLength } from '../offlineQueue';
 import type { PatrolSlot } from '../types';
 import { UnitSwitcher } from '@/components/UnitSwitcher';
-import { defaultTeamFor, unitFromName, useUnit } from '@/lib/unitTheme';
+import { unitFromName, useUnit } from '@/lib/unitTheme';
 import { readQuickSession } from '../quickSession';
 import { RoundsCommandCenter as RondasHero } from './RoundsCommandCenter';
 import { ScheduleEditor } from './ScheduleEditor';
@@ -148,13 +148,12 @@ export function RoundsDashboard({ onShiftActiveChange }: RoundsDashboardProps = 
   // uma ronda já está ativa quando o turno vira, a equipe fica travada nela
   // até a ronda terminar (senão a ronda em andamento sumiria da tela) e só
   // então volta a acompanhar a equipe do dia.
-  const dutyTeam: string = getDutyTeam(useServerTime(60_000)).team;
   // Guardada no aparelho: reabrir depois das 07:00 não pode perder a ronda da equipe anterior.
   const LOCK_KEY = 'plantaopro_round_team_v1';
   const [lockedTeam, setLockedTeam] = useState<string | null>(() => { try { const [u, t] = (localStorage.getItem(LOCK_KEY) ?? '').split('|'); return u === unitId ? t || null : null; } catch { return null; } });
-  // Feijó acompanha a escala real; as demais unidades começam na equipe Charlie.
+  // A escala de plantão depende da unidade (a de Feijó difere das demais).
   const unitSlug = unitFromName(agent?.unit?.name)?.slug ?? themeUnit.slug;
-  const baseTeam = defaultTeamFor(unitSlug, dutyTeam);
+  const baseTeam: string = getDutyTeam(useServerTime(60_000), unitSlug).team;
   const team: string = lockedTeam ?? baseTeam;
 
   // Só existe para visitante sem login — um agente autenticado nunca usa
