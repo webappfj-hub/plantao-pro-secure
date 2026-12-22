@@ -53,10 +53,10 @@ export const themes: Record<ThemeType, ThemeConfig> = {
   tactical: {
     id: 'tactical',
     name: 'Institucional',
-    description: 'Azul institucional e ardósia neutra — identidade oficial do sistema',
+    description: 'Caqui e azul-marinho, as cores da farda',
     icon: Shield,
     emoji: '🛡️',
-    fontFamily: "'Space Grotesk', 'IBM Plex Sans', sans-serif",
+    fontFamily: "'Archivo', system-ui, sans-serif",
     teamIcons: {
       ALFA: Shield,
       BRAVO: Target,
@@ -64,18 +64,18 @@ export const themes: Record<ThemeType, ThemeConfig> = {
       DELTA: Radio,
     },
     colors: {
-      // Azul institucional único (acento) + ardósia neutra (base)
-      primary: '205 88% 46%',
-      primaryForeground: '210 20% 99%',
-      accent: '205 88% 46%',
-      background: '222 18% 8%',
-      card: '222 16% 11%',
-      border: '222 13% 21%',
-      gradientFrom: '205 88% 46%',
-      gradientTo: '217 85% 38%',
-      foreground: '210 20% 96%',
-      muted: '222 14% 15%',
-      mutedForeground: '216 12% 65%',
+      // Farda: caqui (ação e destaque) sobre azul-marinho (base)
+      primary: '38 43% 66%',
+      primaryForeground: '218 55% 11%',
+      accent: '38 43% 66%',
+      background: '218 50% 9%',
+      card: '218 43% 14%',
+      border: '218 30% 25%',
+      gradientFrom: '38 43% 66%',
+      gradientTo: '36 36% 52%',
+      foreground: '40 24% 94%',
+      muted: '218 38% 18%',
+      mutedForeground: '218 16% 70%',
       isLight: false,
     },
     effects: {
@@ -380,7 +380,7 @@ const COLOR_MODE_KEY = 'plantaopro_color_mode';
 // components styled with plain Tailwind `dark:` utilities) responds to it.
 // Azul de acento no modo claro: mais escuro que o do escuro (205 88% 46%) para
 // manter ≥4.5:1 em texto pequeno sobre fundo claro.
-const LIGHT_PRIMARY = '207 90% 36%';
+const LIGHT_PRIMARY = '218 58% 23%';
 
 const LIGHT_SURFACE = {
   background: '220 14% 97%',
@@ -537,9 +537,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
     const primary = isLight ? LIGHT_PRIMARY : config.colors.primary;
     root.style.setProperty('--primary', primary);
-    root.style.setProperty('--primary-foreground', config.colors.primaryForeground);
+    root.style.setProperty('--primary-foreground', isLight ? '40 30% 97%' : config.colors.primaryForeground);
     root.style.setProperty('--accent', isLight ? LIGHT_PRIMARY : config.colors.accent);
-    root.style.setProperty('--accent-foreground', config.colors.primaryForeground);
+    root.style.setProperty('--accent-foreground', isLight ? '40 30% 97%' : config.colors.primaryForeground);
     root.style.setProperty('--background', surface.background);
     root.style.setProperty('--foreground', surface.foreground);
     root.style.setProperty('--card', surface.card);
@@ -556,7 +556,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     root.style.setProperty('--sidebar-background', surface.sidebarBackground);
     root.style.setProperty('--sidebar-foreground', surface.sidebarForeground);
     root.style.setProperty('--sidebar-primary', primary);
-    root.style.setProperty('--sidebar-primary-foreground', config.colors.primaryForeground);
+    root.style.setProperty('--sidebar-primary-foreground', isLight ? '40 30% 97%' : config.colors.primaryForeground);
     root.style.setProperty('--sidebar-accent', surface.sidebarAccent);
     root.style.setProperty('--sidebar-accent-foreground', surface.foreground);
     root.style.setProperty('--sidebar-border', surface.sidebarBorder);
@@ -564,9 +564,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     
     // Tipografia global — body usa sans (IBM Plex Sans) para todos os shadcn;
     // display (serif) fica reservado para h1-h6 via CSS e utilitário font-serif/font-display.
-    const SANS_STACK = "'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif";
-    const DISPLAY_STACK = "'Libre Baskerville', 'Georgia', serif";
-    const MONO_STACK = "'IBM Plex Mono', 'JetBrains Mono', ui-monospace, monospace";
+    const SANS_STACK = "'Archivo', system-ui, -apple-system, 'Segoe UI', sans-serif";
+    const DISPLAY_STACK = "'Archivo', system-ui, sans-serif";
+    const MONO_STACK = "'Archivo', system-ui, sans-serif";
     root.style.setProperty('--font-sans', SANS_STACK);
     root.style.setProperty('--font-serif', DISPLAY_STACK);
     root.style.setProperty('--font-mono', MONO_STACK);

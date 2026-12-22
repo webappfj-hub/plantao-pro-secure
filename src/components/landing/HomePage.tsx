@@ -11,21 +11,22 @@ import { useServerTime } from '@/hooks/useServerTime';
 import { useVisitorPresence } from '@/hooks/useVisitorPresence';
 import { getDutyTeam } from '@/lib/dutyTeam';
 import type { TeamKey } from '@/lib/teamColors';
-import { DutyDial } from './DutyDial';
+import { DayTimeline } from './DayTimeline';
 import { RoundSplitter } from './RoundSplitter';
 import { ScaleCalendar } from './ScaleCalendar';
 import { UnitsRoad } from './UnitsRoad';
 import { TEAM_NAME, TZ, rotationFrom } from './schedule';
 
-import agentePhoto from '@/assets/midias/agente-plantao.webp';
-import equipePhoto from '@/assets/midias/hero-agentes-viatura.webp';
+import equipePhoto from '@/assets/home/equipe-viatura.webp';
+import rondaPhoto from '@/assets/midias/ronda-noturna.webp';
+import fimPhoto from '@/assets/home/anoitecer.webp';
 import alfa from '@/assets/midias/turma-alfa.webp';
 import bravo from '@/assets/midias/turma-bravo.webp';
 import charlie from '@/assets/midias/turma-charlie.webp';
 import delta from '@/assets/midias/turma-delta.webp';
 
 const PHOTOS: Record<TeamKey, string> = { ALFA: alfa, BRAVO: bravo, CHARLIE: charlie, DELTA: delta };
-const STARTS = ['', 'Assume na próxima troca', 'Assume na segunda troca', 'Assume na terceira troca'];
+const STARTS = ['Até as 07:00', 'Assume às 07:00', 'Daqui a duas trocas', 'Daqui a três trocas'];
 
 const PANEL = [
   { name: 'Banco de horas', text: 'Saldo, extrato e horas extras de cada plantão registrado.', to: '/agent-panel?tab=bh' },
@@ -68,6 +69,9 @@ export function HomePage(p: Props) {
   const left = mins >= 60 ? `${Math.floor(mins / 60)}h${String(mins % 60).padStart(2, '0')}` : `${mins} min`;
   const mine = (p.agentTeam ?? '').toUpperCase() as TeamKey;
 
+  const [openTeam, setOpenTeam] = useState<TeamKey | null>(null);
+  const shownTeam = openTeam ?? duty.team;
+
   const [matricula, setMatricula] = useState('');
   const [error, setError] = useState('');
   const field = useRef<HTMLInputElement>(null);
@@ -83,7 +87,7 @@ export function HomePage(p: Props) {
     const io = new IntersectionObserver((entries) => entries.forEach((e) => {
       if (e.target === hero.current) setHeroSeen(e.isIntersecting);
       else setEndSeen(e.isIntersecting);
-    }), { rootMargin: '-120px 0px 0px' });
+    }), { rootMargin: '-200px 0px 0px' });
     io.observe(hero.current);
     io.observe(sign.current);
     return () => io.disconnect();
@@ -118,6 +122,7 @@ export function HomePage(p: Props) {
             <span className="ph-word">PlantãoPro</span>
           </button>
           <nav className="ph-nav" aria-label="Seções da página">
+            <button type="button" onClick={() => goTo('plantao')}>O plantão</button>
             <button type="button" onClick={() => goTo('escala')}>Escala</button>
             <button type="button" onClick={() => goTo('equipes')}>Equipes</button>
             <button type="button" onClick={() => goTo('rondas')}>Rondas</button>
@@ -130,15 +135,15 @@ export function HomePage(p: Props) {
       </header>
 
       <section className="ph-hero ph-night" id="inicio" ref={hero}>
-        <div className="ph-wrap ph-hero-grid">
-          <div className="ph-hero-txt">
-            <h1>Equipe {TEAM_NAME[duty.team]} de plantão</h1>
-            <p className="ph-hero-sub">
-              A troca é às 07:00, daqui a <b className="ph-num">{left}</b>. Quem assume é a <b>{TEAM_NAME[duty.next]}</b>.
-            </p>
-
+        <img src={equipePhoto} alt="Quatro agentes socioeducativos, de farda caqui e azul-marinho, ao lado da viatura" width={1672} height={941} fetchPriority="high" />
+        <div className="ph-wrap">
+          <div>
+            <h1>Plantão organizado, unidade segura</h1>
+            <p className="ph-hero-sub">Escala, rondas, banco de horas e permutas dos agentes socioeducativos do Acre, no celular e no computador.</p>
+          </div>
+          <div className="ph-box">
             {p.loggedIn ? (
-              <div style={{ marginTop: 34 }}>
+              <div>
                 {p.firstName && <p style={{ margin: '0 0 14px', fontSize: '1.125rem' }}>Olá, {p.firstName}.</p>}
                 <HomeAgentInfoBanner />
                 <div className="ph-row" style={{ marginTop: 22 }}>
@@ -175,14 +180,26 @@ export function HomePage(p: Props) {
                 {p.quickAccess && <div style={{ marginTop: 22 }}>{p.quickAccess}</div>}
               </form>
             )}
-            <HomeRoundAlert className="mt-6 max-w-[560px]" />
-          </div>
-          <div className="ph-hero-pic">
-            <img src={agentePhoto} alt="Agente socioeducativo de costas, em frente à unidade ao anoitecer" width={1010} height={768} decoding="async" />
-            <DutyDial team={duty.team} msToChange={duty.msToChange} />
+            <HomeRoundAlert className="mt-5" />
           </div>
         </div>
       </section>
+
+      <section className="ph-night" aria-label="Equipe de plantão agora">
+        <div className="ph-wrap">
+          <div className="ph-now">
+            {order.map((t, i) => (
+              <div key={t} data-team={t}>
+                <div className="bar" aria-hidden><i style={{ width: i === 0 ? `${100 - duty.msToChange / 864_000}%` : 0 }} /></div>
+                <b><i aria-hidden />{TEAM_NAME[t]}{i === 0 ? ' de plantão' : ''}</b>
+                <span className="ph-num">{i === 0 ? `Troca em ${left}` : STARTS[i]}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <DayTimeline now={now} />
 
       <section className="ph-sec" id="escala">
         <div className="ph-wrap">
@@ -195,14 +212,21 @@ export function HomePage(p: Props) {
       <section className="ph-sec" id="equipes" style={{ paddingTop: 0 }}>
         <div className="ph-wrap">
           <h2>Quatro equipes, uma troca por dia</h2>
-          <p className="ph-lead">Estão na ordem em que assumem. Toque na sua para entrar.</p>
+          <p className="ph-lead">Estão na ordem em que assumem o plantão. Escolha a sua para entrar.</p>
           <div className="ph-teams">
             {order.map((t, i) => (
-              <button key={t} type="button" className="ph-team" data-team={t} data-now={i === 0} onClick={() => (p.loggedIn ? p.onOpenPanel() : p.onTeamClick(t))}>
-                <span className="ph-team-pic"><img src={PHOTOS[t]} alt="" loading="lazy" decoding="async" /></span>
-                <span className="ph-team-name">{TEAM_NAME[t]}</span>
-                <span className="ph-team-when">{i === 0 ? `De plantão agora, até as 07:00` : STARTS[i]}</span>
-                {!p.loggedIn && <span className="ph-team-go" style={{ alignSelf: 'flex-start' }}>Entrar</span>}
+              <button
+                key={t}
+                type="button"
+                className="ph-team"
+                data-team={t}
+                data-open={t === shownTeam}
+                onMouseEnter={() => setOpenTeam(t)}
+                onFocus={() => setOpenTeam(t)}
+                onClick={() => (p.loggedIn ? p.onOpenPanel() : p.onTeamClick(t))}
+              >
+                <img src={PHOTOS[t]} alt="" loading="lazy" />
+                <span><b>{TEAM_NAME[t]}</b><small>{i === 0 ? 'De plantão agora' : STARTS[i]}</small><em>{p.loggedIn ? 'Abrir meu painel' : 'Entrar com esta equipe'}</em></span>
               </button>
             ))}
           </div>
@@ -210,6 +234,7 @@ export function HomePage(p: Props) {
       </section>
 
       <section className="ph-sec ph-night" id="rondas">
+        <img src={rondaPhoto} alt="" loading="lazy" />
         <div className="ph-wrap ph-round">
           <div>
             <h2>Divida a ronda sem fazer conta</h2>
@@ -246,13 +271,13 @@ export function HomePage(p: Props) {
       </section>
 
       <footer className="ph-end ph-night">
-        <img className="ph-end-pic" src={equipePhoto} alt="Quatro agentes socioeducativos ao lado da viatura, na entrada de uma unidade" loading="lazy" />
+        <img className="ph-end-pic" src={fimPhoto} alt="Agente socioeducativo observa a unidade ao anoitecer, com a bandeira do Acre ao lado" loading="lazy" />
         <div className="ph-wrap">
           <div className="ph-end-grid" ref={sign}>
             <div>
-              <h2>Feito em Feijó, por quem dá plantão</h2>
+              <h2>Do início ao fim do turno</h2>
               <p className="ph-lead">
-                O PlantãoPro é uma iniciativa independente de um agente socioeducativo. Não é um aplicativo oficial do ISE nem do Governo do Acre.
+                PlantãoPro é um projeto independente, criado por um agente socioeducativo de Feijó. Não é um aplicativo oficial do ISE nem do Governo do Acre.
               </p>
               <button type="button" className="ph-link" style={{ marginTop: 14 }} onClick={() => navigate('/about')}>Conhecer o projeto</button>
             </div>

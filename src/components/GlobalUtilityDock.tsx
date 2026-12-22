@@ -2,6 +2,7 @@ import { useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { ColorModeToggle } from './ColorModeToggle';
 import { RadioPlayerWidget } from './RadioPlayerWidget';
+import { FullscreenButton } from "./FullscreenButton";
 import { AgentQuickServicesMenu } from './AgentQuickServicesMenu';
 
 /**
@@ -17,7 +18,7 @@ export function GlobalUtilityDock() {
   const { user, masterSession } = useAuth();
   const { pathname } = useLocation();
   const isAuthed = !!user || !!masterSession;
-  const hasHeaderControls = pathname === '/';
+  const hasHeaderControls = pathname === '/' || pathname === '/rondas';
 
   if (hasHeaderControls) return null;
 
@@ -29,6 +30,7 @@ export function GlobalUtilityDock() {
       {isAuthed && <AgentQuickServicesMenu />}
       <RadioPlayerWidget />
       <ColorModeToggle />
+      <FullscreenButton className="fd-icon-float" />
     </div>
   );
 }

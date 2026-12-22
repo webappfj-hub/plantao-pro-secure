@@ -227,7 +227,7 @@
 
   body {
     @apply text-foreground antialiased;
-    font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+    font-family: 'Archivo', system-ui, sans-serif;
     /* BG global do site — azul-marinho institucional (mesmo matiz da
        logomarca) com um toque pontual de vermelho no canto, nunca dominante. */
     background:
@@ -256,7 +256,7 @@
   }
 
   h1, h2, h3, h4, h5, h6 {
-    font-family: 'Libre Baskerville', 'Georgia', serif;
+    font-family: 'Archivo', system-ui, sans-serif;
     letter-spacing: -0.018em;
     font-weight: 700;
     line-height: 1.18;
@@ -272,17 +272,17 @@
 
   label {
     @apply text-sm font-semibold;
-    font-family: 'IBM Plex Sans', system-ui, sans-serif;
+    font-family: 'Archivo', system-ui, sans-serif;
     letter-spacing: 0.015em;
   }
 
   input, select, textarea, button {
-    font-family: 'IBM Plex Sans', system-ui, sans-serif;
+    font-family: 'Archivo', system-ui, sans-serif;
     letter-spacing: -0.003em;
   }
 
   code, kbd, pre, samp, .font-mono {
-    font-family: 'IBM Plex Mono', 'JetBrains Mono', ui-monospace, monospace;
+    font-family: 'Archivo', system-ui, sans-serif;
     font-feature-settings: 'zero', 'ss01';
   }
 
@@ -294,7 +294,7 @@
 
   /* Eyebrow / uppercase institucional */
   .eyebrow {
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: 'Archivo', system-ui, sans-serif;
     font-size: 0.6875rem;
     font-weight: 500;
     letter-spacing: 0.28em;
@@ -335,7 +335,7 @@
     color: hsl(var(--primary));
     border: 1px solid hsl(var(--primary) / 0.35);
     box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.05);
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: 'Archivo', system-ui, sans-serif;
   }
 
   .tactical-divider {
@@ -359,18 +359,18 @@
   }
 
   .font-tactical {
-    font-family: 'IBM Plex Mono', 'JetBrains Mono', 'Courier New', monospace;
+    font-family: 'Archivo', system-ui, sans-serif;
     letter-spacing: 0.12em;
     text-transform: uppercase;
     font-weight: 600;
   }
   .font-mono-mil {
-    font-family: 'IBM Plex Mono', 'JetBrains Mono', 'Courier New', monospace;
+    font-family: 'Archivo', system-ui, sans-serif;
     letter-spacing: 0.05em;
   }
 
   .font-display {
-    font-family: 'Libre Baskerville', 'Georgia', serif;
+    font-family: 'Archivo', system-ui, sans-serif;
     letter-spacing: -0.02em;
   }
 
@@ -1943,7 +1943,7 @@ img, svg, picture, video {
 .home-typo a,
 .home-typo li,
 .home-typo div:not([class*="font-mono"]):not([class*="font-serif"]):not([class*="font-display"]):not([class*="font-heading"]) {
-  font-family: 'DM Sans', 'IBM Plex Sans', system-ui, sans-serif;
+  font-family: 'Archivo', system-ui, sans-serif;
   font-feature-settings: 'ss01', 'cv01', 'cv11';
 }
 
@@ -1953,7 +1953,7 @@ img, svg, picture, video {
 .home-typo h4,
 .home-typo h5,
 .home-typo h6 {
-  font-family: 'Space Grotesk', 'IBM Plex Sans', system-ui, sans-serif;
+  font-family: 'Archivo', system-ui, sans-serif;
   letter-spacing: -0.015em;
   font-weight: 600;
 }
@@ -2530,7 +2530,7 @@ body.rm-low-motion > #root { filter: none !important; }
 .typoclear textarea,
 .typoclear select,
 .typoclear div:not([class*="font-mono"]):not([class*="font-serif"]):not([class*="font-display"]):not([class*="font-stencil"]):not([class*="font-tactical"]) {
-  font-family: 'Inter', 'DM Sans', 'IBM Plex Sans', system-ui, sans-serif;
+  font-family: 'Archivo', system-ui, sans-serif;
   font-feature-settings: 'ss01', 'cv01', 'cv11';
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -2542,7 +2542,7 @@ body.rm-low-motion > #root { filter: none !important; }
 .typoclear h4,
 .typoclear h5,
 .typoclear h6 {
-  font-family: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+  font-family: 'Archivo', system-ui, sans-serif;
   letter-spacing: -0.015em;
   font-weight: 600;
 }
@@ -2625,7 +2625,7 @@ body.rm-low-motion > #root { filter: none !important; }
   --rm-focus:      var(--rm-accent);
 
 
-  font-family: 'Inter', 'DM Sans', 'IBM Plex Sans', system-ui, sans-serif;
+  font-family: 'Archivo', system-ui, sans-serif;
   font-feature-settings: 'ss01', 'cv01', 'cv11', 'cv02';
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -2664,7 +2664,7 @@ body.rm-low-motion > #root { filter: none !important; }
 .rm-dialog [data-dialog-title],
 .rm-history [data-dialog-title],
 .rm-reminder [data-dialog-title] {
-  font-family: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+  font-family: 'Archivo', system-ui, sans-serif;
   font-weight: 700;
   letter-spacing: -0.015em;
   color: var(--rm-ink);
@@ -2700,7 +2700,7 @@ body.rm-low-motion > #root { filter: none !important; }
 .rm-dialog [class*="tabular-nums"],
 .rm-history [class*="tabular-nums"],
 .rm-reminder [class*="tabular-nums"] {
-  font-family: 'JetBrains Mono', 'IBM Plex Mono', ui-monospace, monospace;
+  font-family: 'Archivo', system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
   font-feature-settings: 'tnum', 'ss01', 'zero';
   letter-spacing: 0.01em;

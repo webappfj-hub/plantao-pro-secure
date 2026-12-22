@@ -1,19 +1,17 @@
 import { AgentQuickServicesMenu } from '@/components/AgentQuickServicesMenu';
 import { RadioPlayerWidget } from '@/components/RadioPlayerWidget';
 import { ColorModeToggle } from '@/components/ColorModeToggle';
+import { FullscreenButton } from '@/components/FullscreenButton';
 import { cn } from '@/lib/utils';
 
-/**
- * Trio de controles do header — menu hambúrguer (ferramentas do operador),
- * rádio institucional (Jovem Pan ao vivo) e alternador de tema claro/escuro.
- * Único ponto de montagem para não divergir estilo entre páginas.
- */
+/** Controles do cabeçalho: menu, rádio, tema e tela cheia. */
 export function OperatorHeaderControls({ className }: { className?: string }) {
   return (
-    <div className={cn('flex items-center gap-2', className)}>
-      <AgentQuickServicesMenu variant="header" />
+    <div className={cn('flex items-center gap-1.5', className)}>
       <RadioPlayerWidget variant="header" />
       <ColorModeToggle variant="header" />
+      <FullscreenButton className="hidden sm:inline-flex" />
+      <AgentQuickServicesMenu variant="header" />
     </div>
   );
 }

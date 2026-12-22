@@ -1,21 +1,17 @@
 import { useNavigate } from 'react-router-dom';
 import { RoundsDashboard } from '@/features/rondas/components/RoundsDashboard';
-import { BackButton } from '@/components/BackButton';
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRoundsRequireAuth } from '@/hooks/useRoundsRequireAuth';
 import { BrasaoSentinela } from '@/components/BrasaoSentinela';
 import { Button } from '@/components/ui/button';
-import { Loader2, LogIn, ShieldCheck } from 'lucide-react';
+import { Loader2, LogIn } from 'lucide-react';
 
 function RoundsAccessRestricted() {
   const navigate = useNavigate();
   return (
     <div className="flex min-h-[70dvh] flex-col items-center justify-center px-6 py-12 text-center">
       <BrasaoSentinela size={56} title="PlantãoPro" className="mb-5" />
-      <p className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-primary ring-1 ring-primary/25">
-        <ShieldCheck className="h-3 w-3" /> Acesso Restrito
-      </p>
       <h1 className="mb-2 text-xl font-bold text-foreground md:text-2xl">
         O Gestor de Rondas exige login
       </h1>
@@ -50,20 +46,8 @@ export default function RondasCommand() {
     // conteúdo abaixo da dobra fica inacessível (era exatamente o bug: a
     // tela "travava" sem dar pra navegar até os controles/formulário).
     <div className="rounds-command-shell flex h-[100dvh] flex-col overflow-hidden bg-background">
-      <header
-        className="sticky top-0 z-20 shrink-0 border-b border-border/70 bg-background/85 px-4 py-2.5 backdrop-blur-xl"
-        style={{ paddingTop: 'calc(0.75rem + env(safe-area-inset-top, 0px))' }}
-      >
-        <div className="mx-auto flex max-w-[1600px] items-center gap-3">
-          <BackButton />
-          <div className="min-w-0">
-            <h1 className="truncate text-base font-bold uppercase text-foreground sm:text-lg">Gestor de Rondas</h1>
-            <p className="truncate font-mono text-[9px] uppercase text-primary sm:text-[10px]">Central de controle operacional</p>
-          </div>
-        </div>
-      </header>
       <main
-        className="mx-auto w-full max-w-[1600px] flex-1 overflow-y-auto overscroll-y-contain px-2 sm:px-4 xl:px-6 [-webkit-overflow-scrolling:touch]"
+        className="gr-page"
         style={{ paddingBottom: 'calc(56px + env(safe-area-inset-bottom))' }}
       >
         {checkingAccess ? (

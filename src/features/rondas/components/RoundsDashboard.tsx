@@ -439,7 +439,7 @@ export function RoundsDashboard({ onShiftActiveChange }: RoundsDashboardProps = 
 
   if (shiftQuery.isLoading) {
     return (
-      <div className="rounds-dashboard space-y-4 py-3 sm:py-4">
+      <div className="rounds-dashboard gr">
         <RondasHero team={team} unitName={unitName} />
         <Skeleton className="h-40 w-full rounded-xl" />
         <Skeleton className="h-24 w-full rounded-xl" />
@@ -449,92 +449,30 @@ export function RoundsDashboard({ onShiftActiveChange }: RoundsDashboardProps = 
 
   if (!shift) {
     return (
-      <div className="rounds-dashboard space-y-4 py-3 sm:py-4">
-        <RondasHero team={team} unitName={unitName} />
-
-        {/* Com rodízio aguardando/rodando, ele vira o foco da tela: o resto sai. */}
-        {!quickRoundActive && (<>
-        {!user && (
-          <div className="space-y-2.5 rounded-xl border border-primary/25 bg-primary/[0.06] p-3.5 animate-in fade-in-0 slide-in-from-bottom-2 duration-500">
-            <p className="text-xs font-semibold text-primary">Acesso sem login — escolha a unidade. A equipe é sempre a de plantão do dia.</p>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              <div>
-                <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Equipe de plantão</span>
-                <div className="mt-1 flex h-9 items-center gap-2 rounded-md border border-border bg-background px-3 text-sm font-semibold text-foreground">
-                  <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-hidden />
-                  {team}
-                  <span className="ml-auto text-[10px] font-medium uppercase tracking-wide text-muted-foreground">automática</span>
-                </div>
-              </div>
-              <div>
-                <label htmlFor="guest-unit-select" className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Unidade</label>
-                <Select value={guestUnitId || '__loading__'} onValueChange={(v) => setGuestUnitId(v || null)}>
-                  <SelectTrigger id="guest-unit-select" className="mt-1 h-9 border-border bg-background text-sm text-foreground">
-                    <SelectValue placeholder="Carregando unidades…" />
-                  </SelectTrigger>
-                  <SelectContent side="bottom" avoidCollisions={false}>
-                    {unitsForPicker.length === 0 && (
-                      <SelectItem value="__loading__" disabled>Carregando unidades…</SelectItem>
-                    )}
-                    {unitsForPicker.map((u) => (
-                      <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            {teamPosters[team] && (
-              <div key={team} className="flex items-center gap-2.5 animate-in fade-in-0 slide-in-from-left-2 duration-300">
-                <img src={teamPosters[team]} alt={`Equipe ${team}`} className="h-12 w-12 shrink-0 rounded-lg border border-primary/25 object-cover" />
-                <p className="text-xs font-bold text-foreground">EQUIPE {team}</p>
-              </div>
-            )}
-            <p className="text-[11px] text-muted-foreground">Ou <a href="/login" className="text-primary underline hover:no-underline font-medium">faça login</a> para usar o seu perfil de agente.</p>
-          </div>
-        )}
-
-        <div className="ops-console-panel animate-in fade-in-0 slide-in-from-bottom-2 overflow-hidden rounded-xl border border-primary/20 bg-card duration-500">
-          <div className="flex flex-col items-center gap-3 px-5 py-6 text-center sm:flex-row sm:justify-between sm:text-left">
-            <div className="flex items-center gap-3">
-              <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/10 ring-1 ring-primary/25">
-                <ShieldOff className="h-5 w-5 text-primary" strokeWidth={1.8} />
-              </div>
-              <div>
-                <h3 className="text-sm font-bold text-foreground">Nenhum turno ativo</h3>
-                <p className="max-w-sm text-xs text-muted-foreground">
-                  Equipe <span className="font-semibold text-foreground">{team}</span> ainda não tem escala ativa. Programe o turno ou inicie um rodízio rápido.
-                </p>
-              </div>
-            </div>
-            <Button className="w-full shrink-0 gap-2 sm:w-auto" onClick={() => setDividerOpen(true)}>
-              <CalendarPlus className="h-4 w-4" />
-              Programar turno
-            </Button>
-          </div>
-
-          <div className="grid grid-cols-3 divide-x divide-border border-t border-border/60 bg-card/60">
-            {[
-              { Icon: Clock3, label: 'Duração do quarto', value: '15 a 60 min' },
-              { Icon: Users, label: 'Escala', value: 'Dividida por agente' },
-              { Icon: MapPin, label: 'Setores', value: 'Definidos pela unidade' },
-            ].map(({ Icon, label, value }) => (
-              <div key={label} className="flex flex-col items-center gap-0.5 px-3 py-2.5 text-center">
-                <Icon className="h-3.5 w-3.5 text-primary" strokeWidth={2} />
-                <span className="text-[9px] uppercase tracking-wide text-muted-foreground">{label}</span>
-                <span className="text-[11px] font-semibold text-foreground">{value}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-        </>)}
+      <div className="rounds-dashboard gr">
+        <RondasHero team={team} unitName={unitName} unitControl={user || quickRoundActive ? undefined : (
+          <Select value={guestUnitId || '__loading__'} onValueChange={(v) => setGuestUnitId(v || null)}>
+            <SelectTrigger id="guest-unit-select" aria-label="Escolher unidade" className="gr-unit"><SelectValue placeholder="Carregando…" /></SelectTrigger>
+            <SelectContent>
+              {unitsForPicker.length === 0 && <SelectItem value="__loading__" disabled>Carregando unidades…</SelectItem>}
+              {unitsForPicker.map((u) => <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        )} />
 
         <CreateShiftDialog open={dividerOpen} onOpenChange={setDividerOpen} unitId={unitId} team={team} createdBy={user?.id ?? null} guestDeviceId={guestDeviceId} onCreated={() => shiftQuery.refetch()} />
 
-        {!quickRoundActive && (<div className="flex items-center gap-3 text-[11px] uppercase tracking-wide text-muted-foreground">
-          <div className="h-px flex-1 bg-border" /> ou <div className="h-px flex-1 bg-border" />
-        </div>)}
+        <QuickRoundsMode unitId={unitId} unitName={unitName} team={team} onSessionActiveChange={setQuickRoundActive} />
 
-        <QuickRoundsMode unitId={unitId} team={team} onSessionActiveChange={setQuickRoundActive} />
+        {!quickRoundActive && (
+          <section className="gr-card gr-shift">
+            <div>
+              <h3>Turno completo, com setores</h3>
+              <p>Para rondas com quartos de hora, setores da unidade, ocorrências e acompanhamento de toda a equipe.</p>
+            </div>
+            <button type="button" className="gr-btn-line" onClick={() => setDividerOpen(true)}><CalendarPlus size={18} aria-hidden />Programar turno</button>
+          </section>
+        )}
 
         {!quickRoundActive && scheduledRounds.length > 0 && (
           <section className="rounded-2xl border border-border bg-card p-4">
@@ -578,7 +516,7 @@ export function RoundsDashboard({ onShiftActiveChange }: RoundsDashboardProps = 
   const isNightShift = shiftStart.getHours() >= 18 || shiftStart.getHours() < 6;
 
   return (
-    <div className="rounds-dashboard space-y-4 py-3 sm:py-4">
+    <div className="rounds-dashboard gr">
       {/* RondasHero fica sempre na mesma posição em todos os estados
           (carregando / sem turno / com turno) para que o React reaproveite
           o mesmo elemento de imagem ao trocar de equipe — sem isso, a troca

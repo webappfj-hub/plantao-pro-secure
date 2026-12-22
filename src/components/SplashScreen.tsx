@@ -106,7 +106,7 @@ export function SplashScreen() {
                 <path pathLength={1} d="M42.6 34.3A14.3 14.3 0 0 1 18.2 24" />
               </g>
             </mask>
-            <path className="stem" d={MARK_STEM} fill="#F4B731" />
+            <path className="stem" d={MARK_STEM} fill="#CDB07C" />
             <g mask="url(#sp-arcs)" fill="currentColor">
               {MARK_ARCS.map((d) => <path key={d} d={d} />)}
             </g>

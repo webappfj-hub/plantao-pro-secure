@@ -1,5 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import { fetchUnits } from '@/lib/units';
+import acre from '@/assets/home/cs-acre.webp';
+import aquiri from '@/assets/home/cs-aquiri.webp';
+import feijo from '@/assets/home/cs-feijo.webp';
+import jurua from '@/assets/home/cs-jurua.webp';
+import juliana from '@/assets/home/cs-juliana.webp';
+import mocinha from '@/assets/home/cs-mocinha.webp';
+
+/** Purus e Brasiléia ficam sem foto: a arte do Purus traz a cidade errada e Brasiléia não tem. */
+const PHOTO: Record<string, string> = {
+  'CS Acre': acre, 'CS Aquiri': aquiri, 'CS Feijó': feijo, 'CS Juruá': jurua, 'CS Mocinha Magalhães': mocinha, 'CS Santa Juliana': juliana,
+};
 
 /** Posição aproximada de cada cidade (longitude/latitude projetadas em 640x460). */
 const CITIES = [
@@ -17,7 +28,8 @@ const FALLBACK: Record<string, string[]> = {
 
 export function UnitsRoad({ people }: { people: string | null }) {
   const [rows, setRows] = useState<{ name: string; municipality?: string | null }[]>([]);
-  const [city, setCity] = useState('Rio Branco');
+  const [city, setCity] = useState('Feijó');
+  const [unit, setUnit] = useState('');
   useEffect(() => {
     let alive = true;
     fetchUnits({ scope: 'home' }).then((r) => { if (alive) setRows(r); });
@@ -33,6 +45,7 @@ export function UnitsRoad({ people }: { people: string | null }) {
   }, [rows]);
   const total = Object.values(byCity).flat().length;
   const here = byCity[city] ?? [];
+  const shown = here.includes(unit) ? unit : here[0];
 
   return (
     <>
@@ -61,8 +74,11 @@ export function UnitsRoad({ people }: { people: string | null }) {
           ))}
         </div>
         <div aria-live="polite">
+          {PHOTO[shown] && <div className="ph-unitpic"><img key={shown} src={PHOTO[shown]} alt={`Fachada ilustrativa: ${shown}`} loading="lazy" /></div>}
           <h3 style={{ fontSize: '1.75rem' }}>{city}</h3>
-          <ul className="ph-unitlist">{here.map((u) => <li key={u}>{u}</li>)}</ul>
+          <ul className="ph-unitlist">
+            {here.map((u) => <li key={u}><button type="button" aria-pressed={u === shown} onClick={() => setUnit(u)}>{u}</button></li>)}
+          </ul>
         </div>
       </div>
     </>

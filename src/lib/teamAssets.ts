@@ -58,41 +58,38 @@ export const teamColors: Record<string, {
   ring: string;         // Cor do anel de foco
   hover: string;        // Fundo de hover mais claro
 }> = {
+  // Mesmas cores das artes oficiais (lib/teamColors.ts).
   ALFA: {
-    // Verde esmeralda de alta luminância — contraste AA sobre fundo escuro
-    primary: '#34d399',
-    secondary: '#065f46',
-    glow: 'rgba(52, 211, 153, 0.45)',
-    onPrimary: '#052e1a',
-    ring: '#6ee7b7',
-    hover: '#10b981',
+    primary: '#5b97f5',
+    secondary: '#1c3f7d',
+    glow: 'rgba(91, 151, 245, 0.35)',
+    onPrimary: '#071329',
+    ring: '#9cc0fa',
+    hover: '#3f7fe6',
   },
   BRAVO: {
-    // Âmbar profundo — melhor contraste que laranja puro
-    primary: '#fb923c',
-    secondary: '#7c2d12',
-    glow: 'rgba(251, 146, 60, 0.45)',
-    onPrimary: '#2a0f00',
-    ring: '#fdba74',
-    hover: '#f97316',
+    primary: '#3dbb80',
+    secondary: '#14583a',
+    glow: 'rgba(61, 187, 128, 0.35)',
+    onPrimary: '#03160d',
+    ring: '#86d8b1',
+    hover: '#2ba36b',
   },
   CHARLIE: {
-    // Azul céu vibrante — melhor legibilidade sobre navy
-    primary: '#60a5fa',
-    secondary: '#1e40af',
-    glow: 'rgba(96, 165, 250, 0.45)',
-    onPrimary: '#08122e',
-    ring: '#93c5fd',
-    hover: '#3b82f6',
+    primary: '#ee6a6e',
+    secondary: '#7a1f23',
+    glow: 'rgba(238, 106, 110, 0.35)',
+    onPrimary: '#1f0506',
+    ring: '#f5a3a5',
+    hover: '#dc4f54',
   },
   DELTA: {
-    // Dourado — alinhado com a fonte única de verdade em lib/teamColors.ts
-    primary: '#fcd34d',
-    secondary: '#78350f',
-    glow: 'rgba(252, 211, 77, 0.45)',
+    primary: '#e8b448',
+    secondary: '#6d4c0e',
+    glow: 'rgba(232, 180, 72, 0.35)',
     onPrimary: '#1a1204',
-    ring: '#fde68a',
-    hover: '#fbbf24',
+    ring: '#f2d18c',
+    hover: '#d39d2c',
   },
 };
 

@@ -1,11 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ClipboardEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  Plus, X, Users, Clock3, History, Trash2, CheckCircle2, ArrowRight, CalendarClock, Zap,
-  ShieldAlert, CalendarDays, Shield, PartyPopper,
-} from 'lucide-react';
+import { ArrowDown, ArrowUp, CalendarClock, CheckCircle2, Play, Plus, ShieldAlert, Shuffle, Trash2, Users, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
   AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle,
@@ -13,11 +9,13 @@ import {
 } from '@/components/ui/alert-dialog';
 import { useAuth } from '@/contexts/AuthContext';
 import { getServerDate, acreWallTimeToServerMs, syncServerTime } from '@/hooks/useServerTime';
-import { getTeamColors } from '@/lib/teamAssets';
 import * as api from '../api';
 import { buildQuickModeWindows } from './AgentScheduleTimeline';
 import { ShareScheduleButton } from './ShareScheduleButton';
 import { QuickRoundHero } from './QuickRoundHero';
+import { RoundLogbook } from './RoundLogbook';
+import { RoundRing } from './RoundRing';
+import { splitNames } from '../roundTools';
 import { addLocalHistory, clearLocalHistory, fmtClockTime, fmtDuration, needsSeconds, readLocalHistory, type LocalHistoryRow } from '../quickSession';
 
 /** Início/fim em "HH:mm" → duração em minutos. Vira o dia (fim < início) soma 24h. */
@@ -71,19 +69,18 @@ function fmtClock(ms: number): string {
   return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
 }
 
-function todayLabel(): string {
-  return getServerDate().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Rio_Branco' });
-}
-
-const CHIP_COLORS = ['#2F6FED', '#D62839', '#10B981', '#F59E0B', '#8B5CF6', '#06B6D4', '#EC4899', '#84CC16'];
 /** Tempo que a tela de conclusão fica visível antes de fechar sozinha. */
 const AUTO_CLOSE_MS = 60_000;
 /** Frase que o agente precisa reescrever pra encerrar um rodízio ativo que
  * não foi programado — evita fechar por engano no meio da ronda. */
 const CANCEL_PHRASE = 'ENCERRAR RONDA';
 
+/** Períodos mais usados na ronda. */
+const PRESETS = [['22:00', '06:00'], ['19:00', '07:00'], ['00:00', '06:00']] as const;
+
 interface QuickRoundsModeProps {
   unitId: string | null;
+  unitName?: string | null;
   team: string | null;
   /** Avisa quem hospeda o painel se existe um rodízio esperando ou rodando
    * (mesmo sem cadastro/login) — usado pra travar o fechamento acidental da
@@ -104,34 +101,13 @@ interface Session {
   finishedAt?: string; // ISO — setado quando phase vira 'done'
 }
 
-/** Barra superior destacada — equipe, data, quantidade de agentes, tempo de
- * cada um. Sempre visível, em qualquer estado (configurando, esperando ou
- * rodando), pra nunca perder o contexto da ronda em uma tela só. */
-function StatusStrip({ team, agentCount, perAgentMs }: { team: string | null; agentCount: number; perAgentMs: number }) {
-  return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-primary/25 bg-primary/[0.09] px-4 py-2 text-[11px] font-semibold">
-      <span className="flex items-center gap-1 text-primary"><Shield className="h-3.5 w-3.5" /> Equipe {team ?? '—'}</span>
-      <span className="text-muted-foreground/40">·</span>
-      <span className="flex items-center gap-1 text-foreground"><CalendarDays className="h-3.5 w-3.5 text-primary" /> {todayLabel()}</span>
-      <span className="text-muted-foreground/40">·</span>
-      <span className="flex items-center gap-1 text-foreground"><Users className="h-3.5 w-3.5 text-primary" /> {agentCount} agente{agentCount !== 1 ? 's' : ''}</span>
-      {perAgentMs > 0 && (
-        <>
-          <span className="text-muted-foreground/40">·</span>
-          <span className="flex items-center gap-1 text-foreground"><Clock3 className="h-3.5 w-3.5 text-primary" /> {fmtClock(perAgentMs)}/agente</span>
-        </>
-      )}
-    </div>
-  );
-}
-
 /**
  * Modo rápido: nomes digitados na hora, tempo dividido proporcionalmente,
  * cronômetro automático. Uma vez ativado (agora ou programado para um
  * horário), o estado é salvo no localStorage — sobrevive a refresh e só
  * libera a tela de configuração quando a programação termina ou é cancelada.
  */
-export function QuickRoundsMode({ unitId, team, onSessionActiveChange }: QuickRoundsModeProps) {
+export function QuickRoundsMode({ unitId, unitName, team, onSessionActiveChange }: QuickRoundsModeProps) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const storageKey = `quick-rounds-session-${unitId ?? 'x'}-${team ?? 'x'}`;
@@ -281,6 +257,31 @@ export function QuickRoundsMode({ unitId, team, onSessionActiveChange }: QuickRo
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.phase, closeInMs]);
+
+  const [hover, setHover] = useState(-1);
+  const [loadingTeam, setLoadingTeam] = useState(false);
+  const moveName = (i: number, d: -1 | 1) => setNames((prev) => { const n = [...prev]; [n[i], n[i + d]] = [n[i + d], n[i]]; return n; });
+  const shuffle = () => setNames((prev) => {
+    const n = prev.filter((x) => x.trim());
+    for (let i = n.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [n[i], n[k]] = [n[k], n[i]]; }
+    return n;
+  });
+  // Colar "Ana, Beto, Caio" em um campo preenche um agente por nome.
+  const pasteNames = (i: number, e: ClipboardEvent<HTMLInputElement>) => {
+    const list = splitNames(e.clipboardData.getData('text'));
+    if (list.length < 2) return;
+    e.preventDefault();
+    setNames((prev) => [...prev.slice(0, i), ...list, ...prev.slice(i + 1).filter((x) => x.trim())]);
+  };
+  const loadTeam = async () => {
+    if (!unitId || !team) return;
+    setLoadingTeam(true);
+    try {
+      const rows = await api.listUnitTeamAgents(unitId, team);
+      if (rows.length) setNames(rows.map((r) => r.name)); else toast.info('Nenhum agente desta equipe cadastrado na unidade.');
+    } catch { toast.error('Não foi possível carregar a equipe. Digite os nomes.'); }
+    setLoadingTeam(false);
+  };
 
   const addName = () => setNames((prev) => [...prev, '']);
   const removeName = (i: number) => setNames((prev) => prev.filter((_, idx) => idx !== i));
@@ -455,6 +456,7 @@ export function QuickRoundsMode({ unitId, team, onSessionActiveChange }: QuickRo
       <>
         <QuickRoundHero
           team={team}
+          unitName={unitName}
           names={sessionNames}
           phase="waiting"
           now={now}
@@ -471,25 +473,17 @@ export function QuickRoundsMode({ unitId, team, onSessionActiveChange }: QuickRo
   // ---------- Concluída: cartão compacto por 1 minuto, depois fecha sozinha ----------
   if (session && session.phase === 'done') {
     return (
-      <section className="animate-in fade-in-0 zoom-in-95 duration-500 overflow-hidden rounded-2xl border border-emerald-500/30 bg-card">
-        <div className="flex items-center justify-between gap-3 border-b border-emerald-500/25 bg-emerald-500/[0.08] px-4 py-2">
-          <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-emerald-500">
-            <PartyPopper className="h-3.5 w-3.5" /> Rodízio concluído
-          </h3>
-          <span className="text-[10.5px] tabular-nums text-muted-foreground">fecha em {fmtClock(closeInMs)}</span>
-        </div>
-        <div className="flex flex-col items-center gap-1.5 px-6 py-5 text-center">
-          <CheckCircle2 className="h-8 w-8 text-emerald-500" />
-          <p className="text-sm font-semibold text-foreground">Equipe {team} — turno concluído</p>
-          <p className="text-xs text-muted-foreground">{sessionNames.join(' · ')}</p>
-          <Button
-            variant="outline" size="sm" className="mt-2 h-7 gap-1.5 text-xs"
-            onClick={() => { persist(null); setNames(['', '']); savedRef.current = false; }}
-          >
-            Fechar agora
-          </Button>
-        </div>
-      </section>
+      <div className="gr-live">
+        <section className="gr-done">
+          <CheckCircle2 size={34} aria-hidden />
+          <div>
+            <h2>Ronda concluída</h2>
+            <p>{sessionNames.join(', ')}. Esta tela fecha em {fmtClock(closeInMs)}.</p>
+          </div>
+          <button type="button" className="gr-btn" onClick={() => { persist(null); setNames(['', '']); savedRef.current = false; }}>Montar nova ronda</button>
+        </section>
+        <RoundLogbook readOnly team={team} unit={unitName} names={sessionNames} triggerMs={triggerMs} perAgentMs={perAgentMs} agent="" />
+      </div>
     );
   }
 
@@ -499,6 +493,7 @@ export function QuickRoundsMode({ unitId, team, onSessionActiveChange }: QuickRo
       <>
         <QuickRoundHero
           team={team}
+          unitName={unitName}
           names={sessionNames}
           phase="running"
           now={now}
@@ -534,109 +529,65 @@ export function QuickRoundsMode({ unitId, team, onSessionActiveChange }: QuickRo
     return { start: new Date(base), end: new Date(base + perAgentMsPreview) };
   };
   const fmtRowTime = (d: Date) => fmtClockTime(d.getTime(), needsSeconds(perAgentMsPreview));
-  const quickColors = getTeamColors(team);
+  const total = durationMinutes * 60_000;
+  const shownSlice = hover >= 0 && hover < activeNames.length ? hover : -1;
+  const slotOf = (i: number) => { const b = todayAt(startTime).getTime() + i * perAgentMsPreview; return `${fmtRowTime(new Date(b))} às ${fmtRowTime(new Date(b + perAgentMsPreview))}`; };
 
   return (
-    <section
-      className="relative animate-in fade-in-0 slide-in-from-bottom-2 duration-500 overflow-hidden rounded-2xl border-2 bg-card shadow-lg"
-      style={{ borderColor: `${quickColors.primary}40`, boxShadow: `0 8px 28px -14px ${quickColors.primary}45` }}
-    >
-      {/* Faixa superior de destaque — deixa claro que este card é a ação principal da tela */}
-      <div className="h-[3px] w-full" style={{ background: `linear-gradient(90deg, transparent, ${quickColors.primary}, transparent)` }} aria-hidden />
+    <div className="gr-build">
+      <section className="gr-card gr-form" aria-label="Montar a ronda">
+        <h2>Montar a ronda</h2>
+        <div className="gr-presets" role="group" aria-label="Horários prontos">
+          {PRESETS.map(([a, b]) => (
+            <button key={a + b} type="button" aria-pressed={startTime === a && endTime === b} onClick={() => { setStartTime(a); setEndTime(b); }}>{a} às {b}</button>
+          ))}
+        </div>
+        <div className="gr-times">
+          <label>Início<input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} aria-label="Horário de início do rodízio" /></label>
+          <label>Fim<input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} aria-label="Horário de término do rodízio" /></label>
+        </div>
+        {sameStartEnd && <p className="gr-warn">Início e fim iguais: a ronda vai durar 24 horas. Confira o horário de fim.</p>}
 
-      <StatusStrip team={team} agentCount={activeNames.length} perAgentMs={perAgentMsPreview} />
-
-      <div className="flex items-center gap-2 px-4 py-2">
-        <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" style={{ color: quickColors.primary }} aria-hidden>
-          <path d="M12 2 L20 5.5 V11 C20 16 16.5 20 12 22 C7.5 20 4 16 4 11 V5.5 Z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
-          <path d="M12 7 V12 L15 14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-        <h3 className="text-xs font-bold text-foreground">Rodízio rápido</h3>
-        <span className="text-[10px] text-muted-foreground">· digite os nomes; o tempo é dividido igualmente</span>
-      </div>
-
-      <div className="space-y-2 border-t border-border px-4 py-2.5">
-        {/* Divisão do tempo — atualiza enquanto os nomes e horários são digitados */}
-        {activeNames.length > 0 && durationMinutes > 0 && (
-          <div className="flex items-center justify-between gap-3 rounded-xl border px-4 py-3" style={{ borderColor: `${quickColors.primary}55`, background: `${quickColors.primary}12` }} aria-live="polite">
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground">Cada agente fica</p>
-              <p className="text-3xl font-extrabold tabular-nums leading-tight" style={{ color: quickColors.primary }}>{fmtDuration(perAgentMsPreview)}</p>
-            </div>
-            <div className="text-right text-sm text-muted-foreground">
-              <p><b className="text-foreground">{activeNames.length}</b> agente{activeNames.length !== 1 ? 's' : ''}</p>
-              <p>total <b className="text-foreground">{fmtDuration(durationMinutes * 60_000)}</b></p>
-              <p className="font-mono tabular-nums">{startTime} → {endTime}</p>
-            </div>
+        <div className="gr-agents-h">
+          <h3>Agentes, na ordem da ronda</h3>
+          <div>
+            {user && <button type="button" className="gr-mini" onClick={() => void loadTeam()} disabled={loadingTeam}><Users size={16} aria-hidden />{loadingTeam ? 'Carregando…' : 'Trazer equipe'}</button>}
+            <button type="button" className="gr-mini" onClick={shuffle} disabled={activeNames.length < 2}><Shuffle size={16} aria-hidden />Sortear</button>
           </div>
-        )}
-        <div className="space-y-1">
+        </div>
+        <ol className="gr-agents">
           {names.map((name, i) => {
             const win = rowWindow(name);
+            const idx = names.slice(0, i).filter((x) => x.trim()).length;
             return (
-              <div key={i} className="flex items-center gap-1.5">
-                <span
-                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white"
-                  style={{ background: CHIP_COLORS[i % CHIP_COLORS.length] }}
-                >
-                  {i + 1}
-                </span>
-                <Input
-                  value={name}
-                  onChange={(e) => updateName(i, e.target.value)}
-                  placeholder={`Agente ${i + 1}`}
-                  aria-label={`Agente ${i + 1}`}
-                  className="h-8 text-sm"
-                />
-                {win && (
-                  <span className="shrink-0 whitespace-nowrap font-mono text-xs font-semibold tabular-nums text-foreground sm:text-sm">
-                    {fmtRowTime(win.start)}–{fmtRowTime(win.end)}
-                  </span>
-                )}
-                {names.length > 1 && (
-                  <Button
-                    variant="ghost" size="icon"
-                    aria-label={`Remover agente ${i + 1}`}
-                    className="relative h-8 w-8 shrink-0 text-muted-foreground before:absolute before:-inset-1 before:content-['']"
-                    onClick={() => removeName(i)}
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </Button>
-                )}
-              </div>
+              <li key={i} data-hot={!!win && idx === shownSlice} onMouseEnter={() => win && setHover(idx)} onMouseLeave={() => setHover(-1)}>
+                <span className="gr-pos">{i + 1}</span>
+                <input value={name} onChange={(e) => updateName(i, e.target.value)} onPaste={(e) => pasteNames(i, e)} placeholder={i === 0 ? 'Nome, ou cole a lista inteira' : 'Nome do agente'} aria-label={`Agente ${i + 1}`} />
+                <span className="gr-num">{win ? `${fmtRowTime(win.start)} às ${fmtRowTime(win.end)}` : ''}</span>
+                <button type="button" className="gr-ico" aria-label={`Subir agente ${i + 1}`} disabled={i === 0} onClick={() => moveName(i, -1)}><ArrowUp size={17} /></button>
+                <button type="button" className="gr-ico" aria-label={`Descer agente ${i + 1}`} disabled={i === names.length - 1} onClick={() => moveName(i, 1)}><ArrowDown size={17} /></button>
+                <button type="button" className="gr-ico" aria-label={`Remover agente ${i + 1}`} disabled={names.length < 2} onClick={() => removeName(i)}><X size={17} /></button>
+              </li>
             );
           })}
-          <Button variant="outline" size="sm" className="h-7 gap-1.5 text-xs" onClick={addName}>
-            <Plus className="h-3.5 w-3.5" /> Adicionar agente
-          </Button>
-        </div>
+        </ol>
+        <button type="button" className="gr-add" onClick={addName}><Plus size={18} aria-hidden />Adicionar agente</button>
+      </section>
 
-        <div className="flex items-center gap-2">
-          <input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)}
-            aria-label="Horário de início do rodízio"
-            className="flex h-8 w-full rounded-md border border-input bg-background px-2.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
-          <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-          <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)}
-            aria-label="Horário de término do rodízio"
-            className="flex h-8 w-full rounded-md border border-input bg-background px-2.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
-        </div>
-
-        {sameStartEnd && (
-          <p className="flex items-center gap-1.5 text-[11px] text-warning">
-            <Clock3 className="h-3 w-3 shrink-0" />
-            Início e término iguais: o rodízio vai durar 24 h. Confira o horário de término.
-          </p>
-        )}
-
-        <div className="grid grid-cols-2 gap-2">
-          <Button variant="outline" size="sm" className="gap-1.5" onClick={handleScheduleClick}>
-            <CalendarClock className="h-3.5 w-3.5" /> Programar para {startTime}
-          </Button>
-          <Button size="sm" className="gap-1.5" onClick={() => startSession('now')}>
-            <Zap className="h-3.5 w-3.5" /> Iniciar agora
-          </Button>
-        </div>
-      </div>
+      <section className="gr-preview" aria-label="Prévia da divisão">
+        <RoundRing count={activeNames.length} progress={shownSlice >= 0 ? 0 : activeNames.length} active={shownSlice} onHover={setHover} label={activeNames.length ? `${activeNames.length} agentes, ${fmtDuration(perAgentMsPreview)} para cada` : 'Aguardando os nomes'}>
+          {shownSlice >= 0 ? (
+            <><b className="gr-mid">{activeNames[shownSlice]}</b><span>{slotOf(shownSlice)}</span></>
+          ) : activeNames.length ? (
+            <><b className="gr-big">{fmtDuration(perAgentMsPreview)}</b><span>para cada agente</span></>
+          ) : (
+            <><b className="gr-big">{fmtDuration(total)}</b><span>de ronda para dividir</span></>
+          )}
+        </RoundRing>
+        <p className="gr-sum">{startTime} às {endTime}, {activeNames.length ? `${activeNames.length} ${activeNames.length === 1 ? 'agente' : 'agentes'}` : 'nenhum agente ainda'}</p>
+        <button type="button" className="gr-btn gr-go" onClick={() => startSession('now')}><Play size={19} fill="currentColor" aria-hidden />Iniciar ronda</button>
+        <button type="button" className="gr-btn-line gr-go" onClick={handleScheduleClick}><CalendarClock size={18} aria-hidden />Programar para {startTime}</button>
+      </section>
 
       <AlertDialog open={confirmScheduleOpen} onOpenChange={setConfirmScheduleOpen}>
         <AlertDialogContent>
@@ -670,45 +621,29 @@ export function QuickRoundsMode({ unitId, team, onSessionActiveChange }: QuickRo
       </AlertDialog>
 
       {(user || localHistory.length > 0) && (
-        <div className="border-t border-border px-4 py-2.5">
-          <div className="mb-1 flex items-center justify-between">
-            <h4 className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wide text-foreground">
-              <History className="h-3.5 w-3.5 text-primary" /> Últimos rodízios
-              <span className="font-normal normal-case tracking-normal text-muted-foreground">
-                {user ? '· registrados no sistema' : `· só neste aparelho (últimos 4)`}
-              </span>
-            </h4>
-            {history.length > 0 && (
-              <Button variant="ghost" size="sm" className="h-6 gap-1 text-[11px] text-muted-foreground" onClick={() => setClearHistoryOpen(true)}>
-                <Trash2 className="h-3 w-3" /> Limpar
-              </Button>
-            )}
-          </div>
+        <section className="gr-card gr-hist" aria-label="Últimas rondas">
+          <header className="gr-card-h">
+            <h3>Últimas rondas</h3>
+            {history.length > 0 && <button type="button" className="gr-mini" onClick={() => setClearHistoryOpen(true)}><Trash2 size={16} aria-hidden />Limpar</button>}
+          </header>
           {history.length === 0 ? (
-            <p className="text-[11px] text-muted-foreground">Nenhum rodízio concluído ainda.</p>
+            <p className="gr-empty">As rondas concluídas aparecem aqui.</p>
           ) : (
-            <div className="space-y-1">
+            <ul>
               {history.map((h) => {
-                const startMs = new Date(h.started_at ?? h.completed_at).getTime();
-                const endMs = h.duration_minutes ? startMs + h.duration_minutes * 60_000 : new Date(h.completed_at).getTime();
-                const day = new Date(startMs).toLocaleDateString('pt-BR', { timeZone: 'America/Rio_Branco', weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' }).replace(/\./g, '');
-                const rowTeam = h.team ?? team;
+                const a = new Date(h.started_at ?? h.completed_at).getTime();
+                const b = h.duration_minutes ? a + h.duration_minutes * 60_000 : new Date(h.completed_at).getTime();
                 return (
-                  <div key={h.id} className="rounded-lg border border-border bg-background/40 px-2.5 py-2 text-[11px]">
-                    <p className="font-semibold text-foreground">
-                      {h.agent_names.join(', ')}
-                      {h.per_agent_minutes ? <span className="ml-1.5 font-normal text-muted-foreground">· {fmtDuration(h.per_agent_minutes * 60_000)} cada</span> : null}
-                    </p>
-                    <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-muted-foreground">
-                      {rowTeam && <span className="rounded px-1.5 py-px text-[10px] font-bold uppercase tracking-wide" style={{ background: `${quickColors.primary}22`, color: quickColors.primary }}>Equipe {rowTeam}</span>}
-                      <span>Plantão de {day}</span>
-                      <span className="font-mono tabular-nums">{fmtClockTime(startMs)} → {fmtClockTime(endMs)}</span>
-                    </p>
-                  </div>
+                  <li key={h.id}>
+                    <b>{new Date(a).toLocaleDateString('pt-BR', { timeZone: 'America/Rio_Branco', day: '2-digit', month: 'short' }).replace('.', '')}</b>
+                    <span>{h.agent_names.join(', ')}</span>
+                    <span className="gr-num">{fmtClockTime(a)} às {fmtClockTime(b)}</span>
+                  </li>
                 );
               })}
-            </div>
+            </ul>
           )}
+          {!user && <p className="gr-foot">Só neste aparelho, as 4 mais recentes.</p>}
           <AlertDialog open={clearHistoryOpen} onOpenChange={setClearHistoryOpen}>
             <AlertDialogContent>
               <AlertDialogHeader>
@@ -730,8 +665,8 @@ export function QuickRoundsMode({ unitId, team, onSessionActiveChange }: QuickRo
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
-        </div>
+        </section>
       )}
-    </section>
+    </div>
   );
 }

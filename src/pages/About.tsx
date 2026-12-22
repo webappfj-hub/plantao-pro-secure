@@ -17,8 +17,8 @@ const features = [
 ];
 
 const specs = [
-  { label: 'Unidades atendidas', value: '09' },
-  { label: 'Natureza', value: 'Institucional' },
+  { label: 'Unidades atendidas', value: '08' },
+  { label: 'Natureza', value: 'Independente' },
   { label: 'Disponibilidade', value: 'Web + App' },
   { label: 'Domínio', value: 'acplantao.online' },
 ];

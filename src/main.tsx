@@ -2,14 +2,9 @@ import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
 import "./index.css";
 import "./styles/panel-hud.css";
+import "./styles/farda.css";
 import "./styles/home.css";
-// Homepage typography — Space Grotesk (headings) + DM Sans (body)
-import "@fontsource/space-grotesk/500.css";
-import "@fontsource/space-grotesk/600.css";
-import "@fontsource/space-grotesk/700.css";
-import "@fontsource/dm-sans/400.css";
-import "@fontsource/dm-sans/500.css";
-import "@fontsource/dm-sans/600.css";
+import "./styles/rondas.css";
 import { pushConsoleError, pushDiagEvent } from "@/lib/diagLog";
 import { syncServerTime } from "@/hooks/useServerTime";
 import { reloadOnceForChunkError } from "@/lib/chunkError";

@@ -14,12 +14,12 @@ export default {
     },
     extend: {
       fontFamily: {
-        sans: ['IBM Plex Sans', 'Inter', 'system-ui', 'sans-serif'],
-        display: ['Libre Baskerville', 'Georgia', 'serif'],
-        serif: ['Libre Baskerville', 'Georgia', 'serif'],
-        mono: ['IBM Plex Mono', 'monospace'],
-        heading: ['"Space Grotesk"', 'IBM Plex Sans', 'system-ui', 'sans-serif'],
-        body: ['"DM Sans"', 'IBM Plex Sans', 'system-ui', 'sans-serif'],
+        sans: ['Archivo', 'system-ui', 'sans-serif'],
+        display: ['Archivo', 'system-ui', 'sans-serif'],
+        serif: ['Archivo', 'system-ui', 'sans-serif'],
+        mono: ['Archivo', 'system-ui', 'sans-serif'],
+        heading: ['Archivo', 'system-ui', 'sans-serif'],
+        body: ['Archivo', 'system-ui', 'sans-serif'],
       },
       colors: {
         border: "hsl(var(--border))",

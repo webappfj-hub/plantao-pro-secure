@@ -60,10 +60,9 @@ const SheetContent = React.forwardRef<React.ElementRef<typeof SheetPrimitive.Con
         <SheetPrimitive.Close
           aria-label="Fechar"
           data-testid="sheet-close"
-          style={{ paddingTop: 'env(safe-area-inset-top, 0)', paddingRight: 'env(safe-area-inset-right, 0)' }}
-          className="absolute right-2 top-2 sm:right-4 sm:top-4 z-[62] inline-flex h-11 w-11 min-h-11 min-w-11 items-center justify-center rounded-full border border-primary/40 bg-background/95 text-foreground shadow-lg ring-offset-background transition-all hover:bg-primary hover:text-primary-foreground hover:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-background/95"
+          className="fd-close"
         >
-          <X className="h-5 w-5" strokeWidth={2.5} />
+          <X className="h-5 w-5" aria-hidden />
           <span className="sr-only">Fechar</span>
         </SheetPrimitive.Close>
       </SheetPrimitive.Content>
