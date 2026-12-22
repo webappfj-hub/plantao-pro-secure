@@ -3,6 +3,7 @@ import { ArrowLeft, BatteryFull, ChevronDown, ChevronLeft, ChevronRight, Chevron
 import { Dialog, DialogClose, DialogDescription, DialogPortal, DialogTitle } from '@/components/ui/dialog';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { FullscreenButton } from '@/components/FullscreenButton';
+import maoImg from '@/assets/jogos2/mao.webp';
 import capa from '@/assets/midias/ronda-noturna.webp';
 import { LEVELS, TILES_PER_SECOND, buildLevel, readStars, saveStars, starsFor, type Level } from './maze';
 import './jogo.css';
@@ -108,6 +109,7 @@ function Board({ level, paused, onHud, onEnd }: { level: Level; paused: boolean;
       else if (left <= 0) { over = true; cb.current.onEnd(false, 0); }
     };
 
+    const mao = new Image(); mao.src = maoImg;
     const FOV = 1.15;
     const draw = (t: number) => {
       const passo = Math.sin(me.walk) * H * 0.008;
@@ -181,13 +183,10 @@ function Board({ level, paused, onHud, onEnd }: { level: Level; paused: boolean;
       g.addColorStop(0, 'rgba(255,228,170,.10)'); g.addColorStop(0.45, 'rgba(0,0,0,.12)'); g.addColorStop(1, 'rgba(0,0,0,.86)');
       ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
       // Mão com a lanterna, balançando com o passo.
-      const u = Math.min(W, H) * 0.09, bx = W * 0.72 + Math.cos(me.walk / 2) * u * 0.25, by = H - u * 1.4 + Math.abs(passo) * 1.5;
-      ctx.save(); ctx.translate(bx, by); ctx.rotate(-0.42);
-      ctx.fillStyle = '#1a2547'; ctx.fillRect(-u * 0.75, u * 0.9, u * 1.5, u * 3);
-      ctx.fillStyle = '#a9764f'; ctx.beginPath(); ctx.roundRect(-u * 0.62, u * 0.1, u * 1.24, u * 1.1, u * 0.35); ctx.fill();
-      ctx.fillStyle = '#15181f'; ctx.fillRect(-u * 0.34, -u * 1.1, u * 0.68, u * 1.9); ctx.fillRect(-u * 0.5, -u * 1.5, u, u * 0.5);
-      ctx.fillStyle = '#fff3c4'; ctx.fillRect(-u * 0.42, -u * 1.58, u * 0.84, u * 0.12);
-      ctx.restore();
+      if (mao.complete && mao.width) {
+        const mw = Math.min(W * 0.62, H * 0.6), mh = (mw * mao.height) / mao.width;
+        ctx.drawImage(mao, W - mw * 0.96 + Math.cos(me.walk / 2) * mw * 0.025, H - mh * 0.94 + Math.abs(passo) * 1.6, mw, mh);
+      }
       // Mapa pequeno no canto.
       const m = Math.min(W * 0.34, H * 0.3, 190) / Math.max(w, h), ox = W - w * m - 8, oy = 8;
       ctx.fillStyle = 'rgba(5,8,14,.72)'; ctx.fillRect(ox - 4, oy - 4, w * m + 8, h * m + 8);
@@ -276,11 +275,11 @@ export default function RondaNoturna({ open, onOpenChange, status, onWin }: { op
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogPortal>
         <DialogPrimitive.Content className="jg" onEscapeKeyDown={(e) => { if (screen === 'play') { e.preventDefault(); setScreen('pause'); } }}>
-          <DialogTitle className="sr-only">Ronda Noturna</DialogTitle>
+          <DialogTitle className="sr-only">Patrulha Noturna</DialogTitle>
           <DialogDescription className="sr-only">Jogo de labirinto com lanterna, em {LEVELS} níveis.</DialogDescription>
           <header className="jg-bar" data-screen={screen}>
             <DialogClose asChild><button type="button" className="jg-back"><ArrowLeft size={19} aria-hidden />Voltar</button></DialogClose>
-            <b>Ronda Noturna<small>por Franc Denis</small></b>
+            <b>Patrulha Noturna<small>por Franc Denis</small></b>
             {screen !== 'menu' && <>
               <span className="jg-lv">Nível {n}</span>
               <span><MapPin size={17} aria-hidden />{hud.done} de {level.posts.length}</span>
@@ -297,7 +296,7 @@ export default function RondaNoturna({ open, onOpenChange, status, onWin }: { op
             <div className="jg-menu">
               <img src={capa} alt="" />
               <div>
-                <h2>Ronda Noturna</h2>
+                <h2>Patrulha Noturna</h2>
                 <p>A luz caiu. Confira todos os postos e chegue à saída antes de a lanterna apagar.</p>
                 <ul>
                   <li><MapPin size={18} aria-hidden />Passe por cada posto amarelo. Do nível 5 em diante, siga a ordem dos números.</li>
