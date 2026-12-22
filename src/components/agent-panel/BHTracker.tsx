@@ -1097,7 +1097,7 @@ export function BHTracker({ agentId, compact = false, isAdmin = false }: BHTrack
             </div>
             <div className="h-1.5 bg-slate-700/50 rounded-full overflow-hidden">
               <div
-                className="h-full bg-gradient-to-r from-blue-500 to-blue-400 rounded-full transition-all"
+                className="h-full bg-gradient-to-r from-blue-500 to-blue-400 rounded-full transition-[width]"
                 style={{ width: `${Math.min((currentFortnightBalance / (bhLimit || 70)) * 100, 100)}%` }}
               />
             </div>

@@ -301,7 +301,7 @@ export function ProfessionalShiftTimer({ agentId, compact = false }: Professiona
           {isOnDuty && (
             <div className="mt-3 h-2 bg-slate-700/60 rounded-full overflow-hidden">
               <div 
-                className="h-full bg-gradient-to-r from-amber-500 to-emerald-500 transition-all duration-1000 rounded-full"
+                className="h-full bg-gradient-to-r from-amber-500 to-emerald-500 transition-[width] duration-300 rounded-full"
                 style={{ width: `${progress}%` }}
               />
             </div>
@@ -383,7 +383,7 @@ export function ProfessionalShiftTimer({ agentId, compact = false }: Professiona
               <div className="relative">
                 <div className="h-4 bg-slate-800/80 rounded-full overflow-hidden border-3 border-slate-700/60">
                   <div 
-                    className="h-full bg-gradient-to-r from-amber-500 via-amber-400 to-emerald-500 transition-all duration-1000 rounded-full shadow-lg shadow-amber-500/30"
+                    className="h-full bg-gradient-to-r from-amber-500 via-amber-400 to-emerald-500 transition-[width] duration-300 rounded-full shadow-lg shadow-amber-500/30"
                     style={{ width: `${progress}%` }}
                   />
                 </div>

@@ -166,7 +166,7 @@
 /* Convite do jogo, encostado na borda */
 .gw { position: fixed; z-index: 45; right: 0; top: 36%; display: flex; align-items: stretch; border-radius: 12px 0 0 12px; overflow: hidden; background: hsl(var(--uh) calc(60% * var(--us)) 24%); color: #F3F0E9; box-shadow: 0 12px 30px -10px rgb(0 0 0 / .6); transform: translateX(calc(100% - 46px)); transition: transform .45s cubic-bezier(.2,.9,.25,1); animation: gw-float 4.5s ease-in-out infinite alternate; }
 .gw[data-open='true'] { transform: none; }
-@keyframes gw-float { from { margin-top: -5px; } to { margin-top: 5px; } }
+@keyframes gw-float { from { translate: 0 -5px; } to { translate: 0 5px; } }
 .gw-go { display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 0 12px 0 0; text-align: left; } .gw-go i { display: grid; place-items: center; width: 46px; align-self: stretch; background: var(--ac); color: hsl(var(--uh) calc(60% * var(--us)) 12%); }
 .gw b { display: block; line-height: 1.15; font-weight: 680; white-space: nowrap; } .gw small { font-size: .875rem; white-space: nowrap; } .gw-x { display: grid; place-items: center; width: 38px; border-left: 1px solid rgb(255 255 255 / .16); } @media (hover: hover) { .gw-x:hover, .gw-go:hover { background: rgb(255 255 255 / .1); } }
 .gw-tab { position: fixed; z-index: 45; right: 0; top: 36%; display: grid; place-items: center; width: 20px; height: 50px; border-radius: 8px 0 0 8px; background: hsl(var(--uh) calc(60% * var(--us)) 30%); color: #fff; opacity: .75; transition: width .2s, opacity .2s; } .gw-tab::before { content: ''; position: absolute; inset: -4px 0 -4px -24px; } @media (hover: hover) { .gw-tab:hover { width: 32px; opacity: 1; } }

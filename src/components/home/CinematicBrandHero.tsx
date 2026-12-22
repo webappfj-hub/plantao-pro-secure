@@ -1,3 +1,4 @@
+import { smoothScroll } from '@/lib/scroll';
 import { useNavigate } from "react-router-dom";
 import { ArrowRight, ShieldCheck } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
@@ -29,7 +30,7 @@ export function CinematicBrandHero({
       onScrollToLogin();
       return;
     }
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: smoothScroll() });
   };
 
   const handlePrimary = () => {

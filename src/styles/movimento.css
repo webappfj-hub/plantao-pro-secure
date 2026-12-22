@@ -1,0 +1,59 @@
+/*
+ * Movimento do PlantãoPro: valores únicos para o site, o painel e o app.
+ * Regras: animar só transform e opacity; entrar mais devagar do que sair;
+ * nada se mexe sem parar, a não ser espera, alerta crítico e a marca do plantão do dia.
+ */
+:root {
+  --ease-out: cubic-bezier(.23, 1, .32, 1);
+  --ease-in-out: cubic-bezier(.77, 0, .175, 1);
+  --ease-drawer: cubic-bezier(.32, .72, 0, 1);
+}
+
+/* Avisos: três pulsos chamam a atenção, depois ficam parados com a cor. */
+.animate-ping, .animate-pulse { animation-iteration-count: 3; }
+.animate-ping { animation-fill-mode: forwards; }
+/* Continuam: esqueleto de espera e o que for marcado como alarme. */
+.animate-pulse:is(.bg-muted, [class*='bg-muted/'], [class*='bg-slate-']), [data-alarm].animate-pulse, [data-alarm] .animate-pulse { animation-iteration-count: infinite; }
+
+/* Enfeites em laço: passam uma vez e param. */
+.animate-float, .animate-float3d, .animate-gradient-x, .animate-scan, .animate-rise, .animate-duty-glow, .animate-duty-scanline, .animate-duty-shield, .animate-duty-bar-shimmer { animation-iteration-count: 1; }
+.hud-scope .hud-scan::after { animation-iteration-count: 1; animation-fill-mode: forwards; }
+/* Faixa azul e vermelha: segue viva na capa; nas telas de trabalho acende três vezes. */
+:is(.gr-bar, .pn-top)::after { animation-iteration-count: 3; }
+/* Fotos: param de derivar. O mouse ainda move a do plantão do dia. */
+.ph-team[data-open='true'] img, .ph0-hero > img { animation: none; }
+.tc-sweep::after { animation-iteration-count: 1; }
+.tc-badge i::after { animation-iteration-count: 3; animation-fill-mode: forwards; }
+@media (max-width: 900px), (pointer: coarse) { .ph-bg { animation: none; } }
+
+/* Janelas: entram em 240 ms, saem em 160 ms, sempre do centro. */
+[role='dialog'][data-state='open']:not(.mi-menu, .mi-sheet, [data-vaul-drawer]), [role='alertdialog'][data-state='open'] { animation-duration: .24s; animation-timing-function: var(--ease-out); }
+[role='dialog'][data-state='closed']:not(.mi-menu, .mi-sheet, [data-vaul-drawer]), [role='alertdialog'][data-state='closed'] { animation-duration: .16s; animation-timing-function: var(--ease-out); }
+/* Gavetas: percurso maior, curva de gaveta. */
+.mi-sheet[data-state='open'] { animation-duration: .36s; animation-timing-function: var(--ease-drawer); }
+.mi-sheet[data-state='closed'] { animation-duration: .22s; animation-timing-function: var(--ease-drawer); }
+.mi-menu[data-state='closed'] { animation-duration: .12s; animation-timing-function: var(--ease-out); }
+/* Segunda dica seguida aparece na hora. */
+[role='tooltip'][data-state='instant-open'], [data-state='instant-open'] { animation-duration: 0s; }
+
+/* Troca de área no painel: acontece dezenas de vezes por turno, então é curta. */
+.pn-tab { animation: mv-area .18s var(--ease-out); }
+@keyframes mv-area { from { opacity: 0; transform: translateY(4px); } }
+
+/* O cartão fica parado sob o mouse; quem se move é a foto. */
+@media (hover: hover) and (pointer: fine) {
+  .jx-menu button:hover, .ph-team:hover, .pg-menu li button:not(:disabled):hover { transform: none; }
+  .jx-menu button img { transition: transform .3s var(--ease-out); }
+  .jx-menu button:hover img { transform: scale(1.04); }
+}
+
+/* Abertura: a saída começa rápido em vez de demorar a responder. */
+.sp.go { animation: sp-out .34s var(--ease-out) 2.45s both; }
+
+/* Movimento reduzido: sem deslocamento, mas a cor e a espera continuam legíveis. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-property: opacity, color, background-color, border-color, fill, stroke !important; transition-duration: .15s !important; }
+  .animate-spin { animation: spin 1.8s linear infinite !important; }
+  .mi-btn:is([aria-busy='true'], :disabled:has(> .animate-spin))::after { transition: none !important; }
+}
+body.rm-low-motion [class*='animate-spin'] { animation: spin 1.8s linear infinite !important; }

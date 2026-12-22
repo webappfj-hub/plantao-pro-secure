@@ -584,7 +584,7 @@ export function ShiftBriefingCard({
               <div className="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden">
                 <div
                   className={cn(
-                    'h-full transition-all duration-500',
+                    'h-full transition-[width] duration-500',
                     progress === 100 ? 'bg-emerald-500' : 'bg-amber-500'
                   )}
                   style={{ width: `${progress}%` }}

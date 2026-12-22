@@ -1,3 +1,4 @@
+import { smoothScroll } from '@/lib/scroll';
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -146,10 +147,10 @@ export function RoundsHistoryCard({ agentId }: Props) {
                   onClick={() => {
                     const trigger = document.querySelector<HTMLElement>('[data-rounds-manager-trigger], button[aria-label*="Gestor de Rondas" i]');
                     if (trigger) {
-                      trigger.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                      trigger.scrollIntoView({ behavior: smoothScroll(), block: 'center' });
                       trigger.focus({ preventScroll: true });
                     } else {
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                      window.scrollTo({ top: 0, behavior: smoothScroll() });
                     }
                   }}
                   className="inline-flex items-center gap-1.5 rounded-md border border-primary/50 bg-primary/10 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-primary transition-all hover:bg-primary/20 hover:border-primary/70 focus-ring-primary"

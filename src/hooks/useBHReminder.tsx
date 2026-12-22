@@ -1,3 +1,4 @@
+import { smoothScroll } from '@/lib/scroll';
 import { useEffect, useCallback, useRef, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { usePushNotifications } from './usePushNotifications';
@@ -121,7 +122,7 @@ export function useBHReminder({
           label: 'Registrar',
           onClick: () => {
             // Navigate to BH section if possible
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+            window.scrollTo({ top: 0, behavior: smoothScroll() });
           }
         }
       }

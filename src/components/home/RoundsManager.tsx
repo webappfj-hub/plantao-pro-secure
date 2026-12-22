@@ -1,3 +1,4 @@
+import { smoothScroll } from '@/lib/scroll';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { computeRoundsState } from '@/lib/roundsState';
 import {
@@ -1601,7 +1602,7 @@ export function RoundsManager({ customTrigger }: { customTrigger?: React.ReactNo
   const focusValidationPanel = () => {
     const el = validationPanelRef.current;
     if (!el) return;
-    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el.scrollIntoView({ behavior: smoothScroll(), block: 'center' });
     el.classList.add('rm-validation-flash');
     window.setTimeout(() => el.classList.remove('rm-validation-flash'), 1200);
   };
@@ -4101,7 +4102,7 @@ export function RoundsManager({ customTrigger }: { customTrigger?: React.ReactNo
                                         data-phase={phaseState.phase}
                                       >
                                         <div
-                                          className={cn('h-full', phaseState.phase === 'paused' ? '' : 'transition-all')}
+                                          className={cn('h-full', phaseState.phase === 'paused' ? '' : 'transition-[width]')}
                                           style={{ width: `${pct}%`, backgroundColor: barColor }}
                                         />
                                       </div>
@@ -4129,7 +4130,7 @@ export function RoundsManager({ customTrigger }: { customTrigger?: React.ReactNo
                                         data-phase="before_start"
                                       >
                                         <div
-                                          className="h-full transition-all"
+                                          className="h-full transition-[width]"
                                           style={{ width: `${pct}%`, backgroundColor: 'hsl(45 95% 55%)' }}
                                         />
                                       </div>

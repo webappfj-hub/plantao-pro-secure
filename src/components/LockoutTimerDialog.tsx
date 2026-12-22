@@ -182,7 +182,7 @@ export function LockoutTimerDialog({
               <div className="mb-5 px-4">
                 <div className="h-3 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
                   <div 
-                    className="h-full bg-gradient-to-r from-red-600 to-rose-500 transition-all duration-1000 rounded-full"
+                    className="h-full bg-gradient-to-r from-red-600 to-rose-500 transition-[width] duration-300 rounded-full"
                     style={{ width: `${progress}%` }}
                   />
                 </div>

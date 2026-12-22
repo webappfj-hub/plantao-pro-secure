@@ -50,9 +50,9 @@ export function MissionLockDialog({ open, onClose, color, agentName, remainingLa
             />
           )}
           <div className="relative flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.3em] font-bold" style={{ color }}>
-            <ShieldAlert className={cn('h-4 w-4', !silent && 'animate-pulse')} />
+            <ShieldAlert data-alarm className={cn('h-4 w-4', !silent && 'animate-pulse')} />
             Missão em andamento
-            <ShieldAlert className={cn('h-4 w-4', !silent && 'animate-pulse')} />
+            <ShieldAlert data-alarm className={cn('h-4 w-4', !silent && 'animate-pulse')} />
           </div>
         </div>
 

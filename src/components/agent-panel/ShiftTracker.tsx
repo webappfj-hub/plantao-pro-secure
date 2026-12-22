@@ -419,7 +419,7 @@ export function ShiftTracker({ agentId, compact = false }: ShiftTrackerProps) {
               <div className="mt-2">
                 <div className="relative h-2 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
                   <div 
-                    className="absolute inset-y-0 left-0 bg-gradient-to-r from-amber-500 to-green-500 transition-all duration-1000 rounded-full"
+                    className="absolute inset-y-0 left-0 bg-gradient-to-r from-amber-500 to-green-500 transition-[width] duration-300 rounded-full"
                     style={{ width: `${progress}%` }}
                   />
                 </div>

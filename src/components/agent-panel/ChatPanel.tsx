@@ -1,3 +1,4 @@
+import { smoothScroll } from '@/lib/scroll';
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -186,7 +187,7 @@ export function ChatPanel({ agentId, unitId, team, agentName, agentRole, agentAv
   }, [messages]);
 
   const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    messagesEndRef.current?.scrollIntoView({ behavior: smoothScroll() });
   };
 
   const subscribeToPresence = () => {

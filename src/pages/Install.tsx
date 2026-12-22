@@ -1,3 +1,4 @@
+import { smoothScroll } from '@/lib/scroll';
 import { usePWAInstall } from '@/hooks/usePWAInstall';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -27,7 +28,7 @@ export default function Install() {
   const handleInstall = async () => {
     if (isIOS) {
       // Scroll to instructions
-      document.getElementById('ios-instructions')?.scrollIntoView({ behavior: 'smooth' });
+      document.getElementById('ios-instructions')?.scrollIntoView({ behavior: smoothScroll() });
       return;
     }
 

@@ -1,3 +1,4 @@
+import { smoothScroll } from '@/lib/scroll';
 import { useEffect, useState, lazy, Suspense } from 'react';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import hudPageBg from '@/assets/midias/unit-cs-acre.webp';
@@ -708,7 +709,7 @@ export default function Master() {
                 onClick={() => {
                   setActiveTab(tab);
                   requestAnimationFrame(() => {
-                    document.querySelector('[role="tablist"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    document.querySelector('[role="tablist"]')?.scrollIntoView({ behavior: smoothScroll(), block: 'start' });
                   });
                 }}
                 role="button"

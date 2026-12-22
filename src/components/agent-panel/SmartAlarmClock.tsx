@@ -115,7 +115,7 @@ export function SmartAlarmClock({ agentId }: SmartAlarmClockProps) {
           <div className="flex items-center gap-2">
             <div className="relative">
               <div className="p-2 rounded-xl bg-gradient-to-br from-cyan-500/20 to-purple-500/20 border border-cyan-500/30">
-                <BellRing className={cn(
+                <BellRing data-alarm={nextAlarm?.isUrgent || undefined} className={cn(
                   "h-5 w-5 text-cyan-400",
                   nextAlarm?.isUrgent && "animate-pulse"
                 )} />
@@ -295,7 +295,7 @@ export function SmartAlarmClock({ agentId }: SmartAlarmClockProps) {
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-bold text-white truncate">{nextAlarm.title}</span>
                   {nextAlarm.isUrgent && (
-                    <AlertTriangle className="h-4 w-4 text-rose-400 animate-pulse" />
+                    <AlertTriangle data-alarm className="h-4 w-4 text-rose-400 animate-pulse" />
                   )}
                 </div>
                 <p className="text-xs text-zinc-400 truncate">{nextAlarm.description}</p>

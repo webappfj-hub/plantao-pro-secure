@@ -82,6 +82,16 @@ export default {
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",
       },
+      transitionProperty: {
+        // `transition-all` animava também largura, altura e margem. Quem precisa de largura usa `transition-[width]`.
+        all: 'color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, scale, translate, filter, backdrop-filter',
+      },
+      transitionTimingFunction: {
+        DEFAULT: 'cubic-bezier(.23, 1, .32, 1)',
+        out: 'cubic-bezier(.23, 1, .32, 1)',
+        in: 'cubic-bezier(.23, 1, .32, 1)',
+        'in-out': 'cubic-bezier(.77, 0, .175, 1)',
+      },
       keyframes: {
         "accordion-down": {
           from: { height: "0" },

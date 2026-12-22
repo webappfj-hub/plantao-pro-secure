@@ -1,3 +1,4 @@
+import { RouteFade } from '@/components/RouteFade';
 import { MagneticCta } from '@/components/MagneticCta';
 import { UnitNotice } from "@/components/UnitNotice";
 import { Toaster } from "@/components/ui/toaster";
@@ -157,6 +158,7 @@ const App = () => (
               <ConfirmProvider>
               <GlobalNavigationHandler>
                 <LowMotionSync />
+                <RouteFade />
                 <MagneticCta />
                 <RoutePrefetcher />
                 <SingleDeviceGuard />

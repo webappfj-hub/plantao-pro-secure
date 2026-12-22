@@ -378,7 +378,7 @@ export function OnDutyOverlay({ agentId }: OnDutyOverlayProps) {
             <div className="relative h-2 bg-slate-700/60 rounded-full overflow-hidden">
               <div
                 className={cn(
-                  "h-full transition-all duration-1000 rounded-full",
+                  "h-full transition-[width] duration-300 rounded-full",
                   isCritical
                     ? "bg-gradient-to-r from-amber-500 to-orange-500"
                     : "bg-gradient-to-r from-emerald-500 to-green-500"

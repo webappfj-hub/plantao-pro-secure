@@ -170,7 +170,7 @@ export function RoundSummaryDialog({
             </div>
             <div className="mt-1.5 h-2 rounded-full overflow-hidden bg-muted/50">
               <div
-                className="h-full transition-[width] duration-700 ease-out"
+                className="h-full transition-[width] duration-300 ease-out"
                 style={{ width: `${progress}%`, background: `linear-gradient(90deg, ${color}, ${color}aa)`, boxShadow: `0 0 12px ${color}` }}
               />
             </div>

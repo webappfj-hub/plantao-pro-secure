@@ -41,7 +41,7 @@ export function ContributionMessage({ onClose }: ContributionMessageProps) {
       <Card className="w-full max-w-md glass glass-border shadow-glow relative overflow-hidden">
         {/* Progress bar */}
         <div 
-          className="absolute top-0 left-0 h-1 bg-gradient-primary transition-all duration-100"
+          className="absolute top-0 left-0 h-1 bg-gradient-primary transition-[width] duration-100"
           style={{ width: `${progress}%` }}
         />
         
