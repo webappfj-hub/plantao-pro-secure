@@ -2,6 +2,7 @@ import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
 import "./index.css";
 import "./styles/panel-hud.css";
+import "./styles/home.css";
 // Homepage typography — Space Grotesk (headings) + DM Sans (body)
 import "@fontsource/space-grotesk/500.css";
 import "@fontsource/space-grotesk/600.css";

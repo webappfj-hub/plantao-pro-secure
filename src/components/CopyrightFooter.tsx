@@ -2,7 +2,6 @@ import { forwardRef, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { ShieldCheck, MapPin, Cpu, Radio, Lock } from 'lucide-react';
 import iseAcreBadgeUrl from '@/assets/logo-ise-socioeducativo.webp';
-import { MadeInFeijoBadge } from './MadeInFeijoBadge';
 
 import { DeveloperSignature } from './DeveloperSignature';
 
@@ -93,7 +92,7 @@ export const CopyrightFooter = forwardRef<HTMLDivElement, CopyrightFooterProps>(
             <div className="flex flex-wrap items-center justify-start gap-x-3 gap-y-1 text-[9px] uppercase tracking-[0.18em] text-white/50 sm:justify-end sm:flex-nowrap sm:whitespace-nowrap">
               {rightSlot}
               <span className="hidden min-[360px]:inline">© {year}</span>
-              <MadeInFeijoBadge inline size="sm" />
+              <DeveloperSignature compact onDark className="normal-case tracking-normal" />
             </div>
           </div>
         </div>

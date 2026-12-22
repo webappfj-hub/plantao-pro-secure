@@ -58,32 +58,16 @@ const ManageCredentialsDialog = lazy(() => import('@/components/auth/ManageCrede
 const MasterPasswordRecoveryDialog = lazy(() => import('@/components/MasterPasswordRecoveryDialog').then(m => ({ default: m.MasterPasswordRecoveryDialog })));
 import { MasterLoginDialog } from '@/components/auth/MasterLoginDialog';
 import { QuickAccessPanel } from '@/components/QuickAccessPanel';
-import { HomeAgentInfoBanner } from '@/components/HomeAgentInfoBanner';
 import { BetaNoticeFooter } from '@/components/BetaNoticeFooter';
-import { CopyrightFooter } from '@/components/CopyrightFooter';
-import { MadeInFeijoBadge } from '@/components/MadeInFeijoBadge';
 
 const RoundReminderDialog = lazy(() => import('@/components/home/RoundReminderDialog').then(m => ({ default: m.RoundReminderDialog })));
 import { useRoundReminder } from '@/hooks/useRoundReminder';
 
-import { DeveloperSignature } from '@/components/DeveloperSignature';
 import { MaskedCpfInput } from '@/components/auth/MaskedCpfInput';
 
-import { SplitOperationalHero } from '@/components/home/SplitOperationalHero';
-import { HomeRoundAlert } from '@/components/home/HomeRoundAlert';
-const CinematicBrandHero = lazy(() => import('@/components/home/CinematicBrandHero').then(m => ({ default: m.CinematicBrandHero })));
+import { HomePage } from '@/components/landing/HomePage';
 
-import { SectionDivider } from '@/components/home/SectionDivider';
-const RoundsCommandBar = lazy(() => import('@/components/home/RoundsCommandBar').then(m => ({ default: m.RoundsCommandBar })));
-import { DraggableHomeCard } from '@/components/home/DraggableHomeCard';
-import { useHomeCardOrder, type HomeCardId } from '@/hooks/useHomeCardOrder';
 
-import { CommandRoomBackground } from '@/components/home/CommandRoomBackground';
-import { BrasaoSentinela } from '@/components/BrasaoSentinela';
-import iseAcreHeaderBadge from '@/assets/logo-ise-socioeducativo.webp';
-import { OperatorHeaderControls } from '@/components/layout/OperatorHeaderControls';
-import { LiveClock } from '@/components/LiveClock';
-import { getServerDate } from '@/hooks/useServerTime';
 
 import { useTheme } from '@/contexts/ThemeContext';
 import { setMasterToken } from '@/lib/masterSession';
@@ -109,16 +93,6 @@ interface Unit {
 }
 
 const teams = ['ALFA', 'BRAVO', 'CHARLIE', 'DELTA'] as const;
-
-/** Data de hoje por extenso, em português — "Terça-feira, 09 de setembro". */
-// Data do "hoje é..." vem do relógio sincronizado com o servidor (Seção
-// 41), nunca de `new Date()` local — imune a data/hora alteradas no aparelho.
-function todayLongLabel(): string {
-  const raw = getServerDate().toLocaleDateString('pt-BR', {
-    weekday: 'long', day: '2-digit', month: 'long', timeZone: 'America/Rio_Branco',
-  });
-  return raw.charAt(0).toUpperCase() + raw.slice(1);
-}
 
 export default function Index() {
   const { user, isLoading, signIn, signUp, setMasterSession, isAdmin, isMaster, userRole, signOut } = useAuth();
@@ -158,7 +132,6 @@ export default function Index() {
   const themeAssets = getThemeAssets(theme, resolvedTheme);
   const { isAvailable: isBiometricAvailable, isEnrolled: isBiometricEnrolled, enrolledCpf, enrollBiometric, authenticateBiometric } = useBiometricAuth();
   const { saveCredential, updateLastLogin } = useSavedCredentialsSync();
-  const { order: homeCardOrder, move: moveHomeCard } = useHomeCardOrder();
   // Marcado quando o usuário acaba de entrar com a senha: o efeito de papel o
   // leva à sua área assim que `userRole` estiver resolvido.
   const redirectAfterLoginRef = useRef(false);
@@ -546,7 +519,7 @@ export default function Index() {
 
 
         // Prefill silencioso com CPF de outra equipe → descarta e libera input
-        if (silent && data && data.team && data.team !== selectedTeam) {
+        if (silent && selectedTeam && data && data.team && data.team !== selectedTeam) {
           setCheckCpf('');
           setFoundAgent(null);
           setIsSearchingAgent(false);
@@ -556,7 +529,7 @@ export default function Index() {
         setFoundAgent(data);
         
         // Auto-login: If agent exists and belongs to selected team, auto-proceed to login
-        if (data && data.team === selectedTeam) {
+        if (data && data.team && (!selectedTeam || data.team === selectedTeam)) {
           // Small delay to show found status, then auto-proceed
           setTimeout(() => {
             setShowCpfCheck(false);
@@ -568,7 +541,7 @@ export default function Index() {
               duration: 3000,
             });
           }, 800);
-        } else if (!silent && data && data.team && data.team !== selectedTeam) {
+        } else if (!silent && selectedTeam && data && data.team && data.team !== selectedTeam) {
           // Wrong team - show professional security-style warning via ErrorDialog
           playSound('access-denied');
           setShowCpfCheck(false);
@@ -592,8 +565,16 @@ export default function Index() {
     }
   };
 
-  const handleCheckCpf = async () => {
-    const cleanCpf = checkCpf.replace(/\D/g, '');
+  // Entrada pela página inicial: sem escolher equipe, que vem do cadastro.
+  const handleDirectAccess = (matricula: string) => {
+    setRestrictedFeatureLabel(null);
+    setSelectedTeam(null);
+    setCheckCpf(matricula);
+    void handleCheckCpf(matricula);
+  };
+
+  const handleCheckCpf = async (direct?: string) => {
+    const cleanCpf = (direct ?? checkCpf).replace(/\D/g, '');
     if (cleanCpf.length !== 6) {
       toast({
         title: 'Matrícula incompleta',
@@ -680,7 +661,8 @@ export default function Index() {
         }
         
         // 5. Verificar se pertence à equipe selecionada
-        if (existingAgent.team !== selectedTeam) {
+        // (sem equipe escolhida, vale a do cadastro)
+        if (selectedTeam && !direct && existingAgent.team !== selectedTeam) {
           const unitInfo = (existingAgent as any).unit as { name?: string; municipality?: string } | null;
           const unitLabel = unitInfo?.name
             ? (unitInfo.municipality ? `${unitInfo.name} — ${unitInfo.municipality}` : unitInfo.name)
@@ -699,7 +681,8 @@ export default function Index() {
         } else {
           // Tudo OK - abrir o diálogo de senha ANTES de fechar o de CPF para
           // evitar o "flash" preto do overlay do Radix entre um dialog e outro.
-          setLoginCpf(checkCpf);
+          setLoginCpf(cleanCpf);
+          setSelectedTeam(existingAgent.team);
           setFoundAgent({ name: existingAgent.name || '', team: existingAgent.team });
           setShowLogin(true);
           requestAnimationFrame(() => setShowCpfCheck(false));
@@ -729,12 +712,12 @@ export default function Index() {
         setShowCpfCheck(false);
         setFormData(prev => ({
           ...prev,
-          cpf: checkCpf,
+          cpf: cleanCpf,
           unit_id: '',
         }));
         setShowRegistration(true);
         toast({
-          title: 'CPF Não Cadastrado',
+          title: 'Matrícula não cadastrada',
           description: 'Preencha seus dados para se cadastrar no sistema.',
           duration: 5000,
         });
@@ -743,12 +726,12 @@ export default function Index() {
       console.error('Error checking CPF:', error);
       toast({
         title: 'Erro',
-        description: 'Não foi possível verificar o CPF.',
+        description: 'Não foi possível verificar a matrícula.',
         variant: 'destructive',
       });
+    } finally {
+      setIsCheckingCpf(false);
     }
-
-    setIsCheckingCpf(false);
   };
 
   const validateRegistration = () => {
@@ -1099,7 +1082,7 @@ export default function Index() {
 
         saveCredential(cleanCpf, agentData?.name, savePasswordEnabled ? loginPassword : undefined);
       } else {
-        // Usuário desmarcou "Lembrar CPF" — respeitar e remover qualquer credencial salva
+        // Usuário desmarcou "Lembrar matrícula" — respeitar e remover qualquer credencial salva
         try { removeCredential(cleanCpf); } catch { /* ignore */ }
       }
       // Always update last login time for quick login feature
@@ -1533,373 +1516,28 @@ export default function Index() {
   return (
     <Suspense fallback={null}>
     <>
-      <div
-        className="home-typo min-h-full flex flex-col bg-background relative overflow-x-clip max-sm:overflow-x-hidden home-compact max-sm:overflow-y-auto"
-        style={{
-          fontSize: 'clamp(11px, 0.72vw + 0.55rem, 14px)',
-          // Grid de espaçamento 8px: valores discretos 8 / 16 / 24 px
-          ['--home-gap' as any]: 'clamp(8px, 1.2vh, 16px)',
-          ['--home-pad-x' as any]: 'clamp(8px, 1.5vw, 24px)',
-          ['--home-pad-y' as any]: 'clamp(8px, 0.8vh, 16px)',
-        }}
-      >
-        {/* Sober command-room background — SVG only, no posters */}
-        <CommandRoomBackground />
-
-        {/* Barra fixa do topo — marca + rádio, tema e ferramentas do operador,
-            sempre visíveis mesmo com a página rolada. `fixed` (não `sticky`)
-            porque um ancestral usa overflow-x-clip, o que quebra sticky. */}
-        <div
-          className="header-glass fixed inset-x-0 top-0 z-40 flex shrink-0 items-center justify-between overflow-hidden px-3 sm:px-5"
-          style={{ height: 'var(--app-header-height)', paddingTop: 'env(safe-area-inset-top, 0px)' }}
-        >
-          {/* Textura tática — grade fina + brilho radial + marcas de canto */}
-          <div aria-hidden className="header-tactical-grid pointer-events-none absolute inset-0" />
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-0"
-            style={{ background: 'radial-gradient(60% 140% at 15% 50%, hsl(var(--primary) / 0.12) 0%, transparent 70%)' }}
+      <HomePage
+        loggedIn={!!user}
+        firstName={agent?.name?.split(' ')[0]}
+        agentTeam={agent?.team}
+        onOpenPanel={() => navigate(isMaster ? '/master' : isAdmin ? '/admin' : '/agent-panel')}
+        onLogout={handleLogout}
+        loggingOut={isLoggingOut}
+        onTeamClick={handleTeamClick}
+        onAccess={handleDirectAccess}
+        checking={isCheckingCpf}
+        onRestricted={(feature) => navigate(`/?login=1&feature=${encodeURIComponent(feature)}`)}
+        onMaster={() => setShowMasterLogin(true)}
+        quickAccess={getSavedCredentials().length > 0 ? (
+          <QuickAccessPanel
+            onQuickLogin={handleQuickLogin}
+            onSelectCredential={handleQuickLoginSelect}
+            isLoading={!!quickLoginLoadingCpf}
+            loadingCpf={quickLoginLoadingCpf || undefined}
           />
-          <span aria-hidden className="pointer-events-none absolute left-0 top-0 h-2.5 w-2.5 border-l border-t border-primary/60" />
-          <span aria-hidden className="pointer-events-none absolute right-0 top-0 h-2.5 w-2.5 border-r border-t border-primary/60" />
-          {/* Borda inferior em gradiente sutil (em vez de uma linha sólida) —
-              some pro azul da marca no centro, condiz com o efeito de vidro. */}
-          <div aria-hidden className="header-glass-edge pointer-events-none absolute inset-x-0 bottom-0 h-px" />
-          <div aria-hidden className="header-scan pointer-events-none absolute bottom-0 left-0 h-px w-1/4 motion-reduce:hidden" />
-
-          <div className="relative flex items-center gap-2.5">
-            <BrasaoSentinela size={56} title="PlantãoPro AC" />
-            <span className="font-display text-base font-bold tracking-wide text-foreground sm:text-lg">
-              Plantão<span className="text-primary">Pro</span> <span className="text-xs text-muted-foreground">AC</span>
-            </span>
-            {/* Selo ISE/Governo do Acre — único lugar na home onde aparece
-                (removido da foto do hero e do rodapé para não duplicar).
-                Fica colado à palavra "Socioeducativo", com leve balanço 3D. */}
-            <span aria-hidden className="mx-1 hidden h-8 w-px bg-gradient-to-b from-transparent via-primary/40 to-transparent sm:block" />
-            <div className="hidden shrink-0 items-center gap-1.5 sm:flex" style={{ perspective: '300px' }}>
-              <img
-                src={iseAcreHeaderBadge}
-                alt="Instituto Socioeducativo · Governo do Estado do Acre"
-                className="ise-badge-3d h-10 w-10 object-contain drop-shadow-sm"
-                loading="eager"
-                decoding="async"
-              />
-              <span className="text-[9px] font-bold uppercase leading-[1.1] tracking-[0.1em] text-muted-foreground">
-                Instituto<br />Socioeducativo
-              </span>
-            </div>
-          </div>
-
-          {/* Boas-vindas — nome + unidade quando logado, genérico quando
-              visitante. Maiúsculas com leve tracking (tipografia de
-              cabeçalho institucional) + subtítulo discreto abaixo. */}
-          <div className="relative hidden min-w-0 flex-col items-center text-center lg:flex">
-            {user && agent ? (
-              <>
-                <span className="font-display text-[12.5px] font-bold uppercase leading-tight tracking-[0.06em] text-foreground">
-                  Bem-vindo, <span className="text-primary">{agent.name?.split(' ')[0]}</span>
-                </span>
-                <span className="mt-0.5 text-[10.5px] font-medium leading-tight tracking-wide text-muted-foreground">
-                  {agent.unit?.name ? `${agent.unit.name} · ` : ''}{todayLongLabel()}
-                </span>
-                <span className="mt-1 hidden items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2 py-[1px] lg:inline-flex text-[9px] font-bold uppercase tracking-[0.18em] text-primary">
-                  <span className="relative flex h-1.5 w-1.5" aria-hidden>
-                    <span className="absolute inline-flex h-full w-full rounded-full bg-primary opacity-70 motion-safe:animate-ping" />
-                    <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-primary" />
-                  </span>
-                  Em plantão
-                </span>
-              </>
-            ) : (
-              <>
-                <span className="font-display text-[12.5px] font-bold uppercase leading-tight tracking-[0.06em] text-foreground">
-                  Bem-vindo, Agente Socioeducativo
-                </span>
-                <span className="mt-0.5 text-[10.5px] font-medium leading-tight tracking-wide text-muted-foreground">
-                  {todayLongLabel()}
-                </span>
-                <span className="mt-1 hidden items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2 py-[1px] lg:inline-flex text-[9px] font-bold uppercase tracking-[0.18em] text-primary">
-                  <span className="relative flex h-1.5 w-1.5" aria-hidden>
-                    <span className="absolute inline-flex h-full w-full rounded-full bg-primary opacity-70 motion-safe:animate-ping" />
-                    <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-primary" />
-                  </span>
-                  Em plantão
-                </span>
-              </>
-            )}
-          </div>
-
-          <div className="relative flex items-center gap-2.5">
-            <LiveClock className="hidden sm:flex" />
-            <OperatorHeaderControls />
-          </div>
-        </div>
-        <div className="shrink-0" style={{ height: 'var(--app-header-height)' }} aria-hidden />
-
-        {/* (Selo movido para próximo do rodapé, em posição visível) */}
-
-
-        {/* Return-to-panel shortcut for logged-in agents browsing the homepage */}
-        {user && (
-          <button
-            type="button"
-            onClick={() => {
-              if (isMaster) navigate('/master');
-              else if (isAdmin) navigate('/admin');
-              else navigate('/agent-panel');
-            }}
-            className="fixed bottom-4 right-4 z-50 flex items-center gap-2 rounded-full bg-primary px-3 py-1.5 font-bold uppercase tracking-widest text-primary-foreground shadow-lg ring-1 ring-primary/50 hover:brightness-110 active:scale-95 transition"
-            style={{ fontSize: 'clamp(9px, 0.6vw + 0.4rem, 12px)' }}
-          >
-            <User className="h-3 w-3" />
-            Meu Painel
-          </button>
-        )}
-
-
-      <header className="relative z-20 flex min-h-0 flex-1 lg:flex-none flex-col overflow-visible">
-        {user && (
-          <div
-            className="w-full max-w-6xl mx-auto pt-4 flex items-center gap-2"
-            style={{ paddingLeft: 'var(--home-pad-x)', paddingRight: 'var(--home-pad-x)' }}
-          >
-            <button
-              type="button"
-              onClick={() => {
-                if (isMaster) navigate('/master');
-                else if (isAdmin) navigate('/admin');
-                else navigate('/agent-panel');
-              }}
-              className="inline-flex items-center gap-2 rounded-md border border-primary/40 bg-primary/10 px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-primary hover:bg-primary/20 hover:border-primary/60 transition"
-            >
-              <User className="h-3.5 w-3.5" />
-              Voltar para o Meu Painel
-            </button>
-            <button
-              type="button"
-              data-testid="home-logout-button"
-              onClick={handleLogout}
-              disabled={isLoggingOut}
-              className="inline-flex items-center gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-destructive hover:bg-destructive/20 hover:border-destructive/60 transition disabled:opacity-60"
-            >
-              {isLoggingOut ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <LogOut className="h-3.5 w-3.5" />}
-              Sair
-            </button>
-          </div>
-        )}
-        {(() => {
-          const savedCount = getSavedCredentials().length;
-          const wrap = (child: JSX.Element, extra = '') => (
-            <div
-              className={cn('w-full max-w-6xl mx-auto', extra)}
-              style={{ paddingLeft: 'var(--home-pad-x)', paddingRight: 'var(--home-pad-x)' }}
-            >
-              {child}
-            </div>
-          );
-          const blocks: Record<HomeCardId, { node: JSX.Element; grow?: boolean } | null> = {
-            rounds: {
-              node: wrap(
-                <div className="space-y-2">
-                  <div className="animate-fade-in hidden sm:block">
-                    <DraggableHomeCard id="rounds" onDropCard={moveHomeCard}>
-                      <RoundsCommandBar />
-                    </DraggableHomeCard>
-                  </div>
-                  {/* Aviso de ronda programada/em andamento (também no celular) */}
-                  <HomeRoundAlert />
-                </div>,
-              ),
-            },
-            hero: {
-              grow: true,
-              node: (
-                <div
-                  id="teams-section"
-                  className="w-full max-w-[1600px] mx-auto sm:h-full lg:h-auto scroll-mt-6"
-                  style={{ paddingLeft: 'var(--home-pad-x)', paddingRight: 'var(--home-pad-x)' }}
-                >
-                  <DraggableHomeCard id="hero" onDropCard={moveHomeCard} className="block sm:h-full lg:h-auto">
-                    <SplitOperationalHero onTeamClick={(team) => handleTeamClick(team)} />
-                  </DraggableHomeCard>
-                </div>
-              ),
-            },
-            banner: {
-              node: wrap(
-                <DraggableHomeCard id="banner" onDropCard={moveHomeCard}>
-                  <HomeAgentInfoBanner />
-                </DraggableHomeCard>,
-              ),
-            },
-            quick: savedCount > 0
-              ? {
-                  node: wrap(
-                    <div className="animate-fade-in" style={{ animationDelay: '200ms' }}>
-                      <DraggableHomeCard id="quick" onDropCard={moveHomeCard}>
-                        <QuickAccessPanel
-                          onQuickLogin={handleQuickLogin}
-                          onSelectCredential={handleQuickLoginSelect}
-                          isLoading={!!quickLoginLoadingCpf}
-                          loadingCpf={quickLoginLoadingCpf || undefined}
-                        />
-                      </DraggableHomeCard>
-                    </div>,
-                  ),
-                }
-              : null,
-          };
-          return (
-            <div
-              className="flex min-h-0 flex-1 flex-col"
-              style={{ gap: 'var(--home-gap)', paddingTop: 'var(--home-pad-y)', paddingBottom: 'var(--home-pad-y)' }}
-            >
-              {homeCardOrder.map((id) => {
-                const b = blocks[id];
-                if (!b) return null;
-                return (
-                  <div
-                    key={id}
-                    className={b.grow ? 'min-h-0 shrink-0 overflow-visible sm:flex-1 lg:flex-none' : 'shrink-0 overflow-hidden'}
-                  >
-                    {b.node}
-                  </div>
-                );
-              })}
-            </div>
-          );
-        })()}
-      </header>
-
-      {/* Divisor entre painel operacional e seção institucional */}
-      <SectionDivider />
-
-      {/* Seção institucional cinematográfica — abaixo dos cards operacionais.
-          Usa a arte oficial (agente + viatura) como background fullscreen. */}
-      <CinematicBrandHero
-        onScrollToLogin={() => {
-          const target = document.getElementById('teams-section');
-          if (!target) return;
-
-          // Descobre o container real que rola (o wrapper .home-typo é o
-          // scroller principal; se não estiver rolando, cai para window).
-          const findScroller = (el: HTMLElement | null): HTMLElement | Window => {
-            let node: HTMLElement | null = el?.parentElement ?? null;
-            while (node && node !== document.body) {
-              const style = getComputedStyle(node);
-              const oy = style.overflowY;
-              if ((oy === 'auto' || oy === 'scroll') && node.scrollHeight > node.clientHeight) {
-                return node;
-              }
-              node = node.parentElement;
-            }
-            return window;
-          };
-
-          const scroller = findScroller(target);
-          const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-          const behavior: ScrollBehavior = prefersReduced ? 'auto' : 'smooth';
-
-          if (scroller === window) {
-            const top = target.getBoundingClientRect().top + window.scrollY - 24;
-            window.scrollTo({ top: Math.max(0, top), behavior });
-          } else {
-            const el = scroller as HTMLElement;
-            const top = target.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - 24;
-            el.scrollTo({ top: Math.max(0, top), behavior });
-          }
-
-          // Foco acessível no destino sem "pular" o scroll suave.
-          target.setAttribute('tabindex', '-1');
-          setTimeout(() => target.focus({ preventScroll: true }), 350);
-        }}
+        ) : undefined}
       />
-
-      {/* Divisor entre seção institucional e rodapé */}
-      <SectionDivider />
-
-      {/* Espaço reservado para a faixa fixa do rodapé mobile (a assinatura do
-          desenvolvedor agora fica dentro dela, sem aumentar a altura). */}
-      <div aria-hidden className="h-10 sm:hidden" />
-
-      {/* Mobile-only beta notice */}
-      <div className="hidden sm:block">
-
-        <BetaNoticeFooter />
-      </div>
-
-      {/* Rodapé institucional completo — só no desktop. No mobile ele
-          empilhava em duas linhas (esquerda + direita uma embaixo da
-          outra) virando uma barra alta desperdiçando espaço; a faixa fina
-          fixa logo abaixo já cobre a marca de forma compacta no mobile. */}
-      <footer className="relative z-30 mt-4 hidden w-full sm:block">
-        <CopyrightFooter
-          compact
-          leftSlot={
-            <span className="inline-flex items-center gap-1.5 whitespace-nowrap border-r border-white/10 pr-2.5 text-[9px] font-mono tracking-[0.24em] uppercase text-white/60">
-              <ShieldCheck className="h-3.5 w-3.5 text-primary/80" strokeWidth={2.2} />
-              <span>ISE · Acre</span>
-            </span>
-          }
-          rightSlot={
-            <>
-              <span className="inline-flex items-center gap-1.5 text-[9px] font-mono tracking-[0.2em] uppercase text-white/60">
-                <span className="relative flex h-1.5 w-1.5">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400/60" />
-                  <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                </span>
-                <span>Online</span>
-              </span>
-
-              <button
-                type="button"
-                onClick={() => setShowMasterLogin(true)}
-                aria-label="Acesso Administrador Master"
-                className="inline-flex items-center gap-1 rounded-sm border border-white/10 px-1.5 py-1 text-[9px] font-mono tracking-[0.2em] uppercase text-white/55 hover:text-primary transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/50"
-              >
-                <Lock className="h-3 w-3" strokeWidth={2.2} />
-                <span>Master</span>
-              </button>
-            </>
-          }
-        />
-      </footer>
-
-      {/* Mobile-only ultra-thin footer strip (fixo, não empurra viatura/boneco) */}
-      <div className="sm:hidden fixed bottom-0 inset-x-0 z-20 h-8 flex flex-col items-center justify-center gap-[3px] bg-gradient-to-r from-background/85 via-background/95 to-background/85 backdrop-blur-md border-t border-primary/20 pointer-events-auto shadow-[0_-4px_16px_-8px_rgba(0,0,0,0.4)]">
-        <div className="flex items-center justify-center gap-2.5 whitespace-nowrap leading-none max-[380px]:gap-1.5">
-        <ShieldCheck className="h-3 w-3 text-primary/90" strokeWidth={2.4} />
-          <span className="text-[10.5px] font-mono tracking-[0.22em] uppercase text-primary font-bold max-[380px]:tracking-[0.1em]">PlantãoPro</span>
-          <span className="text-muted-foreground/40 text-[10.5px]">·</span>
-          <span className="inline-flex items-center gap-1 text-[9.5px] font-mono tracking-[0.18em] uppercase text-muted-foreground/80 max-[380px]:tracking-[0.08em]">
-            <span className="relative flex h-1.5 w-1.5">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400/60" />
-              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
-            </span>
-            <span>Online</span>
-          </span>
-          <span className="text-muted-foreground/40 text-[10.5px]">·</span>
-          <button
-            type="button"
-            onClick={() => setShowMasterLogin(true)}
-            aria-label="Acesso Administrador Master"
-            // A regra global de alvo de toque (min-height 40px) esticava esta linha e
-            // empurrava a assinatura para fora da faixa de 32 px; o alvo de toque
-            // continua grande pelo ::before.
-            style={{ minHeight: 0, minWidth: 0 }}
-            className="relative inline-flex h-4 items-center gap-1 text-[10px] font-mono tracking-[0.18em] uppercase text-muted-foreground/80 hover:text-primary transition-colors before:absolute before:-inset-x-2 before:-inset-y-2 before:content-[''] max-[380px]:tracking-[0.08em]"
-          >
-            <Lock className="h-3 w-3" strokeWidth={2.2} />
-            <span>Master</span>
-          </button>
-        </div>
-        <MadeInFeijoBadge inline size="sm" tone="theme" />
-      </div>
-
-
-
-
-
+      <BetaNoticeFooter />
 
       {/* CPF Check Dialog - Ultra Professional */}
       <AuthDialog
@@ -1936,12 +1574,12 @@ export default function Index() {
           {foundAgent && (
             <div className={cn(
               "p-4 rounded-xl border-2",
-              foundAgent.team && foundAgent.team !== selectedTeam 
+              foundAgent.team && selectedTeam && foundAgent.team !== selectedTeam 
                 ? 'bg-gradient-to-r from-red-500/15 to-red-600/10 border-red-500/40' 
                 : 'bg-gradient-to-r from-emerald-500/15 to-green-500/10 border-emerald-500/40'
             )}>
               <div className="flex items-center gap-3">
-                {foundAgent.team && foundAgent.team !== selectedTeam ? (
+                {foundAgent.team && selectedTeam && foundAgent.team !== selectedTeam ? (
                   <>
                     <div className="p-2 rounded-lg bg-red-500/20">
                       <AlertTriangle className="h-5 w-5 text-red-400" />
@@ -1988,7 +1626,7 @@ export default function Index() {
 
 
           <AuthButton
-            onClick={handleCheckCpf}
+            onClick={() => handleCheckCpf()}
             disabled={isCheckingCpf || checkCpf.replace(/\D/g, '').length !== 6}
             variant="master"
             loading={isCheckingCpf}
@@ -2006,7 +1644,7 @@ export default function Index() {
         onOpenChange={(open) => !open && closeAllDialogs()}
         variant="agent"
         title="Autenticação de Agente"
-        subtitle="Autenticação de Agente"
+        subtitle="Confirme sua senha para entrar"
         team={selectedTeam}
       >
         <form onSubmit={handleLogin} className="space-y-4" data-login-form="true" autoComplete="off" spellCheck={false}>
@@ -2538,7 +2176,6 @@ export default function Index() {
         agentName={quickAccessPasswordAgent}
         onConfirm={handleQuickAccessPasswordConfirm}
       />
-      </div>
       <RoundReminderDialog
         open={roundReminder.open}
         onDismiss={roundReminder.dismiss}

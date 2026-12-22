@@ -2,8 +2,6 @@ import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAgentProfile } from '@/hooks/useAgentProfile';
 import { supabase } from '@/integrations/supabase/client';
-import { cn } from '@/lib/utils';
-import { useTheme } from '@/contexts/ThemeContext';
 import { useBannerCache } from '@/hooks/useBannerCache';
 import { 
   Clock, 
@@ -46,10 +44,7 @@ interface CachedBannerData {
 export function HomeAgentInfoBanner() {
   const { user } = useAuth();
   const { agent } = useAgentProfile();
-  const { themeConfig } = useTheme();
   const [infoItems, setInfoItems] = useState<AgentInfoItem[]>([]);
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [isVisible, setIsVisible] = useState(false);
   const [countdown, setCountdown] = useState({ days: 0, hours: 0, minutes: 0, seconds: 0 });
   const [nextShiftDate, setNextShiftDate] = useState<Date | null>(null);
   
@@ -108,7 +103,6 @@ export function HomeAgentInfoBanner() {
         if (cached.nextShiftDateTime) {
           setNextShiftDate(new Date(cached.nextShiftDateTime));
         }
-        setIsVisible(true);
         return;
       }
     }
@@ -150,7 +144,7 @@ export function HomeAgentInfoBanner() {
         items.push({
           id: 'countdown',
           type: 'countdown',
-          title: `⏱️ Contagem Regressiva`,
+          title: `Contagem Regressiva`,
           subtitle: dateLabel,
           accentColor: isToday(shiftDate) ? 'text-red-400' : isTomorrow(shiftDate) ? 'text-amber-400' : 'text-emerald-400',
           priority: 110,
@@ -268,7 +262,6 @@ export function HomeAgentInfoBanner() {
       // Add icons and set state
       const itemsWithIcons = items.map(addIconToItem);
       setInfoItems(itemsWithIcons);
-      setIsVisible(true); // Always visible when agent is logged in
     } catch (error) {
       console.error('Error fetching agent info:', error);
     }
@@ -281,270 +274,27 @@ export function HomeAgentInfoBanner() {
     return () => clearInterval(interval);
   }, [fetchAgentInfo]);
 
-  // Auto-rotate items
-  useEffect(() => {
-    if (infoItems.length <= 1) return;
-    
-    const interval = setInterval(() => {
-      setCurrentIndex((prev) => (prev + 1) % infoItems.length);
-    }, 5000);
-    
-    return () => clearInterval(interval);
-  }, [infoItems.length]);
-
   // Hide banner entirely for visitors (not logged in) — keeps home compact
   if (!user || !agent) {
     return null;
   }
 
 
-  // Default welcome item when no data for logged user
-  const defaultItem: AgentInfoItem = {
-    id: 'welcome',
-    type: 'shift',
-    icon: <Shield className="h-4 w-4" />,
-    title: 'Agente de Segurança Pública',
-    subtitle: 'Pronto para o serviço',
-    accentColor: 'text-primary',
-    priority: 0,
-  };
+  const items = infoItems.filter((i) => i.type !== 'countdown');
+  if (items.length === 0) return null;
 
-  const displayItems = infoItems.length > 0 ? infoItems : [defaultItem];
-
-  const currentItem = displayItems[currentIndex % displayItems.length];
-  const firstName = agent.name?.split(' ')[0] || 'Agente';
-
-  // Get team config (color + icon)
-  const getTeamConfig = (team: string | null) => {
-    switch (team?.toUpperCase()) {
-      case 'ALFA': return { 
-        color: 'bg-red-500/20 text-red-400 border-red-500/40',
-        icon: <Shield className="h-3 w-3" />
-      };
-      case 'BRAVO': return { 
-        color: 'bg-blue-500/20 text-blue-400 border-blue-500/40',
-        icon: <Sword className="h-3 w-3" />
-      };
-      case 'CHARLIE': return { 
-        color: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40',
-        icon: <Target className="h-3 w-3" />
-      };
-      case 'DELTA': return { 
-        color: 'bg-amber-500/20 text-amber-400 border-amber-500/40',
-        icon: <Zap className="h-3 w-3" />
-      };
-      default: return { 
-        color: 'bg-primary/20 text-primary border-primary/40',
-        icon: <Crown className="h-3 w-3" />
-      };
-    }
-  };
-
-  const teamConfig = getTeamConfig(agent.team);
-  const unitName = agent.unit?.name || null;
+  const left = nextShiftDate
+    ? [countdown.days && `${countdown.days}d`, `${countdown.hours}h`, `${String(countdown.minutes).padStart(2, '0')}min`].filter(Boolean).join(' ')
+    : null;
 
   return (
-    <div className="w-full animate-fade-in">
-      <div className={cn(
-        "relative overflow-hidden rounded-xl",
-        "bg-gradient-to-r from-slate-900/95 via-slate-800/90 to-slate-900/95",
-        "border border-primary/30 shadow-lg shadow-primary/10",
-        "backdrop-blur-md"
-      )}>
-        {/* Animated gradient border */}
-        <div className="absolute inset-0 rounded-xl bg-gradient-to-r from-primary/20 via-transparent to-primary/20 opacity-50" />
-        
-        {/* Glow effect */}
-        <div 
-          className="absolute inset-0 opacity-20"
-          style={{
-            background: `radial-gradient(ellipse at center, ${themeConfig.colors.primary} 0%, transparent 70%)`,
-          }}
-        />
-
-        <div className="relative z-10 px-4 py-3">
-          <div className="flex items-center justify-between gap-3">
-            {/* Left: Avatar + User greeting + Team badge */}
-            <div className="flex items-center gap-2 shrink-0">
-              {/* Avatar */}
-              <div className="relative">
-                {agent.avatar_url ? (
-                  <img 
-                    src={agent.avatar_url} 
-                    alt={agent.name || 'Avatar'}
-                    className="h-10 w-10 rounded-full object-cover border-2 border-primary/50 shadow-lg shadow-primary/20"
-                  />
-                ) : (
-                  <div className={cn(
-                    "h-10 w-10 rounded-full flex items-center justify-center",
-                    "bg-gradient-to-br from-primary/30 to-primary/10",
-                    "border-2 border-primary/50"
-                  )}>
-                    <span className="text-sm font-bold text-primary">
-                      {firstName.charAt(0).toUpperCase()}
-                    </span>
-                  </div>
-                )}
-                {/* Online indicator */}
-                <div className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-emerald-500 border-2 border-slate-900" />
-              </div>
-              
-              {/* Name + Team badge + Unit - Always visible */}
-              <div className="flex flex-col">
-                <div className="flex items-center gap-1.5">
-                  <p className="text-sm font-bold text-primary truncate max-w-[70px] sm:max-w-[100px]">
-                    {firstName}
-                  </p>
-                  {/* Team badge with icon - Always visible */}
-                  {agent.team && (
-                    <span className={cn(
-                      "flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded border uppercase tracking-wide",
-                      teamConfig.color
-                    )}>
-                      {teamConfig.icon}
-                      {agent.team}
-                    </span>
-                  )}
-                </div>
-                {/* Unit name */}
-                {unitName ? (
-                  <div className="flex items-center gap-1 text-[10px] text-muted-foreground/80">
-                    <Building2 className="h-2.5 w-2.5" />
-                    <span className="truncate max-w-[100px] sm:max-w-[150px]">{unitName}</span>
-                  </div>
-                ) : (
-                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground/70 hidden sm:block">
-                    Agente de Segurança
-                  </p>
-                )}
-              </div>
-            </div>
-
-            {/* Center: Info Item (rotating) or Countdown */}
-            {currentItem.type === 'countdown' && nextShiftDate ? (
-              <div 
-                key="countdown"
-                className="flex-1 flex items-center gap-2 sm:gap-3 animate-fade-in min-w-0"
-              >
-                <div className={cn(
-                  "p-2 rounded-lg shrink-0",
-                  "bg-gradient-to-br from-emerald-500/20 to-primary/20 border border-emerald-500/40",
-                  "animate-pulse"
-                )}>
-                  <Timer className="h-4 w-4 text-emerald-400" />
-                </div>
-                {/* Countdown Display */}
-                <div className="flex items-center gap-1 sm:gap-2">
-                  {/* Days */}
-                  {countdown.days > 0 && (
-                    <div className="flex flex-col items-center">
-                      <div className="bg-slate-800/80 border border-primary/40 rounded-lg px-2 py-1 min-w-[36px] text-center">
-                        <span className="text-lg sm:text-xl font-semibold text-primary font-mono tracking-tight animate-pulse">
-                          {String(countdown.days).padStart(2, '0')}
-                        </span>
-                      </div>
-                      <span className="text-[9px] text-muted-foreground/70 uppercase mt-0.5">Dias</span>
-                    </div>
-                  )}
-                  {countdown.days > 0 && <span className="text-primary/60 font-medium text-lg">:</span>}
-                  {/* Hours */}
-                  <div className="flex flex-col items-center">
-                    <div className="bg-slate-800/80 border border-primary/40 rounded-lg px-2 py-1 min-w-[36px] text-center">
-                      <span className="text-lg sm:text-xl font-semibold text-primary font-mono tracking-tight">
-                        {String(countdown.hours).padStart(2, '0')}
-                      </span>
-                    </div>
-                    <span className="text-[9px] text-muted-foreground/70 uppercase mt-0.5">Hrs</span>
-                  </div>
-                  <span className="text-primary/60 font-medium text-lg animate-pulse">:</span>
-                  {/* Minutes */}
-                  <div className="flex flex-col items-center">
-                    <div className="bg-slate-800/80 border border-primary/40 rounded-lg px-2 py-1 min-w-[36px] text-center">
-                      <span className="text-lg sm:text-xl font-semibold text-primary font-mono tracking-tight">
-                        {String(countdown.minutes).padStart(2, '0')}
-                      </span>
-                    </div>
-                    <span className="text-[9px] text-muted-foreground/70 uppercase mt-0.5">Min</span>
-                  </div>
-                  <span className="text-primary/60 font-medium text-lg animate-pulse">:</span>
-                  {/* Seconds */}
-                  <div className="flex flex-col items-center">
-                    <div className="bg-slate-800/80 border border-red-500/40 rounded-lg px-2 py-1 min-w-[36px] text-center relative overflow-hidden">
-                      <span className="text-lg sm:text-xl font-semibold text-red-400 font-mono tracking-tight relative z-10">
-                        {String(countdown.seconds).padStart(2, '0')}
-                      </span>
-                      {/* Animated pulse effect */}
-                      <div className="absolute inset-0 bg-red-500/10 animate-ping" style={{ animationDuration: '1s' }} />
-                    </div>
-                    <span className="text-[9px] text-muted-foreground/70 uppercase mt-0.5">Seg</span>
-                  </div>
-                </div>
-                {/* Status label */}
-                <div className="hidden sm:flex flex-col ml-2">
-                  <span className={cn(
-                    "text-[10px] font-bold uppercase tracking-wider",
-                    currentItem.accentColor
-                  )}>
-                    {currentItem.subtitle}
-                  </span>
-                  <span className="text-[9px] text-muted-foreground/60">Próximo Plantão</span>
-                </div>
-              </div>
-            ) : (
-              <div 
-                key={currentItem.id}
-                className="flex-1 flex items-center gap-3 animate-fade-in min-w-0"
-              >
-                <div className={cn(
-                  "p-2 rounded-lg shrink-0",
-                  "bg-slate-800/60 border border-slate-700/50",
-                  currentItem.accentColor
-                )}>
-                  {currentItem.icon}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className={cn(
-                    "text-sm font-semibold truncate",
-                    currentItem.accentColor
-                  )}>
-                    {currentItem.title}
-                  </p>
-                  <p className="text-xs text-muted-foreground/80 truncate">
-                    {currentItem.subtitle}
-                  </p>
-                </div>
-              </div>
-            )}
-
-            {/* Right: Dots indicator + Action */}
-            <div className="flex items-center gap-2 shrink-0">
-              {/* Dots */}
-              {infoItems.length > 1 && (
-                <div className="flex items-center gap-1">
-                  {infoItems.map((_, idx) => (
-                    <button
-                      key={idx}
-                      onClick={() => setCurrentIndex(idx)}
-                      className={cn(
-                        "w-1.5 h-1.5 rounded-full transition-all duration-300",
-                        idx === currentIndex 
-                          ? "bg-primary w-3" 
-                          : "bg-slate-600 hover:bg-slate-500"
-                      )}
-                    />
-                  ))}
-                </div>
-              )}
-              
-              {/* Sparkle indicator */}
-              <Sparkles className="h-4 w-4 text-primary/60 animate-pulse" />
-            </div>
-          </div>
+    <dl className="ph-mine">
+      {items.map((item) => (
+        <div key={item.id}>
+          <dt>{item.type === 'shift' && left ? `${item.subtitle}, faltam ${left}` : item.subtitle}</dt>
+          <dd>{item.title}</dd>
         </div>
-
-        {/* Bottom gradient line */}
-        <div className="absolute bottom-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-primary/50 to-transparent" />
-      </div>
-    </div>
+      ))}
+    </dl>
   );
 }

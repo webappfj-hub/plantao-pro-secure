@@ -358,7 +358,7 @@ export function SavedCredentials({ onSelectCredential, onSaveChange, saveCpf, sa
             className="h-3.5 w-3.5"
           />
           <Label htmlFor="save-cpf" className="text-[10px] text-muted-foreground cursor-pointer">
-            Lembrar CPF
+            Lembrar matrícula
           </Label>
         </div>
         

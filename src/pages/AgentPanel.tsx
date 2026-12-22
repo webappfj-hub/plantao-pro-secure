@@ -99,7 +99,11 @@ export default function AgentPanel() {
   const { user, isLoading, masterSession, isAdmin } = useAuth();
   const { agent, isLoading: isLoadingAgent } = useAgentProfile();
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState('equipe');
+  // ?tab=bh abre direto a aba (atalhos da home e do app instalado).
+  const [activeTab, setActiveTab] = useState(() => {
+    const tab = new URLSearchParams(window.location.search).get('tab') ?? '';
+    return ['plantoes', 'bh', 'folgas', 'agenda', 'permutas', 'rondas', 'chat', 'config'].includes(tab) ? tab : 'equipe';
+  });
   const [shiftsFilter, setShiftsFilter] = useState<'hoje' | 'semana' | 'mes'>('semana');
 
   const [mountedTabs, setMountedTabs] = useState<Set<string>>(() => new Set(['equipe']));

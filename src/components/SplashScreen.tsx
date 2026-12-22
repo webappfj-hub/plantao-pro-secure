@@ -1,278 +1,123 @@
-import { useEffect, useState } from "react";
-import { pushDiagEvent } from "@/lib/diagLog";
-import splashAsset from "@/assets/brand/plantaopro-splash.webp.asset.json";
-import logoUrl_ptr from "@/assets/brand/plantaopro-ac-icon.png.asset.json";
-const logoUrl = (logoUrl_ptr as {url:string}).url;
+import { useEffect, useState, type CSSProperties } from 'react';
+import { pushDiagEvent } from '@/lib/diagLog';
+import { getDutyTeam } from '@/lib/dutyTeam';
+import { getServerDate } from '@/hooks/useServerTime';
+import { MARK_ARCS, MARK_STEM } from '@/components/brand/markPaths';
+import { DeveloperSignature } from '@/components/DeveloperSignature';
+import { TEAM_NAME } from '@/components/landing/schedule';
+import alfa from '@/assets/abertura/alfa.webp';
+import bandeira from '@/assets/abertura/bandeira.webp';
+import bravo from '@/assets/abertura/bravo.webp';
+import charlie from '@/assets/abertura/charlie.webp';
+import comando from '@/assets/abertura/comando.webp';
+import equipe from '@/assets/abertura/equipe.webp';
+import ronda from '@/assets/abertura/ronda.webp';
+import viatura from '@/assets/abertura/viatura.webp';
 
-/**
- * Splash — v10 "Institucional Cinematográfico".
- * Exibe a arte oficial PlantãoPro (agente + viatura + wordmark) em fullscreen
- * antes do login/PlantaoHome. Uma vez por runtime. Preload eager + fallback
- * gradiente garante que nunca há flash em branco em qualquer navegador.
- * Respeita prefers-reduced-motion.
- */
+const SEEN_KEY = 'plantaopro_splash_shown';
+const TOTAL_MS = 3850;
+const REDUCED_MS = 1100;
+/** Conexão lenta: começa mesmo sem todas as fotos. */
+const MAX_WAIT_MS = 1400;
 
-const SPLASH_URL = splashAsset.url;
+/** Posições em % da tela. d = deitada [x, largura]; m = em pé [x, linha, largura]. i = ordem de abertura. */
+const SCENES: { src: string; row: 0 | 1; d: [number, number]; m: [number, number, number]; i: number; p?: string }[] = [
+  { src: ronda, row: 0, d: [-6, 28], m: [-10, 0, 62], i: 0, p: '60% 40%' },
+  { src: alfa, row: 0, d: [22, 21], m: [52, 0, 60], i: 3, p: '50% 12%' },
+  { src: bandeira, row: 0, d: [43, 33], m: [-10, 1, 72], i: 5, p: '50% 10%' },
+  { src: charlie, row: 0, d: [76, 32], m: [62, 1, 50], i: 2, p: '50% 14%' },
+  { src: equipe, row: 1, d: [-6, 41], m: [-10, 2, 66], i: 4, p: '50% 20%' },
+  { src: comando, row: 1, d: [35, 21], m: [56, 2, 56], i: 1, p: '16% 40%' },
+  { src: viatura, row: 1, d: [56, 27], m: [-10, 3, 66], i: 6, p: '60% 50%' },
+  { src: bravo, row: 1, d: [83, 25], m: [56, 3, 56], i: 7, p: '30% 30%' },
+];
 
-// Cache global — não remonta ao navegar entre rotas
-let splashMountedThisRuntime = false;
+let shownThisRuntime = false;
 
-// Preload assíncrono no módulo load (roda antes do primeiro render)
-if (typeof window !== "undefined") {
-  try {
-    const img = new Image();
-    img.decoding = "async";
-    img.src = SPLASH_URL;
-  } catch {
-    /* noop */
-  }
+function alreadyShown() {
+  if (shownThisRuntime) return true;
+  try { return sessionStorage.getItem(SEEN_KEY) === '1'; } catch { return false; }
 }
 
-const HOLD_MS = 1600;
-const FADE_MS = 550;
-
+/**
+ * Abertura: mosaico de cenas do plantão, a marca cruza a tela e os painéis se
+ * retiram revelando a página. Uma vez por aba; um toque ou tecla encerra.
+ * É só uma camada por cima: o app carrega embaixo enquanto ela roda.
+ */
 export function SplashScreen() {
-  const [visible, setVisible] = useState(() => !splashMountedThisRuntime);
-  const [fadeOut, setFadeOut] = useState(false);
+  const [visible, setVisible] = useState(() => !alreadyShown());
+  const [go, setGo] = useState(false);
 
   useEffect(() => {
-    pushDiagEvent("info", "splash_mount", { willRender: visible });
     if (!visible) return;
-    splashMountedThisRuntime = true;
+    pushDiagEvent('info', 'splash_mount', { willRender: true });
+    shownThisRuntime = true;
+    try { sessionStorage.setItem(SEEN_KEY, '1'); } catch { /* modo privado */ }
 
-    // Trava scroll somente enquanto o splash está visível. Antes, o cleanup
-    // só rodava no unmount do componente; como ele permanece montado e retorna
-    // null após o fade, o body ficava preso em overflow:hidden na homepage.
-    const prevOverflow = document.body.style.overflow;
-    const releaseScroll = () => {
-      document.body.style.overflow = prevOverflow;
+    let started = false;
+    let end = 0;
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    const close = () => setVisible(false);
+    const start = () => {
+      if (started) return;
+      started = true;
+      setGo(true);
+      end = window.setTimeout(close, reduced ? REDUCED_MS : TOTAL_MS);
     };
-
-    document.body.style.overflow = "hidden";
-
-    const t1 = window.setTimeout(() => setFadeOut(true), HOLD_MS);
-    const t2 = window.setTimeout(() => {
-      releaseScroll();
-      setVisible(false);
-    }, HOLD_MS + FADE_MS + 30);
-
-    // Safety net: força desmontar em 5s caso algo trave
-    const safety = window.setTimeout(() => {
-      setFadeOut(true);
-      releaseScroll();
-      setVisible(false);
-    }, 5000);
-
+    const wait = window.setTimeout(start, MAX_WAIT_MS);
+    Promise.all(SCENES.map(({ src }) => {
+      const img = new Image();
+      img.src = src;
+      return img.decode ? img.decode().catch(() => undefined) : new Promise(() => undefined);
+    })).then(start);
+    window.addEventListener('keydown', close, { once: true });
     return () => {
-      window.clearTimeout(t1);
-      window.clearTimeout(t2);
-      window.clearTimeout(safety);
-      releaseScroll();
+      started = true;
+      window.clearTimeout(wait);
+      window.clearTimeout(end);
+      window.removeEventListener('keydown', close);
     };
   }, [visible]);
 
   if (!visible) return null;
 
   return (
-    <div
-      role="status"
-      aria-label="Carregando PlantãoPro"
-      className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden"
-      style={{
-        // Fallback gradiente idêntico à paleta da arte — se a imagem demorar,
-        // o usuário já vê a tonalidade correta, sem flash branco.
-        background:
-          "radial-gradient(ellipse 90% 60% at 60% 45%, #1a1408 0%, #0a0c12 55%, #050505 100%)",
-        opacity: fadeOut ? 0 : 1,
-        transition: `opacity ${FADE_MS}ms cubic-bezier(0.22, 1, 0.36, 1)`,
-        willChange: "opacity",
-      }}
-    >
-      {/* Padrão tático de fundo (grid + brilho radial) */}
-      <div
-        aria-hidden
-        className="sp-splash-bg absolute inset-0 pointer-events-none"
-      />
-
-      {/* Imagem institucional (agente).
-          Desktop: object-cover à direita para deixar espaço à esquerda para
-          a marca. Mobile: object-contain centralizado. */}
-      <img
-        src={SPLASH_URL}
-        alt="PlantãoPro — Controle de Plantão, Escala e Banco de Horas"
-        draggable={false}
-        decoding="async"
-        // @ts-expect-error fetchpriority is a valid HTML attribute
-        fetchpriority="high"
-        className="sp-splash-img absolute inset-0 w-full h-full select-none pointer-events-none"
-        style={{
-          animation: "spSplashIn 700ms cubic-bezier(0.22, 1, 0.36, 1) both",
-        }}
-      />
-
-      {/* Overlay escuro para dar legibilidade à marca em qualquer tela */}
-      <div
-        aria-hidden
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          background:
-            "linear-gradient(180deg, rgba(5,6,10,0.72) 0%, rgba(5,6,10,0.35) 35%, rgba(5,6,10,0.35) 65%, rgba(5,6,10,0.85) 100%)",
-        }}
-      />
-
-      {/* Camada institucional — visível em TODAS as telas.
-          Contém logomarca, wordmark, tagline (topo) e painel de status (base). */}
-      <div className="absolute inset-0 pointer-events-none flex flex-col justify-between px-6 sm:px-10 pt-[max(env(safe-area-inset-top),2rem)] pb-[max(env(safe-area-inset-bottom),2.25rem)] z-[2]">
-        {/* Topo: brasão + wordmark + tagline */}
+    <div role="dialog" aria-label="Inicializando PlantãoPro" className={go ? 'sp go' : 'sp'} onClick={() => setVisible(false)}>
+      {SCENES.map((s) => (
         <div
-          className="flex flex-col items-center gap-3"
-          style={{ animation: "spSplashDown 700ms cubic-bezier(0.22,1,0.36,1) both" }}
-        >
-          <div className="flex items-center gap-3 sm:gap-4">
-            <img
-              src={logoUrl}
-              alt=""
-              aria-hidden
-              draggable={false}
-               className="h-20 w-20 sm:h-24 sm:w-24 object-contain drop-shadow-[0_4px_18px_rgba(244,201,116,0.35)]"
-            />
-            <div className="flex flex-col leading-none">
-              <span
-                className="font-serif font-bold text-[22px] sm:text-[30px] tracking-tight text-white"
-                style={{ textShadow: "0 2px 12px rgba(0,0,0,0.6)" }}
-              >
-                 Plantão<span style={{ color: "#f4c974" }}>Pro</span> AC
-              </span>
-              <span className="mt-1 font-mono text-[9px] sm:text-[10px] tracking-[0.38em] uppercase text-white/70">
-                Comando Operacional
-              </span>
-            </div>
-          </div>
-          <div className="flex items-center gap-2.5">
-            <span aria-hidden className="h-px w-8 sm:w-12" style={{ background: "linear-gradient(90deg,transparent,#f4c974)" }} />
-            <span className="font-mono text-[9.5px] sm:text-[10.5px] tracking-[0.32em] uppercase text-white/75">
-              Controle · Escala · Banco de Horas
-            </span>
-            <span aria-hidden className="h-px w-8 sm:w-12" style={{ background: "linear-gradient(-90deg,transparent,#f4c974)" }} />
-          </div>
-        </div>
-
-        {/* Rodapé: painel de status institucional */}
-        <div
-          className="flex flex-col items-center gap-3"
-          style={{ animation: "spSplashUp 700ms 120ms cubic-bezier(0.22,1,0.36,1) both" }}
-        >
-          <div className="flex items-stretch divide-x divide-[#f4c974]/20 rounded-sm border border-[#f4c974]/25 bg-black/55 backdrop-blur-md overflow-hidden">
-            <div className="flex flex-col items-center px-3.5 sm:px-5 py-1.5">
-              <span className="font-mono text-[8px] tracking-[0.28em] uppercase text-white/50">Sistema</span>
-              <span className="font-mono text-[10.5px] sm:text-[11.5px] tracking-[0.22em] uppercase text-[#f4c974] font-bold leading-tight">Online</span>
-            </div>
-            <div className="flex flex-col items-center px-3.5 sm:px-5 py-1.5">
-              <span className="font-mono text-[8px] tracking-[0.28em] uppercase text-white/50">Setor</span>
-              <span className="font-mono text-[10.5px] sm:text-[11.5px] tracking-[0.22em] uppercase text-white/90 font-bold leading-tight">ISE · AC</span>
-            </div>
-            <div className="flex flex-col items-center px-3.5 sm:px-5 py-1.5">
-              <span className="font-mono text-[8px] tracking-[0.28em] uppercase text-white/50">Modo</span>
-              <span className="font-mono text-[10.5px] sm:text-[11.5px] tracking-[0.22em] uppercase text-white/90 font-bold leading-tight">Tático</span>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="relative flex h-1.5 w-1.5">
-              <span className="absolute inline-flex h-full w-full rounded-full opacity-60 animate-ping" style={{ background: "#f4c974" }} />
-              <span className="relative inline-flex h-1.5 w-1.5 rounded-full" style={{ background: "#f4c974", boxShadow: "0 0 8px #f4c974" }} />
-            </span>
-            <span className="font-mono text-[8.5px] sm:text-[9.5px] tracking-[0.38em] uppercase text-white/50">
-              Inicializando módulos operacionais
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* Brackets táticos nos cantos (todas as telas) */}
-      <div aria-hidden className="absolute inset-0 pointer-events-none z-[2]">
-        <span className="absolute top-3 left-3 h-4 w-4 border-t-2 border-l-2" style={{ borderColor: "#f4c974aa" }} />
-        <span className="absolute top-3 right-3 h-4 w-4 border-t-2 border-r-2" style={{ borderColor: "#f4c974aa" }} />
-        <span className="absolute bottom-3 left-3 h-4 w-4 border-b-2 border-l-2" style={{ borderColor: "#f4c974aa" }} />
-        <span className="absolute bottom-3 right-3 h-4 w-4 border-b-2 border-r-2" style={{ borderColor: "#f4c974aa" }} />
-      </div>
-
-      {/* Vinheta sutil para profundidade */}
-      <div
-        aria-hidden
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          background:
-            "radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,0.55) 100%)",
-        }}
-      />
-
-
-      {/* Barra de progresso institucional na base */}
-      <div
-        aria-hidden
-        className="absolute bottom-[max(env(safe-area-inset-bottom),1rem)] left-1/2 -translate-x-1/2 w-[220px] h-[2px] overflow-hidden rounded-full z-10"
-        style={{
-          background: "rgba(244, 201, 116, 0.15)",
-          animation: "spSplashFade 400ms 200ms both",
-        }}
-      >
-        <div
-          className="h-full"
+          key={s.src}
+          aria-hidden
+          className={s.i % 2 ? 'sp-t up' : 'sp-t'}
           style={{
-            width: "0%",
-            background:
-              "linear-gradient(90deg, #c9922b 0%, #f4c974 55%, #f4c974 100%)",
-            boxShadow: "0 0 10px rgba(244, 201, 116, 0.7)",
-            animation: `spSplashFill ${HOLD_MS}ms cubic-bezier(0.65, 0.05, 0.36, 1) 100ms forwards`,
-          }}
-        />
+            '--x': s.d[0], '--w': s.d[1], '--y': s.row ? 52 : 0, '--h': s.row ? 48 : 52,
+            '--mx': s.m[0], '--my': s.m[1] * 25, '--mw': s.m[2], '--i': s.i, '--p': s.p,
+          } as CSSProperties}
+        >
+          <img src={s.src} alt="" draggable={false} />
+        </div>
+      ))}
+      <div className="sp-band" aria-hidden>
+        <div className="sp-lock">
+          <svg viewBox="4 0 54 64">
+            <mask id="sp-arcs" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
+              <g fill="none" stroke="#fff" strokeWidth="14">
+                <path pathLength={1} d="M18.2 24A14.3 14.3 0 0 1 42.6 13.7" />
+                <path pathLength={1} d="M42.6 13.7A14.3 14.3 0 0 1 42.6 34.3" />
+                <path pathLength={1} d="M42.6 34.3A14.3 14.3 0 0 1 18.2 24" />
+              </g>
+            </mask>
+            <path className="stem" d={MARK_STEM} fill="#F4B731" />
+            <g mask="url(#sp-arcs)" fill="currentColor">
+              {MARK_ARCS.map((d) => <path key={d} d={d} />)}
+            </g>
+          </svg>
+          <div>
+            <div className="sp-word">PlantãoPro</div>
+            <div className="sp-duty">Equipe <b>{TEAM_NAME[getDutyTeam(getServerDate()).team]}</b> de plantão</div>
+          </div>
+        </div>
       </div>
-
-      <style>{`
-        /* Default (desktop / landscape): agente contida à direita, com espaço superior/inferior para a marca */
-        .sp-splash-img { object-fit: contain; object-position: center 60%; }
-        .sp-splash-bg {
-          opacity: 1;
-          background:
-            radial-gradient(ellipse 80% 55% at 50% 50%, rgba(244,201,116,0.10) 0%, transparent 70%),
-            linear-gradient(180deg, #0a0c12 0%, #12100a 50%, #050505 100%),
-            repeating-linear-gradient(0deg, transparent 0 28px, rgba(244,201,116,0.03) 28px 29px),
-            repeating-linear-gradient(90deg, transparent 0 28px, rgba(244,201,116,0.03) 28px 29px);
-          animation: spSplashFade 500ms both;
-        }
-        /* Mobile portrait: encolhe a agente para não colidir com a marca no topo */
-        @media (max-width: 767px) and (orientation: portrait) {
-          .sp-splash-img { object-position: center 62%; transform: scale(0.78); }
-        }
-
-        @keyframes spSplashIn {
-          from { opacity: 0; transform: scale(1.04); filter: blur(4px); }
-          to   { opacity: 1; transform: scale(1); filter: blur(0); }
-        }
-        @keyframes spSplashDown {
-          from { opacity: 0; transform: translateY(-12px); }
-          to   { opacity: 1; transform: translateY(0); }
-        }
-        @keyframes spSplashUp {
-          from { opacity: 0; transform: translateY(12px); }
-          to   { opacity: 1; transform: translateY(0); }
-        }
-        @keyframes spSplashFade {
-          from { opacity: 0; }
-          to   { opacity: 1; }
-        }
-        @keyframes spSplashFill {
-          from { width: 0%; }
-          to   { width: 100%; }
-        }
-        @media (prefers-reduced-motion: reduce) {
-          [role="status"] * {
-            animation-duration: 1ms !important;
-            animation-delay: 0ms !important;
-          }
-        }
-      `}</style>
-
+      <div className="sp-by"><DeveloperSignature compact onDark /></div>
     </div>
   );
 }

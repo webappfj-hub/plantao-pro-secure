@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>PlantãoPro AC — Gestão de Plantões</title>
     <meta name="description" content="Gestão profissional de plantões, escalas, rondas e banco de horas do Sistema Socioeducativo do Acre.">
-    <meta name="theme-color" content="#071522" />
+    <meta name="theme-color" content="#0C2329" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="PlantãoPro AC" />
@@ -13,17 +13,8 @@
     <!-- PWA Manifest -->
     <link rel="manifest" href="/manifest.json" />
 
-    <!-- Preload backdrop de carregamento (baixo custo, ~55KB, cache-forever no CDN) -->
-    <link rel="preload" as="image" href="/__l5e/assets-v1/42788cce-196f-4a9e-ac3e-175e0f810f4e/loading-backdrop.webp" fetchpriority="low" />
 
-    <!-- Preload splash institucional (LCP): AVIF prioritário para navegadores modernos,
-         WebP como fallback. JPG fica só como último recurso via <picture>. -->
-    <link rel="preload" as="image" type="image/avif" href="/__l5e/assets-v1/b46f5fff-72fa-42e6-ab6d-399dffce6d6d/plantaopro-splash.avif" fetchpriority="high" />
-    <link rel="preload" as="image" type="image/webp" href="/__l5e/assets-v1/daa04562-bbb9-4c2c-b4e0-c99584022bc5/plantaopro-splash.webp" fetchpriority="high" />
 
-    <!-- Preload do brasão ISE/ACRE (logo do banner institucional da home) — LCP secundário.
-         WebP prioritário (~59KB); PNG serve de fallback quando o browser não suporta. -->
-    <link rel="preload" as="image" type="image/webp" href="/__l5e/assets-v1/0b354a36-5e43-46bd-84a7-dcfc853eef43/ise-acre-badge.webp" fetchpriority="high" />
 
     
     <!-- Preconnect Supabase para acelerar 1ª chamada (economiza ~100-300ms em 4G) -->
@@ -63,7 +54,7 @@
 
     <!-- Windows tiles -->
     <meta name="msapplication-TileImage" content="/favicon.png" />
-    <meta name="msapplication-TileColor" content="#0a0f1a" />
+    <meta name="msapplication-TileColor" content="#0C2329" />
 
 
     <meta property="og:title" content="PlantãoPro AC — Gestão de Plantões" />
@@ -75,67 +66,16 @@
 
 
     <style>
-      /* Fundo de boot — arte institucional exibida imediatamente, antes do
-         React montar, para que a tela de carregamento nunca fique vazia. */
+      /* Fundo de boot */
       html, body, #root {
-        background-color: #071522;
+        background-color: #0C2329;
       }
-      /* Tela de carregamento — arte institucional + marca, visível desde o
-         primeiro paint e removida assim que o React monta (#root com
-         conteúdo). O fundo fica no próprio overlay porque o CSS do app
-         redefine `body { background: ... }` e apagaria a imagem. */
-      #boot-brand {
-        position: fixed;
-        inset: 0;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: flex-end;
-        padding-bottom: 14vh;
-        gap: 18px;
-        z-index: 9999;
-        pointer-events: none;
-        transition: opacity 500ms ease;
-        background-image:
-          linear-gradient(180deg, rgba(7,21,34,0.15) 0%, rgba(7,21,34,0.35) 65%, rgba(7,21,34,0.85) 100%),
-          url('/loading-bg.webp');
-        background-size: cover, cover;
-        background-position: center, center 40%;
-        background-repeat: no-repeat, no-repeat;
-      }
-      #boot-brand img {
-        width: 108px;
-        height: 108px;
-        filter: drop-shadow(0 10px 28px rgba(0,0,0,0.55));
-      }
-      #boot-brand .boot-word {
-        font-family: 'Space Grotesk', system-ui, sans-serif;
-        font-weight: 700;
-        font-size: 22px;
-        letter-spacing: 0.04em;
-        color: #eaf2ff;
-      }
-      #boot-brand .boot-word span { color: #3ba7ff; }
-      #boot-brand .boot-bar {
-        width: 168px;
-        height: 3px;
-        border-radius: 999px;
-        background: rgba(255,255,255,0.12);
-        overflow: hidden;
-      }
-      #boot-brand .boot-bar i {
-        display: block;
-        height: 100%;
-        width: 40%;
-        border-radius: 999px;
-        background: linear-gradient(90deg, transparent, #3ba7ff, transparent);
-        animation: bootSlide 1.15s ease-in-out infinite;
-      }
-      @keyframes bootSlide {
-        0%   { transform: translateX(-100%); }
-        100% { transform: translateX(320%); }
-      }
-      #root:not(:empty) ~ #boot-brand { opacity: 0; }
+      /* Espera antes do React: só a haste da marca, na mesma posição em que a
+         abertura (SplashScreen) começa, para a passagem não dar salto. */
+      #boot-brand { position: fixed; inset: 0; z-index: 99; display: grid; place-content: center; justify-items: center; background: #0C2329; pointer-events: none; }
+      #boot-brand svg { height: 124px; margin-bottom: 68px; animation: bootPulse 1.4s ease-in-out infinite alternate; }
+      @keyframes bootPulse { from { opacity: .35; } }
+      #root:not(:empty) ~ #boot-brand { display: none; }
 
       /* Trava a altura no mobile para evitar redimensionamento quando a barra de endereço aparece/some */
       @media (max-width: 767px) {
@@ -182,7 +122,7 @@
   <body class="typoclear">
     <div id="root"></div>
     <div id="boot-brand" aria-hidden="true">
-      <div class="boot-bar"><i></i></div>
+      <svg viewBox="4 0 54 64"><path d="M10.5 5h9.5v54h-9.5z" fill="#F4B731"/></svg>
     </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

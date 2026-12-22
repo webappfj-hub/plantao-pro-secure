@@ -1,38 +1,11 @@
-import { CSSProperties } from 'react';
-import { cn } from '@/lib/utils';
-import appLogoUrl from '@/assets/logo-plantaopro-app.png';
+import type { CSSProperties } from 'react';
+import { PlantaoTile } from '@/components/brand/PlantaoMark';
 
-/**
- * Logomarca do aplicativo PlantãoPro — escudo azul com estrela dourada.
- * É a marca do PRODUTO (favicon, ícone PWA, cabeçalho, compartilhamento),
- * distinta do brasão institucional do ISE/AC (`BrasaoSentinela`), que
- * continua representando a instituição dentro do sistema.
- */
+/** Logomarca do aplicativo PlantãoPro (favicon, PWA, cabeçalhos). */
 export function AppLogo({
-  size = 40,
-  className,
-  style,
-  title = 'PlantãoPro',
-}: {
-  size?: number;
-  className?: string;
-  style?: CSSProperties;
-  title?: string;
-}) {
-  return (
-    <img
-      src={appLogoUrl}
-      alt={title}
-      title={title}
-      width={size}
-      height={size}
-      loading="eager"
-      decoding="async"
-      draggable={false}
-      className={cn('select-none rounded-[22%] object-contain', className)}
-      style={{ width: size, height: size, ...style }}
-    />
-  );
+  size = 40, className, style, title = 'PlantãoPro',
+}: { size?: number; className?: string; style?: CSSProperties; title?: string }) {
+  return <PlantaoTile size={size} className={className} style={style} title={title} />;
 }
 
 export default AppLogo;
