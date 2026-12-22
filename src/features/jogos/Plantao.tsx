@@ -29,15 +29,19 @@ export function Plantao() {
   if (fase === null) {
     return (
       <div className="jx-game fz-mapa">
-        <p className="fz-resumo"><b>Cumpra o plantão, área por área.</b><span><Star size={16} fill="currentColor" aria-hidden />{total} de {FASES.length * 3}</span></p>
+        <p className="fz-resumo"><b>Vença um jogo para abrir o próximo. A Ronda no escuro já está aberta.</b><span><Star size={16} fill="currentColor" aria-hidden />{total} de {FASES.length * 3}</span></p>
         <ol>
           {FASES.map((f, i) => {
             const ok = liberada(notas, i);
+            const agora = i === FASES.findIndex((x) => !notas[x.id]);
             return (
               <li key={f.id}>
-                <button type="button" disabled={!ok} style={recorte(f.room)} onClick={() => abrir(i)}>
+                <button type="button" disabled={!ok} data-agora={agora} style={recorte(f.room)} onClick={() => abrir(i)}>
                   {!ok && <Lock size={22} aria-hidden />}
-                  <small>{f.hora}, {f.local}</small><b>{f.name}</b><Estrelas n={notas[f.id] ?? 0} />
+                  <small>{f.hora}, {f.local}</small><b>{f.name}</b>
+                  <span className="fz-como">{f.como}</span>
+                  {ok ? <em>{agora ? 'Comece aqui' : f.id === 'ronda' ? '1ª pessoa' : 'Jogar'}</em> : <em>Vença o anterior</em>}
+                  <Estrelas n={notas[f.id] ?? 0} />
                 </button>
               </li>
             );
