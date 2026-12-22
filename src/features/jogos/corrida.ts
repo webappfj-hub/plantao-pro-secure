@@ -3,7 +3,7 @@ import { isMuted, mixer } from './sfx';
 /** Som da corrida a pé, sintetizado: passos, respiração, vento, pulo, tropeço e rádio. */
 export function criarCorrida() {
   const m = isMuted() ? null : mixer();
-  if (!m) return { passo: () => {}, folego: () => {}, pulo: () => {}, tropeco: () => {}, radio: () => {}, vento: () => {}, parar: () => {} };
+  if (!m) return { passo: () => {}, folego: () => {}, pulo: () => {}, tropeco: () => {}, radio: () => {}, metal: () => {}, golpe: () => {}, vento: () => {}, parar: () => {} };
   const { ctx, out } = m;
   const geral = ctx.createGain(); geral.connect(out);
   const ruido = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), d = ruido.getChannelData(0);
@@ -31,6 +31,9 @@ export function criarCorrida() {
     pulo() { sopro('highpass', 900, 0.24, 0.05, 0.05); },
     tropeco() { sopro('lowpass', 900, 0.35, 0.4); tom('sine', 130, 38, 0.3, 0.32); },
     radio() { tom('square', 1250, 1250, 0.06, 0.03); sopro('bandpass', 2200, 0.35, 0.05, 0.02, 2); tom('square', 880, 880, 0.08, 0.03, 0.36); },
+    /** Tonfa na porta de aço: pancada e ressonância. */
+    metal() { sopro('bandpass', 2600, 0.06, 0.5, 0.002, 1.2); [218, 431, 763, 1187, 1920].forEach((n, i) => tom(i ? 'sine' : 'triangle', n, n * 0.985, 1.1 - i * 0.17, 0.16 / (1 + i * 0.6))); },
+    golpe() { sopro('bandpass', 700, 0.2, 0.16, 0.06, 0.9); },
     vento(v: number) { arG.gain.setTargetAtTime(document.hidden || isMuted() ? 0 : v * 0.05, ctx.currentTime, 0.15); },
     parar() { if (!vivo) return; vivo = false; ar.stop(); window.setTimeout(() => geral.disconnect(), 700); },
   };
