@@ -58,7 +58,6 @@ const ManageCredentialsDialog = lazy(() => import('@/components/auth/ManageCrede
 const MasterPasswordRecoveryDialog = lazy(() => import('@/components/MasterPasswordRecoveryDialog').then(m => ({ default: m.MasterPasswordRecoveryDialog })));
 import { MasterLoginDialog } from '@/components/auth/MasterLoginDialog';
 import { QuickAccessPanel } from '@/components/QuickAccessPanel';
-import { BetaNoticeFooter } from '@/components/BetaNoticeFooter';
 
 const RoundReminderDialog = lazy(() => import('@/components/home/RoundReminderDialog').then(m => ({ default: m.RoundReminderDialog })));
 import { useRoundReminder } from '@/hooks/useRoundReminder';
@@ -1537,7 +1536,6 @@ export default function Index() {
           />
         ) : undefined}
       />
-      <BetaNoticeFooter />
 
       {/* CPF Check Dialog - Ultra Professional */}
       <AuthDialog

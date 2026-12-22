@@ -49,8 +49,7 @@ export function UnitsRoad({ people }: { people: string | null }) {
 
   return (
     <>
-      <h2>{total} unidades, do Juruá ao Alto Acre</h2>
-      <p className="ph-lead">Toque em uma cidade para ver as unidades dela.{people ? ` ${people}` : ''}</p>
+      <p className="ph-lead" style={{ margin: 0 }}>{total} unidades. Toque em uma cidade.{people ? ` ${people}` : ''}</p>
       <div className="ph-units">
         <div className="ph-map">
           <svg viewBox="0 0 640 460" aria-hidden>
