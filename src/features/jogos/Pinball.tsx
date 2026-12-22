@@ -2,18 +2,24 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, RotateCcw, Rocket } from 'lucide-react';
 import { BUMPERS, GATE, H, LETTERS, PIVOTS, R, SLINGS, W, WALLS, newTable, release, step, type Seg, type Table } from './pinball';
 import { play } from './sfx';
+import imgMesa from '@/assets/jogos/mesa.webp';
+
+const mesa = typeof Image === 'undefined' ? null : new Image();
+if (mesa) mesa.src = imgMesa;
 
 const KEY = 'plantaopro_pinball_v1';
 const read = () => { try { return Number(localStorage.getItem(KEY)) || 0; } catch { return 0; } };
 
+/** Deitado, a mesa aparece mais larga e a câmera acompanha a bola. */
+const DEITADO = '(orientation: landscape) and (max-height: 560px)';
+const VISTA = 470;
+
 function draw(c: CanvasRenderingContext2D, t: Table, now: number) {
-  const bg = c.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, '#152344'); bg.addColorStop(1, '#080b14');
-  c.fillStyle = bg; c.fillRect(0, 0, W, H);
-  c.strokeStyle = 'rgba(120,160,255,.13)'; c.lineWidth = 1;
-  for (let r = 50; r < 340; r += 48) { c.beginPath(); c.arc(189, 390, r, 0, 7); c.stroke(); }
+  c.fillStyle = '#0a0e18'; c.fillRect(0, 0, W, H);
+  if (mesa?.complete && mesa.naturalWidth) c.drawImage(mesa, 0, 0, W, H);
+  c.fillStyle = 'rgba(4,7,14,.34)'; c.fillRect(0, 0, W, H);
   const a = now / 900;
-  c.fillStyle = 'rgba(90,140,255,.09)'; c.beginPath(); c.moveTo(189, 390); c.arc(189, 390, 290, a, a + .5); c.fill();
+  c.fillStyle = 'rgba(150,190,255,.07)'; c.beginPath(); c.moveTo(189, 390); c.arc(189, 390, 250, a, a + .35); c.fill();
   // Brasão central
   c.save(); c.translate(189, 405); c.fillStyle = 'rgba(211,176,115,.16)'; c.strokeStyle = 'rgba(211,176,115,.6)'; c.lineWidth = 3;
   c.beginPath(); c.moveTo(0, -62); c.lineTo(52, -42); c.lineTo(52, 4); c.quadraticCurveTo(44, 48, 0, 68); c.quadraticCurveTo(-44, 48, -52, 4); c.lineTo(-52, -42); c.closePath(); c.fill(); c.stroke();
@@ -26,18 +32,28 @@ function draw(c: CanvasRenderingContext2D, t: Table, now: number) {
     c.beginPath(); c.arc(l.x, l.y, l.r, 0, 7); c.fillStyle = t.lit[i] ? '#f2c14e' : '#1d2640'; c.fill(); c.strokeStyle = '#d3b073'; c.lineWidth = 2; c.stroke();
     c.fillStyle = t.lit[i] ? '#10131a' : '#cfd6e4'; c.font = '800 14px Archivo, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(l.l, l.x, l.y + 1); c.textBaseline = 'alphabetic';
   });
+  const disc = (x: number, y: number, r: number, fill: CanvasGradient | string) => { c.fillStyle = fill; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); };
+  const metal = (x: number, y: number, r: number) => { const g = c.createLinearGradient(x - r, y - r, x + r, y + r); g.addColorStop(0, '#f8fafc'); g.addColorStop(.35, '#8d97a8'); g.addColorStop(.55, '#e8ecf3'); g.addColorStop(1, '#3a4150'); return g; };
   BUMPERS.forEach((b, i) => {
-    const red = (Math.floor(now / 350) + i) % 2 === 0, col = red ? '#e5484d' : '#3b82f6';
-    c.save(); c.shadowColor = col; c.shadowBlur = 12 + t.flash[i] * 30;
-    const g = c.createRadialGradient(b.x - 8, b.y - 9, 3, b.x, b.y, b.r);
-    g.addColorStop(0, '#fff'); g.addColorStop(.3, col); g.addColorStop(1, '#111827');
-    c.fillStyle = g; c.beginPath(); c.arc(b.x, b.y, b.r + t.flash[i] * 3, 0, 7); c.fill(); c.restore();
-    c.strokeStyle = '#cfd6e4'; c.lineWidth = 3; c.beginPath(); c.arc(b.x, b.y, b.r, 0, 7); c.stroke();
+    const red = i === 1, lit = t.flash[i];
+    disc(b.x + 3, b.y + 7, b.r + 4, 'rgba(0,0,0,.55)');
+    c.save(); c.shadowColor = red ? '#ff3b45' : '#3d8bff'; c.shadowBlur = 8 + lit * 34; disc(b.x, b.y, b.r + 1, metal(b.x, b.y, b.r)); c.restore();
+    disc(b.x, b.y, b.r - 5, '#10141c');
+    const dome = c.createRadialGradient(b.x - 6, b.y - 8, 2, b.x, b.y, b.r - 7);
+    dome.addColorStop(0, lit > .2 ? '#ffffff' : red ? '#ff9aa0' : '#a9ccff'); dome.addColorStop(.45, red ? '#c01f2c' : '#1d5fd0'); dome.addColorStop(1, red ? '#3d070c' : '#07173d');
+    disc(b.x, b.y, b.r - 7 + lit * 2, dome);
+    c.fillStyle = '#f0d18a'; c.strokeStyle = '#5a4318'; c.lineWidth = 1; c.beginPath();
+    for (let k = 0; k < 10; k++) { const an = -Math.PI / 2 + (k * Math.PI) / 5, rr = k % 2 ? 4.5 : 11; c.lineTo(b.x + Math.cos(an) * rr, b.y + Math.sin(an) * rr); }
+    c.closePath(); c.fill(); c.stroke();
   });
   PIVOTS.forEach((p, i) => {
-    const e: Seg = [p.x, p.y, p.x + Math.cos(t.angle[i]) * p.len, p.y + Math.sin(t.angle[i]) * p.len, 0];
-    seg(e, '#8a6d34', 17); seg(e, '#e7c98a', 11);
-    c.fillStyle = '#10131a'; c.beginPath(); c.arc(p.x, p.y, 4, 0, 7); c.fill();
+    c.save(); c.translate(p.x, p.y); c.rotate(t.angle[i]);
+    const shape = (dy: number) => { c.beginPath(); c.arc(0, dy, 11, Math.PI / 2, -Math.PI / 2); c.lineTo(p.len, dy - 6); c.arc(p.len, dy, 6, -Math.PI / 2, Math.PI / 2); c.closePath(); };
+    shape(5); c.fillStyle = 'rgba(0,0,0,.5)'; c.fill();
+    const g = c.createLinearGradient(0, -11, 0, 11); g.addColorStop(0, '#ffffff'); g.addColorStop(.4, '#aab4c4'); g.addColorStop(1, '#414959');
+    shape(0); c.fillStyle = g; c.fill(); c.strokeStyle = '#c4222f'; c.lineWidth = 3; c.stroke();
+    disc(0, 0, 6, metal(0, 0, 6)); disc(0, 0, 2, '#161a22');
+    c.restore();
   });
   c.fillStyle = '#232c3f'; c.fillRect(357, 676, 26, 18); c.fillStyle = '#f2c14e'; c.fillRect(357, 694 - 18 * t.charge, 26, 18 * t.charge);
   if (!t.over) {
@@ -63,12 +79,19 @@ export function Pinball() {
     const c = canvas.current?.getContext('2d');
     if (!c) return;
     const k = Math.min(3, window.devicePixelRatio || 1) * 1.5;
-    canvas.current!.width = W * k; canvas.current!.height = H * k; c.setTransform(k, 0, 0, k, 0, 0);
+    const media = window.matchMedia?.(DEITADO);
+    let vista = H, cam = 0;
+    const fit = () => { vista = media?.matches ? VISTA : H; canvas.current!.width = W * k; canvas.current!.height = vista * k; };
+    fit();
+    media?.addEventListener('change', fit);
     let last = performance.now(), frame = 0, sig = '';
     const loop = (now: number) => {
       const dt = Math.min(.033, (now - last) / 1000); last = now;
       const t = table.current;
       if (!document.hidden) step(t, dt, play);
+      const alvo = Math.max(0, Math.min(H - vista, t.y - vista * .5));
+      cam += (alvo - cam) * Math.min(1, dt * 9);
+      c.setTransform(k, 0, 0, k, 0, -(vista === H ? 0 : cam) * k);
       draw(c, t, now);
       const next = `${t.score}|${t.balls}|${t.mult}|${t.over}`;
       if (next !== sig) { sig = next; setHud({ score: t.score, balls: t.balls, mult: t.mult, over: t.over }); }
@@ -86,7 +109,7 @@ export function Pinball() {
     const down = (e: KeyboardEvent) => { if (!e.repeat) key(e, true); else e.preventDefault(); };
     const up = (e: KeyboardEvent) => key(e, false);
     window.addEventListener('keydown', down); window.addEventListener('keyup', up);
-    return () => { cancelAnimationFrame(frame); window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); };
+    return () => { cancelAnimationFrame(frame); media?.removeEventListener('change', fit); window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); };
   }, []);
   useEffect(() => {
     if (!hud.over || hud.score <= record) return;

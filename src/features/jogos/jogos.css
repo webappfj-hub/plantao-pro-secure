@@ -8,7 +8,7 @@
 .jx-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
 .jx-tools p { margin: 0; font-weight: 700; font-size: 1.125rem; }
 .jx-tools span { flex: 1 1 160px; color: hsl(var(--muted-foreground)); font-size: .875rem; }
-.jx-board { display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); width: min(100%, calc(100dvh - 150px)); min-width: min(100%, 300px); aspect-ratio: 1; margin: 0 auto; border: 6px solid #2a2f37; border-radius: 4px; }
+.jx-board { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); grid-template-rows: repeat(8, minmax(0, 1fr)); width: min(100%, calc(100dvh - 150px)); min-width: min(100%, 300px); aspect-ratio: 1; margin: 0 auto; border: 6px solid #2a2f37; border-radius: 4px; }
 .jx-sq { display: grid; place-items: center; min-width: 0; min-height: 0; padding: 0; border: 0; background: #cdbb93; }
 .jx-sq[data-dark='true'] { background: #3b4250; cursor: pointer; }
 .jx-sq[data-can='true'] { box-shadow: inset 0 0 0 2px rgb(242 193 78 / .55); }
@@ -136,11 +136,11 @@
 .pc-card:has(.pc-back) { background: #f4f1ea; }
 /* Jogo da Onça */
 .on-status { margin: 0; font-weight: 800; font-size: 1.125rem; }
-.on-board { width: min(100%, calc((100dvh - 135px) * .78)); min-width: min(100%, 280px); touch-action: manipulation; filter: drop-shadow(0 16px 30px rgb(0 0 0 / .55)); }
-.on-wood { fill: #b98a52; stroke: #5a3b1c; stroke-width: 10; } .on-line { stroke: #4a2f14; stroke-width: 4; stroke-linecap: round; }
-.on-pt { cursor: pointer; } .on-hit { fill: transparent; } .on-dot { fill: #4a2f14; } .on-pt[data-target='true'] .on-dot { fill: #35d07f; stroke: #0b3d24; stroke-width: 3; }
-.on-guard { cursor: pointer; } .on-guard circle { fill: #1f3266; stroke: #c9d4f5; stroke-width: 3; } .on-guard path { fill: #e7c98a; } .on-guard[data-sel='true'] circle { stroke: #f2c14e; stroke-width: 7; }
-.on-jaguar { cursor: pointer; transition: transform .3s; } .on-jaguar circle { fill: #e8992e; stroke: #3b2208; stroke-width: 3; } .on-jaguar .on-spot { fill: #3b2208; } .on-jaguar .on-muzzle { fill: #fff1d6; } .on-jaguar .on-face { fill: #1d1206; stroke: #1d1206; stroke-width: 2; }
+.on-board { width: min(100%, calc((100dvh - 135px) * .78)); min-width: min(100%, 280px); touch-action: manipulation; filter: drop-shadow(0 18px 34px rgb(0 0 0 / .65)); }
+.on-wood { fill: url(#on-pedra); stroke: #8c7140; stroke-width: 9; } .on-groove { stroke: #05070a; stroke-width: 7; stroke-linecap: round; } .on-line { stroke: #b89a5e; stroke-width: 2.5; stroke-linecap: round; }
+.on-pt { cursor: pointer; } .on-hit { fill: transparent; } .on-dot { fill: #0a0d12; stroke: #b89a5e; stroke-width: 2.5; } .on-pt[data-target='true'] .on-dot { fill: rgb(52 211 137 / .35); stroke: #34d389; stroke-width: 3.5; }
+.on-guard, .on-jaguar { cursor: pointer; filter: drop-shadow(0 5px 4px rgb(0 0 0 / .65)); } .on-jaguar { transition: transform .3s cubic-bezier(.2, .8, .3, 1); }
+.on-ring { fill: none; stroke: transparent; stroke-width: 6; } .on-guard[data-sel='true'] .on-ring { stroke: #f2c14e; }
 /* Pinball */
 .pb { display: grid; grid-template-columns: minmax(180px, 240px) auto minmax(180px, 240px); grid-template-areas: 'score mid help' 'score pad help'; justify-content: center; align-items: start; gap: 8px 16px; }
 .pb-score { grid-area: score; } .pb-help { grid-area: help; } .pb-mid { grid-area: mid; position: relative; } .pb-score dd { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
@@ -160,3 +160,24 @@
   .jx-home header h1, .jx-play header h1 { flex: 1; min-width: 0; font-size: 1.0625rem; line-height: 1.15; }
   .jx-menu { grid-auto-rows: 150px; gap: 8px; } .jx-menu em { padding: 6px; } .jx-menu b { font-size: 1.0625rem; } .jx-menu svg { display: none; }
 }
+/* Celular deitado: cada jogo ocupa a janela inteira */
+@media (orientation: landscape) and (max-height: 560px) {
+  .jx-play { padding: 4px max(8px, env(safe-area-inset-right)) 4px max(8px, env(safe-area-inset-left)); }
+  .jx-play > header { margin-bottom: 4px; padding-block: 0; min-height: 0; } .jx-play > header h1 { font-size: 1rem; } .jx-play > header button { min-height: 34px; height: 34px; }
+  .jx-credit { display: none; }
+  .jx-three { grid-template-columns: minmax(130px, 1fr) auto minmax(130px, 1fr); gap: 8px; max-width: none; }
+  .jx-three > :is(.jx-center, .jx-table) { order: 0; }
+  .jx-three > .jx-panel { max-height: calc(100dvh - 48px); overflow-y: auto; padding: 8px; }
+  .jx-panel h2 { margin-bottom: 4px; font-size: .875rem; } .jx-panel * + h2 { margin-top: 6px; } .jx-panel p { display: none; } .jx-panel .jx-wide { min-height: 30px; margin-top: 4px; padding-block: 3px; font-size: .75rem; }
+  .on-status { display: none; }
+  .on-board { width: auto; min-width: 0; height: calc(100dvh - 48px); max-width: 100%; }
+  .jx-board { width: calc(100dvh - 104px); min-width: 0; } .jx-letters { width: calc(100dvh - 52px); min-width: 0; }
+  .pc { max-width: none; } .pc-bar { margin-bottom: 4px; gap: 4px 14px; font-size: .8125rem; } .pc-bar button { min-height: 28px; } .pc-table { height: calc(100dvh - 82px); min-height: 0; border-width: 3px; }
+  .pb { grid-template-columns: 1fr auto 1fr; grid-template-areas: 'score mid go' 'left mid right'; grid-template-rows: auto 1fr; justify-items: stretch; align-items: stretch; gap: 6px 10px; height: calc(100dvh - 48px); max-width: none; }
+  .pb-help { display: none; } .pb-pad { display: contents; }
+  .pb-score { width: auto; padding: 4px 8px; } .pb-score dl { display: block; text-align: left; } .pb-score dl > div { display: flex; padding: 1px 0; } .pb-score dt, .pb-score dd { font-size: .8125rem; }
+  .pb canvas { height: calc(100dvh - 48px); min-height: 0; width: auto; aspect-ratio: 400 / 470; border-width: 3px; border-radius: 10px; }
+  .pb-pad button { min-height: 0; border: 1px solid rgb(231 201 138 / .45); background: rgb(20 25 36 / .82); box-shadow: none; } .pb-pad button:first-child { grid-area: left; } .pb-pad .pb-go { grid-area: go; } .pb-pad button:last-child { grid-area: right; }
+}
+
+.jx-sq i { height: auto; aspect-ratio: 1; }
