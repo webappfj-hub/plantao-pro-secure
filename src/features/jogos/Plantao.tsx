@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { ArrowLeft, ArrowRight, Lock, RotateCcw, Star } from 'lucide-react';
+import { ArrowLeft, ArrowRight, RotateCcw, Star } from 'lucide-react';
 import RondaNoturna from '@/features/jogo/RondaNoturna';
-import { FASES, gravar, lerNotas, liberada, type FaseId } from './plantao';
+import { FASES, gravar, lerNotas, type FaseId } from './plantao';
 import { JOGO, recorte } from './fases';
 import { play } from './sfx';
 
@@ -29,18 +29,16 @@ export function Plantao() {
   if (fase === null) {
     return (
       <div className="jx-game fz-mapa">
-        <p className="fz-resumo"><b>Vença um jogo para abrir o próximo. A Ronda no escuro já está aberta.</b><span><Star size={16} fill="currentColor" aria-hidden />{total} de {FASES.length * 3}</span></p>
+        <p className="fz-resumo"><b>Escolha qualquer área e junte estrelas.</b><span><Star size={16} fill="currentColor" aria-hidden />{total} de {FASES.length * 3}</span></p>
         <ol>
           {FASES.map((f, i) => {
-            const ok = liberada(notas, i);
             const agora = i === FASES.findIndex((x) => !notas[x.id]);
             return (
               <li key={f.id}>
-                <button type="button" disabled={!ok} data-agora={agora} style={recorte(f.room)} onClick={() => abrir(i)}>
-                  {!ok && <Lock size={22} aria-hidden />}
+                <button type="button" data-agora={agora} style={recorte(f.room)} onClick={() => abrir(i)}>
                   <small>{f.hora}, {f.local}</small><b>{f.name}</b>
                   <span className="fz-como">{f.como}</span>
-                  {ok ? <em>{agora ? 'Comece aqui' : f.id === 'ronda' ? '1ª pessoa' : 'Jogar'}</em> : <em>Vença o anterior</em>}
+                  <em>{agora ? 'Comece aqui' : f.id === 'ronda' ? 'Andar em 1ª pessoa' : 'Jogar'}</em>
                   <Estrelas n={notas[f.id] ?? 0} />
                 </button>
               </li>
@@ -53,7 +51,7 @@ export function Plantao() {
 
   const f = FASES[fase];
   const Jogo = f.id === 'ronda' ? null : JOGO[f.id];
-  const proxima = fase + 1 < FASES.length && liberada(notas, fase + 1);
+  const proxima = fase + 1 < FASES.length;
   return (
     <div className="jx-game fz-tela">
       <header className="fz-topo"><button type="button" onClick={() => setFase(null)}><ArrowLeft size={18} aria-hidden />Fases</button><div><h2>{f.name}</h2><span>{f.hora}, {f.local}</span></div><Estrelas n={notas[f.id] ?? 0} /></header>

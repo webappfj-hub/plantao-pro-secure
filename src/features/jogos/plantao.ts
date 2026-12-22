@@ -20,8 +20,6 @@ export function gravar(notas: Notas, id: FaseId, estrelas: number): Notas {
   try { localStorage.setItem(KEY, JSON.stringify(novo)); } catch { /* vale até fechar */ }
   return novo;
 }
-/** A ronda em primeira pessoa fica sempre aberta; as outras, uma depois da outra. */
-export const liberada = (notas: Notas, i: number) => i === 0 || FASES[i].id === 'ronda' || (notas[FASES[i - 1].id] ?? 0) > 0;
 export const porErros = (erros: number) => (erros === 0 ? 3 : erros <= 2 ? 2 : 1);
 export const porTempo = (sobrou: number, total: number) => (sobrou >= total * 0.45 ? 3 : sobrou >= total * 0.2 ? 2 : 1);
 export function embaralhar<T>(a: readonly T[]): T[] {

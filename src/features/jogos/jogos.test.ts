@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { gravar, liberada, porErros, porTempo } from './plantao';
+import { gravar, porErros, porTempo } from './plantao';
 import { POINTS, apply as oncaApply, best, moves, start } from './onca';
 import { newTable, release, step } from './pinball';
 import { apply, bestMove, legalMoves, newBoard } from './damas';
@@ -56,12 +56,9 @@ describe('Pinball', () => {
 });
 
 describe('Plantão 24 horas', () => {
-  it('libera uma fase por vez e guarda a melhor nota', () => {
-    expect(liberada({}, 0)).toBe(true);
-    expect(liberada({}, 1)).toBe(false);
+  it('guarda a melhor nota e calcula as estrelas', () => {
     const n = gravar(gravar({}, 'rendicao', 3), 'rendicao', 1);
     expect(n.rendicao).toBe(3);
-    expect(liberada(n, 1)).toBe(true);
     expect(porErros(0)).toBe(3);
     expect(porTempo(1, 45)).toBe(1);
   });
