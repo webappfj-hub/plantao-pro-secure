@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { apply, bestMove, legalMoves, newBoard } from './damas';
-import { SIZE, line, makePuzzle } from './caca';
+import { LEVELS, line, makePuzzle } from './caca';
 
 describe('Damas', () => {
   it('abre com 7 lances e o computador responde', () => {
@@ -17,12 +17,12 @@ describe('Damas', () => {
   });
 });
 describe('Caça-palavras', () => {
-  it('as palavras sorteadas estão no quadro', () => {
-    for (let n = 0; n < 20; n++) {
-      const { grid, words } = makePuzzle(true);
-      expect(words.length).toBeGreaterThanOrEqual(9);
+  it('cada nível coloca todas as palavras no quadro', () => {
+    for (const level of LEVELS) for (let n = 0; n < 5; n++) {
+      const { grid, words, size } = makePuzzle(level);
+      expect(words).toHaveLength(level.count);
       const all = new Set<string>();
-      for (let a = 0; a < SIZE * SIZE; a++) for (let b = 0; b < SIZE * SIZE; b++) all.add(line(a, b).map((i) => grid[i]).join(''));
+      for (let a = 0; a < size * size; a++) for (let b = 0; b < size * size; b++) all.add(line(a, b, size).map((i) => grid[i]).join(''));
       for (const w of words) expect(all.has(w)).toBe(true);
     }
   });

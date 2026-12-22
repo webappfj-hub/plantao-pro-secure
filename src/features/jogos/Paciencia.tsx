@@ -26,6 +26,7 @@ export function Paciencia() {
   const [past, setPast] = useState<State[]>([]);
   const [sel, setSel] = useState<{ pile: number; i: number } | null>(null);
   const won = game.piles.slice(2, 6).every((p) => p.length === 13);
+  const saved = game.piles.slice(2, 6).reduce((t, p) => t + p.length, 0);
   const commit = (piles: Card[][]) => { setPast([...past.slice(-60), game]); setGame({ piles, moves: game.moves + 1 }); setSel(null); };
 
   const move = (from: number, i: number, to: number) => {
@@ -71,13 +72,19 @@ export function Paciencia() {
   const restart = () => { setGame(deal()); setPast([]); setSel(null); };
 
   return (
-    <div className="jx-game">
-      <div className="jx-tools">
-        <p role="status">{won ? 'Missão cumprida!' : `${game.moves} ${game.moves === 1 ? 'jogada' : 'jogadas'}`}</p>
-        <span>Toque na carta e depois no destino. Dois toques movem sozinho.</span>
-        <button type="button" disabled={!past.length} onClick={() => { setGame(past[past.length - 1]); setPast(past.slice(0, -1)); setSel(null); }}><Undo2 size={16} aria-hidden />Desfazer</button>
-        <button type="button" onClick={restart}><RotateCcw size={16} aria-hidden />Nova partida</button>
-      </div>
+    <div className="jx-game jx-three">
+      <aside className="jx-panel">
+        <h2>Placar</h2>
+        <dl>
+          <div><dt>Jogadas</dt><dd>{game.moves}</dd></div>
+          <div><dt>Cartas guardadas</dt><dd>{saved} de 52</dd></div>
+          <div><dt>No monte</dt><dd>{game.piles[0].length}</dd></div>
+        </dl>
+        <i className="jx-bar"><u style={{ width: `${(saved / 52) * 100}%` }} /></i>
+        {won && <p role="status"><b>Missão cumprida!</b></p>}
+        <button type="button" className="jx-wide" disabled={!past.length} onClick={() => { setGame(past[past.length - 1]); setPast(past.slice(0, -1)); setSel(null); }}><Undo2 size={16} aria-hidden />Desfazer</button>
+        <button type="button" className="jx-wide" onClick={restart}><RotateCcw size={16} aria-hidden />Nova partida</button>
+      </aside>
       <div className="jx-table">
         <div className="jx-row">
           <button type="button" className="jx-card" data-back={game.piles[0].length > 0} data-slot={!game.piles[0].length} onClick={draw} aria-label="Comprar carta">{game.piles[0].length ? <Shield aria-hidden /> : <RotateCcw aria-hidden />}</button>
@@ -89,6 +96,13 @@ export function Paciencia() {
           {[6, 7, 8, 9, 10, 11, 12].map((p) => <div key={p} className="jx-col">{game.piles[p].length ? game.piles[p].map((_, i) => view(p, i)) : slot(p, 'Coluna vazia', () => sel && move(sel.pile, sel.i, p))}</div>)}
         </div>
       </div>
+      <aside className="jx-panel">
+        <h2>Naipes do plantão</h2>
+        <ul className="jx-suits">{SUITS.map(({ Icon, name, red }) => <li key={name} data-red={red}><Icon size={20} aria-hidden />{name}</li>)}</ul>
+        <h2>Como jogar</h2>
+        <p>Toque na carta e depois no destino. Dois toques movem sozinho.</p>
+        <p>Nas colunas, alterne escuro e vermelho, do K para baixo. Guarde cada naipe começando pelo A.</p>
+      </aside>
     </div>
   );
 }
