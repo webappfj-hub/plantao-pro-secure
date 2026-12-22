@@ -106,7 +106,7 @@ export function TeamCall({ loggedIn, onPick }: { loggedIn: boolean; onPick: (t: 
           <Letters text={TEAM_NAME[shown]} />
           <span className="tc-line" key={line} aria-hidden>{line}</span>
         </h1>
-        <p className="tc-change"><Countdown ms={duty.msToChange} /><span>para a troca de plantão</span></p>
+        <p className="tc-change"><Countdown ms={duty.msToChange} /><span>para a rendição</span></p>
       </div>
       <div className="tc-days" role="group" aria-label="Próximos plantões. Toque em um dia para ver a equipe." onPointerLeave={(e) => e.pointerType === 'mouse' && home()}>
         {Array.from({ length: DAYS }, (_, d) => {

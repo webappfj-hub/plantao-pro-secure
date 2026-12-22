@@ -723,7 +723,7 @@ export default function AgentPanel() {
                 <div className="pn-cols" data-ratio="round">
                   <button type="button" className="pn-round" onClick={() => navigate('/rondas')}>
                     <img src={rondaPhoto} alt="" />
-                    <span><b>Gestor de rondas</b>Monte a escala da ronda, acompanhe a troca e registre o livro.<em>Abrir gestor</em></span>
+                    <span><b>Gestor de rondas</b>Monte a escala da ronda, acompanhe a rendição e registre o livro.<em>Abrir gestor</em></span>
                   </button>
                   <div className="pn-pane"><RoundsHistoryCard agentId={agent.id} /></div>
                 </div>

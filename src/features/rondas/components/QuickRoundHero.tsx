@@ -57,7 +57,7 @@ export function QuickRoundHero({ team, unitName, names, phase, now, triggerMs, p
         <img src={ronda} alt="" className="gr-photo" />
         <RoundRing radar start={minuteOfDay(triggerMs)} duration={totalMs / 60_000} now={minuteOfDay(now)} count={n} progress={running ? elapsed / perAgentMs : 0} active={hover >= 0 ? hover : cur} onHover={setHover} label={running ? `${names[cur]} em ronda, faltam ${fmtClock(left)}` : `Começa em ${fmtClock(left)}`}>
           <b className="gr-big">{fmtClock(left)}</b>
-          <span>{running ? (last ? 'para encerrar' : 'para a troca') : 'para começar'}</span>
+          <span>{running ? (last ? 'para encerrar' : 'para a rendição') : 'para começar'}</span>
         </RoundRing>
         <div className="gr-live-now">
           <p className="gr-live-k">{running ? 'Na ronda agora' : 'Ronda programada'}</p>
@@ -100,7 +100,7 @@ export function QuickRoundHero({ team, unitName, names, phase, now, triggerMs, p
       <div className="gr-pane" data-on={tab === 'livro'}>
         <RoundLogbook slotStart={running ? triggerMs + cur * perAgentMs : 0} team={team} unit={unitName} names={names} triggerMs={triggerMs} perAgentMs={perAgentMs} agent={running ? names[cur] : names[0]} />
       </div>
-      {game && <Suspense fallback={null}><RondaNoturna open onOpenChange={setGame} status={`${running ? 'Troca' : 'Ronda'} em ${fmtClock(left)}`} /></Suspense>}
+      {game && <Suspense fallback={null}><RondaNoturna open onOpenChange={setGame} status={`${running ? 'Rendição' : 'Ronda'} em ${fmtClock(left)}`} /></Suspense>}
     </div>
   );
 }

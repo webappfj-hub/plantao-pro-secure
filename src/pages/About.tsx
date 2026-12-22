@@ -6,7 +6,7 @@ import { DeveloperSignature } from '@/components/DeveloperSignature';
 import equipe from '@/assets/home/equipe.webp';
 
 const TOOLS = [
-  { icon: ClipboardList, name: 'Gestor de rondas', text: 'Divide o horário, avisa a troca e guarda o livro de ronda.', to: '/rondas' },
+  { icon: ClipboardList, name: 'Gestor de rondas', text: 'Divide o horário, avisa a rendição e guarda o livro de ronda.', to: '/rondas' },
   { icon: CalendarDays, name: 'Escala', text: 'Os plantões de cada equipe, mês a mês.', to: '/?home=1#consulta' },
   { icon: Clock, name: 'Banco de horas', text: 'Créditos, débitos e saldo do agente.', to: '/agent-panel?tab=bh' },
   { icon: ArrowLeftRight, name: 'Permutas e folgas', text: 'Pedidos de troca e dias de folga.', to: '/agent-panel?tab=permutas' },

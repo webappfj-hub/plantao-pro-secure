@@ -248,7 +248,7 @@ export function SplitOperationalHero({ onTeamClick }: Props) {
                   De plantão agora
                 </span>
                 <span className="block text-base font-bold tracking-wide">Equipe {duty.team}</span>
-                <span className="block text-xs text-white/70">Troca às 07:00 · em {h}h{String(m).padStart(2, '0')}</span>
+                <span className="block text-xs text-white/70">Rendição às 07:00 · em {h}h{String(m).padStart(2, '0')}</span>
               </span>
             </figcaption>
           </div>

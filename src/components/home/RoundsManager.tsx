@@ -1473,7 +1473,7 @@ function HandoffHighlight({
               className="text-[10.5px] font-mono uppercase tracking-[0.18em]"
               style={{ color: teamColor }}
             >
-              EQUIPE {team} · POSTO {String(postNumber).padStart(2, '0')} · TROCA EM CURSO
+              EQUIPE {team} · POSTO {String(postNumber).padStart(2, '0')} · RENDIÇÃO EM CURSO
             </div>
             <div className="text-[15px] font-semibold text-foreground leading-tight truncate mt-0.5">
               Assumindo agora: <span style={{ color: teamColor }}>{agentName}</span>
@@ -3116,7 +3116,7 @@ export function RoundsManager({ customTrigger }: { customTrigger?: React.ReactNo
                   backgroundColor: handoffImminent ? '#ef444422' : handoffSoon ? '#f59e0b1a' : `${teamColor}12`,
                   boxShadow: handoffImminent ? '0 0 12px #ef444488' : handoffSoon ? '0 0 8px #f59e0b66' : undefined,
                 }}
-                title={handoffSoon ? `Troca de posto em ${Math.max(0, Math.ceil(slotRemainingSec))}s${nextAgentName ? ` — próximo: ${nextAgentName}` : ''}` : undefined}
+                title={handoffSoon ? `Rendição de posto em ${Math.max(0, Math.ceil(slotRemainingSec))}s${nextAgentName ? ` — próximo: ${nextAgentName}` : ''}` : undefined}
               >
                 <Timer className="h-3 w-3" />
                 {fmtHMS(live.remaining)}
