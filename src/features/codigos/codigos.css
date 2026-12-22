@@ -12,7 +12,7 @@
 .rc-groups section[data-group='ocorrencia'] h3 { border-color: hsl(0 72% 56%); }
 .rc-groups section > div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .rc-groups section button { min-height: 50px; border: 1px solid hsl(var(--muted-foreground) / .35); border-radius: 4px; background: hsl(var(--background)); color: inherit; font-weight: 800; font-size: 1.125rem; letter-spacing: .03em; cursor: pointer; transition: background-color .12s, border-color .12s; }
-.rc-groups section button:hover { border-color: hsl(var(--act)); }
+@media (hover: hover) { .rc-groups section button:hover { border-color: hsl(var(--act)); } }
 .rc-groups section button[aria-pressed='true'] { background: hsl(var(--act)); border-color: hsl(var(--act)); color: #0d0f12; }
 .rc-empty, .rc-note { color: hsl(var(--muted-foreground)); }
 .rc-note { margin: 14px 0 0; font-size: .8125rem; }

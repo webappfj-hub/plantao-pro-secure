@@ -323,11 +323,11 @@
     transition: transform .35s cubic-bezier(.2,.7,.2,1), box-shadow .35s ease, border-color .35s ease;
   }
 
-  .institutional-card:hover {
+  @media (hover: hover) { .institutional-card:hover {
     transform: translateY(-3px);
     border-color: hsl(var(--primary) / 0.45);
     box-shadow: var(--shadow-command);
-  }
+  } }
 
   .command-badge {
     @apply inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold uppercase tracking-[0.22em];
@@ -902,12 +902,16 @@ body {
   }
 
 
-  .team-card-3d:hover,
   .team-card-3d:active,
-  .team-card-3d:hover .team-icon-3d,
   .team-card-3d:active .team-icon-3d {
     transform: none;
   }
+
+
+  @media (hover: hover) { .team-card-3d:hover,
+  .team-card-3d:hover .team-icon-3d {
+    transform: none;
+  } }
 }
 
 
@@ -964,11 +968,11 @@ body {
   transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.3s ease, border-color 0.3s ease;
   will-change: transform;
 }
-.hover-lift:hover {
+@media (hover: hover) { .hover-lift:hover {
   transform: translateY(-3px);
   box-shadow: var(--shadow-command);
   border-color: hsl(var(--primary) / 0.55);
-}
+} }
 
 @keyframes amber-pulse {
   0%, 100% { box-shadow: 0 0 0 0 hsl(var(--primary) / 0.55), 0 0 0 0 hsl(var(--primary) / 0.0); }
@@ -1087,7 +1091,7 @@ a[href^="https://lovable.dev"][target="_blank"] {
   will-change: transform, box-shadow;
   animation: team-card-breathe 6s ease-in-out infinite;
 }
-.team-card-3d:hover {
+@media (hover: hover) { .team-card-3d:hover {
   --lift: -6px;
   border-color: hsl(var(--primary) / 0.6);
   box-shadow:
@@ -1095,7 +1099,7 @@ a[href^="https://lovable.dev"][target="_blank"] {
     0 8px 18px -10px hsl(0 0% 0% / 0.5),
     inset 0 1px 0 hsl(var(--primary) / 0.18);
   filter: saturate(1.06);
-}
+} }
 /* Spotlight radial que segue o cursor */
 .team-card-3d::after {
   content: "";
@@ -1107,7 +1111,7 @@ a[href^="https://lovable.dev"][target="_blank"] {
   pointer-events: none;
   transform: translateZ(1px);
 }
-.team-card-3d:hover::after { opacity: 1; }
+@media (hover: hover) { .team-card-3d:hover::after { opacity: 1; } }
 /* Glare linear diagonal — reflexo tipo vidro */
 .team-card-3d::before {
   content: "";
@@ -1134,10 +1138,10 @@ a[href^="https://lovable.dev"][target="_blank"] {
   transform: translateZ(0);
   will-change: transform;
 }
-.team-card-3d:hover .team-icon-3d {
+@media (hover: hover) { .team-card-3d:hover .team-icon-3d {
   transform: translateZ(38px) scale(1.08) rotateX(calc(var(--tilt-x) * -0.4)) rotateY(calc(var(--tilt-y) * -0.4));
   filter: drop-shadow(0 12px 18px hsl(var(--primary) / 0.35));
-}
+} }
 /* Parallax leve nos textos internos do card */
 .team-card-3d > *:not(::before):not(::after) {
   transform: translateZ(14px);
@@ -1208,7 +1212,6 @@ a[href^="https://lovable.dev"][target="_blank"] {
     rotateX(calc(6deg + var(--my) * -4deg))
     translate3d(calc(var(--mx) * 14px), calc(var(--my) * 8px), 0);
 }
-.hero-cinematic:has(.hero-team-grid button:hover) .police-vehicle--mouse,
 .hero-cinematic:has(.hero-team-grid button:focus-visible) .police-vehicle--mouse {
   transform:
     perspective(900px)
@@ -1217,10 +1220,20 @@ a[href^="https://lovable.dev"][target="_blank"] {
     translate3d(calc(var(--mx) * 14px - 18px), calc(var(--my) * 8px - 8px), 0)
     scale(1.03);
 }
-.hero-cinematic:has(.hero-team-grid button:hover) .police-vehicle,
+@media (hover: hover) { .hero-cinematic:has(.hero-team-grid button:hover) .police-vehicle--mouse {
+  transform:
+    perspective(900px)
+    rotateY(calc(-14deg + var(--mx) * 6deg))
+    rotateX(calc(6deg + var(--my) * -4deg))
+    translate3d(calc(var(--mx) * 14px - 18px), calc(var(--my) * 8px - 8px), 0)
+    scale(1.03);
+} }
 .hero-cinematic:has(.hero-team-grid button:focus-visible) .police-vehicle {
   transform: translateX(-18px) translateY(-8px) scale(1.03);
 }
+@media (hover: hover) { .hero-cinematic:has(.hero-team-grid button:hover) .police-vehicle {
+  transform: translateX(-18px) translateY(-8px) scale(1.03);
+} }
 
 
 
@@ -1233,7 +1246,7 @@ a[href^="https://lovable.dev"][target="_blank"] {
 /* Amber → Dourado */
 .text-amber-300, .text-amber-400, .text-amber-500, .text-amber-600 { color: hsl(var(--accent)) !important; }
 .bg-amber-400, .bg-amber-500, .bg-amber-600, .bg-amber-700 { background-color: hsl(var(--accent)) !important; }
-.hover\:bg-amber-500:hover, .hover\:bg-amber-600:hover, .hover\:bg-amber-700:hover { background-color: hsl(var(--accent) / 0.88) !important; }
+@media (hover: hover) { .hover\:bg-amber-500:hover, .hover\:bg-amber-600:hover, .hover\:bg-amber-700:hover { background-color: hsl(var(--accent) / 0.88) !important; } }
 .border-amber-400, .border-amber-500, .border-amber-600 { border-color: hsl(var(--accent) / 0.55) !important; }
 .bg-amber-500\/10, .bg-amber-500\/20, .bg-amber-400\/10 { background-color: hsl(var(--accent) / 0.14) !important; }
 .border-amber-500\/20, .border-amber-500\/30, .border-amber-500\/40, .border-amber-500\/60 { border-color: hsl(var(--accent) / 0.4) !important; }
@@ -1244,7 +1257,7 @@ a[href^="https://lovable.dev"][target="_blank"] {
 /* Slate/Zinc → Marinho institucional */
 .bg-slate-900, .bg-zinc-900, .bg-slate-900\/80, .bg-zinc-900\/80 { background-color: hsl(var(--background)) !important; }
 .bg-slate-800, .bg-zinc-800, .bg-slate-800\/50, .bg-slate-800\/80, .bg-slate-800\/30, .bg-zinc-800\/50 { background-color: hsl(var(--card) / 0.85) !important; }
-.hover\:bg-zinc-700:hover, .hover\:bg-zinc-800:hover, .hover\:bg-slate-700:hover { background-color: hsl(var(--muted)) !important; }
+@media (hover: hover) { .hover\:bg-zinc-700:hover, .hover\:bg-zinc-800:hover, .hover\:bg-slate-700:hover { background-color: hsl(var(--muted)) !important; } }
 .border-slate-700, .border-slate-700\/50, .border-slate-800, .border-zinc-700, .border-zinc-800 { border-color: hsl(var(--border)) !important; }
 .text-slate-300, .text-slate-400, .text-zinc-300, .text-zinc-400 { color: hsl(var(--muted-foreground)) !important; }
 .text-slate-100, .text-slate-200, .text-zinc-100, .text-zinc-200 { color: hsl(var(--foreground)) !important; }
@@ -1369,11 +1382,14 @@ a[href^="https://lovable.dev"][target="_blank"] {
     linear-gradient(180deg, transparent 60%, hsl(var(--team-accent) / 0.12) 100%);
   box-shadow: inset 0 0 0 1px hsl(var(--team-accent) / 0.3);
 }
-.group:hover .team-halo,
 .group:focus-visible .team-halo {
   opacity: 1;
   transform: scale(1.03);
 }
+@media (hover: hover) { .group:hover .team-halo {
+  opacity: 1;
+  transform: scale(1.03);
+} }
 
 /* ===== ALFA card — vest hover flex (exclusivo) ===== */
 @keyframes alfa-vest-flex {
@@ -1421,11 +1437,13 @@ a[href^="https://lovable.dev"][target="_blank"] {
     animation: none !important;
     transform: none !important;
   }
-  [data-team-card]:hover,
   [data-team-card]:focus-visible,
   [data-team-card]:active {
     transform: none !important;
   }
+  @media (hover: hover) { [data-team-card]:hover {
+    transform: none !important;
+  } }
 }
 
 
@@ -1658,14 +1676,16 @@ html.tab-hidden *::after {
     transition: none !important;
   }
   /* homepage cards / hero — kill hover translations & glow pulses */
-  .card-touch-interactive,
-  .card-touch-interactive:hover,
+  .card-touch-interactive {
+    transform: none !important;
+  }
+  @media (hover: hover) { .card-touch-interactive:hover,
   .group:hover .group-hover\:scale-\[1\.12\],
   .group:hover .group-hover\:-translate-y-1,
   .group:hover .group-hover\:-translate-y-\[1px\],
   .hover\:-translate-y-\[1px\]:hover {
     transform: none !important;
-  }
+  } }
   /* homepage particle/decor layers */
   .animate-float3d,
   .animate-pulse,
@@ -1713,10 +1733,10 @@ html.tab-hidden *::after {
   border: 2px solid transparent;
   background-clip: padding-box;
 }
-.tactical-scrollbar::-webkit-scrollbar-thumb:hover {
+@media (hover: hover) { .tactical-scrollbar::-webkit-scrollbar-thumb:hover {
   background: linear-gradient(180deg, hsl(var(--primary) / 0.55), hsl(var(--muted-foreground) / 0.3));
   background-clip: padding-box;
-}
+} }
 .tactical-scrollbar::-webkit-scrollbar-corner { background: transparent; }
 
 /* ============================================================
@@ -1801,16 +1821,16 @@ html.tab-hidden *::after {
       border-color var(--motion-base) var(--ease-in-out-soft);
     will-change: transform;
   }
-  .card-hover-lift:hover {
+  @media (hover: hover) { .card-hover-lift:hover {
     transform: translateY(-2px);
     border-color: hsl(var(--primary) / 0.45);
     box-shadow:
       0 12px 28px -14px hsl(var(--primary) / 0.28),
       0 4px 10px -6px hsl(0 0% 0% / 0.4);
-  }
+  } }
   @media (prefers-reduced-motion: reduce) {
     .card-hover-lift { transition: none; }
-    .card-hover-lift:hover { transform: none; }
+    @media (hover: hover) { .card-hover-lift:hover { transform: none; } }
   }
 
   /* Focus-ring refinado — mais visível, menos intrusivo */
@@ -1891,9 +1911,9 @@ html.tab-hidden *::after {
     background: hsl(var(--border) / 0.6);
     border-radius: 4px;
   }
-  .scrollbar-tactical::-webkit-scrollbar-thumb:hover {
+  @media (hover: hover) { .scrollbar-tactical::-webkit-scrollbar-thumb:hover {
     background: hsl(var(--primary) / 0.5);
-  }
+  } }
 }
 
 /* =========================================================
@@ -2051,9 +2071,9 @@ img, svg, picture, video {
   background-clip: padding-box;
   transition: background-color 180ms ease;
 }
-*::-webkit-scrollbar-thumb:hover {
+@media (hover: hover) { *::-webkit-scrollbar-thumb:hover {
   background-color: hsl(var(--primary) / 0.6);
-}
+} }
 *::-webkit-scrollbar-corner {
   background: transparent;
 }
@@ -2070,11 +2090,11 @@ body::-webkit-scrollbar-corner {
   scrollbar-width: thin;
   scrollbar-color: rgba(244, 201, 116, 0.18) transparent;
 }
-.home-typo:hover,
+@media (hover: hover) { .home-typo:hover,
 html:hover,
 body:hover {
   scrollbar-color: rgba(244, 201, 116, 0.4) transparent;
-}
+} }
 
 /* ============================================================
  * Homepage — barra de rolagem oculta, scroll 100% funcional
@@ -2367,8 +2387,8 @@ body.rm-low-motion > #root { filter: none !important; }
   100% { transform: translateX(500%); opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .group:hover .animate-\[pp-briefing-sweep_1\.4s_ease-out\],
   .group:focus-within .animate-\[pp-briefing-sweep_1\.4s_ease-out\] { animation: none !important; }
+  @media (hover: hover) { .group:hover .animate-\[pp-briefing-sweep_1\.4s_ease-out\] { animation: none !important; } }
 }
 
 /* ============================================================
@@ -2474,14 +2494,14 @@ body.rm-low-motion > #root { filter: none !important; }
 }
 
 /* ---------- Hover: destaque sutil em botões/itens interativos ---------- */
-.rm-dialog button:not(:disabled):hover,
+@media (hover: hover) { .rm-dialog button:not(:disabled):hover,
 .rm-dialog [role="button"]:not([aria-disabled="true"]):hover,
 .rm-dialog .rm-chip:not([disabled]):hover {
   background-color: color-mix(in oklab, var(--rm-accent, hsl(var(--primary))) 14%, transparent);
   border-color: color-mix(in oklab, var(--rm-accent, hsl(var(--primary))) 55%, transparent) !important;
   color: hsl(0 0% 100%);
   transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
-}
+} }
 
 /* ---------- Selecionado / Ativo / Pressionado ---------- */
 .rm-dialog [aria-pressed="true"],
@@ -2813,11 +2833,11 @@ body.rm-low-motion > #root { filter: none !important; }
   line-height: 1.25;
   color: var(--rm-ink-mute) !important;
 }
-.rm-reminder .rm-chip:hover:not(:disabled) {
+@media (hover: hover) { .rm-reminder .rm-chip:hover:not(:disabled) {
   border-color: hsl(var(--rm-accent-hsl) / 0.55);
   background-color: hsl(var(--rm-accent-hsl) / 0.08);
   transform: translateY(-1px);
-}
+} }
 .rm-reminder .rm-chip:focus-visible {
   outline: 2px solid var(--rm-focus);
   outline-offset: 2px;
@@ -2863,7 +2883,7 @@ body.rm-low-motion > #root { filter: none !important; }
   border-radius: 6px !important;
   font-weight: 400 !important;
 }
-.rm-dialog [data-radix-dialog-close]:hover,
+@media (hover: hover) { .rm-dialog [data-radix-dialog-close]:hover,
 .rm-history [data-radix-dialog-close]:hover,
 .rm-reminder [data-radix-dialog-close]:hover,
 .rm-dialog button.absolute.right-4.top-4:hover,
@@ -2871,7 +2891,7 @@ body.rm-low-motion > #root { filter: none !important; }
 .rm-reminder button.absolute.right-4.top-4:hover {
   background-color: hsl(var(--rm-accent-hsl) / 0.12) !important;
   color: var(--rm-ink) !important;
-}
+} }
 .rm-dialog [data-radix-dialog-close] svg,
 .rm-history [data-radix-dialog-close] svg,
 .rm-reminder [data-radix-dialog-close] svg,
@@ -2894,7 +2914,7 @@ body.rm-low-motion > #root { filter: none !important; }
   margin-top: 1px;
 }
 
-.rm-dialog button[class*="bg-primary"]:not([role="switch"]):not([data-radix-dialog-close]):hover:not(:disabled),
+@media (hover: hover) { .rm-dialog button[class*="bg-primary"]:not([role="switch"]):not([data-radix-dialog-close]):hover:not(:disabled),
 .rm-dialog button[class*="bg-amber"]:not([role="switch"]):not([data-radix-dialog-close]):hover:not(:disabled),
 .rm-history button[class*="bg-primary"]:not([role="switch"]):not([data-radix-dialog-close]):hover:not(:disabled),
 .rm-history button[class*="bg-amber"]:not([role="switch"]):not([data-radix-dialog-close]):hover:not(:disabled),
@@ -2905,7 +2925,7 @@ body.rm-low-motion > #root { filter: none !important; }
     0 10px 28px -8px hsl(var(--rm-accent-hsl) / 0.7),
     inset 0 1px 0 hsl(0 0% 100% / 0.25);
   transform: translateY(-1px);
-}
+} }
 .rm-dialog button[class*="bg-primary"]:not([role="switch"]):not([data-radix-dialog-close]):active:not(:disabled),
 .rm-dialog button[class*="bg-amber"]:not([role="switch"]):not([data-radix-dialog-close]):active:not(:disabled),
 .rm-history button[class*="bg-primary"]:not([role="switch"]):not([data-radix-dialog-close]):active:not(:disabled),
@@ -2948,13 +2968,13 @@ body.rm-low-motion > #root { filter: none !important; }
     inset 0 1px 2px hsl(0 0% 0% / 0.25),
     0 0 0 2px hsl(var(--rm-accent-hsl) / 0.18) !important;
 }
-.rm-dialog [role="switch"]:hover:not(:disabled),
+@media (hover: hover) { .rm-dialog [role="switch"]:hover:not(:disabled),
 .rm-history [role="switch"]:hover:not(:disabled),
 .rm-reminder [role="switch"]:hover:not(:disabled) {
   border-color: hsl(var(--rm-accent-hsl) / 0.7) !important;
   transform: none !important;
   filter: none !important;
-}
+} }
 .rm-dialog [role="switch"]:focus-visible,
 .rm-history [role="switch"]:focus-visible,
 .rm-reminder [role="switch"]:focus-visible {
@@ -3016,7 +3036,7 @@ body.rm-low-motion > #root { filter: none !important; }
   background-color: var(--rm-danger) !important;
   color: hsl(0 0% 100%) !important;
 }
-.rm-dialog button[class*="bg-emerald"]:hover:not(:disabled),
+@media (hover: hover) { .rm-dialog button[class*="bg-emerald"]:hover:not(:disabled),
 .rm-history button[class*="bg-emerald"]:hover:not(:disabled),
 .rm-reminder button[class*="bg-emerald"]:hover:not(:disabled),
 .rm-dialog button[class*="bg-cyan"]:hover:not(:disabled),
@@ -3027,7 +3047,7 @@ body.rm-low-motion > #root { filter: none !important; }
 .rm-reminder button[class*="bg-red"]:hover:not(:disabled),
 .rm-dialog button[class*="bg-destructive"]:hover:not(:disabled),
 .rm-history button[class*="bg-destructive"]:hover:not(:disabled),
-.rm-reminder button[class*="bg-destructive"]:hover:not(:disabled) { filter: brightness(1.10); transform: translateY(-1px); }
+.rm-reminder button[class*="bg-destructive"]:hover:not(:disabled) { filter: brightness(1.10); transform: translateY(-1px); } }
 
 /* Ghost / outline — hover suave na cor da equipe */
 .rm-dialog button[class*="variant-ghost"],
@@ -3036,7 +3056,7 @@ body.rm-low-motion > #root { filter: none !important; }
 .rm-history button[class*="variant-outline"],
 .rm-reminder button[class*="variant-ghost"],
 .rm-reminder button[class*="variant-outline"] { color: var(--rm-ink-soft); }
-.rm-dialog button[class*="variant-ghost"]:hover:not(:disabled),
+@media (hover: hover) { .rm-dialog button[class*="variant-ghost"]:hover:not(:disabled),
 .rm-dialog button[class*="variant-outline"]:hover:not(:disabled),
 .rm-history button[class*="variant-ghost"]:hover:not(:disabled),
 .rm-history button[class*="variant-outline"]:hover:not(:disabled),
@@ -3045,7 +3065,7 @@ body.rm-low-motion > #root { filter: none !important; }
   background-color: hsl(var(--rm-accent-hsl) / 0.10) !important;
   color: var(--rm-accent) !important;
   border-color: hsl(var(--rm-accent-hsl) / 0.45) !important;
-}
+} }
 
 
 /* Disabled — visual neutro sem interatividade */
@@ -3286,7 +3306,8 @@ body.rm-low-motion > #root { filter: none !important; }
     linear-gradient(180deg, var(--face-a, #243044), var(--face-b, #121a2a) 48%, var(--face-c, #090e1a));
   transition: filter 0.2s ease;
 }
-.metal-bezel:hover .metal-face, .metal-bezel:focus-visible .metal-face { filter: brightness(1.18); }
+.metal-bezel:focus-visible .metal-face { filter: brightness(1.18); }
+@media (hover: hover) { .metal-bezel:hover .metal-face { filter: brightness(1.18); } }
 .metal-sheen {
   position: absolute; inset-block: 0; left: 0; width: 20%;
   background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.28), transparent);
@@ -3304,4 +3325,14 @@ body.rm-low-motion > #root { filter: none !important; }
       radial-gradient(70% 90% at 22% 50%, rgb(8 12 22 / 0.55), transparent 70%),
       linear-gradient(90deg, rgb(8 12 22 / 0.95) 0%, rgb(8 12 22 / 0.84) 42%, rgb(8 12 22 / 0.4) 72%, rgb(8 12 22 / 0.08) 100%);
   }
+}
+
+/* Sensação de aplicativo no celular (regras "mobile-native") */
+html { -webkit-tap-highlight-color: transparent; }
+html, body { overscroll-behavior-y: none; }
+button, a, [role='button'], summary, label { touch-action: manipulation; }
+button, [role='button'], summary { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+@media (pointer: coarse) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']), select, textarea { font-size: max(1rem, 16px) !important; }
+  button:not(:disabled):active, [role='button']:active { filter: brightness(1.18); }
 }
