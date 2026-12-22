@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { fetchUnits } from '@/lib/units';
+import { setUnit as applyUnit, unitFromName, useUnit } from '@/lib/unitTheme';
 import acre from '@/assets/home/cs-acre.webp';
 import aquiri from '@/assets/home/cs-aquiri.webp';
 import feijo from '@/assets/home/cs-feijo.webp';
@@ -28,7 +29,8 @@ const FALLBACK: Record<string, string[]> = {
 
 export function UnitsRoad({ people }: { people: string | null }) {
   const [rows, setRows] = useState<{ name: string; municipality?: string | null }[]>([]);
-  const [city, setCity] = useState('Feijó');
+  const current = useUnit();
+  const [city, setCity] = useState(current.city);
   const [unit, setUnit] = useState('');
   useEffect(() => {
     let alive = true;
@@ -75,6 +77,11 @@ export function UnitsRoad({ people }: { people: string | null }) {
         <div aria-live="polite">
           {PHOTO[shown] && <div className="ph-unitpic"><img key={shown} src={PHOTO[shown]} alt={`Fachada ilustrativa: ${shown}`} loading="lazy" /></div>}
           <h3 style={{ fontSize: '1.75rem' }}>{city}</h3>
+          {(() => {
+            const t = unitFromName(shown);
+            if (!t) return null;
+            return t.slug === current.slug ? <p className="ph-note">Você está usando esta unidade.</p> : <button type="button" className="ph-btn ph-btn-main" style={{ margin: '8px 0 14px' }} onClick={(e) => applyUnit(t.slug, { x: e.clientX, y: e.clientY })}><t.icon size={19} aria-hidden />Usar {t.name}</button>;
+          })()}
           <ul className="ph-unitlist">
             {here.map((u) => <li key={u}><button type="button" aria-pressed={u === shown} onClick={() => setUnit(u)}>{u}</button></li>)}
           </ul>

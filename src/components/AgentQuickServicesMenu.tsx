@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeftRight, CalendarDays, ChevronRight, ClipboardList, Clock, IdCard, Lock, LogIn, Menu, MessageCircle, Settings, type LucideIcon } from 'lucide-react';
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { UnitSwitcher } from '@/components/UnitSwitcher';
 import { PlantaoMark } from '@/components/brand/PlantaoMark';
 import { useAuth } from '@/contexts/AuthContext';
 import { getServerDate } from '@/hooks/useServerTime';
@@ -56,6 +57,7 @@ export function AgentQuickServicesMenu({ className, variant = 'floating' }: { cl
           <SheetClose asChild>
             <button type="button" className="fd-drawer-main" onClick={() => navigate('/rondas')}><ClipboardList size={22} aria-hidden /><b>Gestor de rondas</b><ChevronRight size={20} aria-hidden /></button>
           </SheetClose>
+          <UnitSwitcher className="fd-unit" />
           <nav className="fd-rows" aria-label="Ferramentas">
             {TOOLS.map((s) => (
               <SheetClose asChild key={s.label}>

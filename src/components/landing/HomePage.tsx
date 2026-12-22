@@ -17,7 +17,8 @@ import { UnitsRoad } from './UnitsRoad';
 import { TeamCall } from './TeamCall';
 import { TEAM_NAME, TZ } from './schedule';
 
-import fundo from '@/assets/home/equipe.webp';
+import { UnitSwitcher } from '@/components/UnitSwitcher';
+import { useUnit } from '@/lib/unitTheme';
 import rondaPhoto from '@/assets/midias/ronda-noturna.webp';
 
 const SHORTCUTS = [
@@ -58,6 +59,7 @@ interface Props {
 
 export function HomePage(p: Props) {
   const navigate = useNavigate();
+  const unit = useUnit();
   const now = useServerTime(15_000);
   const duty = getDutyTeam(now);
   const metrics = useOperationalMetrics();
@@ -116,6 +118,7 @@ export function HomePage(p: Props) {
             <PlantaoMark size={34} />
             <span className="ph-word">PlantãoPro</span>
           </button>
+          {!heroSeen && <UnitSwitcher className="ph-head-unit" />}
           <nav className="ph-nav" aria-label="Seções da página">
             <button type="button" onClick={() => goTo('inicio')}>Equipes</button>
             <button type="button" onClick={() => navigate('/rondas')}>Rondas</button>
@@ -129,8 +132,9 @@ export function HomePage(p: Props) {
       </header>
 
       <section className="ph-start ph-night" id="inicio" ref={hero}>
-        <img src={fundo} alt="" className="ph-bg" />
+        <img key={unit.slug} src={unit.photo} alt="" className="ph-bg" />
         <div className="ph-wrap">
+          <UnitSwitcher variant="hero" />
           <TeamCall loggedIn={p.loggedIn} onPick={(t) => (p.loggedIn ? p.onOpenPanel() : p.onTeamClick(t))} />
           <div className="ph-quick">
             <div className="ph-box">
@@ -195,7 +199,7 @@ export function HomePage(p: Props) {
           <div id="ph-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
             {tab === 'escala' && <ScaleCalendar now={now} initialTeam={TEAM_NAME[mine] ? mine : duty.team} />}
             {tab === 'divisao' && <><img src={rondaPhoto} alt="" className="ph-scene" /><RoundSplitter /></>}
-            {tab === 'unidades' && <><img src={fundo} alt="" className="ph-scene" /><UnitsRoad people={people} /></>}
+            {tab === 'unidades' && <><img key={unit.slug} src={unit.photo} alt="" className="ph-scene" /><UnitsRoad people={people} /></>}
           </div>
         </div>
       </section>

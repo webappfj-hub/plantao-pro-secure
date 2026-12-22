@@ -83,7 +83,7 @@ export function PanelShell({ agent, tabs, active, onChange, onHint, isOnline, ch
             <button type="button" className="fd-icon pn-wide" onClick={() => window.location.reload()} aria-label="Atualizar dados" title="Atualizar dados"><RefreshCw size={18} aria-hidden /></button>
             <span className="pn-wide"><RadioPlayerWidget variant="header" /></span>
             <ColorModeToggle variant="header" />
-            <span className="pn-wide"><FullscreenButton /></span>
+            <FullscreenButton />
             <AgentQuickServicesMenu variant="header" />
             <button type="button" className="fd-icon pn-narrow" onClick={() => void logout()} disabled={leaving} aria-label="Sair"><LogOut size={18} aria-hidden /></button>
           </div>

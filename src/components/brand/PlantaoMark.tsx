@@ -19,7 +19,7 @@ export function PlantaoMark({ size = 40, className, style, title }: MarkProps) {
       style={{ height: size, width: 'auto', ...style }}
       {...(title ? { role: 'img', 'aria-label': title } : { 'aria-hidden': true })}
     >
-      <path d={MARK_STEM} fill="var(--mark-stem, #CEAE82)" />
+      <path d={MARK_STEM} fill="var(--mark-stem, var(--ac))" />
       {MARK_ARCS.map((d) => <path key={d} d={d} fill="currentColor" />)}
     </svg>
   );
@@ -34,9 +34,9 @@ export function PlantaoTile({ size = 40, className, style, title }: MarkProps) {
       style={{ width: size, height: size, ...style }}
       {...(title ? { role: 'img', 'aria-label': title } : { 'aria-hidden': true })}
     >
-      <rect width="100" height="100" rx="23" fill="#0F1D4C" />
+      <rect width="100" height="100" rx="23" fill="hsl(var(--uh, 226) calc(62% * var(--us, 1)) 21%)" />
       <g transform="translate(14.5 14.5) scale(1.11)">
-        <path d={MARK_STEM} fill="#CEAE82" />
+        <path d={MARK_STEM} fill="var(--ac)" />
         {MARK_ARCS.map((d) => <path key={d} d={d} fill="#F1F5F1" />)}
       </g>
     </svg>

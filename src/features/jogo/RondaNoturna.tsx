@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BatteryFull, Flag, Grid3x3, Lock, MapPin, Pause, Play, RotateCcw, Star, X } from 'lucide-react';
 import { Dialog, DialogClose, DialogDescription, DialogPortal, DialogTitle } from '@/components/ui/dialog';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
+import { FullscreenButton } from '@/components/FullscreenButton';
 import capa from '@/assets/midias/ronda-noturna.webp';
 import { LEVELS, TILES_PER_SECOND, buildLevel, readStars, saveStars, starsFor, type Level } from './maze';
 import './jogo.css';
@@ -28,6 +29,10 @@ function Board({ level, paused, onHud, onEnd }: { level: Level; paused: boolean;
     if (!cv || !ctx) return;
     const dark = document.createElement('canvas');
     const dk = dark.getContext('2d')!;
+    // Paredes e piso na cor da unidade.
+    const css = getComputedStyle(document.documentElement), hue = css.getPropertyValue('--uh').trim() || '226', sat = Number(css.getPropertyValue('--us')) || 1;
+    const tone = (st: number, l: number, a = 1) => `hsla(${hue}, ${Math.min(100, st * sat)}%, ${l}%, ${a})`;
+    const C = { out: tone(65, 8), wall: tone(56, 31), edge: `hsl(${css.getPropertyValue('--act').trim() || '34 44% 66%'})`, a: tone(23, 64), b: tone(25, 68), dark: tone(70, 7, .9), map: tone(60, 11, .88), seen: tone(42, 50) };
     const { wall, size } = level;
     const solid = (x: number, y: number) => wall[Math.floor(y)]?.[Math.floor(x)] !== false;
     const me = { x: level.start.x + 0.5, y: level.start.y + 0.5, a: 0, walk: 0 };
@@ -92,16 +97,16 @@ function Board({ level, paused, onHud, onEnd }: { level: Level; paused: boolean;
       const tile = Math.max(34, Math.min(64, Math.min(W, H) / 9.5));
       const cx = W / 2 - me.x * tile, cy = H / 2 - me.y * tile;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.fillStyle = '#070D22'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = C.out; ctx.fillRect(0, 0, W, H);
       const x0 = Math.max(0, Math.floor(-cx / tile)), x1 = Math.min(size - 1, Math.ceil((W - cx) / tile)), y0 = Math.max(0, Math.floor(-cy / tile)), y1 = Math.min(size - 1, Math.ceil((H - cy) / tile));
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
         const px = cx + x * tile, py = cy + y * tile;
         if (!wall[y][x]) {
-          ctx.fillStyle = (x + y) % 2 ? '#8E98B8' : '#98A2C1'; ctx.fillRect(px, py, tile + 1, tile + 1);
+          ctx.fillStyle = (x + y) % 2 ? C.a : C.b; ctx.fillRect(px, py, tile + 1, tile + 1);
           ctx.strokeStyle = 'rgba(20,30,70,.16)'; ctx.lineWidth = 1; ctx.strokeRect(px + .5, py + .5, tile, tile);
         } else {
-          ctx.fillStyle = '#22337A'; ctx.fillRect(px, py, tile + 1, tile + 1);
-          if (wall[y + 1]?.[x] === false) { ctx.fillStyle = '#CEAE82'; ctx.fillRect(px, py + tile * .8, tile + 1, tile * .2); }
+          ctx.fillStyle = C.wall; ctx.fillRect(px, py, tile + 1, tile + 1);
+          if (wall[y + 1]?.[x] === false) { ctx.fillStyle = C.edge; ctx.fillRect(px, py + tile * .8, tile + 1, tile * .2); }
         }
       }
       const nextPost = done.indexOf(false);
@@ -124,7 +129,7 @@ function Board({ level, paused, onHud, onEnd }: { level: Level; paused: boolean;
       const power = Math.max(.42, Math.min(1, .5 + left / level.battery));
       const flick = left < level.battery * .15 ? .86 + Math.random() * .14 : 1;
       const far = 7.4 * power * flick, near = 2.7;
-      dk.setTransform(dpr, 0, 0, dpr, 0, 0); dk.globalCompositeOperation = 'source-over'; dk.clearRect(0, 0, W, H); dk.fillStyle = 'rgba(5,10,30,.9)'; dk.fillRect(0, 0, W, H);
+      dk.setTransform(dpr, 0, 0, dpr, 0, 0); dk.globalCompositeOperation = 'source-over'; dk.clearRect(0, 0, W, H); dk.fillStyle = C.dark; dk.fillRect(0, 0, W, H);
       const ray = (a: number, max: number) => {
         const sx = Math.cos(a) * .06, sy = Math.sin(a) * .06;
         let x = me.x, y = me.y, d = 0, hit = 0;
@@ -155,8 +160,8 @@ function Board({ level, paused, onHud, onEnd }: { level: Level; paused: boolean;
 
       // Mapa do que já foi visto.
       const ms = Math.min(116, W * .27), k = ms / size, mx = W - ms - 12, my = 12;
-      ctx.fillStyle = 'rgba(12,21,49,.88)'; ctx.fillRect(mx - 5, my - 5, ms + 10, ms + 10);
-      for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (seen[y][x] && !wall[y][x]) { ctx.fillStyle = '#4A62B5'; ctx.fillRect(mx + x * k, my + y * k, k + .5, k + .5); }
+      ctx.fillStyle = C.map; ctx.fillRect(mx - 5, my - 5, ms + 10, ms + 10);
+      for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (seen[y][x] && !wall[y][x]) { ctx.fillStyle = C.seen; ctx.fillRect(mx + x * k, my + y * k, k + .5, k + .5); }
       level.posts.forEach((c, i) => { ctx.fillStyle = done[i] ? '#1F9D5F' : !level.ordered || i === nextPost ? '#F2C14E' : '#6C7AA8'; ctx.fillRect(mx + c.x * k - 1, my + c.y * k - 1, k + 2, k + 2); });
       if (done.every(Boolean)) { ctx.fillStyle = Math.floor(t / 350) % 2 ? '#35D07F' : '#fff'; ctx.fillRect(mx + level.exit.x * k - 1, my + level.exit.y * k - 1, k + 2, k + 2); }
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(mx + me.x * k, my + me.y * k, Math.max(2.4, k * .55), 0, 7); ctx.fill();
@@ -222,6 +227,7 @@ export default function RondaNoturna({ open, onOpenChange, status }: { open: boo
             {status && <span className="jg-round" role="status">{status}</span>}
             <div>
               {screen === 'play' && <button type="button" className="fd-icon" aria-label="Pausar" onClick={() => setScreen('pause')}><Pause size={19} /></button>}
+              <FullscreenButton />
               <DialogClose asChild><button type="button" className="fd-icon" aria-label="Fechar o jogo"><X size={21} /></button></DialogClose>
             </div>
           </header>

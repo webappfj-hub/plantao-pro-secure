@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowLeftRight, CalendarDays, ChevronRight, ClipboardList, Clock, Mail, MessageCircle } from 'lucide-react';
+import { FullscreenButton } from '@/components/FullscreenButton';
 import { DeveloperSignature } from '@/components/DeveloperSignature';
 import equipe from '@/assets/home/equipe.webp';
 
@@ -18,6 +19,7 @@ export default function About() {
       <header className="ab-top">
         <img src={equipe} alt="" />
         <button type="button" onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))}><ArrowLeft size={19} aria-hidden />Voltar</button>
+        <FullscreenButton className="ab-full" />
         <div>
           <h1>PlantãoPro</h1>
           <p>Escala, rondas e banco de horas dos agentes socioeducativos do Acre, no celular e no computador.</p>

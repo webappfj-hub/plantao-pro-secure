@@ -78,7 +78,17 @@ export function TeamCall({ loggedIn, onPick }: { loggedIn: boolean; onPick: (t: 
   const line = calling ? 'Chamada do plantão'
     : picked === 0 ? `está de plantão até ${feira(dayAt(1))}, 07:00`
       : `assume ${feira(dayAt(picked))}, ${dayMonth(dayAt(picked))}`;
-  const pick = (d: number) => { if (calling) stop(); setPicked(d); };
+  // O destaque é do plantão do dia: outra equipe é só uma prévia, que volta sozinha.
+  const back = useRef(0);
+  const pick = (d: number) => {
+    if (calling) stop();
+    window.clearTimeout(back.current);
+    setPicked(d);
+    if (d !== 0) back.current = window.setTimeout(() => setPicked(0), 9000);
+  };
+  const home = () => { window.clearTimeout(back.current); back.current = window.setTimeout(() => setPicked(0), 450); };
+  useEffect(() => () => window.clearTimeout(back.current), []);
+  const done = 1 - duty.msToChange / DAY;
 
   const light = (e: PointerEvent) => {
     if (e.pointerType === 'touch' || !box.current) return;
@@ -86,6 +96,7 @@ export function TeamCall({ loggedIn, onPick }: { loggedIn: boolean; onPick: (t: 
     box.current.style.setProperty('--lx', `${e.clientX - r.left}px`);
     box.current.style.setProperty('--ly', `${e.clientY - r.top}px`);
     box.current.style.setProperty('--px', ((e.clientX - r.left) / r.width - 0.5).toFixed(3));
+    box.current.style.setProperty('--py', ((e.clientY - r.top) / r.height - 0.5).toFixed(3));
   };
 
   return (
@@ -97,7 +108,7 @@ export function TeamCall({ loggedIn, onPick }: { loggedIn: boolean; onPick: (t: 
         </h1>
         <p className="tc-change"><Countdown ms={duty.msToChange} /><span>para a troca de plantão</span></p>
       </div>
-      <div className="tc-days" role="group" aria-label="Próximos plantões. Toque em um dia para ver a equipe.">
+      <div className="tc-days" role="group" aria-label="Próximos plantões. Toque em um dia para ver a equipe." onPointerLeave={(e) => e.pointerType === 'mouse' && home()}>
         {Array.from({ length: DAYS }, (_, d) => {
           const t = order[d % 4];
           return (
@@ -108,14 +119,15 @@ export function TeamCall({ loggedIn, onPick }: { loggedIn: boolean; onPick: (t: 
           );
         })}
       </div>
-      <div className="ph-teams" ref={box} onPointerMove={light}>
+      <div className="ph-teams" ref={box} onPointerMove={light} onPointerLeave={(e) => { if (e.pointerType !== 'mouse') return; box.current?.style.setProperty('--px', '0'); box.current?.style.setProperty('--py', '0'); home(); }}>
         {order.map((t, i) => (
           <button
             key={t}
             type="button"
             className="ph-team"
             data-team={t}
-            data-open={t === shown}
+            data-called={call === t}
+            data-open={i === picked % 4}
             data-duty={i === 0}
             aria-label={`Equipe ${TEAM_NAME[t]}. ${loggedIn ? 'Abrir painel' : 'Entrar'}`}
             onPointerEnter={(e) => e.pointerType === 'mouse' && order[picked % 4] !== t && pick(i)}
@@ -123,7 +135,15 @@ export function TeamCall({ loggedIn, onPick }: { loggedIn: boolean; onPick: (t: 
             onClick={() => onPick(t)}
           >
             <img src={TEAM_PHOTO[t]} alt="" />
-            <span><b>{TEAM_NAME[t]}</b><small><u>{feira(dayAt(i))}, {dayMonthShort(dayAt(i))}</u>{i === 0 ? 'De plantão agora' : i === 1 ? 'Próximo plantão, 07:00' : `Daqui a ${i} dias`}</small><em>{loggedIn ? 'Abrir painel' : 'Entrar'}</em></span>
+            {i === 0 && (
+              <span className="tc-duty" aria-hidden>
+                <i className="tc-sweep" />
+                <i className="tc-aim" />
+                <span className="tc-badge"><i />Plantão do dia</span>
+                <svg viewBox="0 0 100 100" className="tc-ring"><circle cx="50" cy="50" r="43" /><circle cx="50" cy="50" r="43" pathLength={100} strokeDasharray={`${done * 100} 100`} /><text x="50" y="49">{Math.floor(done * 100)}%</text><text x="50" y="66" className="s">cumprido</text></svg>
+              </span>
+            )}
+            <span><b>{TEAM_NAME[t]}</b><small><u>{feira(dayAt(i))}, {dayMonthShort(dayAt(i))}</u>{i === 0 ? 'De serviço até as 07:00' : i === 1 ? 'Próximo plantão, 07:00' : `Daqui a ${i} dias`}</small><em>{loggedIn ? 'Abrir painel' : 'Entrar'}</em></span>
           </button>
         ))}
         <div className="tc-light" aria-hidden />

@@ -11,6 +11,7 @@ import { useGlobalNavigation } from "@/hooks/useGlobalNavigation";
 import { useLowMotion } from "@/hooks/useLowMotion";
 import { PWAInstallPrompt } from "@/components/PWAInstallPrompt";
 import { GlobalUtilityDock } from "@/components/GlobalUtilityDock";
+import { GameWidget } from "@/features/jogo/GameWidget";
 import { GlobalOfflineBanner } from "@/components/OfflineIndicator";
 import { OfflineFullScreen } from "@/components/OfflineFullScreen";
 import { ReconnectingGuard } from "@/components/ReconnectingGuard";
@@ -42,6 +43,7 @@ const UnitsAudit = lazy(() => import("./pages/UnitsAudit"));
 const Settings = lazy(() => import("./pages/Settings"));
 const Master = lazy(() => import("./pages/Master"));
 const Install = lazy(() => import("./pages/Install"));
+const Jogo = lazy(() => import("./pages/Jogo"));
 const About = lazy(() => import("./pages/About"));
 
 const NotFound = lazy(() => import("./pages/NotFound"));
@@ -232,6 +234,7 @@ const App = () => (
                       />
 
                       <Route path="/install" element={<Install />} />
+                      <Route path="/jogo" element={<Jogo />} />
                       <Route path="/about" element={<About />} />
                       <Route path="/agenda" element={<Navigate to="/agent-panel?tab=agenda" replace />} />
                       <Route
@@ -256,6 +259,7 @@ const App = () => (
                 <PWAInstallPrompt />
                 {/* Global dock: color mode toggle, radio player, agent services menu */}
                 <GlobalUtilityDock />
+                <GameWidget />
               </GlobalNavigationHandler>
               </ConfirmProvider>
             </AuthProvider>

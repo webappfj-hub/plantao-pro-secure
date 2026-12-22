@@ -70,7 +70,7 @@ export function QuickRoundHero({ team, unitName, names, phase, now, triggerMs, p
           </p>
           <div className="gr-live-act">
             {actions}
-            <button type="button" className="gr-stop" onClick={onStop}><Square size={14} fill="currentColor" aria-hidden />Parar ronda</button>
+            <button type="button" className="gr-stop" onClick={onStop}><Square size={14} fill="currentColor" aria-hidden />{running ? 'Parar ronda' : 'Cancelar programação'}</button>
             <button type="button" className="gr-play" disabled={state !== 'ok'} onClick={() => setGame(true)}><Gamepad2 size={18} aria-hidden />Jogar</button>
           </div>
         </div>

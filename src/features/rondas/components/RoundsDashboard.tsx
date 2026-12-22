@@ -15,7 +15,9 @@ import {
 } from '@/components/ui/alert-dialog';
 import { RoundCompletionCelebration, type RoundCompletionStats } from './RoundCompletionCelebration';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { CANCEL_PHRASE, phraseOk } from '../roundTools';
 import { BrasaoSentinela } from '@/components/BrasaoSentinela';
 import { getServerDate, useServerClockParts, parseAcreDateTimeLocal, formatAcreDateTimeLocal } from '@/hooks/useServerTime';
 import { teamPosters, getTeamColors, getTeamEmblem } from '@/lib/teamAssets';
@@ -37,6 +39,9 @@ import { ShiftDivider } from './ShiftDivider';
 import { RoundHistory } from './RoundHistory';
 import { enqueuePatrolAction, flushPatrolQueue, getQueueLength } from '../offlineQueue';
 import type { PatrolSlot } from '../types';
+import { UnitSwitcher } from '@/components/UnitSwitcher';
+import { unitFromName, useUnit } from '@/lib/unitTheme';
+import { readQuickSession } from '../quickSession';
 import { RoundsCommandCenter as RondasHero } from './RoundsCommandCenter';
 import { ScheduleEditor } from './ScheduleEditor';
 import { useServerTime } from '@/hooks/useServerTime';
@@ -85,6 +90,7 @@ export function RoundsDashboard({ onShiftActiveChange }: RoundsDashboardProps = 
   const [dividerOpen, setDividerOpen] = useState(false);
   const [endConfirmOpen, setEndConfirmOpen] = useState(false);
   const [endingShift, setEndingShift] = useState(false);
+  const [endPhrase, setEndPhrase] = useState('');
   const [celebrationStats, setCelebrationStats] = useState<RoundCompletionStats | null>(null);
   const [isOnline, setIsOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
   const [pendingCount, setPendingCount] = useState(() => getQueueLength());
@@ -131,13 +137,21 @@ export function RoundsDashboard({ onShiftActiveChange }: RoundsDashboardProps = 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Visitante: a unidade é a do tema escolhido, casada pelo nome com o cadastro.
+  const themeUnit = useUnit();
+  const unitsQuery = useQuery({ queryKey: ['units-picker'], queryFn: () => api.listUnitsForPicker(), enabled: !user });
+  const unitsForPicker = unitsQuery.data ?? [];
+  const themedId = unitsForPicker.find((u) => unitFromName(u.name)?.slug === themeUnit.slug)?.id;
+  useEffect(() => { if (themedId) setGuestUnitId(themedId); }, [themedId]);
   const unitId = agent?.unit_id ?? guestUnitId ?? null;
   // A equipe é sempre a de plantão do turno (07h–07h) — ninguém escolhe. Se
   // uma ronda já está ativa quando o turno vira, a equipe fica travada nela
   // até a ronda terminar (senão a ronda em andamento sumiria da tela) e só
   // então volta a acompanhar a equipe do dia.
   const dutyTeam: string = getDutyTeam(useServerTime(60_000)).team;
-  const [lockedTeam, setLockedTeam] = useState<string | null>(null);
+  // Guardada no aparelho: reabrir depois das 07:00 não pode perder a ronda da equipe anterior.
+  const LOCK_KEY = 'plantaopro_round_team_v1';
+  const [lockedTeam, setLockedTeam] = useState<string | null>(() => { try { const [u, t] = (localStorage.getItem(LOCK_KEY) ?? '').split('|'); return u === unitId ? t || null : null; } catch { return null; } });
   const team: string = lockedTeam ?? dutyTeam;
 
   // Só existe para visitante sem login — um agente autenticado nunca usa
@@ -155,7 +169,13 @@ export function RoundsDashboard({ onShiftActiveChange }: RoundsDashboardProps = 
     placeholderData: keepPreviousData,
   });
   const shift = shiftQuery.data ?? null;
-  useEffect(() => { setLockedTeam(shift ? team : null); }, [shift, team]);
+  useEffect(() => {
+    if (!unitId || shiftQuery.isPending || shiftQuery.isPlaceholderData) return;
+    const quick = readQuickSession(unitId, team);
+    const lock = shift || (quick && quick.phase !== 'done') ? team : null;
+    setLockedTeam(lock);
+    try { if (lock) localStorage.setItem(LOCK_KEY, `${unitId}|${lock}`); else localStorage.removeItem(LOCK_KEY); } catch { /* segue só em memória */ }
+  }, [shift, team, unitId, quickRoundActive, shiftQuery.isPending, shiftQuery.isPlaceholderData]);
 
   // Existe alguma ronda em andamento — turno estruturado OU Modo Rápido.
   const hasActiveRound = !!shift || quickRoundActive;
@@ -213,13 +233,6 @@ export function RoundsDashboard({ onShiftActiveChange }: RoundsDashboardProps = 
   });
   const sectors = sectorsQuery.data ?? [];
 
-  // Lista de unidades para o seletor de visitante — evita pedir o UUID cru.
-  const unitsQuery = useQuery({
-    queryKey: ['units-picker'],
-    queryFn: () => api.listUnitsForPicker(),
-    enabled: !user,
-  });
-  const unitsForPicker = unitsQuery.data ?? [];
   const unitName = agent?.unit?.name ?? unitsForPicker.find((u) => u.id === unitId)?.name ?? null;
 
   // Programações recorrentes criadas no Admin (scheduled_rounds) — só fazem
@@ -451,15 +464,7 @@ export function RoundsDashboard({ onShiftActiveChange }: RoundsDashboardProps = 
   if (!shift) {
     return (
       <div className="rounds-dashboard gr gr-fit">
-        <RondasHero team={team} unitName={unitName} unitControl={user || quickRoundActive ? undefined : (
-          <Select value={guestUnitId || '__loading__'} onValueChange={(v) => setGuestUnitId(v || null)}>
-            <SelectTrigger id="guest-unit-select" aria-label="Escolher unidade" className="gr-unit"><SelectValue placeholder="Carregando…" /></SelectTrigger>
-            <SelectContent>
-              {unitsForPicker.length === 0 && <SelectItem value="__loading__" disabled>Carregando unidades…</SelectItem>}
-              {unitsForPicker.map((u) => <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        )} />
+        <RondasHero team={team} unitName={unitName} unitControl={user || quickRoundActive ? undefined : <UnitSwitcher />} />
 
         <CreateShiftDialog open={dividerOpen} onOpenChange={setDividerOpen} unitId={unitId} team={team} createdBy={user?.id ?? null} guestDeviceId={guestDeviceId} onCreated={() => shiftQuery.refetch()} />
 
@@ -553,6 +558,7 @@ export function RoundsDashboard({ onShiftActiveChange }: RoundsDashboardProps = 
         </div>
       </RondasHero>
 
+      <ShiftCountdown startAt={shiftStart} />
       {!isOnline && (
         <div className="flex items-center gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning">
           <WifiOff className="h-4 w-4" /> Sem conexão. As ações ficam salvas e serão enviadas quando a rede voltar.
@@ -817,7 +823,7 @@ export function RoundsDashboard({ onShiftActiveChange }: RoundsDashboardProps = 
         }}
       />
 
-      <AlertDialog open={endConfirmOpen} onOpenChange={setEndConfirmOpen}>
+      <AlertDialog open={endConfirmOpen} onOpenChange={(v) => { setEndConfirmOpen(v); setEndPhrase(''); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle className="flex items-center gap-2">
@@ -834,13 +840,17 @@ export function RoundsDashboard({ onShiftActiveChange }: RoundsDashboardProps = 
               <span className="block font-medium text-destructive">
                 Depois de encerrado, o turno não pode ser reaberto — só é possível programar um novo.
               </span>
+              <label className="block space-y-1.5 text-foreground">
+                <span className="block">Para confirmar, digite <strong>{CANCEL_PHRASE}</strong>:</span>
+                <Input autoFocus value={endPhrase} onChange={(e) => setEndPhrase(e.target.value)} placeholder={CANCEL_PHRASE} autoComplete="off" />
+              </label>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Voltar ao acompanhamento</AlertDialogCancel>
             <AlertDialogAction
               onClick={(e) => { e.preventDefault(); void handleConfirmEndShift(); }}
-              disabled={endingShift}
+              disabled={endingShift || !phraseOk(endPhrase)}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               {endingShift ? 'Encerrando...' : 'Encerrar turno'}
@@ -849,6 +859,19 @@ export function RoundsDashboard({ onShiftActiveChange }: RoundsDashboardProps = 
         </AlertDialogContent>
       </AlertDialog>
     </div>
+  );
+}
+
+/** Turno programado para depois: contagem regressiva até o início. */
+function ShiftCountdown({ startAt }: { startAt: Date }) {
+  const left = Math.ceil((startAt.getTime() - useServerTime(1000).getTime()) / 1000);
+  if (left <= 0) return null;
+  const d = Math.floor(left / 86_400);
+  return (
+    <section className="gr-soon" role="timer" aria-label="Tempo até o início do turno">
+      <p>Turno programado<span>Começa {startAt.toLocaleString('pt-BR', { timeZone: 'America/Rio_Branco', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}</span></p>
+      <b>{d > 0 && <>{d}d </>}{formatClock(left % 86_400)}</b>
+    </section>
   );
 }
 

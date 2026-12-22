@@ -100,3 +100,7 @@ export function splitNames(text: string): string[] {
 export function minuteOfDay(ms: number): number {
   return ((((ms / 60_000 - 300) % 1440) + 1440) % 1440);
 }
+
+/** Frase que precisa ser digitada para cancelar ou encerrar qualquer programação. */
+export const CANCEL_PHRASE = 'ENCERRAR RONDA';
+export const phraseOk = (v: string) => v.trim().replace(/\s+/g, ' ').toUpperCase() === CANCEL_PHRASE;

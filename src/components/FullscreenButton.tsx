@@ -2,22 +2,35 @@ import { useEffect, useState } from 'react';
 import { Maximize, Minimize } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-/** Alterna tela cheia. Some onde o navegador não oferece (iPhone, app instalado). */
+/** Safari do iPad só conhece os nomes com prefixo. */
+type FsDocument = Document & { webkitFullscreenEnabled?: boolean; webkitFullscreenElement?: Element | null; webkitExitFullscreen?: () => void };
+type FsElement = HTMLElement & { webkitRequestFullscreen?: () => void };
+const isFull = () => !!(document.fullscreenElement ?? (document as FsDocument).webkitFullscreenElement);
+async function toggle() {
+  const d = document as FsDocument, el = document.documentElement as FsElement;
+  try {
+    if (isFull()) await (d.exitFullscreen ? d.exitFullscreen() : d.webkitExitFullscreen?.());
+    else await (el.requestFullscreen ? el.requestFullscreen() : el.webkitRequestFullscreen?.());
+  } catch { /* o navegador recusou: a tela fica como está */ }
+}
+
+/** Botão único de tela cheia: um por tela, sempre este. Some onde o navegador não oferece (iPhone). */
 export function FullscreenButton({ className, label = false }: { className?: string; label?: boolean }) {
   const [on, setOn] = useState(false);
   useEffect(() => {
-    const sync = () => setOn(!!document.fullscreenElement);
+    const sync = () => setOn(isFull());
     sync();
     document.addEventListener('fullscreenchange', sync);
-    return () => document.removeEventListener('fullscreenchange', sync);
+    document.addEventListener('webkitfullscreenchange', sync);
+    return () => { document.removeEventListener('fullscreenchange', sync); document.removeEventListener('webkitfullscreenchange', sync); };
   }, []);
-  if (typeof document === 'undefined' || !document.fullscreenEnabled) return null;
+  if (typeof document === 'undefined' || !(document.fullscreenEnabled || (document as FsDocument).webkitFullscreenEnabled)) return null;
   const text = on ? 'Sair da tela cheia' : 'Tela cheia';
   const Icon = on ? Minimize : Maximize;
   return (
     <button
       type="button"
-      onClick={() => { void (on ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => undefined); }}
+      onClick={() => void toggle()}
       aria-label={text}
       title={text}
       className={cn('fd-icon', className)}

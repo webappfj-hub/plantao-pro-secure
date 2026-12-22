@@ -1,3 +1,4 @@
+import { applyUnitTheme } from "@/lib/unitTheme";
 import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
 import "./index.css";
@@ -203,6 +204,7 @@ if ("serviceWorker" in navigator && shouldSkipServiceWorker()) {
   pushDiagEvent('warn', 'safe_mode_sw_skipped');
 }
 
+applyUnitTheme();
 createRoot(document.getElementById("root")!).render(<App />);
 
 // Hide the native Capacitor splash screen once React has mounted.

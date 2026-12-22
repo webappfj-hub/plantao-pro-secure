@@ -42,6 +42,7 @@ import { AdminAnnouncementsPanel } from '@/components/agent-panel/AdminAnnouncem
 const AdDisplaySystem = lazyRetry(() => import('@/components/agent-panel/AdDisplaySystem').then(m => ({ default: m.AdDisplaySystem })));
 import { usePromosEnabled } from '@/hooks/usePromosEnabled';
 import { AgentHeroPanel } from '@/components/agent-panel/AgentHeroPanel';
+import { setUnit, unitFromName } from '@/lib/unitTheme';
 import { PanelHome } from '@/components/agent-panel/PanelHome';
 import { PanelShell, type PanelTab } from '@/components/agent-panel/PanelShell';
 import { FontSizeControl } from '@/components/FontSizeControl';
@@ -328,6 +329,17 @@ export default function AgentPanel() {
       checkAgentShifts();
     }
   }, [agent?.id]);
+
+  // Na primeira entrada de cada agente, o tema acompanha a unidade do cadastro.
+  useEffect(() => {
+    const u = unitFromName(agent?.unit?.name);
+    if (!u || !agent) return;
+    try {
+      if (localStorage.getItem('plantaopro_unit_agent') === agent.id) return;
+      localStorage.setItem('plantaopro_unit_agent', agent.id);
+    } catch { return; }
+    setUnit(u.slug);
+  }, [agent]);
 
   const checkAgentShifts = async () => {
     if (!agent?.id) return;

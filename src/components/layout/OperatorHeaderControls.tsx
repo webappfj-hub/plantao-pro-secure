@@ -10,7 +10,7 @@ export function OperatorHeaderControls({ className }: { className?: string }) {
     <div className={cn('flex items-center gap-1.5', className)}>
       <RadioPlayerWidget variant="header" />
       <ColorModeToggle variant="header" />
-      <FullscreenButton className="hidden sm:inline-flex" />
+      <FullscreenButton />
       <AgentQuickServicesMenu variant="header" />
     </div>
   );

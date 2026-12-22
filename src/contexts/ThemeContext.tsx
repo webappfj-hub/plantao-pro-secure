@@ -65,17 +65,17 @@ export const themes: Record<ThemeType, ThemeConfig> = {
     },
     colors: {
       // Farda: caqui (ação e destaque) sobre azul-marinho (base)
-      primary: '34 44% 66%',
-      primaryForeground: '226 62% 13%',
-      accent: '34 44% 66%',
-      background: '226 60% 11%',
-      card: '226 55% 18%',
-      border: '226 38% 31%',
-      gradientFrom: '34 44% 66%',
+      primary: 'var(--act)',
+      primaryForeground: 'var(--uh) calc(62% * var(--us)) 13%',
+      accent: 'var(--act)',
+      background: 'var(--uh) calc(60% * var(--us)) 11%',
+      card: 'var(--uh) calc(55% * var(--us)) 18%',
+      border: 'var(--uh) calc(38% * var(--us)) 31%',
+      gradientFrom: 'var(--act)',
       gradientTo: '30 34% 50%',
       foreground: '40 24% 94%',
-      muted: '226 48% 24%',
-      mutedForeground: '226 26% 77%',
+      muted: 'var(--uh) calc(48% * var(--us)) 24%',
+      mutedForeground: 'var(--uh) calc(26% * var(--us)) 77%',
       isLight: false,
     },
     effects: {
@@ -380,19 +380,19 @@ const COLOR_MODE_KEY = 'plantaopro_color_mode';
 // components styled with plain Tailwind `dark:` utilities) responds to it.
 // Azul de acento no modo claro: mais escuro que o do escuro (205 88% 46%) para
 // manter ≥4.5:1 em texto pequeno sobre fundo claro.
-const LIGHT_PRIMARY = '226 62% 32%';
+const LIGHT_PRIMARY = 'var(--uh) calc(62% * var(--us)) 32%';
 
 const LIGHT_SURFACE = {
-  background: '224 36% 97%',
-  foreground: '226 55% 15%',
+  background: 'var(--uh) calc(36% * var(--us)) 97%',
+  foreground: 'var(--uh) calc(55% * var(--us)) 15%',
   card: '0 0% 100%',
-  border: '226 26% 86%',
-  muted: '226 34% 93%',
-  mutedForeground: '226 20% 36%',
+  border: 'var(--uh) calc(26% * var(--us)) 86%',
+  muted: 'var(--uh) calc(34% * var(--us)) 93%',
+  mutedForeground: 'var(--uh) calc(20% * var(--us)) 36%',
   sidebarBackground: '0 0% 100%',
-  sidebarForeground: '226 45% 18%',
-  sidebarAccent: '226 34% 93%',
-  sidebarBorder: '226 26% 88%',
+  sidebarForeground: 'var(--uh) calc(45% * var(--us)) 18%',
+  sidebarAccent: 'var(--uh) calc(34% * var(--us)) 93%',
+  sidebarBorder: 'var(--uh) calc(26% * var(--us)) 88%',
 };
 
 function getInitialColorMode(): ColorMode {

@@ -16,7 +16,7 @@ import { ShareScheduleButton } from './ShareScheduleButton';
 import { QuickRoundHero } from './QuickRoundHero';
 import { RoundLogbook } from './RoundLogbook';
 import { RoundRing } from './RoundRing';
-import { minuteOfDay, splitNames } from '../roundTools';
+import { CANCEL_PHRASE, minuteOfDay, phraseOk, splitNames } from '../roundTools';
 import { addLocalHistory, clearLocalHistory, fmtClockTime, fmtDuration, needsSeconds, readLocalHistory, type LocalHistoryRow } from '../quickSession';
 
 /** Início/fim em "HH:mm" → duração em minutos. Vira o dia (fim < início) soma 24h. */
@@ -59,9 +59,6 @@ function fmtClock(ms: number): string {
 
 /** Tempo que a tela de conclusão fica visível antes de fechar sozinha. */
 const AUTO_CLOSE_MS = 60_000;
-/** Frase que o agente precisa reescrever pra encerrar um rodízio ativo que
- * não foi programado — evita fechar por engano no meio da ronda. */
-const CANCEL_PHRASE = 'ENCERRAR RONDA';
 
 /** Períodos mais usados na ronda. */
 const PRESETS = [['22:00', '06:00'], ['19:00', '07:00'], ['00:00', '06:00']] as const;
@@ -101,26 +98,32 @@ export function QuickRoundsMode({ unitId, unitName, team, onSessionActiveChange,
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const storageKey = `quick-rounds-session-${unitId ?? 'x'}-${team ?? 'x'}`;
-  // Visitante sem login: guarda a sessão em sessionStorage, não localStorage
-  // — fecha o navegador e a próxima abertura já nasce limpa (sem nomes nem
-  // rodízio de teste sobrando). Agente logado mantém localStorage: é
-  // trabalho real, precisa sobreviver a fechar/reabrir a aba sem perder.
-  const store = user ? localStorage : sessionStorage;
+  // Fica no aparelho mesmo fechando o navegador: uma ronda programada não pode sumir.
+  const store = localStorage;
 
   const [names, setNames] = useState<string[]>(['', '']);
   // Sugestão inicial: o período de ronda mais usado.
   const [startTime, setStartTime] = useState('22:00');
   const [endTime, setEndTime] = useState('06:00');
-  const [session, setSession] = useState<Session | null>(() => {
+  const savedRef = useRef(false);
+  const load = (): Session | null => {
     try {
-      const raw = store.getItem(storageKey);
+      const raw = store.getItem(storageKey) ?? sessionStorage.getItem(storageKey);
       return raw ? (JSON.parse(raw) as Session) : null;
     } catch {
       return null;
     }
-  });
+  };
+  const [session, setSession] = useState<Session | null>(load);
+  // Trocar de unidade ou de equipe mostra a ronda daquela unidade, sem apagar a outra.
+  const shownKey = useRef(storageKey);
+  useEffect(() => {
+    if (shownKey.current === storageKey) return;
+    shownKey.current = storageKey;
+    savedRef.current = false;
+    setSession(load());
+  }); 
   const [, forceTick] = useState(0);
-  const savedRef = useRef(false);
   const [confirmScheduleOpen, setConfirmScheduleOpen] = useState(false);
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
   const [cancelPhrase, setCancelPhrase] = useState('');
@@ -153,7 +156,7 @@ export function QuickRoundsMode({ unitId, unitName, team, onSessionActiveChange,
     setSession(s);
     try {
       if (s) store.setItem(storageKey, JSON.stringify(s));
-      else store.removeItem(storageKey);
+      else { store.removeItem(storageKey); sessionStorage.removeItem(storageKey); }
     } catch { /* ignore */ }
   };
 
@@ -375,7 +378,7 @@ export function QuickRoundsMode({ unitId, unitName, team, onSessionActiveChange,
   // Parar o rodízio (aguardando ou em ronda) sempre exige reescrever a
   // frase — evita interromper a escala de todos por um toque sem querer.
   const requiresPhrase = session != null && session.phase !== 'done';
-  const canConfirmCancel = !requiresPhrase || cancelPhrase.trim().toUpperCase() === CANCEL_PHRASE;
+  const canConfirmCancel = !requiresPhrase || phraseOk(cancelPhrase);
 
   const handleClearHistory = async () => {
     if (!user) {
@@ -437,7 +440,7 @@ export function QuickRoundsMode({ unitId, unitName, team, onSessionActiveChange,
             disabled={!canConfirmCancel}
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90 disabled:opacity-40"
           >
-            Parar rodízio
+            {session?.phase === 'waiting' ? 'Cancelar programação' : 'Parar ronda'}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -614,7 +617,7 @@ export function QuickRoundsMode({ unitId, unitName, team, onSessionActiveChange,
                 </span>
               )}
               <span className="block font-medium text-destructive">
-                Não será possível desfazer ou editar essa programação depois de confirmada — só cancelar o rodízio inteiro.
+                Para mudar o horário depois, será preciso cancelar a programação digitando a frase de confirmação.
               </span>
             </AlertDialogDescription>
           </AlertDialogHeader>

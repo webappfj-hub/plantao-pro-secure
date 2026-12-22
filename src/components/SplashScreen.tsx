@@ -4,6 +4,7 @@ import { getDutyTeam } from '@/lib/dutyTeam';
 import { getServerDate } from '@/hooks/useServerTime';
 import { MARK_ARCS, MARK_STEM } from '@/components/brand/markPaths';
 import { DeveloperSignature } from '@/components/DeveloperSignature';
+import { useUnit } from '@/lib/unitTheme';
 import { TEAM_NAME } from '@/components/landing/schedule';
 import alfa from '@/assets/abertura/alfa.webp';
 import bandeira from '@/assets/abertura/bandeira.webp';
@@ -42,6 +43,7 @@ let shownThisRuntime = false;
 export function SplashScreen() {
   const [visible, setVisible] = useState(() => !shownThisRuntime);
   const [go, setGo] = useState(false);
+  const unit = useUnit();
 
   useEffect(() => {
     if (!visible) return;
@@ -100,14 +102,14 @@ export function SplashScreen() {
                 <path pathLength={1} d="M42.6 34.3A14.3 14.3 0 0 1 18.2 24" />
               </g>
             </mask>
-            <path className="stem" d={MARK_STEM} fill="#CEAE82" />
+            <path className="stem" d={MARK_STEM} fill="var(--ac)" />
             <g mask="url(#sp-arcs)" fill="currentColor">
               {MARK_ARCS.map((d) => <path key={d} d={d} />)}
             </g>
           </svg>
           <div>
             <div className="sp-word">PlantãoPro</div>
-            <div className="sp-duty">Equipe <b>{TEAM_NAME[getDutyTeam(getServerDate()).team]}</b> de plantão</div>
+            <div className="sp-duty">{unit.name}, equipe <b>{TEAM_NAME[getDutyTeam(getServerDate()).team]}</b> de plantão</div>
           </div>
         </div>
       </div>
