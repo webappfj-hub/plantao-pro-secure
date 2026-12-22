@@ -3,8 +3,8 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { ChevronRight, Gamepad2 } from 'lucide-react';
 
 const KEY = 'plantaopro_jogo_recolhido';
-/** Telas em que o convite atrapalharia: o próprio jogo, o gestor (que já tem o botão) e a administração. */
-const HIDDEN = ['/jogo', '/rondas', '/master', '/admin'];
+/** Telas em que o convite atrapalharia: o próprio jogo, o gestor (que já tem o botão), os códigos (cobria a lista) e a administração. */
+const HIDDEN = ['/jogo', '/rondas', '/codigos', '/master', '/admin'];
 
 /** Convite discreto para o jogo: flutua na borda, abre por alguns segundos e se recolhe sozinho. */
 export function GameWidget() {

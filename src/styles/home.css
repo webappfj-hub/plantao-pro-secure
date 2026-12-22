@@ -410,7 +410,7 @@ body.home-route { background: hsl(var(--background)) !important; }
 .ph-start .tc-line, .ph-start .tc-change > span:last-child { color: #F3F0E9; }
 
 /* Consulta: a foto da equipe ocupa a faixa inteira e muda com a escolha */
-.ph-consult { position: relative; isolation: isolate; overflow: hidden; min-height: calc(100dvh - var(--app-header-height)); display: flex; align-items: center; padding-block: 18px 22px; }
+.ph-consult { position: relative; isolation: isolate; overflow: hidden; overflow: clip; min-height: calc(100dvh - var(--app-header-height)); display: flex; align-items: center; padding-block: 18px 22px; }
 .ph-tabbar { margin-bottom: 16px; }
 .ph-consult::before { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(90deg, hsl(var(--background) / .55), hsl(var(--background) / .3) 40%, hsl(var(--background) / .8)), linear-gradient(0deg, hsl(var(--background)), transparent 34% 78%, hsl(var(--background))); }
 .light-theme .ph-consult::before { background: linear-gradient(90deg, hsl(var(--background) / .94) 20%, hsl(var(--background) / .72)), linear-gradient(0deg, hsl(var(--background)), transparent 30% 80%, hsl(var(--background))); }
