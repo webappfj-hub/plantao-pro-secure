@@ -66,7 +66,7 @@ export function QuickRoundHero({ team, unitName, names, phase, now, triggerMs, p
             {!running ? `${names[0]} é o primeiro. A contagem começa sozinha.`
               : last ? `Último agente. A ronda termina às ${hm(triggerMs + totalMs)}.`
                 : state === 'ok' ? `${names[cur + 1]} assume às ${hm(triggerMs + (cur + 1) * perAgentMs)}.`
-                  : `Chame ${names[cur + 1]}. A troca é agora, às ${hm(triggerMs + (cur + 1) * perAgentMs)}.`}
+                  : `Chame ${names[cur + 1]}. A rendição é agora, às ${hm(triggerMs + (cur + 1) * perAgentMs)}.`}
           </p>
           <div className="gr-live-act">
             {actions}
