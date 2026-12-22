@@ -7,7 +7,7 @@ import { CacaPalavras } from './CacaPalavras';
 import { AssinaturaQR } from '@/components/AssinaturaQR';
 import fundo from '@/assets/abertura/bandeira.webp';
 import fundoJogo from '@/assets/midias/hero-banner.webp';
-import artPlantao from '@/assets/jogos/unidade.webp';
+import artPlantao from '@/assets/midias/hero-agentes-viatura.webp';
 import { Plantao } from './Plantao';
 import artDamas from '@/assets/abertura/comando.webp';
 import artCartas from '@/assets/abertura/equipe.webp';
@@ -22,7 +22,7 @@ import './jogos.css';
 
 
 const GAMES = [
-  { id: 'plantao', art: artPlantao, name: 'Plantão 24 horas', text: 'Comande a rotina da unidade, das 07h às 07h.', Icon: Flashlight },
+  { id: 'plantao', art: artPlantao, name: 'Plantão 24 horas', text: 'Uma fase em cada área da unidade.', Icon: Flashlight },
   { id: 'damas', art: artDamas, name: 'Damas', text: 'Regra brasileira, contra o computador, em três patentes.', Icon: Grid2x2 },
   { id: 'paciencia', art: artCartas, name: 'Paciência', text: 'Cartas com os naipes do plantão.', Icon: Spade },
   { id: 'caca', art: artCaca, name: 'Caça-palavras', text: 'Vocabulário da segurança, com cronômetro.', Icon: TextSearch },

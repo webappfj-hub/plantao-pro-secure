@@ -111,6 +111,11 @@ export function HomePage(p: Props) {
             <PlantaoMark size={34} />
             <span className="ph-word">PlantãoPro</span>
           </button>
+          {/* Celular: ocupa o meio da barra com o nome e o relógio do Acre. */}
+          <p className="ph-live">
+            <b>Plantão<em>Pro</em></b>
+            <span><i aria-hidden />Equipe {TEAM_NAME[duty.team]} <time className="ph-num">{hourFmt.format(now)}</time></span>
+          </p>
           {!heroSeen && <UnitSwitcher className="ph-head-unit" />}
           <nav className="ph-nav" aria-label="Seções da página">
             <button type="button" onClick={() => goTo('inicio')}>Equipes</button>
