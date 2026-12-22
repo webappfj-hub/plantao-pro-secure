@@ -3338,11 +3338,11 @@ button, [role='button'], summary { -webkit-user-select: none; user-select: none;
 }
 
 /* Microinterações: resposta curta ao toque e ao mouse, sem exagero */
-button, [role='button'], a.ph-btn, .jx-menu button { transition: transform .16s cubic-bezier(.23,1,.32,1), filter .16s ease, background-color .2s ease, border-color .2s ease, box-shadow .2s ease; }
-button:not(:disabled):active, [role='button']:active { transform: scale(.97); }
+button, [role='button'], a.ph-btn, .jx-menu button { transition: scale .16s cubic-bezier(.23,1,.32,1), transform .16s cubic-bezier(.23,1,.32,1), filter .16s ease, background-color .2s ease, border-color .2s ease, box-shadow .2s ease; }
+button:not(:disabled):active, [role='button']:active { scale: .97; }
 @media (hover: hover) and (pointer: fine) {
   button:not(:disabled):hover { filter: brightness(1.07); }
   .jx-menu button:hover, .ph-team:hover, .pg-menu li button:not(:disabled):hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgb(0 0 0 / .32); }
 }
 :is(button, a, [role='button']):focus-visible { outline: 2px solid hsl(var(--act, 39 55% 64%)); outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) { button, [role='button'], .jx-menu button { transition: none; } button:active, .jx-menu button:hover, .ph-team:hover { transform: none; } }
+@media (prefers-reduced-motion: reduce) { button, [role='button'], .jx-menu button { transition: none; } button:active, [role='button']:active { scale: none; } .jx-menu button:hover, .ph-team:hover { transform: none; } }

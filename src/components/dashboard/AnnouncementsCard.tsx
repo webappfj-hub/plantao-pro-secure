@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { HoldButton } from '@/components/ui/hold-button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -432,10 +433,11 @@ export function AnnouncementsCard() {
                           checked={announcement.is_active}
                           onCheckedChange={() => toggleActive(announcement)}
                         />
-                        <Button
+                        <HoldButton
                           variant="ghost"
                           size="icon"
-                          onClick={() => handleDelete(announcement.id)}
+                          action="Excluir aviso"
+                          onHold={() => handleDelete(announcement.id)}
                           disabled={deletingId === announcement.id}
                           className="h-7 w-7 text-destructive hover:bg-destructive/10"
                         >
@@ -444,7 +446,7 @@ export function AnnouncementsCard() {
                           ) : (
                             <Trash2 className="h-3.5 w-3.5" />
                           )}
-                        </Button>
+                        </HoldButton>
                       </div>
                     </div>
                   </div>

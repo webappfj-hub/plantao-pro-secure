@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { HoldButton } from '@/components/ui/hold-button';
 import { Calendar } from '@/components/ui/calendar';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -425,14 +426,15 @@ export function AgentEventsCard({ agentId }: AgentEventsCardProps) {
 
           <DialogFooter className="flex gap-2">
             {editingEvent && (
-              <Button
+              <HoldButton
                 variant="destructive"
-                onClick={handleDeleteEvent}
+                action="Excluir evento"
+                onHold={handleDeleteEvent}
                 className="mr-auto"
               >
                 <Trash2 className="h-4 w-4 mr-2" />
-                Excluir
-              </Button>
+                Segure para excluir
+              </HoldButton>
             )}
             <Button
               variant="outline"

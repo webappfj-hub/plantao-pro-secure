@@ -363,8 +363,8 @@ body.home-route { background: hsl(var(--background)) !important; }
 }
 
 /* Microinterações */
-.ph-btn, .ph-tile, .ph-tabbar button { transition: transform .14s, background-color .16s, border-color .16s, color .16s; }
-:is(.ph-btn, .ph-tile, .ph-tabbar button):active { transform: scale(.97); }
+.ph-tabbar button { transition: scale .14s, background-color .16s, border-color .16s, color .16s; }
+.ph-tabbar button:active { scale: .97; }
 .ph-access-row { position: relative; }
 .ph-digits { position: absolute; left: 12px; bottom: 7px; display: flex; gap: 4px; width: 92px; pointer-events: none; }
 .ph-digits i { flex: 1; height: 3px; border-radius: 2px; background: hsl(var(--foreground) / .18); transform-origin: 0 50%; transition: background-color .2s; }

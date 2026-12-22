@@ -456,7 +456,7 @@ export default function Units() {
                       </Badge>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4">
+                    <div className="mi-list grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4">
                       {municipalityUnits.map((unit) => {
                         const stats = unitStats[unit.id] || { total: 0, alfa: 0, bravo: 0, charlie: 0, delta: 0 };
 

@@ -1,3 +1,4 @@
+import { useSlidingTab } from '@/hooks/useSlidingTab';
 import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Check, Gamepad2, Square } from 'lucide-react';
 import ronda from '@/assets/midias/ronda-noturna.webp';
@@ -43,6 +44,8 @@ export function QuickRoundHero({ team, unitName, names, phase, now, triggerMs, p
 
   // Avisos: um toque a 2 min da troca, três na troca. Não toca ao abrir a tela.
   const prev = useRef({ cur, state });
+  const segTabs = useRef<HTMLDivElement>(null);
+  useSlidingTab(segTabs);
   useEffect(() => {
     if (prev.current.cur !== cur) roundBeep(3);
     else if (prev.current.state === 'ok' && state !== 'ok' && running) roundBeep(1);
@@ -76,7 +79,7 @@ export function QuickRoundHero({ team, unitName, names, phase, now, triggerMs, p
         </div>
       </section>
 
-      <div className="gr-seg-tabs" role="tablist" aria-label="Detalhes da ronda">
+      <div ref={segTabs} className="gr-seg-tabs" role="tablist" aria-label="Detalhes da ronda">
         <button type="button" role="tab" aria-selected={tab === 'escala'} onClick={() => setTab('escala')}>Escala</button>
         <button type="button" role="tab" aria-selected={tab === 'livro'} onClick={() => setTab('livro')}>Livro de ocorrências</button>
       </div>

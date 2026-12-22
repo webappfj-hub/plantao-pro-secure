@@ -101,7 +101,7 @@ const SelectContent = React.forwardRef<
       ref={ref}
       className={cn(
         // Base container
-        "relative z-[100] max-h-[320px] min-w-[12rem] origin-[--radix-select-content-transform-origin] overflow-hidden",
+        "mi-menu relative z-[100] max-h-[320px] min-w-[12rem] origin-[--radix-select-content-transform-origin] overflow-hidden",
         "rounded-lg border-2 border-slate-700/50",
         "bg-slate-800/80 backdrop-blur-md",
         "text-slate-100 shadow-2xl shadow-black/40",

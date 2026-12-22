@@ -610,7 +610,7 @@ export default function Agents() {
                         {(isAdmin || isMaster) && <TableHead className="w-24">Ações</TableHead>}
                       </TableRow>
                     </TableHeader>
-                    <TableBody>
+                    <TableBody className="mi-list">
                       {filteredAgents.map((agent) => (
                         <TableRow key={agent.id} className="border-border">
                           <TableCell className="font-medium">{agent.name}</TableCell>

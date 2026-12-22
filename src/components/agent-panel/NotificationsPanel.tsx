@@ -207,7 +207,7 @@ export function NotificationsPanel({ agentId }: NotificationsPanelProps) {
         <Button variant="ghost" size="sm" className="relative h-9 w-9 p-0 text-slate-400 hover:text-white">
           <Bell className="h-[18px] w-[18px]" />
           {unreadCount > 0 && (
-            <Badge className="absolute -top-0.5 -right-0.5 h-4 min-w-[16px] px-1 flex items-center justify-center bg-red-500 text-white text-[10px] font-bold leading-none">
+            <Badge className="mi-count absolute -top-0.5 -right-0.5 h-4 min-w-[16px] px-1 flex items-center justify-center bg-red-500 text-white text-[10px] font-bold leading-none">
               {unreadCount > 9 ? '9+' : unreadCount}
             </Badge>
           )}
@@ -241,7 +241,7 @@ export function NotificationsPanel({ agentId }: NotificationsPanelProps) {
               <p className="text-xs">Nenhuma notificação</p>
             </div>
           ) : (
-            <div className="divide-y divide-slate-700/70">
+            <div className="mi-list divide-y divide-slate-700/70">
               {items.map((item) => (
                 <div
                   key={`${item.source}:${item.id}`}

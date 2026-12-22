@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { HoldButton } from '@/components/ui/hold-button';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import {
@@ -363,15 +364,15 @@ export function TransferApprovalPanel({ showHistory = false }: TransferApprovalP
                               </Button>
                             </>
                           )}
-                          <Button
+                          <HoldButton
                             variant="ghost"
                             size="icon"
                             className="h-8 w-8 text-slate-500 hover:text-red-400 hover:bg-red-500/10"
-                            onClick={() => handleDeleteRequest(request.id)}
-                            title="Excluir solicitação"
+                            action="Excluir solicitação"
+                            onHold={() => handleDeleteRequest(request.id)}
                           >
                             <Trash2 className="h-4 w-4" />
-                          </Button>
+                          </HoldButton>
                         </div>
                       </TableCell>
                     </TableRow>

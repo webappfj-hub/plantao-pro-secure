@@ -1,4 +1,5 @@
 import { AssinaturaQR } from '@/components/AssinaturaQR';
+import { useSlidingTab } from '@/hooks/useSlidingTab';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
@@ -74,6 +75,8 @@ export function HomePage(p: Props) {
   const [error, setError] = useState('');
   const field = useRef<HTMLInputElement>(null);
   const hero = useRef<HTMLElement>(null);
+  const tabbar = useRef<HTMLDivElement>(null);
+  useSlidingTab(tabbar);
   const [heroSeen, setHeroSeen] = useState(true);
   // Depois da abertura, o seletor de unidade passa para o topo.
   useEffect(() => {
@@ -190,7 +193,7 @@ export function HomePage(p: Props) {
 
       <section className="ph-consult" id="consulta">
         <div className="ph-wrap">
-          <div className="ph-tabbar" role="tablist" aria-label="Consultas sem matrícula">
+          <div ref={tabbar} className="ph-tabbar" role="tablist" aria-label="Consultas sem matrícula">
             {TABS.map((x) => <button key={x.id} type="button" role="tab" id={`tab-${x.id}`} aria-selected={tab === x.id} aria-controls="ph-panel" onClick={() => setTab(x.id)}>{x.label}</button>)}
           </div>
           <div id="ph-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>

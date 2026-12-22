@@ -1,3 +1,4 @@
+import { MagneticCta } from '@/components/MagneticCta';
 import { UnitNotice } from "@/components/UnitNotice";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -158,6 +159,7 @@ const App = () => (
               <ConfirmProvider>
               <GlobalNavigationHandler>
                 <LowMotionSync />
+                <MagneticCta />
                 <RoutePrefetcher />
                 <SingleDeviceGuard />
                 <InactivityGuard />

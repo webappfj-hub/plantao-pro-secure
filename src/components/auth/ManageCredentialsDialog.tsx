@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
+import { HoldButton } from '@/components/ui/hold-button';
 import {
   Dialog,
   DialogContent,
@@ -132,16 +133,15 @@ export const ManageCredentialsDialog = ({ open, onOpenChange }: ManageCredential
                           <Key className="h-4 w-4" />
                         </Button>
                       )}
-                      <Button
+                      <HoldButton
                         variant="ghost"
                         size="sm"
-                        onClick={() => handleRemove(cred.cpf)}
-                        className="relative h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10 before:absolute before:-inset-1.5 before:content-['']"
-                        title="Remover CPF e senha"
-                        aria-label="Remover CPF e senha"
+                        action="Remover CPF e senha"
+                        onHold={() => handleRemove(cred.cpf)}
+                        className="relative h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                       >
                         <Trash2 className="h-4 w-4" />
-                      </Button>
+                      </HoldButton>
                     </div>
                   </div>
                 ))}

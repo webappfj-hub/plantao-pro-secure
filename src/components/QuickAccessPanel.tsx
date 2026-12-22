@@ -1,3 +1,4 @@
+import { HoldButton } from '@/components/ui/hold-button';
 import { useState, useEffect } from 'react';
 import { cn } from '@/lib/utils';
 import { User, Clock, ShieldCheck, Zap, Trash2, KeyRound, Loader2, ChevronRight } from 'lucide-react';
@@ -60,8 +61,7 @@ export function QuickAccessPanel({ onQuickLogin, onSelectCredential, isLoading, 
     };
   }, []);
 
-  const handleRemove = (cpf: string, e: React.MouseEvent) => {
-    e.stopPropagation();
+  const handleRemove = (cpf: string) => {
     removeCredential(cpf);
     setCredentials(getSavedCredentials());
     toast.success('Credencial removida', {
@@ -189,14 +189,15 @@ export function QuickAccessPanel({ onQuickLogin, onSelectCredential, isLoading, 
                         <KeyRound className="h-3.5 w-3.5 text-amber-400/60" />
                       ) : null}
 
-                      <button
-                        type="button"
-                        onClick={(e) => handleRemove(cred.cpf, e)}
-                        aria-label={`Remover credencial ${formatCPF(cred.cpf)}`}
-                        className="w-8 h-8 flex items-center justify-center rounded-md text-red-400/60 hover:text-red-400 hover:bg-red-500/10 focus-ring-primary transition-all"
+                      <HoldButton
+                        variant="ghost"
+                        size="sm"
+                        action={`Remover credencial ${formatCPF(cred.cpf)}`}
+                        onHold={() => handleRemove(cred.cpf)}
+                        className="w-8 h-8 p-0 text-red-400/60 hover:text-red-400 hover:bg-red-500/10"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                      </HoldButton>
                     </div>
                   </div>
                 </div>

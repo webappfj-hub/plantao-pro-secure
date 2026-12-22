@@ -1,7 +1,7 @@
+import { SearchReveal } from '@/components/ui/search-reveal';
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -179,18 +179,9 @@ export function AgentsDirectoryCard({
           </div>
         </CardHeader>
         <CardContent className="space-y-2 px-3 pb-3">
-          <div className="flex flex-col sm:flex-row gap-1.5">
-            <div className="relative flex-1">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-              <Input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Buscar nome, matrícula, cargo..."
-                className="pl-8 bg-slate-800/60 border-slate-700 h-8 text-xs"
-                autoComplete="new-password"
-              />
-            </div>
-            <div className="flex gap-1.5">
+          <div className="flex items-center gap-1.5">
+            <SearchReveal value={search} onChange={setSearch} placeholder="Buscar nome, matrícula ou cargo" />
+            <div className="flex min-w-0 gap-1.5">
               {scope !== 'team' && (
                 <Select value={teamFilter} onValueChange={setTeamFilter}>
                   <SelectTrigger className="w-[110px] h-8 text-xs bg-slate-800/60 border-slate-700">
@@ -273,7 +264,7 @@ export function AgentsDirectoryCard({
                 />
               )
             ) : (
-              <ul className="divide-y divide-slate-800/70">
+              <ul className="mi-list divide-y divide-slate-800/70">
                 {filtered.map((a) => {
                   const isOnline = onlineIds.has(a.id);
                   const isActive = a.is_active && a.approval_status === 'approved';

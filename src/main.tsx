@@ -7,6 +7,7 @@ import "./styles/farda.css";
 import "./styles/home.css";
 import "./styles/rondas.css";
 import "./styles/panel.css";
+import "./styles/microinteracoes.css";
 import { pushConsoleError, pushDiagEvent } from "@/lib/diagLog";
 import { syncServerTime } from "@/hooks/useServerTime";
 import { reloadOnceForChunkError } from "@/lib/chunkError";

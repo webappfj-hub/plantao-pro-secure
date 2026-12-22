@@ -188,14 +188,14 @@ export function AdminAnnouncementsPanel({
             <div className="relative">
               <Megaphone className="h-5 w-5 text-primary" />
               {unreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center animate-pulse">
+                <span className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center mi-count">
                   {unreadCount}
                 </span>
               )}
             </div>
             Avisos Administrativos
             {urgentCount > 0 && (
-              <Badge variant="destructive" className="animate-pulse">
+              <Badge variant="destructive" className="mi-count">
                 {urgentCount} urgente{urgentCount > 1 ? 's' : ''}
               </Badge>
             )}

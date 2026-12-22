@@ -324,7 +324,7 @@ export function Perseguicao() {
         <h2>Perseguição</h2>
         <p>Alcance o veículo em fuga antes do tempo acabar. Desvie do trânsito e use o turbo na hora certa.</p>
         <p className="pg-how">No computador: setas para virar, seta para cima ou espaço para o turbo. No celular: botões na tela.</p>
-        <ol>{MISSOES.map((m, i) => (
+        <ol className="mi-list">{MISSOES.map((m, i) => (
           <li key={m.nome}><button type="button" disabled={i > aberta} onClick={() => comecar(i)}>
             {i > aberta ? <Lock size={18} aria-hidden /> : <Play size={18} fill="currentColor" aria-hidden />}
             <span>{m.nome}</span><Estrelas n={estrelas[i] ?? 0} />
