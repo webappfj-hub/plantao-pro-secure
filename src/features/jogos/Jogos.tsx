@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowLeft, Car, Flashlight, Volume2, VolumeX } from 'lucide-react';
+import { ArrowLeft, Car, Cat, CircleDot, Flashlight, Grid2x2, Spade, TextSearch, Volume2, VolumeX } from 'lucide-react';
 import { FullscreenButton } from '@/components/FullscreenButton';
 import { AssinaturaQR } from '@/components/AssinaturaQR';
 import fundo from '@/assets/abertura/bandeira.webp';
@@ -10,11 +10,26 @@ import RondaNoturna from '@/features/jogo/RondaNoturna';
 import { Perseguicao } from './Perseguicao';
 import { Compartilhar } from './Compartilhar';
 import { isMuted, setMuted } from './sfx';
+import { Damas } from './Damas';
+import { Paciencia } from './Paciencia';
+import { CacaPalavras } from './CacaPalavras';
+import { Onca } from './Onca';
+import { Pinball } from './Pinball';
+import artDamas from '@/assets/abertura/comando.webp';
+import artCartas from '@/assets/abertura/equipe.webp';
+import artCaca from '@/assets/abertura/viatura.webp';
+import artOnca from '@/assets/abertura/bravo.webp';
+import artPinball from '@/assets/midias/ronda-noturna.webp';
 import './jogos.css';
 
 const GAMES = [
   { id: 'perseguicao', art: artPerseguicao, name: 'Perseguição', text: 'Alcance o veículo em fuga, desviando do trânsito.', Icon: Car },
   { id: 'patrulha', art: artPatrulha, name: 'Patrulha Noturna', text: 'Em primeira pessoa, com a lanterna, pelos corredores.', Icon: Flashlight },
+  { id: 'damas', art: artDamas, name: 'Damas', text: 'Regra brasileira, contra o computador, em três patentes.', Icon: Grid2x2 },
+  { id: 'paciencia', art: artCartas, name: 'Paciência', text: 'Cartas com os naipes do plantão.', Icon: Spade },
+  { id: 'caca', art: artCaca, name: 'Caça-palavras', text: 'Vocabulário da segurança, com cronômetro.', Icon: TextSearch },
+  { id: 'onca', art: artOnca, name: 'Jogo da Onça', text: 'Cerque a onça com a guarnição, ou jogue como ela.', Icon: Cat },
+  { id: 'pinball', art: artPinball, name: 'Pinball do Plantão', text: 'Sirenes, letras de RONDA e três bolas.', Icon: CircleDot },
 ] as const;
 type Id = (typeof GAMES)[number]['id'];
 
@@ -36,9 +51,14 @@ export function Jogos({ onClose, status, overlay }: { onClose: () => void; statu
       </header>
       {id === 'perseguicao' && <Perseguicao />}
       {id === 'patrulha' && <RondaNoturna open onOpenChange={(v) => { if (!v) setId(null); }} status={status} />}
+      {id === 'damas' && <Damas />}
+      {id === 'paciencia' && <Paciencia />}
+      {id === 'caca' && <CacaPalavras />}
+      {id === 'onca' && <Onca />}
+      {id === 'pinball' && <Pinball />}
       {!id && (
         <>
-          <div className="jx-menu jx-duo">
+          <div className="jx-menu">
             {GAMES.map((g) => (
               <button key={g.id} type="button" onClick={() => setId(g.id)}>
                 <img src={g.art} alt="" />

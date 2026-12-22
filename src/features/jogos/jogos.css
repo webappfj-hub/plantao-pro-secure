@@ -241,10 +241,6 @@
 .fz-mapa li button[data-agora='true'] { border: 2px solid hsl(var(--act)); box-shadow: 0 0 22px hsl(var(--act) / .45); }
 @media (max-width: 640px) { .fz-mapa li button { min-height: 156px; } .fz-como { font-size: .6875rem; } }
 
-/* Área com dois jogos */
-.jx-menu.jx-duo { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(300px, 1fr); }
-@media (max-width: 700px) and (orientation: portrait) { .jx-menu.jx-duo { grid-template-columns: minmax(0, 1fr); } .jx-menu.jx-duo span { display: block; min-height: 0; } }
-
 /* Perseguição */
 .pg-menu { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 20px; width: 100%; max-width: 1200px; margin: 0 auto; padding: 16px; align-items: start; }
 .pg-menu > img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; }
@@ -271,3 +267,6 @@
 .pg-over button[autofocus], .pg-over button:first-of-type { background: hsl(var(--act)); border-color: hsl(var(--act)); color: #0d0f12; }
 .jx.jx-play:has(.pg-stage) { display: flex; flex-direction: column; overflow: hidden; }
 .jx.jx-play:has(.pg-stage) > header { flex: none; width: 100%; }
+
+@media (min-width: 901px) { .jx-menu button:first-child { grid-column: span 3; } }
+@media (max-width: 900px) { .jx-menu button:first-child { grid-column: 1 / -1; } }
