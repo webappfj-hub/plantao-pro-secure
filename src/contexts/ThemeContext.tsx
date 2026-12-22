@@ -145,13 +145,13 @@ export const themes: Record<ThemeType, ThemeConfig> = {
       DELTA: Crosshair,
     },
     colors: {
-      primary: '0 84% 55%',
+      primary: '4 62% 55%',
       primaryForeground: '210 40% 98%',
       accent: '15 90% 55%',
       background: '0 30% 4%',
       card: '0 30% 6%',
       border: '0 50% 20%',
-      gradientFrom: '0 84% 55%',
+      gradientFrom: '4 62% 55%',
       gradientTo: '20 90% 50%',
       foreground: '210 40% 98%',
       muted: '0 25% 10%',
@@ -160,7 +160,7 @@ export const themes: Record<ThemeType, ThemeConfig> = {
     },
     effects: {
       glowIntensity: 'high',
-      particleColor: 'rgba(239, 68, 68, 0.8)',
+      particleColor: 'rgba(212, 87, 78, 0.8)',
       scanlineOpacity: 0.06,
     },
     cardStyle: {
@@ -311,7 +311,7 @@ export const themes: Record<ThemeType, ThemeConfig> = {
       card: '0 0% 8%',
       border: '25 60% 25%',
       gradientFrom: '25 95% 53%',
-      gradientTo: '0 75% 50%', // Red accent
+      gradientTo: '4 60% 47%', // Red accent
       foreground: '40 40% 96%',
       muted: '0 0% 12%',
       mutedForeground: '25 50% 60%',

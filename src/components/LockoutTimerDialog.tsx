@@ -86,7 +86,7 @@ export function LockoutTimerDialog({
         "w-[94vw] max-w-lg p-0 gap-0 border-2 overflow-hidden",
         "bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950",
         isExpired ? "border-green-500/50" : "border-red-500/50",
-        "shadow-[0_0_60px_rgba(239,68,68,0.2)]"
+        "shadow-[0_0_60px_rgba(212,87,78,0.2)]"
       )}>
         {/* Animated Header */}
         <div className={cn(
@@ -125,7 +125,7 @@ export function LockoutTimerDialog({
               {/* Warning Icon */}
               <div className="mb-5 flex justify-center">
                 <div className="p-5 rounded-full bg-red-500/15 border-2 border-red-500/30 relative">
-                  <ShieldAlert className="w-14 h-14 text-red-400 drop-shadow-[0_0_15px_rgba(239,68,68,0.5)]" />
+                  <ShieldAlert className="w-14 h-14 text-red-400 drop-shadow-[0_0_15px_rgba(212,87,78,0.5)]" />
                   <div className="absolute inset-0 rounded-full border-2 border-red-400 animate-ping opacity-30" />
                 </div>
               </div>

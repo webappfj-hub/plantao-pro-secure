@@ -106,7 +106,7 @@ export function RadioPlayerWidget({
       style={variant === 'header' && tooltipPos ? { top: tooltipPos.top, right: tooltipPos.right } : undefined}
     >
       {isPlaying && (
-        <span className="mr-1.5 inline-flex h-1.5 w-1.5 rounded-full bg-red-500 align-middle shadow-[0_0_6px_rgba(239,68,68,0.9)]" />
+        <span className="mr-1.5 inline-flex h-1.5 w-1.5 rounded-full bg-red-500 align-middle shadow-[0_0_6px_rgba(212,87,78,0.9)]" />
       )}
       {tooltip}
     </div>

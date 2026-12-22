@@ -37,10 +37,10 @@ function draw(c: CanvasRenderingContext2D, t: Table, now: number) {
   BUMPERS.forEach((b, i) => {
     const red = i === 1, lit = t.flash[i];
     disc(b.x + 3, b.y + 7, b.r + 4, 'rgba(0,0,0,.55)');
-    c.save(); c.shadowColor = red ? '#ff3b45' : '#3d8bff'; c.shadowBlur = 8 + lit * 34; disc(b.x, b.y, b.r + 1, metal(b.x, b.y, b.r)); c.restore();
+    c.save(); c.shadowColor = red ? '#D4574E' : '#3d8bff'; c.shadowBlur = 8 + lit * 34; disc(b.x, b.y, b.r + 1, metal(b.x, b.y, b.r)); c.restore();
     disc(b.x, b.y, b.r - 5, '#10141c');
     const dome = c.createRadialGradient(b.x - 6, b.y - 8, 2, b.x, b.y, b.r - 7);
-    dome.addColorStop(0, lit > .2 ? '#ffffff' : red ? '#ff9aa0' : '#a9ccff'); dome.addColorStop(.45, red ? '#c01f2c' : '#1d5fd0'); dome.addColorStop(1, red ? '#3d070c' : '#07173d');
+    dome.addColorStop(0, lit > .2 ? '#ffffff' : red ? '#EE9A90' : '#a9ccff'); dome.addColorStop(.45, red ? '#c01f2c' : '#1d5fd0'); dome.addColorStop(1, red ? '#3d070c' : '#07173d');
     disc(b.x, b.y, b.r - 7 + lit * 2, dome);
     c.fillStyle = '#f0d18a'; c.strokeStyle = '#5a4318'; c.lineWidth = 1; c.beginPath();
     for (let k = 0; k < 10; k++) { const an = -Math.PI / 2 + (k * Math.PI) / 5, rr = k % 2 ? 4.5 : 11; c.lineTo(b.x + Math.cos(an) * rr, b.y + Math.sin(an) * rr); }

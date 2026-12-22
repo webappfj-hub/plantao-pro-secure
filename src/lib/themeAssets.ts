@@ -148,15 +148,15 @@ export const themeAssets: Record<ThemeType, ThemeAssets> = {
     },
     logoStyle: {
       gradient: 'from-red-400 via-orange-500 to-yellow-400',
-      textShadow: '0 0 40px rgba(239, 68, 68, 0.6)',
+      textShadow: '0 0 40px rgba(212, 87, 78, 0.6)',
     },
     subtitle: 'Sistema de Força Especial',
     backgroundEffects: [
-      { type: 'flames', intensity: 'high', primaryColor: 'rgba(239, 68, 68, 0.5)', secondaryColor: 'rgba(249, 115, 22, 0.4)', animated: true, speed: 'fast' },
-      { type: 'particles', intensity: 'high', primaryColor: 'rgba(239, 68, 68, 0.7)', animated: true, particleCount: 50, speed: 'fast' },
-      { type: 'scanlines', intensity: 'high', primaryColor: 'rgba(239, 68, 68, 0.6)', animated: true, speed: 'fast' },
+      { type: 'flames', intensity: 'high', primaryColor: 'rgba(212, 87, 78, 0.5)', secondaryColor: 'rgba(249, 115, 22, 0.4)', animated: true, speed: 'fast' },
+      { type: 'particles', intensity: 'high', primaryColor: 'rgba(212, 87, 78, 0.7)', animated: true, particleCount: 50, speed: 'fast' },
+      { type: 'scanlines', intensity: 'high', primaryColor: 'rgba(212, 87, 78, 0.6)', animated: true, speed: 'fast' },
     ],
-    ambientGlow: { primary: 'rgba(239, 68, 68, 0.25)', secondary: 'rgba(249, 115, 22, 0.2)', tertiary: 'rgba(234, 179, 8, 0.12)' },
+    ambientGlow: { primary: 'rgba(212, 87, 78, 0.25)', secondary: 'rgba(249, 115, 22, 0.2)', tertiary: 'rgba(234, 179, 8, 0.12)' },
     cornerAccents: { style: 'flame', color: 'border-red-500/50' },
   },
   arctic: {
@@ -290,11 +290,11 @@ export const themeAssets: Record<ThemeType, ThemeAssets> = {
     },
     subtitle: 'Sistema Operacional de Elite',
     backgroundEffects: [
-      { type: 'flames', intensity: 'high', primaryColor: 'rgba(234, 88, 12, 0.5)', secondaryColor: 'rgba(220, 38, 38, 0.3)', animated: true, speed: 'medium' },
+      { type: 'flames', intensity: 'high', primaryColor: 'rgba(234, 88, 12, 0.5)', secondaryColor: 'rgba(181, 67, 58, 0.3)', animated: true, speed: 'medium' },
       { type: 'particles', intensity: 'high', primaryColor: 'rgba(234, 88, 12, 0.7)', animated: true, particleCount: 60, speed: 'medium' },
       { type: 'golden', intensity: 'medium', primaryColor: 'rgba(234, 179, 8, 0.3)', animated: true, speed: 'slow' },
     ],
-    ambientGlow: { primary: 'rgba(234, 88, 12, 0.3)', secondary: 'rgba(220, 38, 38, 0.2)', tertiary: 'rgba(234, 179, 8, 0.15)' },
+    ambientGlow: { primary: 'rgba(234, 88, 12, 0.3)', secondary: 'rgba(181, 67, 58, 0.2)', tertiary: 'rgba(234, 179, 8, 0.15)' },
     cornerAccents: { style: 'flame', color: 'border-orange-500/60' },
   },
   system: {

@@ -149,7 +149,7 @@ export function CommandClock({ color, active, shiftProgress }: {
     const t = active.timer;
     const remainingPct = t.totalSeconds > 0 ? t.secondsRemaining / t.totalSeconds : 0;
     const overdue = t.isOverdue || t.isLate;
-    const tone = overdue ? '#ef4444' : t.isPaused || remainingPct <= 0.15 ? '#f59e0b' : color;
+    const tone = overdue ? '#D4574E' : t.isPaused || remainingPct <= 0.15 ? '#f59e0b' : color;
     const top = t.isPaused ? 'Ronda pausada' : overdue ? 'Tempo excedido' : 'Ronda em andamento';
     const big = overdue ? `+${formatClock(Math.max(0, t.secondsElapsed - t.totalSeconds))}` : formatClock(t.secondsRemaining);
     return (

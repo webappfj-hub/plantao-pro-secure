@@ -29,7 +29,7 @@ export function SpectacularClock({ size = 80, className = '' }: SpectacularClock
     tactical: {
       primary: '#22c55e',
       secondary: '#4ade80',
-      accent: '#ef4444',
+      accent: '#D4574E',
       glow: 'rgba(34, 197, 94, 0.5)',
       bg: '#0f172a',
     },
@@ -41,10 +41,10 @@ export function SpectacularClock({ size = 80, className = '' }: SpectacularClock
       bg: '#0f0a1e',
     },
     crimson: {
-      primary: '#ef4444',
+      primary: '#D4574E',
       secondary: '#f97316',
       accent: '#fbbf24',
-      glow: 'rgba(239, 68, 68, 0.5)',
+      glow: 'rgba(212, 87, 78, 0.5)',
       bg: '#1c0a0a',
     },
     arctic: {
@@ -57,14 +57,14 @@ export function SpectacularClock({ size = 80, className = '' }: SpectacularClock
     military: {
       primary: '#fbbf24',
       secondary: '#f59e0b',
-      accent: '#ef4444',
+      accent: '#D4574E',
       glow: 'rgba(251, 191, 36, 0.5)',
       bg: '#1c1917',
     },
     sentinel: {
       primary: '#f97316',
       secondary: '#fb923c',
-      accent: '#ef4444',
+      accent: '#D4574E',
       glow: 'rgba(249, 115, 22, 0.5)',
       bg: '#1c1917',
     },

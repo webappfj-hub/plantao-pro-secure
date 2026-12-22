@@ -63,7 +63,7 @@ body.home-route { background: hsl(var(--background)) !important; }
 
 .ph {
   --ipe: var(--ac);
-  --alfa: #5B97F5; --bravo: #35B779; --charlie: #EC5A5F; --delta: #E9B23C;
+  --alfa: #5A8FD6; --bravo: #3EA67A; --charlie: #D4574E; --delta: #D6A44A;
   --gut: clamp(20px, 4vw, 56px);
   color: hsl(var(--foreground));
   background: hsl(var(--background));
@@ -71,8 +71,8 @@ body.home-route { background: hsl(var(--background)) !important; }
   line-height: 1.55;
   overflow-x: clip;
 }
-.light-theme .ph { --alfa: #2456C8; --bravo: #167A49; --charlie: #C5323A; --delta: #9A6700; }
-.light-theme .ph :is(.ph-team, .ph-photo-dark) { --alfa: #5B97F5; --bravo: #35B779; --charlie: #EC5A5F; --delta: #E9B23C; }
+.light-theme .ph { --alfa: #2456C8; --bravo: #167A49; --charlie: #A8352C; --delta: #9A6700; }
+.light-theme .ph :is(.ph-team, .ph-photo-dark) { --alfa: #5A8FD6; --bravo: #3EA67A; --charlie: #D4574E; --delta: #D6A44A; }
 .ph-night { background: hsl(var(--background)); color: hsl(var(--foreground)); }
 .ph-wrap { width: 100%; max-width: 1280px; margin-inline: auto; padding-inline: var(--gut); }
 .ph-sec { padding-block: clamp(64px, 9vw, 120px); scroll-margin-top: var(--app-header-height); }
@@ -388,7 +388,7 @@ body.home-route { background: hsl(var(--background)) !important; }
 .light-theme .ph-consult .ph-btn-main { background: hsl(var(--primary)); color: #fff; }
 @media (hover: hover) { .light-theme .ph-consult .ph-btn-main:hover { background: hsl(var(--uh) calc(65% * var(--us)) 25%); } }
 @media (prefers-reduced-motion: reduce) { .ph *, .ph *::after { animation: none !important; } }
-.light-theme .ph-team[data-team='ALFA'] { --t: #5B97F5; } .light-theme .ph-team[data-team='BRAVO'] { --t: #3DBB80; } .light-theme .ph-team[data-team='CHARLIE'] { --t: #EE6A6E; } .light-theme .ph-team[data-team='DELTA'] { --t: #E8B448; }
+.light-theme .ph-team[data-team='ALFA'] { --t: #5A8FD6; } .light-theme .ph-team[data-team='BRAVO'] { --t: #3EA67A; } .light-theme .ph-team[data-team='CHARLIE'] { --t: #D4574E; } .light-theme .ph-team[data-team='DELTA'] { --t: #D6A44A; }
 @media (max-width: 640px) { .ph-tile-main img { object-position: 50% 24%; } }
 
 /* Painel aberto: a pessoa vai para a direita e o texto fica sobre o azul */
@@ -579,3 +579,7 @@ body.home-route { background: hsl(var(--background)) !important; }
 @media (max-width: 370px) { .ph-head button:not(.ph-brand), .ph-head a { min-width: 36px; padding-inline: 0; } .ph-live b { font-size: .9375rem; } .ph-live span { font-size: .6875rem; } }
 /* A barra do celular só aparece depois da abertura */
 body:has(.sp) .ph-dock { display: none; }
+
+/* Modo claro: nome no topo e dia atual com contraste */
+.light-theme .ph-head .ph-live { color: hsl(220 25% 12%) !important; }
+.light-theme .ph-day[data-on='true'], .light-theme .ph-day[data-on='true'] * { color: #fff !important; }

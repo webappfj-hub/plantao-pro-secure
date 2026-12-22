@@ -2,7 +2,7 @@
 .jg:focus { outline: 0; }
 .jg-bar { display: flex; align-items: center; gap: 20px; min-height: 58px; padding: env(safe-area-inset-top) 14px 0 18px; background: hsl(var(--uh) calc(64% * var(--us)) 24%); font-weight: 600; }
 .jg-bar > b { font-size: 1.25rem; font-weight: 740; font-stretch: 108%; letter-spacing: -0.03em; } .jg-bar > span { display: flex; align-items: center; gap: 7px; white-space: nowrap; font-variant-numeric: tabular-nums; } .jg-bar > div { display: flex; margin-left: auto; }
-.jg-bat i { width: 92px; height: 10px; border-radius: 3px; background: rgb(255 255 255 / .22); overflow: hidden; } .jg-bat u { display: block; height: 100%; background: #35D07F; transition: width .2s linear; } .jg-bat[data-low='true'] { color: #FF9A9D; } .jg-bat[data-low='true'] u { background: #EE6A6E; }
+.jg-bat i { width: 92px; height: 10px; border-radius: 3px; background: rgb(255 255 255 / .22); overflow: hidden; } .jg-bat u { display: block; height: 100%; background: #35D07F; transition: width .2s linear; } .jg-bat[data-low='true'] { color: #EE9A90; } .jg-bat[data-low='true'] u { background: #D4574E; }
 .jg-round { padding: 5px 12px; border-radius: 7px; background: var(--ac); color: hsl(var(--uh) calc(61% * var(--us)) 12%); }
 .jg-stage { position: relative; min-height: 0; } .jg-canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
 .jg-over { position: absolute; inset: 0; display: grid; place-items: center; background: hsl(var(--uh) calc(66% * var(--us)) 8% / .78); animation: ph-in .3s; }

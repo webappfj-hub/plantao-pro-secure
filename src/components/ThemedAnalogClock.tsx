@@ -105,8 +105,8 @@ function TacticalClock({ size, className, hourDeg, minuteDeg, secondDeg, center,
         
         {/* Second hand - thin red */}
         <g transform={`rotate(${secondDeg}, ${center}, ${center})`}>
-          <line x1={center} y1={center+10} x2={center} y2={center-radius*0.8} stroke="#ef4444" strokeWidth="1.5" strokeLinecap="round" />
-          <circle cx={center} cy={center-radius*0.8} r="2" fill="#ef4444" />
+          <line x1={center} y1={center+10} x2={center} y2={center-radius*0.8} stroke="#D4574E" strokeWidth="1.5" strokeLinecap="round" />
+          <circle cx={center} cy={center-radius*0.8} r="2" fill="#D4574E" />
         </g>
         
         {/* Center cap */}
@@ -202,7 +202,7 @@ function CrimsonClock({ size, className, hourDeg, minuteDeg, secondDeg, center, 
     const y = center + Math.sin(angle) * (radius - 10);
     return (
       <g key={i} transform={`translate(${x}, ${y}) rotate(${i * 30})`}>
-        <path d="M0,-6 L3,0 L0,6 L-3,0 Z" fill={i % 3 === 0 ? '#ef4444' : '#f97316'} opacity={i % 3 === 0 ? 1 : 0.6} />
+        <path d="M0,-6 L3,0 L0,6 L-3,0 Z" fill={i % 3 === 0 ? '#D4574E' : '#f97316'} opacity={i % 3 === 0 ? 1 : 0.6} />
       </g>
     );
   });
@@ -216,7 +216,7 @@ function CrimsonClock({ size, className, hourDeg, minuteDeg, secondDeg, center, 
             <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
           </filter>
           <linearGradient id="crimsonGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#ef4444" />
+            <stop offset="0%" stopColor="#D4574E" />
             <stop offset="50%" stopColor="#f97316" />
             <stop offset="100%" stopColor="#eab308" />
           </linearGradient>
@@ -227,7 +227,7 @@ function CrimsonClock({ size, className, hourDeg, minuteDeg, secondDeg, center, 
         </defs>
         
         {/* Outer jagged ring */}
-        <circle cx={center} cy={center} r={radius} fill="url(#crimsonFace)" stroke="#ef4444" strokeWidth="3" />
+        <circle cx={center} cy={center} r={radius} fill="url(#crimsonFace)" stroke="#D4574E" strokeWidth="3" />
         <circle cx={center} cy={center} r={radius - 5} fill="none" stroke="#f97316" strokeWidth="1" opacity="0.4" strokeDasharray="8 4" />
         
         {/* Flame markers */}
@@ -256,7 +256,7 @@ function CrimsonClock({ size, className, hourDeg, minuteDeg, secondDeg, center, 
         </g>
         
         {/* Center - ember */}
-        <circle cx={center} cy={center} r="8" fill="#450a0a" stroke="#ef4444" strokeWidth="2" />
+        <circle cx={center} cy={center} r="8" fill="#450a0a" stroke="#D4574E" strokeWidth="2" />
         <circle cx={center} cy={center} r="4" fill="#f97316" />
       </svg>
     </div>

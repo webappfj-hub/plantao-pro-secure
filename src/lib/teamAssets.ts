@@ -60,7 +60,7 @@ export const teamColors: Record<string, {
 }> = {
   // Mesmas cores das artes oficiais (lib/teamColors.ts).
   ALFA: {
-    primary: '#5b97f5',
+    primary: '#5A8FD6',
     secondary: '#1c3f7d',
     glow: 'rgba(91, 151, 245, 0.35)',
     onPrimary: '#071329',
@@ -68,7 +68,7 @@ export const teamColors: Record<string, {
     hover: '#3f7fe6',
   },
   BRAVO: {
-    primary: '#3dbb80',
+    primary: '#3EA67A',
     secondary: '#14583a',
     glow: 'rgba(61, 187, 128, 0.35)',
     onPrimary: '#03160d',
@@ -76,15 +76,15 @@ export const teamColors: Record<string, {
     hover: '#2ba36b',
   },
   CHARLIE: {
-    primary: '#ee6a6e',
+    primary: '#D4574E',
     secondary: '#7a1f23',
-    glow: 'rgba(238, 106, 110, 0.35)',
+    glow: 'rgba(212, 87, 78, 0.35)',
     onPrimary: '#1f0506',
     ring: '#f5a3a5',
-    hover: '#dc4f54',
+    hover: '#D4574E',
   },
   DELTA: {
-    primary: '#e8b448',
+    primary: '#D6A44A',
     secondary: '#6d4c0e',
     glow: 'rgba(232, 180, 72, 0.35)',
     onPrimary: '#1a1204',

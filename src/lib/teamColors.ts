@@ -18,10 +18,10 @@ export interface TeamColorToken {
 }
 
 export const TEAM_COLORS: Record<TeamKey, TeamColorToken> = {
-  ALFA:    { hex: '#5b97f5', hsl: '217 89% 66%', onAccent: '#071329', label: 'ALFA' },
-  BRAVO:   { hex: '#3dbb80', hsl: '152 51% 49%', onAccent: '#03160d', label: 'BRAVO' },
-  CHARLIE: { hex: '#ee6a6e', hsl: '358 80% 67%', onAccent: '#1f0506', label: 'CHARLIE' },
-  DELTA:   { hex: '#e8b448', hsl: '41 78% 60%',  onAccent: '#1a1204', label: 'DELTA' },
+  ALFA:    { hex: '#5A8FD6', hsl: '214 61% 60%', onAccent: '#071329', label: 'ALFA' },
+  BRAVO:   { hex: '#3EA67A', hsl: '155 46% 45%', onAccent: '#03160d', label: 'BRAVO' },
+  CHARLIE: { hex: '#D4574E', hsl: '4 62% 57%', onAccent: '#1f0506', label: 'CHARLIE' },
+  DELTA:   { hex: '#D6A44A', hsl: '39 63% 56%',  onAccent: '#1a1204', label: 'DELTA' },
 };
 
 export const TEAM_KEYS: readonly TeamKey[] = ['ALFA', 'BRAVO', 'CHARLIE', 'DELTA'] as const;

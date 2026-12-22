@@ -58,11 +58,11 @@ function ThemePanelEffects({ theme }: { theme: string }) {
       <>
         {/* Fire glow at bottom */}
         <div className="fixed bottom-0 left-0 right-0 h-48 pointer-events-none" style={{
-          background: 'linear-gradient(to top, rgba(239, 68, 68, 0.1), transparent)',
+          background: 'linear-gradient(to top, rgba(212, 87, 78, 0.1), transparent)',
         }} />
         {/* Warning bar at top */}
         <div className="fixed top-0 left-0 right-0 h-1 pointer-events-none" style={{
-          background: 'linear-gradient(90deg, rgba(239, 68, 68, 0.5), rgba(249, 115, 22, 0.5), rgba(239, 68, 68, 0.5))',
+          background: 'linear-gradient(90deg, rgba(212, 87, 78, 0.5), rgba(249, 115, 22, 0.5), rgba(212, 87, 78, 0.5))',
         }} />
       </>
     );

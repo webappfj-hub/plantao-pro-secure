@@ -175,7 +175,7 @@ export function OfflineFullScreen() {
           <path d="M 30 -55 A 75 75 0 0 1 75 30" strokeWidth="4" opacity="0.6" />
           <circle r="8" fill="url(#ofs-gold)" />
           {/* red slash */}
-          <line x1="-90" y1="-70" x2="90" y2="70" stroke="#ef4444" strokeWidth="7" opacity="0.9" />
+          <line x1="-90" y1="-70" x2="90" y2="70" stroke="#D4574E" strokeWidth="7" opacity="0.9" />
         </g>
 
         {/* Central emblem — shield with chevron + open book */}
@@ -205,7 +205,7 @@ export function OfflineFullScreen() {
             <ellipse cx="-8" cy="0" rx="10" ry="6" opacity="0.55" />
             <ellipse cx="14" cy="0" rx="10" ry="6" opacity="0.55" />
             <ellipse cx="30" cy="0" rx="10" ry="6" />
-            <line x1="-2" y1="-10" x2="8" y2="10" stroke="#ef4444" strokeWidth="3" strokeLinecap="round" />
+            <line x1="-2" y1="-10" x2="8" y2="10" stroke="#D4574E" strokeWidth="3" strokeLinecap="round" />
           </g>
         </g>
 

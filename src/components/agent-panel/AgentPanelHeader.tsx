@@ -92,10 +92,10 @@ const IconBell = ({ className = '' }: { className?: string }) => (
 
 // Alinhado com a fonte única de verdade em lib/teamColors.ts
 const TEAM_CONFIG: Record<string, { hex: string; accent: string; label: string }> = {
-  ALFA:    { hex: '#34d399', accent: 'rgba(52,211,153,.55)',  label: 'ALFA' },
-  BRAVO:   { hex: '#fb923c', accent: 'rgba(251,146,60,.55)',  label: 'BRAVO' },
-  CHARLIE: { hex: '#60a5fa', accent: 'rgba(96,165,250,.55)',  label: 'CHARLIE' },
-  DELTA:   { hex: '#fcd34d', accent: 'rgba(252,211,77,.55)',  label: 'DELTA' },
+  ALFA:    { hex: '#5A8FD6', accent: 'rgba(90,143,214,.55)',  label: 'ALFA' },
+  BRAVO:   { hex: '#3EA67A', accent: 'rgba(62,166,122,.55)',  label: 'BRAVO' },
+  CHARLIE: { hex: '#D4574E', accent: 'rgba(212,87,78,.55)',   label: 'CHARLIE' },
+  DELTA:   { hex: '#D6A44A', accent: 'rgba(214,164,74,.55)',  label: 'DELTA' },
 };
 
 function TeamInsignia({ team, prominent = false }: { team: string | null; prominent?: boolean }) {
@@ -422,7 +422,7 @@ export function AgentPanelHeader({ agent, isOnline, onReactivateShiftBanner, isS
                       'h-10 min-h-[40px] px-3 sm:px-3.5 rounded-md',
                       'bg-gradient-to-b from-red-600 to-red-800 border border-red-400/50',
                       "text-white font-bold text-[12px] tracking-[0.18em] uppercase font-['IBM_Plex_Mono',_monospace]",
-                      'shadow-[0_4px_14px_-4px_rgba(220,38,38,.65),inset_0_1px_0_rgba(255,255,255,.18)]',
+                      'shadow-[0_4px_14px_-4px_rgba(181,67,58,.65),inset_0_1px_0_rgba(255,255,255,.18)]',
                       'hover:from-red-500 hover:to-red-700 hover:-translate-y-[1px]',
                       'active:translate-y-0 transition-all duration-200',
                       'disabled:opacity-70 disabled:cursor-wait disabled:pointer-events-none'

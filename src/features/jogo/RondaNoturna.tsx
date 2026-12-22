@@ -172,7 +172,7 @@ function Board({ level, paused, onHud, onEnd }: { level: Level; paused: boolean;
           ctx.fillStyle = '#0C1531'; ctx.font = `800 ${r * 1.2}px Archivo, sans-serif`; ctx.fillText(done[o.i] ? '✓' : String(o.i + 1), x, y);
         } else {
           const open = done.every(Boolean);
-          ctx.fillStyle = open ? '#1F9D5F' : '#96262D'; ctx.fillRect(x - alt * 0.28, meio - alt * 0.3, alt * 0.56, alt * 0.8);
+          ctx.fillStyle = open ? '#1F9D5F' : '#8C3029'; ctx.fillRect(x - alt * 0.28, meio - alt * 0.3, alt * 0.56, alt * 0.8);
           ctx.fillStyle = '#fff'; ctx.font = `800 ${alt * 0.1}px Archivo, sans-serif`; ctx.fillText(open ? 'SAÍDA' : 'FECHADO', x, meio - alt * 0.12, alt * 0.5);
         }
         ctx.restore();
@@ -193,7 +193,7 @@ function Board({ level, paused, onHud, onEnd }: { level: Level; paused: boolean;
       ctx.fillStyle = 'rgba(200,210,230,.3)';
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (!wall[y][x]) ctx.fillRect(ox + x * m, oy + y * m, m + 0.5, m + 0.5);
       level.posts.forEach((c, i) => { ctx.fillStyle = done[i] ? '#1F9D5F' : '#F2C14E'; ctx.fillRect(ox + (c.x + 0.2) * m, oy + (c.y + 0.2) * m, m * 0.6, m * 0.6); });
-      ctx.fillStyle = done.every(Boolean) ? '#1F9D5F' : '#d8434d'; ctx.fillRect(ox + level.exit.x * m, oy + level.exit.y * m, m, m);
+      ctx.fillStyle = done.every(Boolean) ? '#1F9D5F' : '#D4574E'; ctx.fillRect(ox + level.exit.x * m, oy + level.exit.y * m, m, m);
       ctx.save(); ctx.translate(ox + me.x * m, oy + me.y * m); ctx.rotate(me.a); ctx.fillStyle = '#fff';
       ctx.beginPath(); ctx.moveTo(m * 0.8, 0); ctx.lineTo(-m * 0.5, -m * 0.55); ctx.lineTo(-m * 0.5, m * 0.55); ctx.fill(); ctx.restore();
       if (drag) { ctx.strokeStyle = 'rgba(255,255,255,.4)'; ctx.lineWidth = 2; const r = cv.getBoundingClientRect(); ctx.beginPath(); ctx.arc(drag.x - r.left, drag.y - r.top, 46, 0, 7); ctx.stroke(); }

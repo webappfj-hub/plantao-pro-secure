@@ -7,13 +7,13 @@ import type { PatrolSlotStatus } from '../types';
 
 /** Paleta de identidade por agente — a mesma ordem usada no Modo Rápido,
  * pra uma cor sempre significar a mesma pessoa em qualquer tela da ronda. */
-export const TIMELINE_COLORS = ['#2F6FED', '#D62839', '#10B981', '#F59E0B', '#8B5CF6', '#06B6D4', '#EC4899', '#84CC16'];
+export const TIMELINE_COLORS = ['#2F6FED', '#B5433A', '#10B981', '#F59E0B', '#8B5CF6', '#06B6D4', '#EC4899', '#84CC16'];
 
 /** Progressão fria→quente ao longo da madrugada — inspirada no cartaz de
  * "Quarto de Hora" da equipe: comunica visualmente o avanço do turno em vez
  * da identidade de quem está na ronda. Interpolada quando há mais blocos
  * que cores (turnos longos/rotativos). */
-const PROGRESSION_STOPS = ['#2F6FED', '#8B5CF6', '#F59E0B', '#D62839'];
+const PROGRESSION_STOPS = ['#2F6FED', '#8B5CF6', '#F59E0B', '#B5433A'];
 
 function hexToRgb(hex: string): [number, number, number] {
   const h = hex.replace('#', '');

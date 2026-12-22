@@ -30,7 +30,7 @@ export function RotatingLogo({
   const glowColors = {
     tactical: 'rgba(251, 191, 36, 0.6)',
     cyber: 'rgba(6, 182, 212, 0.6)',
-    crimson: 'rgba(239, 68, 68, 0.6)',
+    crimson: 'rgba(212, 87, 78, 0.6)',
     arctic: 'rgba(56, 189, 248, 0.5)',
     sovereign: 'rgba(234, 179, 8, 0.6)',
     nexus: 'rgba(34, 197, 94, 0.6)',

@@ -1,7 +1,7 @@
 /* Gestor de rondas. Classes gr-*; cores vêm do tema (caqui sobre azul-marinho). */
 .rounds-command-shell { background-image: none !important; }
 .gr-page { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0; }
-.gr { --khaki: var(--ac); --bad: #EE6A6E; --good: #3DBB80; --warn: #E8B448; display: grid; gap: 18px; width: 100%; max-width: 1480px; margin: 0 auto; padding: 0 clamp(10px, 1.4vw, 20px) 14px; font-size: 1rem; line-height: 1.5; }
+.gr { --khaki: var(--ac); --bad: #D4574E; --good: #3EA67A; --warn: #D6A44A; display: grid; gap: 18px; width: 100%; max-width: 1480px; margin: 0 auto; padding: 0 clamp(10px, 1.4vw, 20px) 14px; font-size: 1rem; line-height: 1.5; }
 .gr > * { min-width: 0; }
 .gr :is(h1, h2, h3) { letter-spacing: -0.02em; margin: 0; text-transform: none; }
 .gr h2 { font-size: 1.5rem; font-weight: 670; font-stretch: 108%; }
@@ -32,7 +32,7 @@
 .gr-off { display: flex; align-items: center; gap: 7px; color: #FFD27A; font-weight: 600; }
 .gr-clock { margin-left: auto; font-size: 2rem; line-height: 1; font-weight: 680; font-stretch: 92%; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
 .gr-clock small { margin-left: 5px; font-size: .55em; color: var(--khaki); font-weight: 600; }
-.gr-clock[data-over='true'] { color: #FF9A9D; }
+.gr-clock[data-over='true'] { color: #EE9A90; }
 .gr-tools { display: flex; align-items: center; gap: 2px; }
 .gr-tools .fd-icon[aria-pressed='true'] svg { color: var(--khaki); }
 .gr-bar-extra { padding: 8px 0 12px; border-top: 1px solid rgb(255 255 255 / .16); }
@@ -112,7 +112,7 @@
 .gr-seg { stroke: var(--ac); } .gr-seg[data-odd='true'] { stroke: var(--ac3); }
 .gr-seg[data-empty='true'] { stroke: hsl(var(--foreground) / .32); }
 .gr-seg[data-active='true'] { stroke-width: 19; stroke: hsl(var(--foreground)); }
-.gr-now { stroke: #EE6A6E; stroke-width: 2.4; stroke-linecap: round; pointer-events: none; }
+.gr-now { stroke: #D4574E; stroke-width: 2.4; stroke-linecap: round; pointer-events: none; }
 .gr-knob { cursor: grab; outline: 0; touch-action: none; } .gr-knob:active { cursor: grabbing; }
 .gr-knob-hit { fill: transparent; }
 .gr-knob-dot { fill: hsl(var(--foreground)); stroke: hsl(var(--card)); stroke-width: 2.5; transform-box: fill-box; transform-origin: center; transition: transform .18s cubic-bezier(.23,1,.32,1); }
@@ -134,7 +134,7 @@
 .gr-live-main .gr-seg { stroke: rgb(255 255 255 / .26); } .gr-live-main .gr-seg[data-active='true'] { stroke: rgb(255 255 255 / .5); }
 .gr-seg-on, .gr-live-main .gr-seg-on { stroke: var(--ac); } .gr-seg-on[data-active='true'] { stroke-width: 19; }
 .gr-live-main[data-state='warn'] { background: #7A5A14; --card: 40 72% 28%; }
-.gr-live-main[data-state='crit'] { background: #96262D; --card: 356 60% 37%; animation: gr-alert 1s ease-in-out infinite alternate; }
+.gr-live-main[data-state='crit'] { background: #8C3029; --card: 4 55% 36%; animation: gr-alert 1s ease-in-out infinite alternate; }
 @keyframes gr-alert { to { background: #B5303A; } }
 .gr-live-main:not([data-state='ok']) .gr-seg-on { stroke: #fff; }
 .gr-live-k { margin: 0; font-weight: 580; color: var(--ac2); }
@@ -243,7 +243,7 @@
 .dark .gr-fit .gr-live-main, .gr-live-main { background: hsl(var(--uh) calc(62% * var(--us)) 30%); }
 .gr-live-main::before { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(0deg, hsl(var(--uh) calc(64% * var(--us)) 22%) 8%, hsl(var(--uh) calc(62% * var(--us)) 30% / .55)); }
 .gr-live-main:not([data-state='ok']) :is(.gr-photo) { opacity: .16; } .gr-live-main:not([data-state='ok'])::before { display: none; }
-.dark .gr-fit .gr-live-main[data-state='warn'] { background: #7A5A14; } .dark .gr-fit .gr-live-main[data-state='crit'] { background: #96262D; }
+.dark .gr-fit .gr-live-main[data-state='warn'] { background: #7A5A14; } .dark .gr-fit .gr-live-main[data-state='crit'] { background: #8C3029; }
 .gr-live-main .gr-ring { isolation: isolate; }
 .gr-radar { position: absolute; z-index: -1; left: 50%; top: 50%; height: 69%; max-width: 69%; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%); background: hsl(var(--uh) calc(61% * var(--us)) 12% / .82); overflow: hidden; }
 .gr-radar::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 0deg, transparent 62%, hsl(var(--act) / .08) 70%, hsl(var(--act) / .55)); animation: gr-sweep 5s linear infinite; }
@@ -268,8 +268,8 @@
 
 /* Giroflex: um fio de luz azul e vermelha no topo, em ritmo lento */
 .gr-bar, .pn-top, .ph-head { position: relative; } .ph-head { position: fixed; }
-:is(.gr-bar, .pn-top, .ph-head)::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; pointer-events: none; background: linear-gradient(90deg, #2F6BFF, transparent 38% 62%, #FF3B47); animation: gr-siren 2.6s ease-in-out infinite; }
-@keyframes gr-siren { 0%, 100% { opacity: .95; background: linear-gradient(90deg, #2F6BFF, transparent 46%, transparent 80%, #FF3B4722); } 50% { opacity: .95; background: linear-gradient(90deg, #2F6BFF22, transparent 20%, transparent 54%, #FF3B47); } }
+:is(.gr-bar, .pn-top, .ph-head)::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; pointer-events: none; background: linear-gradient(90deg, #2F6BFF, transparent 38% 62%, #D4574E); animation: gr-siren 2.6s ease-in-out infinite; }
+@keyframes gr-siren { 0%, 100% { opacity: .95; background: linear-gradient(90deg, #2F6BFF, transparent 46%, transparent 80%, #D4574E22); } 50% { opacity: .95; background: linear-gradient(90deg, #2F6BFF22, transparent 20%, transparent 54%, #D4574E); } }
 @media (max-width: 760px) { .gr-nextup { flex: 1 1 96px; margin-top: 8px; } .gr-points { margin-top: 10px; } .gr-points button { min-height: 40px; font-size: .875rem; } .gr-check { grid-template-columns: repeat(4, 1fr); } .gr-log-btns button { min-height: 54px; } }
 .gr-soon { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 18px 22px; border-radius: 12px; background: hsl(var(--uh) calc(62% * var(--us)) 30%); color: #fff; } .gr-soon p { font-size: 1.25rem; font-weight: 680; } .gr-soon span { display: block; font-size: 1rem; font-weight: 480; } .gr-soon b { font-size: clamp(2rem, 5vw, 3.5rem); line-height: 1; font-weight: 700; font-stretch: 92%; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .gr-bar .un-btn { min-height: 44px; } @media (max-width: 760px) { .gr-bar-unit .un-btn { width: 100%; } .gr-bar-unit .un-btn > svg { margin-left: auto; } }

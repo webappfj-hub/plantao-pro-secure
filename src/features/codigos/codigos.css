@@ -9,7 +9,7 @@
 .rc-bar input { width: 100%; min-height: 44px; border: 1px solid hsl(var(--border)); border-radius: 4px; background: hsl(var(--background)); color: inherit; padding: 0 16px; font: inherit; font-size: 1rem; }
 .rc-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 16px; }
 .rc-groups h3 { margin: 0 0 8px; font-size: .9375rem; font-weight: 700; border-left: 3px solid hsl(var(--act)); padding-left: 8px; }
-.rc-groups section[data-group='ocorrencia'] h3 { border-color: hsl(0 72% 56%); }
+.rc-groups section[data-group='ocorrencia'] h3 { border-color: hsl(4 62% 55%); }
 .rc-groups section > div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .rc-groups section button { min-height: 50px; border: 1px solid hsl(var(--muted-foreground) / .35); border-radius: 4px; background: hsl(var(--background)); color: inherit; font-weight: 800; font-size: 1.125rem; letter-spacing: .03em; cursor: pointer; transition: background-color .12s, border-color .12s; }
 @media (hover: hover) { .rc-groups section button:hover { border-color: hsl(var(--act)); } }

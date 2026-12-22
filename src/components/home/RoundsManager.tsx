@@ -3112,9 +3112,9 @@ export function RoundsManager({ customTrigger }: { customTrigger?: React.ReactNo
                 )}
                 style={{
                   color: handoffImminent ? '#fca5a5' : handoffSoon ? '#fcd34d' : teamColor,
-                  border: `1px solid ${handoffImminent ? '#ef4444aa' : handoffSoon ? '#f59e0baa' : teamColor + '55'}`,
-                  backgroundColor: handoffImminent ? '#ef444422' : handoffSoon ? '#f59e0b1a' : `${teamColor}12`,
-                  boxShadow: handoffImminent ? '0 0 12px #ef444488' : handoffSoon ? '0 0 8px #f59e0b66' : undefined,
+                  border: `1px solid ${handoffImminent ? '#D4574Eaa' : handoffSoon ? '#f59e0baa' : teamColor + '55'}`,
+                  backgroundColor: handoffImminent ? '#D4574E22' : handoffSoon ? '#f59e0b1a' : `${teamColor}12`,
+                  boxShadow: handoffImminent ? '0 0 12px #D4574E88' : handoffSoon ? '0 0 8px #f59e0b66' : undefined,
                 }}
                 title={handoffSoon ? `Rendição de posto em ${Math.max(0, Math.ceil(slotRemainingSec))}s${nextAgentName ? ` — próximo: ${nextAgentName}` : ''}` : undefined}
               >
@@ -4614,7 +4614,7 @@ export function RoundsManager({ customTrigger }: { customTrigger?: React.ReactNo
           )
         }
 
-        accent={running && live && !live.done ? '#ef4444' : teamColor}
+        accent={running && live && !live.done ? '#D4574E' : teamColor}
         primaryLabel={running && live && !live.done ? 'Manter no posto' : 'Continuar'}
         onPrimary={() => setConfirmExit(false)}
         secondaryLabel={running && live && !live.done ? 'Abortar mesmo assim' : 'Sim, sair'}

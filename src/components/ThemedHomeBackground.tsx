@@ -146,7 +146,7 @@ function ThemeDecorations({ theme }: { theme: string }) {
       <div className="absolute inset-0 pointer-events-none overflow-hidden">
         {/* Fire gradient at bottom */}
         <div className="absolute bottom-0 left-0 right-0 h-64" style={{
-          background: 'linear-gradient(to top, rgba(239, 68, 68, 0.15), transparent)',
+          background: 'linear-gradient(to top, rgba(212, 87, 78, 0.15), transparent)',
         }} />
         {/* Warning stripes */}
         <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-red-500/40 via-orange-500/40 to-red-500/40" />

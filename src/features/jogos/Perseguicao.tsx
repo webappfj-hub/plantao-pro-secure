@@ -118,7 +118,7 @@ export function Perseguicao() {
         const z = cam / s - cam, faixa = Math.floor((z + andou) / 6) % 2 === 0;
         const c = centro(s), w = meia * s;
         ctx.fillStyle = faixa ? '#0b1710' : '#0d1c13'; ctx.fillRect(-20, y, W + 40, 4);
-        ctx.fillStyle = faixa ? '#c9ccd3' : '#a72d33'; ctx.fillRect(c - w * 1.09, y, w * 2.18, 4);
+        ctx.fillStyle = faixa ? '#c9ccd3' : '#9A382F'; ctx.fillRect(c - w * 1.09, y, w * 2.18, 4);
         ctx.fillStyle = faixa ? '#23262d' : '#272a31'; ctx.fillRect(c - w, y, w * 2, 4);
         if (faixa) { ctx.fillStyle = 'rgba(235,238,245,.75)'; for (const l of [-0.33, 0.33]) ctx.fillRect(c + w * l - w * 0.008, y, w * 0.016 + 1, 4); }
         const luz = Math.max(0, 1 - z / 110);
@@ -153,7 +153,7 @@ export function Perseguicao() {
         const lane = Math.sin(andou / 38) * 0.8;
         veiculo(is, zAlvo, lane, 0.42);
         const s = esc(zAlvo), px = centro(s) + lane * meia * 0.66 * s, py = yDe(s) - meia * 0.42 * s;
-        ctx.fillStyle = '#ff4d55'; ctx.beginPath(); ctx.moveTo(px, py - 8); ctx.lineTo(px - 9, py - 24); ctx.lineTo(px + 9, py - 24); ctx.fill();
+        ctx.fillStyle = '#D4574E'; ctx.beginPath(); ctx.moveTo(px, py - 8); ctx.lineTo(px - 9, py - 24); ctx.lineTo(px + 9, py - 24); ctx.fill();
       } });
       lista.sort((a, b) => b.z - a.z).forEach((o) => o.f());
       // Viatura do jogador, com o reflexo do giroflex.

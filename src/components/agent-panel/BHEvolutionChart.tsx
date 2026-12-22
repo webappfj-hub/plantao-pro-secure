@@ -116,7 +116,7 @@ export function BHEvolutionChart({ agentId }: BHEvolutionChartProps) {
 
   const getBarColor = (value: number) => {
     if (value > 0) return '#10b981'; // emerald-500
-    if (value < 0) return '#f43f5e'; // rose-500
+    if (value < 0) return '#D4574E'; // rose-500
     return '#475569'; // slate-600
   };
 
@@ -198,7 +198,7 @@ export function BHEvolutionChart({ agentId }: BHEvolutionChartProps) {
                     <stop offset="100%" stopColor="#059669" stopOpacity={0.7}/>
                   </linearGradient>
                   <linearGradient id="negativeGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#f43f5e" stopOpacity={0.9}/>
+                    <stop offset="0%" stopColor="#D4574E" stopOpacity={0.9}/>
                     <stop offset="100%" stopColor="#e11d48" stopOpacity={0.7}/>
                   </linearGradient>
                   <linearGradient id="zeroGradient" x1="0" y1="0" x2="0" y2="1">

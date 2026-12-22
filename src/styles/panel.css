@@ -24,7 +24,7 @@
 .pn-top p { font-size: .9375rem; line-height: 1.3; color: hsl(var(--muted-foreground)); }
 .pn-tools { display: flex; align-items: center; gap: 2px; margin-left: auto; }
 .pn-narrow { display: none; }
-.pn-off { display: flex; gap: 7px; align-items: center; color: #E8B448; font-weight: 600; }
+.pn-off { display: flex; gap: 7px; align-items: center; color: #D6A44A; font-weight: 600; }
 .pn-body { min-height: 0; padding: 14px 20px 16px; overflow: hidden; }
 .pn-tab { display: flex; flex-direction: column; gap: 12px; height: 100%; min-height: 0; margin: 0 !important; animation: ph-in .3s cubic-bezier(.2,.8,.2,1); }
 .pn-tab[hidden] { display: none; }

@@ -37,7 +37,7 @@ const themeConfigs: Record<string, {
   },
   crimson: {
     gradient: 'from-red-400 via-rose-400 to-orange-400',
-    glowColor: 'rgba(239, 68, 68, 0.6)',
+    glowColor: 'rgba(212, 87, 78, 0.6)',
     accentColor: 'text-red-400',
     borderColor: 'border-red-500/50',
     pattern: 'fire',

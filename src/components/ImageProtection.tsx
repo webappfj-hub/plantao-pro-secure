@@ -340,7 +340,7 @@ export function ImageProtection() {
                 y1="60"
                 x2="50"
                 y2="24"
-                stroke="#ef4444"
+                stroke="#D4574E"
                 strokeWidth="3"
                 strokeLinecap="round"
               />
@@ -471,7 +471,7 @@ export function ImageProtection() {
                     y1="36"
                     x2="44"
                     y2="-4"
-                    stroke="#ef4444"
+                    stroke="#D4574E"
                     strokeWidth="3"
                     strokeLinecap="round"
                   />

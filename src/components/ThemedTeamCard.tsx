@@ -160,7 +160,7 @@ const getThemeCardStyle = (resolvedTheme: string) => {
         borderRadius: 'rounded-lg sm:rounded-xl',
         borderStyle: 'border-3',
         overlayGradient: 'bg-gradient-to-t from-red-950/95 via-black/70 to-red-900/40',
-        glowEffect: 'shadow-[0_0_25px_rgba(239,68,68,0.25)] group-hover:shadow-[0_0_40px_rgba(239,68,68,0.5)]',
+        glowEffect: 'shadow-[0_0_25px_rgba(212,87,78,0.25)] group-hover:shadow-[0_0_40px_rgba(212,87,78,0.5)]',
         scanlineStyle: 'opacity-20',
         buttonStyle: '',
         accentShape: Triangle,

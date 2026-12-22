@@ -23,6 +23,8 @@ export default {
         body: ['Archivo', 'system-ui', 'sans-serif'],
       },
       colors: {
+        red: { 50: '#FBF0EE', 100: '#F6DDD9', 200: '#EEC0B9', 300: '#EE9A90', 400: '#E0746A', 500: '#D4574E', 600: '#B5433A', 700: '#98372F', 800: '#7C2F29', 900: '#672B26', 950: '#371311' },
+        rose: { 50: '#FBF0EE', 100: '#F6DDD9', 200: '#EEC0B9', 300: '#EE9A90', 400: '#E0746A', 500: '#D4574E', 600: '#B5433A', 700: '#98372F', 800: '#7C2F29', 900: '#672B26', 950: '#371311' },
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",

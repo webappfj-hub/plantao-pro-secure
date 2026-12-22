@@ -90,7 +90,7 @@ function Refeicao({ onEnd }: FaseProps) {
 }
 
 /* 3. Medicação: o copo certo para a ficha. */
-const TAMPAS = [['azul', '#3b82f6'], ['verde', '#22c55e'], ['vermelha', '#ef4444'], ['amarela', '#eab308']] as const;
+const TAMPAS = [['azul', '#3b82f6'], ['verde', '#22c55e'], ['vermelha', '#D4574E'], ['amarela', '#eab308']] as const;
 const TURNOS = ['Manhã', 'Tarde', 'Noite'];
 type Copo = [number, number, number];
 function fichas(): { certo: Copo; opcoes: Copo[] } {
@@ -174,7 +174,7 @@ function Viatura({ onEnd }: FaseProps) {
 }
 
 /* 6. Toalhas: pares. */
-const PADRAO = ['#2563eb', '#16a34a', '#dc2626', '#ca8a04', '#7c3aed', '#0891b2', '#db2777', '#ea580c'];
+const PADRAO = ['#2563eb', '#16a34a', '#B5433A', '#ca8a04', '#7c3aed', '#0891b2', '#db2777', '#ea580c'];
 function Toalhas({ onEnd }: FaseProps) {
   const [cartas] = useState(() => embaralhar([...PADRAO.keys(), ...PADRAO.keys()]));
   const [abertas, setAbertas] = useState<number[]>([]);

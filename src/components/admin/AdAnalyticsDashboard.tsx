@@ -44,7 +44,7 @@ interface DailyStats {
   conversions: number;
 }
 
-const COLORS = ['#8b5cf6', '#06b6d4', '#10b981', '#f59e0b', '#ef4444', '#ec4899'];
+const COLORS = ['#8b5cf6', '#06b6d4', '#10b981', '#f59e0b', '#D4574E', '#ec4899'];
 
 export function AdAnalyticsDashboard() {
   const [isLoading, setIsLoading] = useState(true);
