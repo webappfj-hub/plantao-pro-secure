@@ -577,3 +577,5 @@ body.home-route { background: hsl(var(--background)) !important; }
 @media (max-width: 370px) { .ph-live time { display: none; } .ph-live b { font-size: 1rem; } }
 @media (max-width: 640px) { .ph-head .ph-wrap { padding-inline: 10px; width: 100%; } .ph-head .ph-wrap > :not(.ph-brand):not(.ph-live) { gap: 0; margin-left: 0; } .ph-head button:not(.ph-brand), .ph-head a { min-width: 40px; padding-inline: 4px; } .ph-head .ph-brand { min-width: 36px; } .ph-live { padding-left: 8px; } }
 @media (max-width: 370px) { .ph-head button:not(.ph-brand), .ph-head a { min-width: 36px; padding-inline: 0; } .ph-live b { font-size: .9375rem; } .ph-live span { font-size: .6875rem; } }
+/* A barra do celular só aparece depois da abertura */
+body:has(.sp) .ph-dock { display: none; }
