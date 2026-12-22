@@ -21,9 +21,9 @@ export function GameWidget() {
   if (hidden) return null;
   const tuck = (v: boolean) => { setTucked(v); setOpen(!v); try { localStorage.setItem(KEY, v ? '1' : '0'); } catch { /* vale até fechar */ } };
 
-  if (tucked) return <button type="button" className="gw-tab" aria-label="Mostrar os jogos" title="Jogos" onClick={() => tuck(false)}><Gamepad2 size={15} aria-hidden /></button>;
+  if (tucked) return <button type="button" className="gw-tab" data-home={pathname === '/'} aria-label="Mostrar os jogos" title="Jogos" onClick={() => tuck(false)}><Gamepad2 size={15} aria-hidden /></button>;
   return (
-    <div className="gw" data-open={open} onPointerEnter={(e) => e.pointerType === 'mouse' && setOpen(true)} onPointerLeave={(e) => e.pointerType === 'mouse' && setOpen(false)} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}>
+    <div className="gw" data-home={pathname === '/'} data-open={open} onPointerEnter={(e) => e.pointerType === 'mouse' && setOpen(true)} onPointerLeave={(e) => e.pointerType === 'mouse' && setOpen(false)} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}>
       <button type="button" className="gw-go" aria-label="Abrir os jogos do plantão" onClick={() => navigate('/jogos')}>
         <i aria-hidden><Gamepad2 size={22} /></i><span><b>Jogos do plantão</b><small>Damas, cartas e mais</small></span>
       </button>

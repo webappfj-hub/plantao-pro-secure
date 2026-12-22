@@ -1,7 +1,8 @@
 import { AssinaturaQR } from '@/components/AssinaturaQR';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeftRight, CalendarDays, CalendarOff, ClipboardList, Clock, Lock, LogIn, LogOut, MessageCircle, User, Users } from 'lucide-react';
+import { ArrowLeftRight, CalendarDays, CalendarOff, ClipboardList, Clock, Gamepad2, Lock, LogIn, LogOut, MessageCircle, User, Users } from 'lucide-react';
 import { PlantaoMark } from '@/components/brand/PlantaoMark';
 import { DeveloperSignature } from '@/components/DeveloperSignature';
 import { HomeAgentInfoBanner } from '@/components/HomeAgentInfoBanner';
@@ -12,7 +13,6 @@ import { useServerTime } from '@/hooks/useServerTime';
 import { useVisitorPresence } from '@/hooks/useVisitorPresence';
 import { getDutyTeam } from '@/lib/dutyTeam';
 import type { TeamKey } from '@/lib/teamColors';
-import { RoundSplitter } from './RoundSplitter';
 import { ScaleCalendar } from './ScaleCalendar';
 import { UnitsRoad } from './UnitsRoad';
 import { RadioCodes } from '@/features/codigos/RadioCodes';
@@ -21,7 +21,6 @@ import { TEAM_NAME, TZ } from './schedule';
 
 import { UnitSwitcher } from '@/components/UnitSwitcher';
 import { useUnit } from '@/lib/unitTheme';
-import rondaPhoto from '@/assets/midias/ronda-noturna.webp';
 
 const SHORTCUTS = [
   { name: 'Banco de horas', icon: Clock, to: '/agent-panel?tab=bh' },
@@ -31,7 +30,6 @@ const SHORTCUTS = [
 ];
 const TABS = [
   { id: 'escala', label: 'Escala do mês' },
-  { id: 'divisao', label: 'Escalar ronda' },
   { id: 'codigos', label: 'Códigos de rádio' },
   { id: 'unidades', label: 'Unidades' },
 ] as const;
@@ -76,20 +74,12 @@ export function HomePage(p: Props) {
   const [error, setError] = useState('');
   const field = useRef<HTMLInputElement>(null);
   const hero = useRef<HTMLElement>(null);
-  const sign = useRef<HTMLDivElement>(null);
   const [heroSeen, setHeroSeen] = useState(true);
-  const [endSeen, setEndSeen] = useState(false);
-  // Some na abertura (já tem a entrada) e no rodapé (para não cobrir a assinatura).
-  const dock = !heroSeen && !endSeen;
-
+  // Depois da abertura, o seletor de unidade passa para o topo.
   useEffect(() => {
-    if (!hero.current || !sign.current || typeof IntersectionObserver === 'undefined') return;
-    const io = new IntersectionObserver((entries) => entries.forEach((e) => {
-      if (e.target === hero.current) setHeroSeen(e.isIntersecting);
-      else setEndSeen(e.isIntersecting);
-    }), { rootMargin: '-320px 0px 0px' });
+    if (!hero.current || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([e]) => setHeroSeen(e.isIntersecting), { rootMargin: '-320px 0px 0px' });
     io.observe(hero.current);
-    io.observe(sign.current);
     return () => io.disconnect();
   }, []);
 
@@ -182,10 +172,6 @@ export function HomePage(p: Props) {
               </form>
             )}
             </div>
-            <button type="button" className="ph-tile ph-tile-main" onClick={() => navigate('/rondas')}>
-              <img src={rondaPhoto} alt="" />
-              <ClipboardList size={26} aria-hidden /><b>Gestor de rondas</b><small>Abre sem matrícula</small>
-            </button>
             {SHORTCUTS.map((x) => (
               <button key={x.name} type="button" className="ph-tile" onClick={() => (p.loggedIn ? navigate(x.to) : p.onRestricted(x.name))}>
                 <x.icon size={24} aria-hidden data-icon={x.to.split("=")[1]} /><b>{x.name}</b>
@@ -204,7 +190,6 @@ export function HomePage(p: Props) {
           </div>
           <div id="ph-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
             {tab === 'escala' && <ScaleCalendar key={unit.slug} now={now} initialTeam={TEAM_NAME[mine] ? mine : duty.team} />}
-            {tab === 'divisao' && <><img src={rondaPhoto} alt="" className="ph-scene" /><RoundSplitter /></>}
             {tab === 'codigos' && <RadioCodes />}
             {tab === 'unidades' && <><img key={unit.slug} src={unit.photo} alt="" className="ph-scene" /><UnitsRoad people={people} /></>}
           </div>
@@ -212,7 +197,7 @@ export function HomePage(p: Props) {
       </section>
 
       <footer className="ph-end ph-night">
-        <div className="ph-wrap" ref={sign}>
+        <div className="ph-wrap">
           <AssinaturaQR className="ph-qr" />
           <div className="ph-foot">
             <DeveloperSignature onDark compact />
@@ -224,12 +209,17 @@ export function HomePage(p: Props) {
         </div>
       </footer>
 
-      <nav className="ph-dock" aria-label="Atalhos" data-show={dock} data-authed={p.loggedIn}>
-        <button type="button" onClick={() => goTo('inicio')}><Users size={19} aria-hidden />Equipes</button>
-        <button type="button" onClick={() => openTab('escala')}><CalendarDays size={19} aria-hidden />Escala</button>
-        <button type="button" onClick={() => navigate('/rondas')}><ClipboardList size={19} aria-hidden />Rondas</button>
-        <button type="button" className="on" onClick={enter}><LogIn size={19} aria-hidden />{p.loggedIn ? 'Painel' : 'Entrar'}</button>
-      </nav>
+      {/* Barra do aplicativo (celular): fica no body para nunca sair do lugar na rolagem. */}
+      {createPortal(
+        <nav className="ph-dock" aria-label="Atalhos">
+          <button type="button" onClick={() => goTo('inicio')}><Users size={21} aria-hidden />Equipes</button>
+          <button type="button" onClick={() => openTab('escala')}><CalendarDays size={21} aria-hidden />Escala</button>
+          <button type="button" className="ph-dock-main" onClick={() => navigate('/rondas')}><i><ClipboardList size={24} aria-hidden /></i>Rondas</button>
+          <button type="button" onClick={() => navigate('/jogos')}><Gamepad2 size={21} aria-hidden />Jogos</button>
+          <button type="button" onClick={enter}>{p.loggedIn ? <User size={21} aria-hidden /> : <LogIn size={21} aria-hidden />}{p.loggedIn ? 'Painel' : 'Entrar'}</button>
+        </nav>,
+        document.body,
+      )}
     </div>
   );
 }
