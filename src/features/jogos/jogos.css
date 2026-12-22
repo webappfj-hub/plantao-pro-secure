@@ -253,7 +253,7 @@
 .pg-stage { position: relative; flex: 1 1 0; min-height: 320px; width: 100%; overflow: hidden; touch-action: none; }
 .pg-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .pg-hud { position: absolute; top: 8px; left: 8px; right: 8px; display: flex; gap: 8px; pointer-events: none; }
-.pg-hud span { display: grid; min-width: 74px; padding: 6px 10px; border-radius: 8px; background: rgb(8 11 17 / .78); font-size: .75rem; color: #c4c7ce; }
+.pg-hud span { display: grid; min-width: 68px; white-space: nowrap; padding: 6px 10px; border-radius: 8px; background: rgb(8 11 17 / .78); font-size: .75rem; color: #c4c7ce; }
 .pg-hud b { font-size: 1.125rem; color: #fff; font-variant-numeric: tabular-nums; }
 .pg-hud .pg-turbo { flex: 1; max-width: 220px; margin-left: auto; align-content: center; gap: 6px; }
 .pg-turbo i { display: block; height: 8px; border-radius: 4px; background: rgb(255 255 255 / .15); overflow: hidden; } .pg-turbo u { display: block; height: 100%; background: #4ea8ff; }
@@ -267,6 +267,20 @@
 .pg-over button[autofocus], .pg-over button:first-of-type { background: hsl(var(--act)); border-color: hsl(var(--act)); color: #0d0f12; }
 .jx.jx-play:has(.pg-stage) { display: flex; flex-direction: column; overflow: hidden; }
 .jx.jx-play:has(.pg-stage) > header { flex: none; width: 100%; }
+@media (max-width: 480px) { .pg-hud { flex-wrap: wrap; gap: 5px; } .pg-hud span { min-width: 0; flex: 1; padding: 5px 7px; } .pg-hud b { font-size: 1rem; } .pg-hud .pg-turbo { flex-basis: 100%; max-width: none; } }
 
-@media (min-width: 901px) { .jx-menu button:first-child { grid-column: span 3; } }
-@media (max-width: 900px) { .jx-menu button:first-child { grid-column: 1 / -1; } }
+/* Área de jogos compacta: cartões menores, o cartão inteiro é o botão */
+.jx-menu.jx-hub { flex: 0 0 auto; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: clamp(170px, 30vh, 230px); gap: 10px; max-width: 1100px; min-height: 0; margin: auto; padding: 12px 16px; }
+.jx-menu.jx-hub button { gap: 2px; padding: 12px 14px; border-radius: 10px; border-width: 1px; }
+.jx-menu.jx-hub button:first-child { grid-column: span 2; }
+.jx-menu.jx-hub b { display: flex; align-items: center; gap: 7px; font-size: 1.0625rem; }
+.jx-menu.jx-hub svg { display: block; flex: none; }
+.jx-menu.jx-hub span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; min-height: 0; padding-right: 76px; font-size: .8125rem; line-height: 1.35; }
+.jx-menu.jx-hub em { position: absolute; right: 12px; bottom: 12px; align-self: auto; margin: 0; padding: 5px 14px; border-radius: 999px; font-size: .8125rem; }
+@media (max-width: 900px) {
+  .jx-menu.jx-hub { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: clamp(108px, 17vh, 160px); gap: 8px; padding: 8px 10px; }
+  .jx-menu.jx-hub button { padding: 10px; }
+  .jx-menu.jx-hub button:first-child { grid-column: 1 / -1; }
+  .jx-menu.jx-hub b { font-size: .9375rem; }
+  .jx-menu.jx-hub span, .jx-menu.jx-hub em { display: none; }
+}

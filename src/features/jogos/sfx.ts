@@ -57,6 +57,8 @@ const SOUNDS = {
   drain: () => tone(600, 0.6, 'sawtooth', 0.09, 180),
   siren: () => [0, 0.25, 0.5].forEach((d) => tone(650, 0.24, 'square', 0.06, 980, d)),
 };
+/** Para sons contínuos (motor, sirene): o mesmo contexto e volume geral. */
+export const mixer = () => { const c = engine(); return c ? { ctx: c, out } : null; };
 export function play(name: keyof typeof SOUNDS) {
   if (!isMuted() && engine()) SOUNDS[name]();
 }

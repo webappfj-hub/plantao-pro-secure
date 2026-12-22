@@ -6,7 +6,14 @@ import carro from '@/assets/jogos2/carro.webp';
 import caminhao from '@/assets/jogos2/caminhao.webp';
 import ceu from '@/assets/jogos2/ceu.webp';
 import capa from '@/assets/jogos2/capa.webp';
+import viaturaE from '@/assets/jogos2/viatura-e.webp';
+import viaturaD from '@/assets/jogos2/viatura-d.webp';
+import palmeiraImg from '@/assets/jogos2/palmeira.webp';
+import arvoreImg from '@/assets/jogos2/arvore.webp';
+import moitaImg from '@/assets/jogos2/moita.webp';
+import posteImg from '@/assets/jogos2/poste.webp';
 import { play } from './sfx';
+import { criarMotor } from './motor';
 
 /** Perseguição: alcance o veículo em fuga, desviando do trânsito. */
 const MISSOES = [
@@ -32,18 +39,28 @@ export function Perseguicao() {
   const hud = useRef<HTMLDivElement>(null);
   const comando = useRef({ esq: false, dir: false, nitro: false });
   const aberta = Math.min(MISSOES.length - 1, estrelas.filter((s) => s > 0).length);
-  const comecar = (k: number) => { comando.current = { esq: false, dir: false, nitro: false }; setFim(null); setFase(k); setRun((r) => r + 1); play('siren'); };
+  const comecar = (k: number) => { comando.current = { esq: false, dir: false, nitro: false }; setFim(null); setFase(k); setRun((r) => r + 1); };
 
   useEffect(() => {
     if (fase === null) return;
     const cv = canvas.current!, ctx = cv.getContext('2d');
     if (!ctx) return;
     const m = MISSOES[fase];
-    const [iv, is, ic, it, fundo] = [viatura, suspeito, carro, caminhao, ceu].map((src) => { const i = new Image(); i.src = src; return i; });
+    const [iv, ive, ivd, is, ic, it, fundo, palmeira, arvore, moita, poste] = [viatura, viaturaE, viaturaD, suspeito, carro, caminhao, ceu, palmeiraImg, arvoreImg, moitaImg, posteImg].map((src) => { const i = new Image(); i.src = src; return i; });
     const transito = [ic, it, is];
+    const motor = criarMotor();
+    // Textura do asfalto, desenhada uma vez e projetada linha a linha.
+    const asfalto = document.createElement('canvas'); asfalto.width = asfalto.height = 256;
+    const a = asfalto.getContext('2d')!;
+    a.fillStyle = '#262a32'; a.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 5200; i++) { const c = Math.random(); a.fillStyle = c > 0.5 ? `rgba(190,200,220,${(c - 0.5) * 0.3})` : `rgba(0,0,0,${c * 0.6})`; a.fillRect(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 2, 1 + Math.random() * 3); }
+    for (const px of [62, 100, 156, 194]) { a.fillStyle = 'rgba(0,0,0,.2)'; a.fillRect(px - 8, 0, 16, 256); }
+
     let W = 0, H = 0, quadro = 0, antes = performance.now();
-    let x = 0, vel = 18, gap: number = m.dist, vida = 3, nitro = 1, resta: number = m.tempo, andou = 0, spawn = 1, tremor = 0, sirene = 3, curva = 0, alvoX = 0, fundoX = 0, acabou = false;
+    let x = 0, vx = 0, vel = 6, gap: number = m.dist, vida = 3, nitro = 1, resta: number = m.tempo, andou = 0, spawn = 1.5, tremor = 0, curva = 0, alvoX = 0, fundoX = 0, acabou = false;
+    let largada = 3.2, contagem = 4;
     const obst: Obst[] = [];
+    const faiscas: { x: number; y: number; vx: number; vy: number; t: number; cor: string }[] = [];
     const medir = () => { const r = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); W = r.width; H = r.height; cv.width = W * d; cv.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0); };
     const ro = new ResizeObserver(medir); ro.observe(cv); medir();
     const tecla = (e: KeyboardEvent, v: boolean) => {
@@ -56,28 +73,44 @@ export function Perseguicao() {
     };
     const down = (e: KeyboardEvent) => tecla(e, true), up = (e: KeyboardEvent) => tecla(e, false);
     const soltar = () => { comando.current = { esq: false, dir: false, nitro: false }; };
-    window.addEventListener('keydown', down); window.addEventListener('keyup', up); window.addEventListener('blur', soltar);
+    const oculto = () => motor.atualizar(0, false, 0);
+    window.addEventListener('keydown', down); window.addEventListener('keyup', up); window.addEventListener('blur', soltar); document.addEventListener('visibilitychange', oculto);
 
     const terminar = (venceu: boolean, motivo: string) => {
       acabou = true;
+      motor.parar();
       const n = venceu ? vida : 0;
       if (venceu) setEstrelas((v) => { const novo = v.slice(); novo[fase] = Math.max(novo[fase] ?? 0, n); try { localStorage.setItem(KEY, JSON.stringify(novo)); } catch { /* vale até fechar */ } return Array.from(novo, (s) => s ?? 0); });
       play(venceu ? 'win' : 'lose');
       setFim({ venceu, estrelas: n, motivo });
     };
+    const geo = () => {
+      const retrato = H > W;
+      const hz = H * (retrato ? 0.38 : 0.42);
+      const meia = retrato ? W * 0.74 : Math.min(W * 0.48, H * 0.95);
+      const fator = retrato ? 0.5 : 0.38;
+      return { retrato, hz, meia, fator };
+    };
 
     const passo = (dt: number) => {
+      if (largada > 0) {
+        largada -= dt;
+        const n = Math.ceil(largada);
+        if (n < contagem) { contagem = n; motor.bip(n <= 0); }
+        motor.atualizar(0.12 + Math.max(0, Math.sin(largada * 7)) * 0.1, false, 0);
+        return;
+      }
       const c = comando.current;
       const turbo = c.nitro && nitro > 0.02;
       nitro = Math.max(0, Math.min(1, nitro + (turbo ? -dt * 0.42 : dt * 0.09)));
-      const alvo = m.vel + (turbo ? 20 : 8);
-      vel += (alvo - vel) * Math.min(1, dt * 0.9);
+      vel += (m.vel + (turbo ? 20 : 8) - vel) * Math.min(1, dt * 0.9);
       andou += vel * dt; resta -= dt;
       curva += (alvoX - curva) * dt * 0.6;
       if (Math.random() < dt * 0.3) alvoX = (Math.random() * 2 - 1) * m.curva;
-      x += ((c.dir ? 1 : 0) - (c.esq ? 1 : 0)) * dt * 2.3 - curva * dt * 0.35 * (vel / m.vel);
-      x = Math.max(-1.25, Math.min(1.25, x));
-      if (Math.abs(x) > 1.08) { vel = Math.min(vel, m.vel * 0.7); tremor = Math.max(tremor, 0.15); }
+      vx += (((c.dir ? 1 : 0) - (c.esq ? 1 : 0)) * 2.3 - vx) * Math.min(1, dt * 7);
+      x = Math.max(-1.25, Math.min(1.25, x + vx * dt - curva * dt * 0.35 * (vel / m.vel)));
+      const fora = Math.abs(x) > 1.08;
+      if (fora) { vel = Math.min(vel, m.vel * 0.7); tremor = Math.max(tremor, 0.15); }
       fundoX += curva * dt * 30;
       gap = Math.min(m.dist * 1.5, gap - (vel - m.vel) * dt);
       spawn -= dt;
@@ -85,98 +118,160 @@ export function Perseguicao() {
       for (let i = obst.length - 1; i >= 0; i--) {
         const o = obst[i];
         o.z -= (vel - 18) * dt;
-        if (!o.batido && o.z < 3.5 && o.z > -1 && Math.abs(x - o.lane * 0.66) < 0.42) { o.batido = true; vida--; vel = 14; tremor = 0.6; play('take'); navigator.vibrate?.(90); }
+        if (!o.batido && o.z < 3.5 && o.z > -1 && Math.abs(x - o.lane * 0.66) < 0.42) {
+          o.batido = true; vida--; vel = 14; tremor = 0.7; motor.batida(); navigator.vibrate?.(120);
+          const { meia } = geo();
+          for (let k = 0; k < 46; k++) faiscas.push({ x: W / 2 + (o.lane * 0.66 - x > 0 ? 1 : -1) * meia * 0.14, y: H * 0.82, vx: (Math.random() - 0.5) * 620, vy: -Math.random() * 480, t: 0.4 + Math.random() * 0.5, cor: Math.random() < 0.7 ? '#ffd27a' : '#fff' });
+        }
         if (o.z < -12) obst.splice(i, 1);
       }
+      for (let i = faiscas.length - 1; i >= 0; i--) { const f = faiscas[i]; f.t -= dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 900 * dt; if (f.t <= 0) faiscas.splice(i, 1); }
       tremor = Math.max(0, tremor - dt);
-      sirene -= dt; if (sirene <= 0) { sirene = 4.5; play('siren'); }
+      motor.atualizar(Math.min(0.999, vel / (m.vel + 20)), turbo, fora ? 0.6 : Math.abs(vx) > 1.9 ? (Math.abs(vx) - 1.9) * 2 : 0);
       if (vida <= 0) terminar(false, 'A viatura não aguentou as batidas.');
       else if (gap <= 4) terminar(true, 'Veículo interceptado.');
       else if (resta <= 0) terminar(false, 'O tempo acabou e o veículo escapou.');
     };
 
     const desenhar = (t: number) => {
-      const retrato = H > W;
-      const hz = H * (retrato ? 0.36 : 0.4);
-      const meia = retrato ? W * 0.72 : Math.min(W * 0.48, H * 0.95);
-      const cam = 9; // distância da câmera até a viatura
+      const { hz, meia, fator, retrato } = geo();
+      const cam = 9;
       const esc = (z: number) => cam / (cam + z);
       const yDe = (s: number) => hz + (H * 0.93 - hz) * s;
       const centro = (s: number) => W / 2 - x * meia * 0.66 * s + curva * (1 - s) ** 2 * W * 0.42;
+      const giro = Math.floor(t / 130) % 2 === 0;
+      const turbo = comando.current.nitro && nitro > 0.02 && largada <= 0;
       ctx.save();
-      if (tremor > 0) ctx.translate((Math.random() - 0.5) * tremor * 22, (Math.random() - 0.5) * tremor * 16);
-      ctx.fillStyle = '#05080f'; ctx.fillRect(-20, -20, W + 40, H + 40);
+      // Tremor em pixels inteiros: deslocamento quebrado cria listras na pista.
+      if (tremor > 0) ctx.translate(Math.round((Math.random() - 0.5) * tremor * 24), Math.round((Math.random() - 0.5) * tremor * 18));
+      ctx.fillStyle = '#05080f'; ctx.fillRect(-40, -40, W + 80, H + 80);
       if (fundo.complete && fundo.width) {
         const fh = hz * 1.35, fw = Math.max(W * 1.2, (fh * fundo.width) / fundo.height);
-        let fx = -((fundoX % fw) + fw) % fw;
-        for (; fx < W; fx += fw) ctx.drawImage(fundo, fx, hz - fh + 4, fw + 1, fh);
+        for (let fx = -((fundoX % fw) + fw) % fw - fw; fx < W + 40; fx += fw) ctx.drawImage(fundo, fx, hz - fh + 4, fw + 1, fh);
       }
-      // Pista em fatias, do horizonte até a câmera.
-      for (let y = Math.floor(hz); y < H + 2; y += 2) {
+      // Pista com textura em perspectiva.
+      for (let y = Math.floor(hz) + 1; y < H + 20; y += 2) {
         const s = (y - hz) / (H * 0.93 - hz);
-        if (s <= 0.004) continue;
-        const z = cam / s - cam, faixa = Math.floor((z + andou) / 6) % 2 === 0;
-        const c = centro(s), w = meia * s;
-        ctx.fillStyle = faixa ? '#0b1710' : '#0d1c13'; ctx.fillRect(-20, y, W + 40, 4);
-        ctx.fillStyle = faixa ? '#c9ccd3' : '#9A382F'; ctx.fillRect(c - w * 1.09, y, w * 2.18, 4);
-        ctx.fillStyle = faixa ? '#23262d' : '#272a31'; ctx.fillRect(c - w, y, w * 2, 4);
-        if (faixa) { ctx.fillStyle = 'rgba(235,238,245,.75)'; for (const l of [-0.33, 0.33]) ctx.fillRect(c + w * l - w * 0.008, y, w * 0.016 + 1, 4); }
-        const luz = Math.max(0, 1 - z / 110);
-        ctx.fillStyle = `rgba(4,7,14,${(1 - luz) * 0.72})`; ctx.fillRect(-20, y, W + 40, 4);
+        const z = cam / s - cam, zz = z + andou, zebra = Math.floor(zz / 3) % 2 === 0, traco = zz % 12 < 6;
+        const c = centro(s), w = meia * s, nevoa = Math.max(0, 1 - z / 120);
+        ctx.fillStyle = Math.floor(zz / 9) % 2 ? '#0c1a11' : '#0e1e14'; ctx.fillRect(-40, y, W + 80, 3);
+        ctx.fillStyle = '#3a3a34'; ctx.fillRect(c - w * 1.2, y, w * 2.4, 3);
+        ctx.fillStyle = zebra ? '#d9dbe0' : '#9a382f'; ctx.fillRect(c - w * 1.08, y, w * 2.16, 3);
+        ctx.imageSmoothingEnabled = false; ctx.drawImage(asfalto, 0, Math.floor((zz * 14) % 255), 256, 1, c - w, y, w * 2, 3); ctx.imageSmoothingEnabled = true;
+        ctx.fillStyle = 'rgba(236,240,248,.82)';
+        ctx.fillRect(c - w * 0.955, y, w * 0.022, 2); ctx.fillRect(c + w * 0.933, y, w * 0.022, 2);
+        if (traco) for (const l of [-0.33, 0.33]) ctx.fillRect(c + w * l - w * 0.009, y, w * 0.018, 2);
+        ctx.fillStyle = `rgba(5,9,18,${(1 - nevoa) * 0.8})`; ctx.fillRect(-40, y, W + 80, 2);
       }
-      // Árvores e postes nas margens.
-      for (let k = 12; k >= 0; k--) {
-        const z = k * 14 - (andou % 14), s = esc(z);
-        if (s <= 0 || s > 1.6) continue;
-        const n = Math.floor(andou / 14) + k;
-        for (const lado of [-1, 1]) {
-          const px = centro(s) + lado * meia * s * (1.4 + ((n * 7 + lado) % 3) * 0.18), py = yDe(s), h = meia * s * (0.8 + ((n * 5 + lado) % 4) * 0.14);
-          if ((n + (lado > 0 ? 2 : 0)) % 4 === 0) {
-            ctx.strokeStyle = '#3a4152'; ctx.lineWidth = Math.max(1, meia * s * 0.025); ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, py - h); ctx.lineTo(px - lado * h * 0.25, py - h); ctx.stroke();
-            const lx = px - lado * h * 0.25, g = ctx.createRadialGradient(lx, py - h, 0, lx, py - h, h * 0.3);
-            g.addColorStop(0, 'rgba(255,214,140,.95)'); g.addColorStop(1, 'rgba(255,190,90,0)'); ctx.fillStyle = g; ctx.fillRect(lx - h * 0.3, py - h * 1.3, h * 0.6, h * 0.6);
-          } else {
-            ctx.fillStyle = '#06100b'; ctx.fillRect(px - h * 0.03, py - h * 0.55, h * 0.06, h * 0.55);
-            ctx.beginPath(); for (const [dx, dy, r] of [[0, -0.75, 0.24], [-0.17, -0.6, 0.18], [0.17, -0.6, 0.19]]) { ctx.moveTo(px + h * (dx + r), py + h * dy); ctx.arc(px + h * dx, py + h * dy, h * r, 0, 7); } ctx.fill();
-          }
+      // Faróis da viatura no asfalto.
+      const luzF = ctx.createRadialGradient(W / 2, H * 0.68, 0, W / 2, H * 0.68, meia * 0.9);
+      luzF.addColorStop(0, 'rgba(255,240,205,.2)'); luzF.addColorStop(1, 'rgba(255,240,205,0)');
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = luzF; ctx.fillRect(-40, hz, W + 80, H - hz); ctx.restore();
+      // Defensa metálica dos dois lados.
+      for (let k = 30; k >= 0; k--) {
+        const z0 = k * 5 - (andou % 5), z1 = z0 + 5;
+        if (z0 < -3) continue;
+        const s0 = esc(z0), s1 = esc(z1);
+        for (const lado of [-1.24, 1.24]) {
+          const x0 = centro(s0) + lado * meia * s0, x1 = centro(s1) + lado * meia * s1;
+          ctx.strokeStyle = `rgba(148,160,180,${Math.max(0.12, 0.75 - z0 / 170)})`; ctx.lineWidth = Math.max(1, meia * s0 * 0.028);
+          ctx.beginPath(); ctx.moveTo(x0, yDe(s0) - meia * s0 * 0.09); ctx.lineTo(x1, yDe(s1) - meia * s1 * 0.09); ctx.stroke();
+          ctx.lineWidth = Math.max(1, meia * s0 * 0.016); ctx.beginPath(); ctx.moveTo(x0, yDe(s0)); ctx.lineTo(x0, yDe(s0) - meia * s0 * 0.1); ctx.stroke();
         }
       }
+      // Margens: palmeiras, árvores, moitas e postes.
+      for (let k = 18; k >= 0; k--) {
+        const z = k * 9 - (andou % 9), s = esc(z);
+        if (s <= 0 || s > 1.7) continue;
+        const n = Math.floor(andou / 9) + k;
+        for (const lado of [-1, 1]) {
+          const eposte = (n + (lado > 0 ? 3 : 0)) % 6 === 0, sorte = (n * 7 + (lado > 0 ? 2 : 0)) % 5;
+          const img = eposte ? poste : sorte < 2 ? palmeira : sorte < 4 ? arvore : moita;
+          if (!img.complete || !img.width) continue;
+          const h = meia * s * (eposte ? 1.35 : img === moita ? 0.34 : 0.95 + ((n * 5) % 4) * 0.17), w = (h * img.width) / img.height;
+          const px = centro(s) + lado * meia * s * (eposte ? 1.38 : 1.7 + ((n * 11 + lado) % 3) * 0.32), py = yDe(s) + 2;
+          ctx.save(); ctx.globalAlpha = Math.min(1, Math.max(0.15, 1.25 - z / 140));
+          ctx.translate(px, py); if (eposte && lado > 0) ctx.scale(-1, 1);
+          ctx.drawImage(img, -w / 2, -h, w, h);
+          if (eposte) {
+            const lx = w * 0.3, ly = -h * 0.95, g = ctx.createRadialGradient(lx, ly, 0, lx, ly, h * 0.32);
+            g.addColorStop(0, 'rgba(255,214,140,.85)'); g.addColorStop(1, 'rgba(255,190,90,0)'); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(lx - h * 0.32, ly - h * 0.32, h * 0.64, h * 0.64);
+          }
+          ctx.restore();
+        }
+      }
+      const luz = (px: number, py: number, r: number, cor: string) => {
+        const g = ctx.createRadialGradient(px, py, 0, px, py, Math.max(1, r));
+        g.addColorStop(0, cor); g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(px - r, py - r, r * 2, r * 2); ctx.restore();
+      };
       const veiculo = (img: HTMLImageElement, z: number, lane: number, larg: number) => {
         if (!img.complete || !img.width || z > 160 || z < -6) return;
-        const s = esc(z), w = meia * larg * s, h = (w * img.height) / img.width, px = centro(s) + lane * meia * 0.66 * s, py = yDe(s);
-        ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.beginPath(); ctx.ellipse(px, py, w * 0.55, w * 0.09, 0, 0, 7); ctx.fill();
+        const s = esc(z), w = meia * larg * s, h = (w * img.height) / img.width, px = centro(s) + lane * meia * 0.66 * s, py = yDe(s) + Math.sin(t / 55 + lane * 3) * s;
+        ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.beginPath(); ctx.ellipse(px, py, w * 0.56, w * 0.1, 0, 0, 7); ctx.fill();
         ctx.drawImage(img, px - w / 2, py - h, w, h);
+        for (const d of [-0.34, 0.34]) { luz(px + w * d, py - h * 0.48, w * 0.2, 'rgba(255,40,30,.6)'); luz(px + w * d, py - h * 0.02, w * 0.14, 'rgba(255,40,30,.25)'); }
       };
-      const lista = obst.map((o) => ({ z: o.z, f: () => veiculo(transito[o.img], o.z, o.lane, o.img === 1 ? 0.46 : 0.4) }));
+      const lista = obst.map((o) => ({ z: o.z, f: () => veiculo(transito[o.img], o.z, o.lane, o.img === 1 ? 0.48 : 0.42) }));
       const zAlvo = Math.min(120, gap * 0.42 + 6);
       lista.push({ z: zAlvo, f: () => {
         const lane = Math.sin(andou / 38) * 0.8;
-        veiculo(is, zAlvo, lane, 0.42);
-        const s = esc(zAlvo), px = centro(s) + lane * meia * 0.66 * s, py = yDe(s) - meia * 0.42 * s;
-        ctx.fillStyle = '#D4574E'; ctx.beginPath(); ctx.moveTo(px, py - 8); ctx.lineTo(px - 9, py - 24); ctx.lineTo(px + 9, py - 24); ctx.fill();
+        veiculo(is, zAlvo, lane, 0.44);
+        const s = esc(zAlvo), px = centro(s) + lane * meia * 0.66 * s, py = yDe(s) - meia * 0.44 * s - Math.abs(Math.sin(t / 200)) * 4;
+        ctx.fillStyle = '#ff5a4f'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(px, py - 6); ctx.lineTo(px - 10, py - 22); ctx.lineTo(px + 10, py - 22); ctx.closePath(); ctx.fill(); ctx.stroke();
       } });
-      lista.sort((a, b) => b.z - a.z).forEach((o) => o.f());
-      // Viatura do jogador, com o reflexo do giroflex.
-      const turbo = comando.current.nitro && nitro > 0.02;
-      const giro = Math.floor(t / 130) % 2 === 0;
-      const fator = retrato ? 0.46 : 0.34, larg = meia * fator, alt = iv.width ? (larg * iv.height) / iv.width : larg, px = W / 2 + curva * 4, py = H * 0.93 + Math.sin(t / 60) * 1.2;
-      const g = ctx.createRadialGradient(px, py - alt * 0.8, 0, px, py - alt * 0.8, larg * 1.5);
-      g.addColorStop(0, giro ? 'rgba(255,40,50,.34)' : 'rgba(40,110,255,.38)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = g; ctx.fillRect(-20, hz, W + 40, H - hz);
-      if (turbo) for (const d of [-0.22, 0.22]) { ctx.fillStyle = 'rgba(90,170,255,.85)'; ctx.beginPath(); ctx.ellipse(px + larg * d, py - alt * 0.12, larg * 0.035, alt * (0.1 + Math.random() * 0.1), 0, 0, 7); ctx.fill(); }
-      veiculo(iv, 0, (px - centro(1)) / (meia * 0.66), fator);
+      lista.sort((q, w) => w.z - q.z).forEach((o) => o.f());
+      // Viatura: três ângulos, conforme a virada.
+      const img = vx < -0.9 ? ive : vx > 0.9 ? ivd : iv;
+      if (img.complete && img.width && iv.width) {
+        const alt = (meia * fator * iv.height) / iv.width, larg = (alt * img.width) / img.height;
+        const px = W / 2 + curva * 4 + vx * meia * 0.012, py = H * 0.93 + Math.sin(t / 45) * (vel / 40) * 1.6;
+        luz(px - larg * 0.22, py - alt * 0.97, larg * (giro ? 1.1 : 0.35), giro ? 'rgba(255,45,40,.55)' : 'rgba(255,45,40,.2)');
+        luz(px + larg * 0.22, py - alt * 0.97, larg * (giro ? 0.35 : 1.1), giro ? 'rgba(40,110,255,.2)' : 'rgba(40,110,255,.6)');
+        ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.beginPath(); ctx.ellipse(px, py - 2, larg * 0.54, alt * 0.075, 0, 0, 7); ctx.fill();
+        // Água levantada pelos pneus.
+        if (largada <= 0) for (const lado of [-1, 1]) for (let i = 0; i < 9; i++) {
+          const v = (t / 260 + i / 9 + (lado > 0 ? 0.37 : 0)) % 1;
+          ctx.fillStyle = `rgba(190,205,230,${(1 - v) * 0.2})`; ctx.beginPath(); ctx.arc(px + lado * larg * (0.38 + v * 0.3) + Math.sin(i * 7 + t / 90) * 4, py - v * alt * 0.16 + v * v * alt * 0.28, 2 + v * larg * 0.06, 0, 7); ctx.fill();
+        }
+        ctx.drawImage(img, px - larg / 2, py - alt, larg, alt);
+        // Banda de rodagem girando.
+        if (largada <= 0 && img === iv) {
+          ctx.strokeStyle = 'rgba(150,158,172,.4)'; ctx.lineWidth = Math.max(1, alt * 0.008); ctx.beginPath();
+          for (const lado of [-1, 1]) for (let i = 0; i < 4; i++) { const v = (andou * 0.9 + i / 4) % 1, yy = py - alt * 0.1 + v * alt * 0.085, cx = px + lado * larg * 0.36; ctx.moveTo(cx - larg * 0.055, yy); ctx.lineTo(cx + larg * 0.055, yy); }
+          ctx.stroke();
+        }
+        for (const d of [-0.37, 0.37]) luz(px + larg * d, py - alt * 0.34, larg * 0.14, 'rgba(255,50,35,.55)');
+        if (turbo) for (const d of [-0.2, 0.2]) { luz(px + larg * d, py - alt * 0.13, larg * (0.09 + Math.random() * 0.05), 'rgba(110,190,255,.95)'); }
+      }
+      for (const f of faiscas) { ctx.strokeStyle = f.cor; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(f.x - f.vx * 0.025, f.y - f.vy * 0.025); ctx.stroke(); }
       if (turbo || vel > m.vel + 6) {
-        ctx.strokeStyle = `rgba(200,220,255,${turbo ? 0.35 : 0.14})`; ctx.lineWidth = 1.5; ctx.beginPath();
-        for (let i = 0; i < 22; i++) { const a = Math.random() * 7, r = Math.max(W, H) * (0.42 + Math.random() * 0.3); ctx.moveTo(W / 2 + Math.cos(a) * r, hz + Math.sin(a) * r); ctx.lineTo(W / 2 + Math.cos(a) * r * 1.18, hz + Math.sin(a) * r * 1.18); }
+        ctx.strokeStyle = `rgba(200,220,255,${turbo ? 0.34 : 0.12})`; ctx.lineWidth = 1.5; ctx.beginPath();
+        for (let i = 0; i < (turbo ? 34 : 14); i++) { const g = Math.random() * 7, r = Math.max(W, H) * (0.42 + Math.random() * 0.3); ctx.moveTo(W / 2 + Math.cos(g) * r, hz + Math.sin(g) * r); ctx.lineTo(W / 2 + Math.cos(g) * r * 1.2, hz + Math.sin(g) * r * 1.2); }
         ctx.stroke();
       }
+      // Chuva fina e moldura escura.
+      ctx.strokeStyle = 'rgba(180,200,235,.16)'; ctx.lineWidth = 1; ctx.beginPath();
+      for (let i = 0; i < (retrato ? 45 : 90); i++) { const rx = ((i * 97.3 + t * 0.12) % (W + 80)) - 40, ry = (i * 53.7 + t * 1.1) % H; ctx.moveTo(rx, ry); ctx.lineTo(rx - 3, ry + 16); }
+      ctx.stroke();
+      const vin = ctx.createRadialGradient(W / 2, H * 0.55, Math.min(W, H) * 0.35, W / 2, H * 0.55, Math.max(W, H) * 0.75);
+      vin.addColorStop(0, 'rgba(0,0,0,0)'); vin.addColorStop(1, 'rgba(0,0,0,.6)'); ctx.fillStyle = vin; ctx.fillRect(-40, -40, W + 80, H + 80);
       ctx.restore();
+      if (largada > -0.7) {
+        const n = Math.ceil(largada);
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 6;
+        ctx.font = `900 ${Math.min(W, H) * 0.16}px Archivo, sans-serif`;
+        const txt = n > 0 ? String(n) : 'Vai!';
+        ctx.strokeText(txt, W / 2, H * 0.3); ctx.fillText(txt, W / 2, H * 0.3);
+        if (largada <= 0) largada -= 1 / 60;
+      }
       const el = hud.current;
       if (el) {
-        const [dist, tempo, dano, barra] = Array.from(el.querySelectorAll<HTMLElement>('b, u'));
+        const [dist, tempo, dano, veloc, barra] = Array.from(el.querySelectorAll<HTMLElement>('b, u'));
         dist.textContent = `${Math.max(0, Math.round(gap))} m`;
         tempo.textContent = `${Math.max(0, Math.ceil(resta))} s`;
         dano.textContent = `${Math.round((Math.max(0, vida) / 3) * 100)}%`;
+        veloc.textContent = `${largada > 0 ? 0 : Math.round(vel * 3.1)} km/h`;
         barra.style.width = `${Math.round(nitro * 100)}%`;
       }
     };
@@ -188,7 +283,7 @@ export function Perseguicao() {
       quadro = requestAnimationFrame(loop);
     };
     quadro = requestAnimationFrame(loop);
-    return () => { cancelAnimationFrame(quadro); ro.disconnect(); window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', soltar); };
+    return () => { cancelAnimationFrame(quadro); ro.disconnect(); motor.parar(); window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', soltar); document.removeEventListener('visibilitychange', oculto); };
   }, [fase, run]);
 
   const segurar = (k: 'esq' | 'dir' | 'nitro') => ({
@@ -221,7 +316,7 @@ export function Perseguicao() {
     <div className="pg-stage">
       <canvas ref={canvas} aria-label="Pista: a viatura segue o veículo em fuga" />
       <div className="pg-hud" ref={hud}>
-        <span>Distância<b /></span><span>Tempo<b /></span><span>Viatura<b /></span>
+        <span>Distância<b /></span><span>Tempo<b /></span><span>Viatura<b /></span><span>Velocidade<b /></span>
         <span className="pg-turbo">Turbo<i><u /></i></span>
       </div>
       {!fim && (

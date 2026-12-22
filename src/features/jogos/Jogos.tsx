@@ -58,11 +58,11 @@ export function Jogos({ onClose, status, overlay }: { onClose: () => void; statu
       {id === 'pinball' && <Pinball />}
       {!id && (
         <>
-          <div className="jx-menu">
+          <div className="jx-menu jx-hub">
             {GAMES.map((g) => (
               <button key={g.id} type="button" onClick={() => setId(g.id)}>
                 <img src={g.art} alt="" />
-                <g.Icon size={34} aria-hidden /><b>{g.name}</b><span>{g.text}</span><em>Jogar</em>
+                <b><g.Icon size={17} aria-hidden />{g.name}</b><span>{g.text}</span><em>Jogar</em>
               </button>
             ))}
           </div>
