@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ClipboardEvent, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp, CalendarClock, CheckCircle2, Gamepad2, History, Play, Plus, ShieldAlert, Shuffle, Trash2, Users, X } from 'lucide-react';
+import { SorteioOverlay } from './SorteioOverlay';
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -258,11 +259,7 @@ export function QuickRoundsMode({ unitId, unitName, team, onSessionActiveChange,
   const focusLast = useRef(false);
   const [loadingTeam, setLoadingTeam] = useState(false);
   const moveName = (i: number, d: -1 | 1) => setNames((prev) => { const n = [...prev]; [n[i], n[i + d]] = [n[i + d], n[i]]; return n; });
-  const shuffle = () => setNames((prev) => {
-    const n = prev.filter((x) => x.trim());
-    for (let i = n.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [n[i], n[k]] = [n[k], n[i]]; }
-    return n;
-  });
+  const [drawing, setDrawing] = useState<string[] | null>(null);
   // Colar "Ana, Beto, Caio" em um campo preenche um agente por nome.
   const pasteNames = (i: number, e: ClipboardEvent<HTMLInputElement>) => {
     const list = splitNames(e.clipboardData.getData('text'));
@@ -557,9 +554,10 @@ export function QuickRoundsMode({ unitId, unitName, team, onSessionActiveChange,
           <h2>Agentes{activeNames.length > 0 && <span className="gr-count" key={activeNames.length}>{activeNames.length}</span>}</h2>
           <div>
             {user && <button type="button" className="gr-mini" onClick={() => void loadTeam()} disabled={loadingTeam}><Users size={16} aria-hidden />{loadingTeam ? 'Carregando…' : 'Trazer equipe'}</button>}
-            <button type="button" className="gr-mini" onClick={shuffle} disabled={activeNames.length < 2}><Shuffle size={16} aria-hidden />Sortear</button>
+            <button type="button" className="gr-mini" onClick={() => setDrawing(activeNames)} disabled={activeNames.length < 2}><Shuffle size={16} aria-hidden />Sortear</button>
           </div>
         </header>
+        {drawing && <SorteioOverlay names={drawing} onDone={(order) => { setNames(order); setDrawing(null); }} />}
         <ol className="gr-agents gr-scroll">
           {names.map((name, i) => {
             const win = rowWindow(name);

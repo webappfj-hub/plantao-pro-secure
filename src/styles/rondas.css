@@ -277,3 +277,21 @@
 .light-theme .gr-bar { --foreground: var(--uh) calc(69% * var(--us)) 16%; --muted-foreground: var(--uh) calc(18% * var(--us)) 34%; --muted: var(--uh) calc(16% * var(--us)) 92%; --border: var(--uh) calc(16% * var(--us)) 84%; }
 .light-theme .gr-bar :is(h1, h2, b, p, span, time, .gr-clock, button, a, svg) { color: hsl(var(--foreground)); }
 .light-theme .gr-bar .gr-clock small { color: hsl(var(--muted-foreground)); }
+
+/* Celular: textos e botões maiores, fáceis de tocar */
+@media (max-width: 640px) {
+  .gr-mini { min-height: 46px; padding: 0 14px; font-size: 1.0625rem; font-weight: 650; }
+  .gr-agents input { height: 46px; font-size: 1.125rem; } .gr-agent .gr-num { font-size: .9375rem; }
+  .gr-agents .gr-ico { width: 42px; min-height: 44px; } .gr-agents .gr-pos { min-width: 32px; min-height: 32px; font-size: 1rem; }
+  .gr-add { min-height: 50px; font-size: 1.0625rem; }
+}
+/* Celular: a lista de agentes cresce com a página, sem rolagem espremida nem botão por cima */
+@media (max-width: 640px) {
+  .gr-who { flex: none !important; height: auto !important; min-height: 0 !important; overflow: visible !important; }
+  .gr-who .gr-agents { flex: none; max-height: none; min-height: 0; overflow: visible; }
+  .gr-who .gr-add { position: static; margin-top: 8px; }
+}
+@media (max-width: 640px) {
+  .gr-fit { height: auto !important; max-height: none !important; overflow: visible !important; }
+  .gr-build { grid-template-rows: auto auto auto !important; height: auto !important; }
+}

@@ -548,3 +548,17 @@ body.home-route { background: hsl(var(--background)) !important; }
 @media (max-width: 640px) { .gw[data-home='true'], .gw-tab[data-home='true'] { display: none; } }
 /* Assinatura compacta no celular */
 @media (max-width: 640px) { .ph-end .ph-qr { display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: none; } .ph-end .ph-qr img { width: 58px; height: 58px; flex: none; } .ph-end .ph-qr figcaption b { font-size: .8125rem; } .ph-end .ph-qr figcaption span { font-size: .6875rem; line-height: 1.3; } }
+
+/* Celular: topo, barra inferior e rótulos maiores */
+@media (max-width: 640px) {
+  .ph-head button, .ph-head a { min-height: 44px; min-width: 44px; } .ph-head svg { width: 23px; height: 23px; }
+  .ph-dock { height: calc(66px + env(safe-area-inset-bottom)); } .ph-dock button { font-size: .8125rem; } .ph-dock svg { width: 24px; height: 24px; }
+  .ph-dock-main i { width: 56px; height: 56px; }
+  .ph { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
+  .ph-start .tc-days button { font-size: .9375rem; }
+  .ph-start .tc-team em, .ph-start .tc-team small, .ph-team em { font-size: .875rem; }
+  .ph-tile:not(.ph-tile-main) b { font-size: .9375rem; }
+  .ph-tab, .ph-tabbar button { min-height: 48px; font-size: 1rem; }
+  .ph-foot { font-size: .9375rem; } .ph-legal { font-size: .8125rem; }
+  .ph-end .ph-qr figcaption b { font-size: .9375rem; } .ph-end .ph-qr figcaption span { font-size: .8125rem; }
+}

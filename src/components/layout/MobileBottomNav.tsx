@@ -52,12 +52,12 @@ export function MobileBottomNav() {
               }
             }}
             className={cn(
-              'flex min-h-[44px] flex-1 flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium transition-colors',
+              'flex min-h-[44px] flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[13px] font-semibold transition-colors',
               isActive ? 'text-primary' : 'text-muted-foreground',
             )}
             aria-current={isActive ? 'page' : undefined}
           >
-            <item.icon className="h-5 w-5" strokeWidth={isActive ? 2.4 : 2} />
+            <item.icon className="h-6 w-6" strokeWidth={isActive ? 2.4 : 2} />
             {item.label}
           </Link>
         );

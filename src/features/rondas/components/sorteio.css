@@ -1,0 +1,13 @@
+.so { position: fixed; z-index: 200; inset: 0; display: grid; place-items: center; padding: 16px; background: rgb(6 9 14 / .86); animation: so-in .2s; }
+.so-box { display: flex; flex-direction: column; gap: 12px; width: min(100%, 440px); max-height: calc(100dvh - 32px); padding: 18px; border: 1px solid rgb(255 255 255 / .16); border-top: 3px solid hsl(var(--act)); border-radius: 8px; background: #141923; color: #f3f0e9; box-shadow: 0 30px 70px rgb(0 0 0 / .6); }
+.so header { display: flex; align-items: center; gap: 12px; } .so header i { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: hsl(var(--act)); color: #0d0f12; animation: so-giro 1s linear infinite; } .so header[data-ready='true'] i { animation: none; background: #34d389; }
+.so h2 { margin: 0; font-size: 1.3rem; } .so p { margin: 0; color: #c9c6bf; font-size: .9375rem; }
+.so-bar { height: 6px; border-radius: 3px; background: #262d3a; overflow: hidden; } .so-bar span { display: block; height: 100%; background: hsl(var(--act)); transition: width .25s; }
+.so ol { margin: 0; padding: 0; list-style: none; overflow-y: auto; display: grid; gap: 6px; }
+.so li { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 12px; border: 1px solid rgb(255 255 255 / .1); border-radius: 6px; background: #1b2230; color: #8f9bb0; font-size: 1.125rem; font-weight: 700; }
+.so li b { display: grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: 5px; background: #2a3344; color: #c9c6bf; }
+.so li span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.so li[data-on='true'] { color: #fff; border-color: hsl(var(--act)); animation: so-trava .35s; } .so li[data-on='true'] b { background: hsl(var(--act)); color: #0d0f12; }
+.so-box > button { min-height: 50px; border: 0; border-radius: 6px; background: hsl(var(--act)); color: #0d0f12; font-weight: 800; font-size: 1.0625rem; cursor: pointer; } .so-box > button:disabled { opacity: .35; }
+@keyframes so-in { from { opacity: 0; } } @keyframes so-giro { to { transform: rotate(360deg); } } @keyframes so-trava { 40% { transform: scale(1.04); } }
+@media (prefers-reduced-motion: reduce) { .so, .so * { animation: none !important; } }
