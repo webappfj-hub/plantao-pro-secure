@@ -8,7 +8,7 @@ export const FASES = [
   { id: 'toalhas', name: 'Troca de toalhas', local: 'Lavanderia', hora: '13:00', como: 'Encontre os pares de toalhas iguais.', room: 10 },
   { id: 'revista', name: 'Revista estrutural', local: 'Alojamento', hora: '13:40', como: 'Ache as irregularidades escondidas. Toque errado custa tempo.', room: 0 },
   { id: 'solario', name: 'Conferência no solário', local: 'Solário', hora: '15:00', como: 'Conte os adolescentes em movimento e informe o total.', room: 5 },
-  { id: 'ronda', name: 'Ronda no escuro', local: 'Unidade inteira', hora: '23:00', como: 'Confira os postos com a lanterna antes de a pilha acabar.', room: 8 },
+  { id: 'ronda', name: 'Ronda no escuro', local: 'Unidade inteira', hora: '23:00', como: 'Em primeira pessoa: ande pelos corredores com a lanterna e confira os postos.', room: 8 },
 ] as const;
 export type FaseId = (typeof FASES)[number]['id'];
 export type Notas = Partial<Record<FaseId, number>>;

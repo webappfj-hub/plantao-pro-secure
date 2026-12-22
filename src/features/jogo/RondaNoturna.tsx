@@ -27,15 +27,30 @@ function Board({ level, paused, onHud, onEnd }: { level: Level; paused: boolean;
     const cv = canvas.current;
     const ctx = cv?.getContext('2d');
     if (!cv || !ctx) return;
-    const dark = document.createElement('canvas');
-    const dk = dark.getContext('2d')!;
-    // Paredes e piso na cor da unidade.
-    const css = getComputedStyle(document.documentElement), hue = css.getPropertyValue('--uh').trim() || '226', sat = Number(css.getPropertyValue('--us')) || 1;
-    const tone = (st: number, l: number, a = 1) => `hsla(${hue}, ${Math.min(100, st * sat)}%, ${l}%, ${a})`;
-    const C = { out: tone(65, 8), wall: tone(56, 31), edge: `hsl(${css.getPropertyValue('--act').trim() || '34 44% 66%'})`, a: tone(23, 64), b: tone(25, 68), dark: tone(70, 7, .8) };
     const { wall, w, h } = level;
     const solid = (x: number, y: number) => wall[Math.floor(y)]?.[Math.floor(x)] !== false;
     const me = { x: level.start.x + 0.5, y: level.start.y + 0.5, a: 0, walk: 0 };
+    const livre = [[1, 0], [0, 1], [-1, 0], [0, -1]].findIndex(([dx, dy]) => !solid(me.x + dx, me.y + dy));
+    me.a = Math.max(0, livre) * (Math.PI / 2);
+    // Parede de blocos com rodapé; a segunda é uma porta de alojamento.
+    const textura = (porta: boolean) => {
+      const t = document.createElement('canvas'); t.width = t.height = 64;
+      const g = t.getContext('2d')!;
+      g.fillStyle = '#8d8a82'; g.fillRect(0, 0, 64, 64);
+      for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(${Math.random() > 0.5 ? '255,255,255' : '0,0,0'},.07)`; g.fillRect(Math.random() * 64, Math.random() * 64, 2, 2); }
+      g.fillStyle = 'rgba(0,0,0,.35)';
+      for (let y = 0; y < 64; y += 16) { g.fillRect(0, y, 64, 1); for (let x = (y / 16) % 2 ? 0 : 16; x < 64; x += 32) g.fillRect(x, y, 1, 16); }
+      g.fillStyle = '#23324f'; g.fillRect(0, 50, 64, 14); g.fillStyle = '#c9a86a'; g.fillRect(0, 48, 64, 2);
+      if (porta) {
+        g.fillStyle = '#2c3440'; g.fillRect(12, 8, 40, 56); g.fillStyle = '#48566b'; g.fillRect(15, 11, 34, 53);
+        g.fillStyle = '#0b0f16'; g.fillRect(21, 17, 22, 14); g.fillStyle = '#8b97a8';
+        for (let x = 24; x < 43; x += 5) g.fillRect(x, 17, 1.5, 14);
+        g.fillRect(40, 40, 5, 3);
+      }
+      return t;
+    };
+    const paredes = [textura(false), textura(true)];
+    const fundo: number[] = [];
     const done = level.posts.map(() => false);
     const packs = level.packs.map(() => false);
     const held = new Set<string>();
@@ -47,8 +62,8 @@ function Board({ level, paused, onHud, onEnd }: { level: Level; paused: boolean;
       const r = cv.getBoundingClientRect();
       dpr = Math.min(2, window.devicePixelRatio || 1);
       W = r.width; H = r.height;
-      cv.width = dark.width = Math.round(W * dpr);
-      cv.height = dark.height = Math.round(H * dpr);
+      cv.width = Math.round(W * dpr);
+      cv.height = Math.round(H * dpr);
     };
     const ro = new ResizeObserver(fit);
     ro.observe(cv);
@@ -69,18 +84,19 @@ function Board({ level, paused, onHud, onEnd }: { level: Level; paused: boolean;
     cv.addEventListener('pointerdown', pd); cv.addEventListener('pointermove', pm); cv.addEventListener('pointerup', pu); cv.addEventListener('pointercancel', pu);
 
     const step = (dt: number) => {
-      let vx = 0, vy = 0;
-      held.forEach((k) => { vx += KEYS[k][0]; vy += KEYS[k][1]; });
-      if (drag && Math.hypot(drag.dx, drag.dy) > 10) { vx = drag.dx; vy = drag.dy; }
-      const m = Math.hypot(vx, vy);
-      if (m) {
-        vx = (vx / m) * TILES_PER_SECOND * dt; vy = (vy / m) * TILES_PER_SECOND * dt;
-        const free = (x: number, y: number) => !solid(x - 0.27, y - 0.27) && !solid(x + 0.27, y - 0.27) && !solid(x - 0.27, y + 0.27) && !solid(x + 0.27, y + 0.27);
-        // Perto de uma entrada, desliza até o centro do corredor em vez de travar na quina.
-        if (free(me.x + vx, me.y)) me.x += vx; else if (Math.abs(vy) < 1e-4) me.y += Math.sign(Math.floor(me.y) + 0.5 - me.y) * Math.min(Math.abs(Math.floor(me.y) + 0.5 - me.y), 2.4 * dt);
-        if (free(me.x, me.y + vy)) me.y += vy; else if (Math.abs(vx) < 1e-4) me.x += Math.sign(Math.floor(me.x) + 0.5 - me.x) * Math.min(Math.abs(Math.floor(me.x) + 0.5 - me.x), 2.4 * dt);
-        const want = Math.atan2(vy, vx);
-        me.a += Math.atan2(Math.sin(want - me.a), Math.cos(want - me.a)) * Math.min(1, dt * 11);
+      let gira = 0, anda = 0;
+      held.forEach((k) => { gira += KEYS[k][0]; anda -= KEYS[k][1]; });
+      if (drag) {
+        if (Math.abs(drag.dx) > 10) gira = Math.max(-1, Math.min(1, drag.dx / 50));
+        if (Math.abs(drag.dy) > 10) anda = Math.max(-1, Math.min(1, -drag.dy / 40));
+      }
+      me.a += Math.max(-1, Math.min(1, gira)) * 2.4 * dt;
+      if (anda) {
+        const v = Math.max(-1, Math.min(1, anda)) * TILES_PER_SECOND * 0.62 * dt;
+        const vx = Math.cos(me.a) * v, vy = Math.sin(me.a) * v;
+        const free = (x: number, y: number) => !solid(x - 0.22, y - 0.22) && !solid(x + 0.22, y - 0.22) && !solid(x - 0.22, y + 0.22) && !solid(x + 0.22, y + 0.22);
+        if (free(me.x + vx, me.y)) me.x += vx;
+        if (free(me.x, me.y + vy)) me.y += vy;
         me.walk += dt * 9;
       }
       left -= dt;
@@ -92,72 +108,95 @@ function Board({ level, paused, onHud, onEnd }: { level: Level; paused: boolean;
       else if (left <= 0) { over = true; cb.current.onEnd(false, 0); }
     };
 
+    const FOV = 1.15;
     const draw = (t: number) => {
-      // O mapa inteiro cabe na janela; quem se move é o agente.
-      const tile = Math.min(W / w, H / h);
-      const cx = (W - w * tile) / 2, cy = (H - h * tile) / 2;
-      const ax = cx + me.x * tile, ay = cy + me.y * tile;
+      const passo = Math.sin(me.walk) * H * 0.008;
+      const meio = H / 2 + passo;
+      const proj = W / 2 / Math.tan(FOV / 2);
+      const power = Math.max(0.5, Math.min(1, 0.55 + left / level.battery));
+      const alcance = 7.5 * power * (left < level.battery * 0.15 ? 0.85 + Math.random() * 0.15 : 1);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.fillStyle = C.out; ctx.fillRect(0, 0, W, H);
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-        const px = cx + x * tile, py = cy + y * tile;
-        if (!wall[y][x]) {
-          ctx.fillStyle = (x + y) % 2 ? C.a : C.b; ctx.fillRect(px, py, tile + 1, tile + 1);
-          ctx.strokeStyle = 'rgba(20,30,70,.16)'; ctx.lineWidth = 1; ctx.strokeRect(px + .5, py + .5, tile, tile);
-        } else {
-          ctx.fillStyle = C.wall; ctx.fillRect(px, py, tile + 1, tile + 1);
-          if (wall[y + 1]?.[x] === false) { ctx.fillStyle = C.edge; ctx.fillRect(px, py + tile * .8, tile + 1, tile * .2); }
+      // Teto e piso.
+      let g = ctx.createLinearGradient(0, 0, 0, meio); g.addColorStop(0, '#1a1d24'); g.addColorStop(1, '#030406');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, meio);
+      g = ctx.createLinearGradient(0, meio, 0, H); g.addColorStop(0, '#040506'); g.addColorStop(1, '#4a453c');
+      ctx.fillStyle = g; ctx.fillRect(0, meio, W, H - meio);
+      // Paredes: um raio por faixa da tela.
+      const col = Math.max(2, W / 420);
+      fundo.length = 0;
+      for (let i = 0; i * col < W; i++) {
+        const tela = i * col + col / 2 - W / 2;
+        const ang = me.a + Math.atan(tela / proj);
+        const dx = Math.cos(ang), dy = Math.sin(ang);
+        let mx = Math.floor(me.x), my = Math.floor(me.y);
+        const ddx = Math.abs(1 / dx), ddy = Math.abs(1 / dy), sx = dx < 0 ? -1 : 1, sy = dy < 0 ? -1 : 1;
+        let tx = (dx < 0 ? me.x - mx : mx + 1 - me.x) * ddx, ty = (dy < 0 ? me.y - my : my + 1 - me.y) * ddy, lado = 0;
+        for (let k = 0; k < 64; k++) {
+          if (tx < ty) { tx += ddx; mx += sx; lado = 0; } else { ty += ddy; my += sy; lado = 1; }
+          if (solid(mx, my)) break;
         }
+        const d = lado === 0 ? tx - ddx : ty - ddy;
+        const perp = Math.max(0.05, d * Math.cos(ang - me.a));
+        fundo[i] = perp;
+        const alt = proj / perp, topo = meio - alt / 2;
+        let u = lado === 0 ? me.y + d * dy : me.x + d * dx; u -= Math.floor(u);
+        const tex = paredes[(mx * 7 + my * 13) % 5 === 0 ? 1 : 0];
+        ctx.drawImage(tex, Math.min(63, Math.floor(u * 64)), 0, 1, 64, i * col, topo, col + 0.6, alt);
+        const escuro = Math.min(0.97, Math.max(0, perp / alcance) ** 1.3 + (lado ? 0.12 : 0));
+        ctx.fillStyle = `rgba(3,4,8,${escuro})`; ctx.fillRect(i * col, topo - 1, col + 0.6, alt + 2);
       }
+      // Postos, pilhas e saída, do mais longe ao mais perto.
       const nextPost = done.indexOf(false);
-      level.posts.forEach((c, i) => {
-        const px = cx + (c.x + .5) * tile, py = cy + (c.y + .5) * tile, on = !done[i] && (!level.ordered || i === nextPost);
-        ctx.beginPath(); ctx.arc(px, py, tile * (.3 + (on ? Math.sin(t / 260) * .025 : 0)), 0, 7);
-        ctx.fillStyle = done[i] ? '#1F9D5F' : on ? '#F2C14E' : '#5A6796'; ctx.fill();
-        ctx.fillStyle = '#0C1531'; ctx.font = `700 ${tile * .34}px Archivo, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(done[i] ? '✓' : String(i + 1), px, py + tile * .02);
-      });
-      level.packs.forEach((c, i) => {
-        if (packs[i]) return;
-        const px = cx + (c.x + .5) * tile, py = cy + (c.y + .5) * tile;
-        ctx.fillStyle = '#35D07F'; ctx.fillRect(px - tile * .13, py - tile * .2, tile * .26, tile * .42); ctx.fillRect(px - tile * .06, py - tile * .27, tile * .12, tile * .08);
-      });
-      { const open = done.every(Boolean), px = cx + level.exit.x * tile, py = cy + level.exit.y * tile;
-        ctx.fillStyle = open ? '#1F9D5F' : '#96262D'; ctx.fillRect(px + tile * .1, py + tile * .1, tile * .8, tile * .8);
-        ctx.fillStyle = '#fff'; ctx.font = `700 ${tile * .2}px Archivo, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(open ? 'SAÍDA' : 'FECHADO', px + tile / 2, py + tile / 2, tile * .74); }
-
-      // Luz: raios até a primeira parede; feixe longo à frente, claridade curta em volta.
-      const power = Math.max(.42, Math.min(1, .5 + left / level.battery));
-      const flick = left < level.battery * .15 ? .86 + Math.random() * .14 : 1;
-      const far = 7.4 * power * flick, near = 2.7;
-      dk.setTransform(dpr, 0, 0, dpr, 0, 0); dk.globalCompositeOperation = 'source-over'; dk.clearRect(0, 0, W, H); dk.fillStyle = C.dark; dk.fillRect(0, 0, W, H);
-      const ray = (a: number, max: number) => {
-        const sx = Math.cos(a) * .06, sy = Math.sin(a) * .06;
-        let x = me.x, y = me.y, d = 0, hit = 0;
-        while (d < max) { x += sx; y += sy; d += .06; if (solid(x, y)) { hit += .06; if (hit > .42) break; } else if (hit) break; }
-        return [cx + x * tile, cy + y * tile] as const;
-      };
-      const poly = (from: number, to: number, n: number, max: number, soft: number) => {
-        dk.beginPath(); dk.moveTo(ax, ay);
-        for (let i = 0; i <= n; i++) dk.lineTo(...ray(from + ((to - from) * i) / n, max));
-        dk.closePath();
-        const g = dk.createRadialGradient(ax, ay, 0, ax, ay, max * tile);
-        g.addColorStop(0, `rgba(0,0,0,${soft})`); g.addColorStop(.55, `rgba(0,0,0,${soft * .8})`); g.addColorStop(1, 'rgba(0,0,0,0)');
-        dk.fillStyle = g; dk.fill();
-      };
-      dk.globalCompositeOperation = 'destination-out';
-      poly(0, Math.PI * 2, 120, near, .72);
-      poly(me.a - .5, me.a + .5, 90, far, .7); poly(me.a - .3, me.a + .3, 60, far, .9);
-      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(dark, 0, 0); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-      // Agente visto de cima: camiseta azul, colete e boné.
-      ctx.save(); ctx.translate(ax, ay); ctx.rotate(me.a);
-      const s = tile * .3, sw = Math.sin(me.walk) * s * .28;
-      ctx.fillStyle = '#B79566'; ctx.fillRect(-s * .3 + sw, -s * .62, s * .75, s * .4); ctx.fillRect(-s * .3 - sw, s * .22, s * .75, s * .4);
-      ctx.fillStyle = '#2B47A8'; ctx.beginPath(); ctx.ellipse(0, 0, s * .62, s * 1.05, 0, 0, 7); ctx.fill();
-      ctx.fillStyle = '#10151F'; ctx.beginPath(); ctx.ellipse(0, 0, s * .5, s * .72, 0, 0, 7); ctx.fill();
-      ctx.fillStyle = '#2B47A8'; ctx.beginPath(); ctx.arc(0, 0, s * .5, 0, 7); ctx.fill(); ctx.fillRect(s * .25, -s * .36, s * .48, s * .72);
-      ctx.fillStyle = '#FFF3C4'; ctx.fillRect(s * .62, s * .62, s * .4, s * .22); ctx.restore();
-
+      const coisas: { x: number; y: number; tipo: 'posto' | 'pilha' | 'saida'; i: number }[] = [
+        ...level.posts.map((c, i) => ({ x: c.x + 0.5, y: c.y + 0.5, tipo: 'posto' as const, i })),
+        ...level.packs.map((c, i) => ({ x: c.x + 0.5, y: c.y + 0.5, tipo: 'pilha' as const, i })).filter((c) => !packs[c.i]),
+        { x: level.exit.x + 0.5, y: level.exit.y + 0.5, tipo: 'saida' as const, i: 0 },
+      ];
+      coisas.sort((a, b) => Math.hypot(b.x - me.x, b.y - me.y) - Math.hypot(a.x - me.x, a.y - me.y));
+      for (const o of coisas) {
+        const rx = o.x - me.x, ry = o.y - me.y;
+        const frente = rx * Math.cos(me.a) + ry * Math.sin(me.a), lateral = -rx * Math.sin(me.a) + ry * Math.cos(me.a);
+        if (frente < 0.25 || frente > alcance + 1) continue;
+        const x = W / 2 + (lateral / frente) * proj, alt = proj / frente, faixa = Math.floor(x / col);
+        if (x < 0 || x >= W || fundo[faixa] < frente - 0.3) continue;
+        ctx.save(); ctx.globalAlpha = Math.max(0.25, 1 - frente / (alcance + 1)); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        if (o.tipo === 'pilha') {
+          ctx.fillStyle = '#35D07F'; ctx.fillRect(x - alt * 0.06, meio + alt * 0.22, alt * 0.12, alt * 0.22); ctx.fillRect(x - alt * 0.025, meio + alt * 0.19, alt * 0.05, alt * 0.04);
+        } else if (o.tipo === 'posto') {
+          const on = !done[o.i] && (!level.ordered || o.i === nextPost);
+          const y = meio - alt * 0.04 + Math.sin(t / 280) * alt * 0.02, r = alt * 0.14;
+          ctx.fillStyle = done[o.i] ? '#1F9D5F' : on ? '#F2C14E' : '#5A6796'; ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = on ? 24 : 0;
+          ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
+          ctx.fillStyle = '#0C1531'; ctx.font = `800 ${r * 1.2}px Archivo, sans-serif`; ctx.fillText(done[o.i] ? '✓' : String(o.i + 1), x, y);
+        } else {
+          const open = done.every(Boolean);
+          ctx.fillStyle = open ? '#1F9D5F' : '#96262D'; ctx.fillRect(x - alt * 0.28, meio - alt * 0.3, alt * 0.56, alt * 0.8);
+          ctx.fillStyle = '#fff'; ctx.font = `800 ${alt * 0.1}px Archivo, sans-serif`; ctx.fillText(open ? 'SAÍDA' : 'FECHADO', x, meio - alt * 0.12, alt * 0.5);
+        }
+        ctx.restore();
+      }
+      // Facho da lanterna.
+      const raio = Math.max(W, H) * 0.62;
+      g = ctx.createRadialGradient(W / 2, meio, raio * 0.12, W / 2, meio, raio);
+      g.addColorStop(0, 'rgba(255,228,170,.10)'); g.addColorStop(0.45, 'rgba(0,0,0,.12)'); g.addColorStop(1, 'rgba(0,0,0,.86)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      // Mão com a lanterna, balançando com o passo.
+      const u = Math.min(W, H) * 0.09, bx = W * 0.72 + Math.cos(me.walk / 2) * u * 0.25, by = H - u * 1.4 + Math.abs(passo) * 1.5;
+      ctx.save(); ctx.translate(bx, by); ctx.rotate(-0.42);
+      ctx.fillStyle = '#1a2547'; ctx.fillRect(-u * 0.75, u * 0.9, u * 1.5, u * 3);
+      ctx.fillStyle = '#a9764f'; ctx.beginPath(); ctx.roundRect(-u * 0.62, u * 0.1, u * 1.24, u * 1.1, u * 0.35); ctx.fill();
+      ctx.fillStyle = '#15181f'; ctx.fillRect(-u * 0.34, -u * 1.1, u * 0.68, u * 1.9); ctx.fillRect(-u * 0.5, -u * 1.5, u, u * 0.5);
+      ctx.fillStyle = '#fff3c4'; ctx.fillRect(-u * 0.42, -u * 1.58, u * 0.84, u * 0.12);
+      ctx.restore();
+      // Mapa pequeno no canto.
+      const m = Math.min(W * 0.34, H * 0.3, 190) / Math.max(w, h), ox = W - w * m - 8, oy = 8;
+      ctx.fillStyle = 'rgba(5,8,14,.72)'; ctx.fillRect(ox - 4, oy - 4, w * m + 8, h * m + 8);
+      ctx.fillStyle = 'rgba(200,210,230,.3)';
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (!wall[y][x]) ctx.fillRect(ox + x * m, oy + y * m, m + 0.5, m + 0.5);
+      level.posts.forEach((c, i) => { ctx.fillStyle = done[i] ? '#1F9D5F' : '#F2C14E'; ctx.fillRect(ox + (c.x + 0.2) * m, oy + (c.y + 0.2) * m, m * 0.6, m * 0.6); });
+      ctx.fillStyle = done.every(Boolean) ? '#1F9D5F' : '#d8434d'; ctx.fillRect(ox + level.exit.x * m, oy + level.exit.y * m, m, m);
+      ctx.save(); ctx.translate(ox + me.x * m, oy + me.y * m); ctx.rotate(me.a); ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.moveTo(m * 0.8, 0); ctx.lineTo(-m * 0.5, -m * 0.55); ctx.lineTo(-m * 0.5, m * 0.55); ctx.fill(); ctx.restore();
       if (drag) { ctx.strokeStyle = 'rgba(255,255,255,.4)'; ctx.lineWidth = 2; const r = cv.getBoundingClientRect(); ctx.beginPath(); ctx.arc(drag.x - r.left, drag.y - r.top, 46, 0, 7); ctx.stroke(); }
     };
 
@@ -177,7 +216,7 @@ function Board({ level, paused, onHud, onEnd }: { level: Level; paused: boolean;
     };
   }, [level]);
 
-  return <canvas ref={canvas} className="jg-canvas" aria-label="Mapa da ronda. Use as setas do teclado ou arraste o dedo para andar." />;
+  return <canvas ref={canvas} className="jg-canvas" aria-label="Visão do agente. Para cima anda, para os lados vira." />;
 }
 
 /** Direcional na tela, para celular: manda as mesmas teclas que o computador usa. */
@@ -193,10 +232,10 @@ function Pad() {
   );
   return (
     <div className="jg-pad" role="group" aria-label="Direcional">
-      {btn('ArrowUp', 'Andar para cima', ChevronUp, 'u')}
-      {btn('ArrowLeft', 'Andar para a esquerda', ChevronLeft, 'l')}
-      {btn('ArrowRight', 'Andar para a direita', ChevronRight, 'r')}
-      {btn('ArrowDown', 'Andar para baixo', ChevronDown, 'd')}
+      {btn('ArrowUp', 'Andar para a frente', ChevronUp, 'u')}
+      {btn('ArrowLeft', 'Virar para a esquerda', ChevronLeft, 'l')}
+      {btn('ArrowRight', 'Virar para a direita', ChevronRight, 'r')}
+      {btn('ArrowDown', 'Andar para trás', ChevronDown, 'd')}
     </div>
   );
 }
@@ -265,7 +304,7 @@ export default function RondaNoturna({ open, onOpenChange, status, onWin }: { op
                   <li><BatteryFull size={18} aria-hidden />A pilha verde recarrega a lanterna.</li>
                   <li><Flag size={18} aria-hidden />A saída abre quando todos os postos estiverem conferidos.</li>
                 </ul>
-                <p className="jg-how">Computador: setas ou W, A, S, D. Celular: arraste o dedo.</p>
+                <p className="jg-how">Para cima anda, para os lados vira. No celular, use o direcional ou arraste o dedo.</p>
                 <button type="button" className="gr-btn" onClick={() => start(unlocked)}><Play size={19} fill="currentColor" aria-hidden />{total ? `Continuar no nível ${unlocked}` : 'Começar'}</button>
               </div>
               <section aria-label="Níveis">
