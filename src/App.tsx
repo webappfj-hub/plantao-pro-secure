@@ -239,6 +239,7 @@ const App = () => (
                       <Route path="/install" element={<Install />} />
                       <Route path="/codigos" element={<Codigos />} />
                       <Route path="/jogo" element={<Jogo />} />
+                      <Route path="/jogos" element={<Jogo />} />
                       <Route path="/about" element={<About />} />
                       <Route path="/agenda" element={<Navigate to="/agent-panel?tab=agenda" replace />} />
                       <Route

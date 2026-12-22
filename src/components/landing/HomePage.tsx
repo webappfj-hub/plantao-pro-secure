@@ -128,6 +128,7 @@ export function HomePage(p: Props) {
             <button type="button" onClick={() => openTab('escala')}>Escala</button>
             <button type="button" onClick={() => openTab('unidades')}>Unidades</button>
             <button type="button" onClick={() => openTab('codigos')}>Códigos</button>
+            <button type="button" onClick={() => navigate('/jogos')}>Jogos</button>
           </nav>
           <button type="button" className="ph-gestor-mini" onClick={() => navigate('/rondas')} aria-label="Gestor de rondas"><ClipboardList size={18} aria-hidden /><span>Rondas</span></button>
           <span className="ph-clock"><b className="ph-num">{hourFmt.format(now)}</b> no Acre</span>

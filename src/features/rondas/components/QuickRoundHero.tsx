@@ -6,7 +6,7 @@ import { minuteOfDay, roundBeep } from '../roundTools';
 import { RoundLogbook } from './RoundLogbook';
 import { RoundRing } from './RoundRing';
 
-const RondaNoturna = lazy(() => import('@/features/jogo/RondaNoturna'));
+const Jogos = lazy(() => import('@/features/jogos/Jogos').then((m) => ({ default: m.Jogos })));
 const p2 = (n: number) => String(n).padStart(2, '0');
 function fmtClock(ms: number): string {
   const t = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60);
@@ -100,7 +100,7 @@ export function QuickRoundHero({ team, unitName, names, phase, now, triggerMs, p
       <div className="gr-pane" data-on={tab === 'livro'}>
         <RoundLogbook slotStart={running ? triggerMs + cur * perAgentMs : 0} team={team} unit={unitName} names={names} triggerMs={triggerMs} perAgentMs={perAgentMs} agent={running ? names[cur] : names[0]} />
       </div>
-      {game && <Suspense fallback={null}><RondaNoturna open onOpenChange={setGame} status={`${running ? 'Rendição' : 'Ronda'} em ${fmtClock(left)}`} /></Suspense>}
+      {game && <Suspense fallback={null}><Jogos overlay onClose={() => setGame(false)} status={`${running ? 'Rendição' : 'Ronda'} em ${fmtClock(left)}`} /></Suspense>}
     </div>
   );
 }

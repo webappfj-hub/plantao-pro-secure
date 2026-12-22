@@ -28,7 +28,7 @@ function diffMinutes(start: string, end: string): number {
   return diff;
 }
 
-const RondaNoturna = lazy(() => import('@/features/jogo/RondaNoturna'));
+const Jogos = lazy(() => import('@/features/jogos/Jogos').then((m) => ({ default: m.Jogos })));
 const toMin = (hm: string) => { const [h, m] = hm.split(':').map(Number); return h * 60 + m; };
 const toHm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
@@ -593,7 +593,7 @@ export function QuickRoundsMode({ unitId, unitName, team, onSessionActiveChange,
         <div className="gr-check-tools">
           <button type="button" className="gr-tool" onClick={handleScheduleClick}><CalendarClock size={19} aria-hidden />Programar para {startTime}</button>
           {tools}
-          <button type="button" className="gr-tool" onClick={() => setGame(true)}><Gamepad2 size={19} aria-hidden />Jogo Ronda Noturna</button>
+          <button type="button" className="gr-tool" onClick={() => setGame(true)}><Gamepad2 size={19} aria-hidden />Jogos do plantão</button>
           <button type="button" className="gr-tool" onClick={() => setHistoryOpen(true)}><History size={19} aria-hidden />Últimas rondas</button>
         </div>
         <button type="button" className="gr-btn gr-go" data-ready={activeNames.length > 0} onClick={() => startSession('now')}><Play size={19} fill="currentColor" aria-hidden />Iniciar ronda</button>
@@ -630,7 +630,7 @@ export function QuickRoundsMode({ unitId, unitName, team, onSessionActiveChange,
         </AlertDialogContent>
       </AlertDialog>
 
-      {game && <Suspense fallback={null}><RondaNoturna open onOpenChange={setGame} /></Suspense>}
+      {game && <Suspense fallback={null}><Jogos overlay onClose={() => setGame(false)} /></Suspense>}
       <Dialog open={historyOpen} onOpenChange={setHistoryOpen}>
         <DialogContent className="gr gr-hist">
           <DialogTitle>Últimas rondas</DialogTitle>
