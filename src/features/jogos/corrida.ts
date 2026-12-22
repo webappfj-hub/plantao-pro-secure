@@ -2,10 +2,10 @@ import { isMuted, mixer } from './sfx';
 
 /** Som da corrida a pé, sintetizado: passos, respiração, vento, pulo, tropeço e rádio. */
 export function criarCorrida() {
-  const m = isMuted() ? null : mixer();
+  const m = mixer();
   if (!m) return { passo: () => {}, folego: () => {}, pulo: () => {}, tropeco: () => {}, radio: () => {}, metal: () => {}, golpe: () => {}, vento: () => {}, parar: () => {} };
   const { ctx, out } = m;
-  const geral = ctx.createGain(); geral.connect(out);
+  const geral = ctx.createGain(); geral.gain.value = 1.7; geral.connect(out);
   const ruido = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), d = ruido.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   const sopro = (tipo: BiquadFilterType, f: number, dur: number, vol: number, ataque = 0.004, q = 0.8) => {
@@ -26,11 +26,11 @@ export function criarCorrida() {
   let vivo = true;
   return {
     /** Bota no chão: baque grave mais o arrasto da terra. */
-    passo(forte: boolean) { tom('sine', forte ? 105 : 92, 42, 0.09, 0.22); sopro('bandpass', forte ? 1500 : 1250, 0.075, 0.11); },
+    passo(forte: boolean) { tom('triangle', forte ? 190 : 165, 70, 0.09, 0.24); sopro('bandpass', forte ? 1700 : 1400, 0.1, 0.5); },
     folego(cansado: number, solta: boolean) { sopro('bandpass', solta ? 900 : 1500, 0.26, 0.012 + cansado * 0.03, 0.09, 1.4); },
     pulo() { sopro('highpass', 900, 0.24, 0.05, 0.05); },
     tropeco() { sopro('lowpass', 900, 0.35, 0.4); tom('sine', 130, 38, 0.3, 0.32); },
-    radio() { tom('square', 1250, 1250, 0.06, 0.03); sopro('bandpass', 2200, 0.35, 0.05, 0.02, 2); tom('square', 880, 880, 0.08, 0.03, 0.36); },
+    radio() { tom('square', 1250, 1250, 0.08, 0.08); sopro('bandpass', 2200, 0.4, 0.3, 0.02, 2); tom('square', 880, 880, 0.1, 0.08, 0.4); },
     /** Tonfa na porta de aço: pancada e ressonância. */
     metal() { sopro('bandpass', 2600, 0.06, 0.5, 0.002, 1.2); [218, 431, 763, 1187, 1920].forEach((n, i) => tom(i ? 'sine' : 'triangle', n, n * 0.985, 1.1 - i * 0.17, 0.16 / (1 + i * 0.6))); },
     golpe() { sopro('bandpass', 700, 0.2, 0.16, 0.06, 0.9); },

@@ -294,7 +294,7 @@ export function Perseguicao() {
           <button type="button" aria-label="Virar para a direita" {...segurar('dir')}><ChevronRight size={34} /></button>
           <div className="pg-mini">
             <button type="button" aria-label="Buzinar" onPointerDown={() => acao.current.buzina()} onContextMenu={(e) => e.preventDefault()}><Megaphone size={22} /></button>
-            <button type="button" aria-label={`Sirene: ${SIRENES[toque]}. Trocar`} data-off={toque === 3} onClick={() => trocarSirene.current()}><Siren size={22} /></button>
+            <button type="button" aria-label={`Sirene: ${SIRENES[toque]}. Trocar`} data-off={toque === 3} onPointerDown={(e) => { e.preventDefault(); trocarSirene.current(); }} onClick={(e) => { if (e.detail === 0) trocarSirene.current(); }} onContextMenu={(e) => e.preventDefault()}><Siren size={22} /><small>{['Longa', 'Rápida', '2 tons', 'Sem som'][toque]}</small></button>
           </div>
           <button type="button" className="pg-freio" aria-label="Freio" {...segurar('freio')}><OctagonMinus size={28} /></button>
           <button type="button" className="pg-nitro" aria-label="Turbo" {...segurar('nitro')}><Zap size={30} /></button>

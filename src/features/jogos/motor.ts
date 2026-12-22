@@ -4,7 +4,7 @@ export const SIRENES = ['Contínua', 'Rápida', 'Dois tons', 'Desligada'] as con
 
 /** Som da perseguição, sintetizado: motor com marchas, sirene de três toques com eco, freio, buzina, trânsito e rádio. */
 export function criarMotor() {
-  const m = isMuted() ? null : mixer();
+  const m = mixer();
   if (!m) return { atualizar: () => {}, batida: () => {}, bip: () => {}, buzina: () => {}, passagem: () => {}, sirene: () => {}, radio: () => {}, parar: () => {} };
   const { ctx, out } = m;
   const geral = ctx.createGain(); geral.gain.value = 1; geral.connect(out);

@@ -319,3 +319,5 @@
 .pg-carrega { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; background: #0a0d13; color: #d6d3cc; font-weight: 600; text-align: center; }
 @media (min-width: 620px) { .pg-pad .pg-abordar { bottom: 12px; } }
 @media (max-width: 480px) { .pg-aviso { top: 130px; } }
+
+.pg-mini { z-index: 3; } .pg-pad .pg-mini button { align-content: center; gap: 1px; width: 60px; height: 60px; background: rgb(8 11 17 / .72); } .pg-mini small { font-size: .625rem; line-height: 1; font-weight: 650; }

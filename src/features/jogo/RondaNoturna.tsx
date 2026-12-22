@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, BatteryFull, Binoculars, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Flag, Flashlight, Gavel, Grid3x3, Hand, Lock, MapPin, Pause, Play, RadioTower, RotateCcw, Star } from 'lucide-react';
+import { ArrowLeft, BatteryFull, Binoculars, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Flag, Flashlight, Gavel, Grid3x3, Hand, Lock, MapPin, Pause, Play, RadioTower, RotateCcw, Star, Volume2, VolumeX } from 'lucide-react';
 import { Dialog, DialogClose, DialogDescription, DialogPortal, DialogTitle } from '@/components/ui/dialog';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { FullscreenButton } from '@/components/FullscreenButton';
@@ -12,7 +12,7 @@ import portaImg from '@/assets/jogos3d/porta.webp';
 import pisoImg from '@/assets/jogos3d/piso.webp';
 import { T, criarPalco, pintar, tex } from '@/features/jogos/tres';
 import { criarCorrida } from '@/features/jogos/corrida';
-import { play } from '@/features/jogos/sfx';
+import { isMuted, play, setMuted } from '@/features/jogos/sfx';
 import capa from '@/assets/midias/ronda-noturna.webp';
 import { LEVELS, TILES_PER_SECOND, buildLevel, distances, readStars, saveStars, starsFor, type Level } from './maze';
 import './jogo.css';
@@ -185,6 +185,7 @@ function Board({ level, paused, onHud, onEnd }: { level: Level; paused: boolean;
         me.anda += Math.abs(v) * CEL;
         const p = Math.floor(me.anda / 1.25); if (p !== pe) { pe = p; som.passo(p % 2 === 0); }
       }
+      som.vento(0.9);
       left -= dt * (f.nv > 0.5 ? 1.4 : 1);
       f.espera = Math.max(0, f.espera - dt); f.rota = Math.max(0, f.rota - dt);
       if (f.chamada > 0) { f.chamada -= dt; if (f.chamada <= 0) {
@@ -297,8 +298,8 @@ function Board({ level, paused, onHud, onEnd }: { level: Level; paused: boolean;
       <canvas ref={mapa} className="jg-mapa" aria-hidden />
       <p className="jg-msg" ref={msg} role="status" data-on="false" />
       <div className="jg-ferr" role="toolbar" aria-label="Ferramentas da ronda">
-        {FERRAMENTAS.map((f, i) => <button key={f.id} type="button" aria-pressed={ferr === f.id} aria-label={f.nome} title={`${f.nome} (${i + 1})`} onClick={(e) => { e.currentTarget.blur(); acao.current.trocar(f.id); }}><f.Icon size={21} aria-hidden /><small>{f.nome}</small></button>)}
-        <button type="button" className="jg-usar" onPointerDown={(e) => { e.preventDefault(); acao.current.usar(); }}><Hand size={20} aria-hidden />{usarNome}</button>
+        {FERRAMENTAS.map((f, i) => <button key={f.id} type="button" aria-pressed={ferr === f.id} aria-label={f.nome} title={`${f.nome} (${i + 1})`} onPointerDown={(e) => { e.preventDefault(); acao.current.trocar(f.id); }} onClick={(e) => { if (e.detail === 0) acao.current.trocar(f.id); }}><f.Icon size={21} aria-hidden /><small>{f.nome}</small></button>)}
+        <button type="button" className="jg-usar" onPointerDown={(e) => { e.preventDefault(); acao.current.usar(); }} onClick={(e) => { if (e.detail === 0) acao.current.usar(); }}><Hand size={20} aria-hidden />{usarNome}</button>
       </div>
       {erro && <p className="jg-erro" role="alert">Este aparelho não conseguiu abrir o jogo em 3D.</p>}
     </div>
@@ -337,6 +338,7 @@ function stageAspect() {
 export default function RondaNoturna({ open, onOpenChange, status, onWin }: { open: boolean; onOpenChange: (v: boolean) => void; status?: string; onWin?: (estrelas: number) => void }) {
   const [screen, setScreen] = useState<Screen>('menu');
   const [n, setN] = useState(1);
+  const [mudo, setMudo] = useState(isMuted);
   const [run, setRun] = useState(0);
   const [stars, setStars] = useState<number[]>(readStars);
   const [hud, setHud] = useState<Hud>({ left: 0, done: 0 });
@@ -375,6 +377,7 @@ export default function RondaNoturna({ open, onOpenChange, status, onWin }: { op
             {status && <span className="jg-round" role="status">{status}</span>}
             <div>
               {screen === 'play' && <button type="button" className="fd-icon" aria-label="Pausar" onClick={() => setScreen('pause')}><Pause size={19} /></button>}
+              <button type="button" className="fd-icon" aria-label={mudo ? 'Ligar o som' : 'Desligar o som'} onClick={() => { setMuted(!mudo); setMudo(!mudo); }}>{mudo ? <VolumeX size={19} /> : <Volume2 size={19} />}</button>
               <FullscreenButton />
             </div>
           </header>
