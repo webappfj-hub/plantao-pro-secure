@@ -106,7 +106,7 @@ export default function AgentPanel() {
   });
   const [shiftsFilter, setShiftsFilter] = useState<'hoje' | 'semana' | 'mes'>('semana');
 
-  const [mountedTabs, setMountedTabs] = useState<Set<string>>(() => new Set(['equipe']));
+  const [mountedTabs, setMountedTabs] = useState<Set<string>>(() => new Set(['equipe', activeTab]));
   const { compact, toggle: toggleCompact } = useCompactMode();
   const [hasShifts, setHasShifts] = useState(true);
   const { enabled: promosEnabled } = usePromosEnabled();
