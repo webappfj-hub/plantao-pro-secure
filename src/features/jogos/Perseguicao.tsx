@@ -6,8 +6,6 @@ import carro from '@/assets/jogos2/carro.webp';
 import caminhao from '@/assets/jogos2/caminhao.webp';
 import ceu from '@/assets/jogos2/ceu.webp';
 import capa from '@/assets/jogos2/capa.webp';
-import viaturaE from '@/assets/jogos2/viatura-e.webp';
-import viaturaD from '@/assets/jogos2/viatura-d.webp';
 import palmeiraImg from '@/assets/jogos2/palmeira.webp';
 import arvoreImg from '@/assets/jogos2/arvore.webp';
 import moitaImg from '@/assets/jogos2/moita.webp';
@@ -46,7 +44,7 @@ export function Perseguicao() {
     const cv = canvas.current!, ctx = cv.getContext('2d');
     if (!ctx) return;
     const m = MISSOES[fase];
-    const [iv, ive, ivd, is, ic, it, fundo, palmeira, arvore, moita, poste] = [viatura, viaturaE, viaturaD, suspeito, carro, caminhao, ceu, palmeiraImg, arvoreImg, moitaImg, posteImg].map((src) => { const i = new Image(); i.src = src; return i; });
+    const [iv, is, ic, it, fundo, palmeira, arvore, moita, poste] = [viatura, suspeito, carro, caminhao, ceu, palmeiraImg, arvoreImg, moitaImg, posteImg].map((src) => { const i = new Image(); i.src = src; return i; });
     const transito = [ic, it, is];
     const motor = criarMotor();
     // Textura do asfalto, desenhada uma vez e projetada linha a linha.
@@ -59,6 +57,7 @@ export function Perseguicao() {
     let W = 0, H = 0, quadro = 0, antes = performance.now();
     let x = 0, vx = 0, vel = 6, gap: number = m.dist, vida = 3, nitro = 1, resta: number = m.tempo, andou = 0, spawn = 1.5, tremor = 0, curva = 0, alvoX = 0, fundoX = 0, acabou = false;
     let largada = 3.2, contagem = 4;
+    let camX = 0, rolagem = 0, rolagemV = 0, salto = 0, saltoV = 0;
     const obst: Obst[] = [];
     const faiscas: { x: number; y: number; vx: number; vy: number; t: number; cor: string }[] = [];
     const medir = () => { const r = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); W = r.width; H = r.height; cv.width = W * d; cv.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0); };
@@ -88,7 +87,7 @@ export function Perseguicao() {
       const retrato = H > W;
       const hz = H * (retrato ? 0.38 : 0.42);
       const meia = retrato ? W * 0.74 : Math.min(W * 0.48, H * 0.95);
-      const fator = retrato ? 0.5 : 0.38;
+      const fator = retrato ? 0.56 : 0.46;
       return { retrato, hz, meia, fator };
     };
 
@@ -107,8 +106,13 @@ export function Perseguicao() {
       andou += vel * dt; resta -= dt;
       curva += (alvoX - curva) * dt * 0.6;
       if (Math.random() < dt * 0.3) alvoX = (Math.random() * 2 - 1) * m.curva;
-      vx += (((c.dir ? 1 : 0) - (c.esq ? 1 : 0)) * 2.3 - vx) * Math.min(1, dt * 7);
-      x = Math.max(-1.25, Math.min(1.25, x + vx * dt - curva * dt * 0.35 * (vel / m.vel)));
+      const volante = (c.dir ? 1 : 0) - (c.esq ? 1 : 0), aderencia = Math.min(1, vel / m.vel);
+      vx += (volante * 1.75 * aderencia - vx) * Math.min(1, dt * (volante ? 4.2 : 6.5));
+      x = Math.max(-1.25, Math.min(1.25, x + vx * dt - curva * dt * 0.3 * (vel / m.vel)));
+      camX += (x * 0.62 - camX) * Math.min(1, dt * 3.5);
+      // Carroceria: inclina para fora da curva e volta balançando pouco.
+      rolagemV += ((-vx * 0.55 - rolagem) * 90 - rolagemV * 13) * dt; rolagem += rolagemV * dt;
+      saltoV += (-salto * 160 - saltoV * 11) * dt; salto += saltoV * dt;
       const fora = Math.abs(x) > 1.08;
       if (fora) { vel = Math.min(vel, m.vel * 0.7); tremor = Math.max(tremor, 0.15); }
       fundoX += curva * dt * 30;
@@ -119,7 +123,7 @@ export function Perseguicao() {
         const o = obst[i];
         o.z -= (vel - 18) * dt;
         if (!o.batido && o.z < 3.5 && o.z > -1 && Math.abs(x - o.lane * 0.66) < 0.42) {
-          o.batido = true; vida--; vel = 14; tremor = 0.7; motor.batida(); navigator.vibrate?.(120);
+          o.batido = true; vida--; vel *= 0.45; vx = x < o.lane * 0.66 ? -1.5 : 1.5; saltoV = -90; rolagemV += vx; tremor = 0.7; motor.batida(); navigator.vibrate?.(120);
           const { meia } = geo();
           for (let k = 0; k < 46; k++) faiscas.push({ x: W / 2 + (o.lane * 0.66 - x > 0 ? 1 : -1) * meia * 0.14, y: H * 0.82, vx: (Math.random() - 0.5) * 620, vy: -Math.random() * 480, t: 0.4 + Math.random() * 0.5, cor: Math.random() < 0.7 ? '#ffd27a' : '#fff' });
         }
@@ -127,7 +131,7 @@ export function Perseguicao() {
       }
       for (let i = faiscas.length - 1; i >= 0; i--) { const f = faiscas[i]; f.t -= dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 900 * dt; if (f.t <= 0) faiscas.splice(i, 1); }
       tremor = Math.max(0, tremor - dt);
-      motor.atualizar(Math.min(0.999, vel / (m.vel + 20)), turbo, fora ? 0.6 : Math.abs(vx) > 1.9 ? (Math.abs(vx) - 1.9) * 2 : 0);
+      motor.atualizar(Math.min(0.999, vel / (m.vel + 20)), turbo, fora ? 0.6 : Math.abs(vx) > 1.45 ? (Math.abs(vx) - 1.45) * 1.6 : 0);
       if (vida <= 0) terminar(false, 'A viatura não aguentou as batidas.');
       else if (gap <= 4) terminar(true, 'Veículo interceptado.');
       else if (resta <= 0) terminar(false, 'O tempo acabou e o veículo escapou.');
@@ -138,7 +142,7 @@ export function Perseguicao() {
       const cam = 9;
       const esc = (z: number) => cam / (cam + z);
       const yDe = (s: number) => hz + (H * 0.93 - hz) * s;
-      const centro = (s: number) => W / 2 - x * meia * 0.66 * s + curva * (1 - s) ** 2 * W * 0.42;
+      const centro = (s: number) => W / 2 - camX * meia * 0.66 * s + curva * (1 - s) ** 2 * W * 0.42;
       const giro = Math.floor(t / 130) % 2 === 0;
       const turbo = comando.current.nitro && nitro > 0.02 && largada <= 0;
       ctx.save();
@@ -205,44 +209,62 @@ export function Perseguicao() {
         g.addColorStop(0, cor); g.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(px - r, py - r, r * 2, r * 2); ctx.restore();
       };
+      const reflexo = (px: number, py: number, w: number, alt: number, rgb: string, forca: number) => {
+        const g = ctx.createLinearGradient(0, py, 0, py + alt);
+        g.addColorStop(0, `rgba(${rgb},${forca})`); g.addColorStop(1, `rgba(${rgb},0)`);
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g;
+        for (let i = 0; i < 3; i++) ctx.fillRect(px - w / 2 + (i - 1) * w * 0.55 + Math.sin(t / 90 + i * 2) * w * 0.08, py, w * (i === 1 ? 1 : 0.3), alt * (i === 1 ? 1 : 0.7));
+        ctx.restore();
+      };
       const veiculo = (img: HTMLImageElement, z: number, lane: number, larg: number) => {
         if (!img.complete || !img.width || z > 160 || z < -6) return;
-        const s = esc(z), w = meia * larg * s, h = (w * img.height) / img.width, px = centro(s) + lane * meia * 0.66 * s, py = yDe(s) + Math.sin(t / 55 + lane * 3) * s;
+        const s = esc(z), w = meia * larg * s, h = (w * img.height) / img.width, px = centro(s) + lane * meia * 0.66 * s, py = yDe(s);
         ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.beginPath(); ctx.ellipse(px, py, w * 0.56, w * 0.1, 0, 0, 7); ctx.fill();
+        for (const d of [-0.34, 0.34]) reflexo(px + w * d, py, w * 0.09, h * 0.9, '255,45,35', 0.34);
+        ctx.globalAlpha = Math.min(1, (160 - z) / 30);
         ctx.drawImage(img, px - w / 2, py - h, w, h);
+        ctx.globalAlpha = 1;
         for (const d of [-0.34, 0.34]) { luz(px + w * d, py - h * 0.48, w * 0.2, 'rgba(255,40,30,.6)'); luz(px + w * d, py - h * 0.02, w * 0.14, 'rgba(255,40,30,.25)'); }
       };
       const lista = obst.map((o) => ({ z: o.z, f: () => veiculo(transito[o.img], o.z, o.lane, o.img === 1 ? 0.48 : 0.42) }));
       const zAlvo = Math.min(120, gap * 0.42 + 6);
       lista.push({ z: zAlvo, f: () => {
-        const lane = Math.sin(andou / 38) * 0.8;
-        veiculo(is, zAlvo, lane, 0.44);
+        const lane = Math.sin(andou / 75) * 0.8;
+        veiculo(is, zAlvo, lane, 0.48);
         const s = esc(zAlvo), px = centro(s) + lane * meia * 0.66 * s, py = yDe(s) - meia * 0.44 * s - Math.abs(Math.sin(t / 200)) * 4;
         ctx.fillStyle = '#ff5a4f'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(px, py - 6); ctx.lineTo(px - 10, py - 22); ctx.lineTo(px + 10, py - 22); ctx.closePath(); ctx.fill(); ctx.stroke();
       } });
       lista.sort((q, w) => w.z - q.z).forEach((o) => o.f());
-      // Viatura: três ângulos, conforme a virada.
-      const img = vx < -0.9 ? ive : vx > 0.9 ? ivd : iv;
-      if (img.complete && img.width && iv.width) {
-        const alt = (meia * fator * iv.height) / iv.width, larg = (alt * img.width) / img.height;
-        const px = W / 2 + curva * 4 + vx * meia * 0.012, py = H * 0.93 + Math.sin(t / 45) * (vel / 40) * 1.6;
-        luz(px - larg * 0.22, py - alt * 0.97, larg * (giro ? 1.1 : 0.35), giro ? 'rgba(255,45,40,.55)' : 'rgba(255,45,40,.2)');
-        luz(px + larg * 0.22, py - alt * 0.97, larg * (giro ? 0.35 : 1.1), giro ? 'rgba(40,110,255,.2)' : 'rgba(40,110,255,.6)');
-        ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.beginPath(); ctx.ellipse(px, py - 2, larg * 0.54, alt * 0.075, 0, 0, 7); ctx.fill();
-        // Água levantada pelos pneus.
-        if (largada <= 0) for (const lado of [-1, 1]) for (let i = 0; i < 9; i++) {
-          const v = (t / 260 + i / 9 + (lado > 0 ? 0.37 : 0)) % 1;
-          ctx.fillStyle = `rgba(190,205,230,${(1 - v) * 0.2})`; ctx.beginPath(); ctx.arc(px + lado * larg * (0.38 + v * 0.3) + Math.sin(i * 7 + t / 90) * 4, py - v * alt * 0.16 + v * v * alt * 0.28, 2 + v * larg * 0.06, 0, 7); ctx.fill();
+      // Viatura: desloca na pista, aponta para onde vai e a carroceria rola sobre as rodas.
+      if (iv.complete && iv.width) {
+        const larg = meia * fator, alt = (larg * iv.height) / iv.width;
+        const px = W / 2 + (x - camX) * meia * 0.66, py = H * 0.93, pulo = salto + Math.sin(andou * 1.7) * 0.5;
+        for (const d of [-0.37, 0.37]) reflexo(px + larg * d, py - alt * 0.04, larg * 0.08, H - py + alt * 0.4, '255,45,35', 0.5);
+        reflexo(px, py - alt * 0.02, larg * 0.16, H - py + alt * 0.3, giro ? '255,40,45' : '45,110,255', 0.28);
+        ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.beginPath(); ctx.ellipse(px, py - 2, larg * 0.55, alt * 0.075, 0, 0, 7); ctx.fill();
+        if (largada <= 0) for (const lado of [-1, 1]) for (let i = 0; i < 24; i++) {
+          const v = (t / 260 + i / 24 + (lado > 0 ? 0.37 : 0)) % 1;
+          ctx.fillStyle = `rgba(215,228,250,${(1 - v) * 0.2})`; ctx.beginPath(); ctx.arc(px + lado * larg * (0.38 + v * 0.3) - vx * v * larg * 0.12, py - v * alt * (0.12 + (i % 4) * 0.07) + v * v * alt * 0.3, 1.5 + v * larg * (0.025 + (i % 3) * 0.02), 0, 7); ctx.fill();
         }
-        ctx.drawImage(img, px - larg / 2, py - alt, larg, alt);
-        // Banda de rodagem girando.
-        if (largada <= 0 && img === iv) {
-          ctx.strokeStyle = 'rgba(150,158,172,.4)'; ctx.lineWidth = Math.max(1, alt * 0.008); ctx.beginPath();
-          for (const lado of [-1, 1]) for (let i = 0; i < 4; i++) { const v = (andou * 0.9 + i / 4) % 1, yy = py - alt * 0.1 + v * alt * 0.085, cx = px + lado * larg * 0.36; ctx.moveTo(cx - larg * 0.055, yy); ctx.lineTo(cx + larg * 0.055, yy); }
+        ctx.save();
+        ctx.translate(px, py); ctx.transform(1, 0, -vx * 0.035, 1, 0, 0); // a frente (mais alta na tela) vai para o lado da curva
+        // Rodas: faixa de baixo do desenho, sempre assentada no chão.
+        const corte = 0.8;
+        ctx.drawImage(iv, 0, iv.height * corte, iv.width, iv.height * (1 - corte), -larg / 2, -alt * (1 - corte), larg, alt * (1 - corte));
+        if (largada <= 0) {
+          ctx.strokeStyle = 'rgba(150,158,172,.2)'; ctx.lineWidth = Math.max(1, alt * 0.008); ctx.beginPath();
+          for (const lado of [-1, 1]) for (let i = 0; i < 4; i++) { const v = (andou * 0.9 + i / 4) % 1, yy = -alt * 0.1 + v * alt * 0.085, cx = lado * larg * 0.39; ctx.moveTo(cx - larg * 0.055, yy); ctx.lineTo(cx + larg * 0.055, yy); }
           ctx.stroke();
         }
-        for (const d of [-0.37, 0.37]) luz(px + larg * d, py - alt * 0.34, larg * 0.14, 'rgba(255,50,35,.55)');
-        if (turbo) for (const d of [-0.2, 0.2]) { luz(px + larg * d, py - alt * 0.13, larg * (0.09 + Math.random() * 0.05), 'rgba(110,190,255,.95)'); }
+        // Carroceria sobre a suspensão.
+        ctx.translate(0, -alt * (1 - corte) + pulo); ctx.rotate(rolagem * 0.03);
+        ctx.drawImage(iv, 0, 0, iv.width, iv.height * corte + 2, -larg / 2, -alt * corte, larg, alt * corte + 2);
+        const topo = -alt * (corte - 0.04);
+        luz(-larg * 0.22, topo, larg * (giro ? 1.1 : 0.35), giro ? 'rgba(255,45,40,.55)' : 'rgba(255,45,40,.2)');
+        luz(larg * 0.22, topo, larg * (giro ? 0.35 : 1.1), giro ? 'rgba(40,110,255,.2)' : 'rgba(40,110,255,.6)');
+        for (const d of [-0.37, 0.37]) luz(larg * d, alt * (-0.45 + 1 - corte), larg * 0.14, 'rgba(255,50,35,.55)');
+        if (turbo) for (const d of [-0.2, 0.2]) luz(larg * d, alt * 0.04, larg * (0.09 + Math.random() * 0.05), 'rgba(110,190,255,.95)');
+        ctx.restore();
       }
       for (const f of faiscas) { ctx.strokeStyle = f.cor; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(f.x - f.vx * 0.025, f.y - f.vy * 0.025); ctx.stroke(); }
       if (turbo || vel > m.vel + 6) {
