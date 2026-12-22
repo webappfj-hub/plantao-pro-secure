@@ -2,7 +2,7 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { pushDiagEvent } from '@/lib/diagLog';
 import { getDutyTeam } from '@/lib/dutyTeam';
 import { getServerDate } from '@/hooks/useServerTime';
-import { MARK_ARCS, MARK_STEM } from '@/components/brand/markPaths';
+import { SHIELD_CHEV, SHIELD_IN, SHIELD_OUT, SHIELD_STAR } from '@/components/brand/markPaths';
 import { DeveloperSignature } from '@/components/DeveloperSignature';
 import { useUnit } from '@/lib/unitTheme';
 import { TEAM_NAME } from '@/components/landing/schedule';
@@ -94,18 +94,11 @@ export function SplashScreen() {
       ))}
       <div className="sp-band" aria-hidden>
         <div className="sp-lock">
-          <svg viewBox="4 0 54 64">
-            <mask id="sp-arcs" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
-              <g fill="none" stroke="#fff" strokeWidth="14">
-                <path pathLength={1} d="M18.2 24A14.3 14.3 0 0 1 42.6 13.7" />
-                <path pathLength={1} d="M42.6 13.7A14.3 14.3 0 0 1 42.6 34.3" />
-                <path pathLength={1} d="M42.6 34.3A14.3 14.3 0 0 1 18.2 24" />
-              </g>
-            </mask>
-            <path className="stem" d={MARK_STEM} fill="var(--ac)" />
-            <g mask="url(#sp-arcs)" fill="currentColor">
-              {MARK_ARCS.map((d) => <path key={d} d={d} />)}
-            </g>
+          <svg viewBox="0 0 56 64" className="sp-shield" aria-hidden>
+            <path d={SHIELD_OUT} fill="var(--ac)" />
+            <path d={SHIELD_IN} fill="#0B0D11" />
+            <path className="stem" d={SHIELD_STAR} fill="var(--ac)" />
+            <path d={SHIELD_CHEV} fill="#F1F3F5" />
           </svg>
           <div>
             <div className="sp-word">PlantãoPro</div>
