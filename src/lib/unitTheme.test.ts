@@ -14,7 +14,7 @@ describe('tema por unidade', () => {
   it('troca e guarda a escolha', () => {
     setUnit('jurua');
     expect(document.documentElement.dataset.unit).toBe('jurua');
-    expect(document.documentElement.style.getPropertyValue('--uh')).toBe('264');
+    expect(document.documentElement.style.getPropertyValue('--uh')).toBe('232');
     expect(localStorage.getItem('plantaopro_unit_v1')).toBe('jurua');
   });
 });

@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
-import { Anchor, Compass, Flower2, Landmark, Leaf, Star, TreePalm, Waves, type LucideIcon } from 'lucide-react';
+import { Binoculars, Compass, Crosshair, Radar, RadioTower, ScanEye, Shield, Siren, type LucideIcon } from 'lucide-react';
 import acre from '@/assets/home/cs-acre.webp';
 import aquiri from '@/assets/home/cs-aquiri.webp';
 import feijo from '@/assets/home/cs-feijo.webp';
@@ -16,16 +16,16 @@ export interface UnitTheme {
   hue: number; sat: number; accent: string;
 }
 
-/** Um tema por unidade. Feijó usa as cores da farda. */
+/** Um tema por unidade: fundo grafite quase preto e um único destaque, sóbrio. */
 export const UNITS: UnitTheme[] = [
-  { slug: 'feijo', name: 'CS Feijó', city: 'Feijó', icon: TreePalm, photo: feijo, hue: 226, sat: 1, accent: '34 44% 66%' },
-  { slug: 'acre', name: 'CS Acre', city: 'Rio Branco', icon: Star, photo: acre, hue: 154, sat: 0.8, accent: '47 88% 62%' },
-  { slug: 'aquiri', name: 'CS Aquiri', city: 'Rio Branco', icon: Waves, photo: aquiri, hue: 194, sat: 1.05, accent: '26 90% 66%' },
-  { slug: 'mocinha', name: 'CS Mocinha Magalhães', city: 'Rio Branco', icon: Flower2, photo: mocinha, hue: 316, sat: 0.62, accent: '338 82% 79%' },
-  { slug: 'juliana', name: 'CS Santa Juliana', city: 'Rio Branco', icon: Landmark, photo: juliana, hue: 88, sat: 0.55, accent: '52 76% 64%' },
-  { slug: 'purus', name: 'CS Purus', city: 'Sena Madureira', icon: Anchor, photo: fachada, hue: 20, sat: 0.66, accent: '40 82% 68%' },
-  { slug: 'jurua', name: 'CS Juruá', city: 'Cruzeiro do Sul', icon: Compass, photo: jurua, hue: 264, sat: 0.86, accent: '172 58% 64%' },
-  { slug: 'brasileia', name: 'CS Brasiléia', city: 'Brasiléia', icon: Leaf, photo: fachada, hue: 346, sat: 0.82, accent: '36 78% 72%' },
+  { slug: 'feijo', name: 'CS Feijó', city: 'Feijó', icon: Shield, photo: feijo, hue: 222, sat: 0.2, accent: '38 52% 64%' },
+  { slug: 'acre', name: 'CS Acre', city: 'Rio Branco', icon: Crosshair, photo: acre, hue: 150, sat: 0.16, accent: '84 30% 56%' },
+  { slug: 'aquiri', name: 'CS Aquiri', city: 'Rio Branco', icon: Radar, photo: aquiri, hue: 200, sat: 0.2, accent: '192 48% 56%' },
+  { slug: 'mocinha', name: 'CS Mocinha Magalhães', city: 'Rio Branco', icon: Binoculars, photo: mocinha, hue: 350, sat: 0.14, accent: '4 64% 58%' },
+  { slug: 'juliana', name: 'CS Santa Juliana', city: 'Rio Branco', icon: Siren, photo: juliana, hue: 60, sat: 0.12, accent: '42 86% 58%' },
+  { slug: 'purus', name: 'CS Purus', city: 'Sena Madureira', icon: ScanEye, photo: fachada, hue: 24, sat: 0.14, accent: '26 72% 56%' },
+  { slug: 'jurua', name: 'CS Juruá', city: 'Cruzeiro do Sul', icon: Compass, photo: jurua, hue: 232, sat: 0.2, accent: '214 62% 64%' },
+  { slug: 'brasileia', name: 'CS Brasiléia', city: 'Brasiléia', icon: RadioTower, photo: fachada, hue: 210, sat: 0.06, accent: '0 0% 80%' },
 ];
 
 const KEY = 'plantaopro_unit_v1';
@@ -51,7 +51,7 @@ export function applyUnitTheme(u: UnitTheme = current) {
   s.setProperty('--us', String(u.sat));
   s.setProperty('--act', u.accent);
   document.documentElement.dataset.unit = u.slug;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', `hsl(${u.hue}, ${Math.round(60 * u.sat)}%, 21%)`);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', `hsl(${u.hue}, ${Math.round(60 * u.sat)}%, 7%)`);
 }
 
 /** Troca a unidade. Com `from`, a cor nova se espalha a partir do ponto tocado. */
@@ -69,4 +69,23 @@ export function setUnit(slug: UnitSlug, from?: { x: number; y: number }) {
 
 export function useUnit(): UnitTheme {
   return useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => current, () => UNITS[0]);
+}
+
+/** Feijó acompanha a escala real. As demais unidades começam na equipe Charlie. */
+export const DEFAULT_TEAM_OTHER_UNITS = 'CHARLIE';
+export function defaultTeamFor(slug: UnitSlug | undefined, dutyTeam: string): string {
+  return !slug || slug === 'feijo' ? dutyTeam : DEFAULT_TEAM_OTHER_UNITS;
+}
+
+const LOCK_KEY = 'plantaopro_unit_lock_v1';
+let locked = (() => { try { return localStorage.getItem(LOCK_KEY) === '1'; } catch { return false; } })();
+const lockSubs = new Set<() => void>();
+/** Trava a unidade neste aparelho: trocar depois pede confirmação. */
+export function setUnitLocked(v: boolean) {
+  locked = v;
+  try { localStorage.setItem(LOCK_KEY, v ? '1' : '0'); } catch { /* vale até fechar */ }
+  lockSubs.forEach((f) => f());
+}
+export function useUnitLocked(): boolean {
+  return useSyncExternalStore((f) => { lockSubs.add(f); return () => lockSubs.delete(f); }, () => locked, () => false);
 }

@@ -229,7 +229,7 @@ export default function Index() {
     open: boolean;
     title: string;
     message: string;
-    type: 'error' | 'warning' | 'auth' | 'password' | 'team';
+    type: 'error' | 'warning' | 'auth' | 'password' | 'team' | 'register';
     unit?: string;
     agentName?: string;
     agentTeam?: string;
@@ -687,38 +687,17 @@ export default function Index() {
           requestAnimationFrame(() => setShowCpfCheck(false));
         }
 
-      } else if (restrictedFeatureLabel) {
-        // Veio de um item bloqueado da barra lateral — a intenção era usar
-        // a função, não se cadastrar. Aviso discreto, sem abrir formulário.
-        setShowCpfCheck(false);
-        toast({
-          title: 'Matrícula não encontrada',
-          description: `Não localizamos essa matrícula no sistema. ${restrictedFeatureLabel} é exclusivo para agentes cadastrados — se você já é agente, confira o número digitado; caso contrário, procure o administrador da sua unidade.`,
-          duration: 7000,
-        });
-        setRestrictedFeatureLabel(null);
-      } else if (!registrationsEnabled) {
-        // Matrícula não cadastrada, mas o administrador suspendeu novos
-        // cadastros — aviso discreto, sem abrir o formulário.
-        setShowCpfCheck(false);
-        toast({
-          title: 'Cadastros temporariamente suspensos',
-          description: 'Sua matrícula ainda não consta no sistema e os novos cadastros estão pausados no momento. Procure o administrador da sua unidade para verificar sua situação ou liberar o acesso.',
-          duration: 7000,
-        });
       } else {
-        // CPF não cadastrado - redirecionar para registro
+        // Matrícula que não consta na plataforma: o cadastro é feito por quem
+        // administra o sistema, na plataforma e na unidade operacional do agente.
+        setRestrictedFeatureLabel(null);
+        playSound('access-denied');
         setShowCpfCheck(false);
-        setFormData(prev => ({
-          ...prev,
-          cpf: cleanCpf,
-          unit_id: '',
-        }));
-        setShowRegistration(true);
-        toast({
+        setErrorDialog({
+          open: true,
           title: 'Matrícula não cadastrada',
-          description: 'Preencha seus dados para se cadastrar no sistema.',
-          duration: 5000,
+          message: 'Não localizamos esta matrícula na plataforma.\n\nPara ter acesso, entre em contato com o Agente Franc Denis. Ele fará o seu cadastro na plataforma e na sua unidade operacional.\n\nSe você já é cadastrado, confira os números digitados.',
+          type: 'register',
         });
       }
     } catch (error) {

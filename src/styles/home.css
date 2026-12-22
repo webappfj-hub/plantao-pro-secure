@@ -21,7 +21,8 @@ body.home-route,
   --ring: var(--act);
   --ph-accent-ink: hsl(var(--act));
 }
-.light-theme body.home-route {
+.light-theme body.home-route,
+.light-theme .ph-night {
   --background: 224 36% 97%;
   --foreground: var(--uh) calc(69% * var(--us)) 16%;
   --card: 0 0% 100%;
@@ -41,8 +42,8 @@ body.home-route,
   --ring: var(--uh) calc(70% * var(--us)) 34%;
   --ph-accent-ink: hsl(34 60% 30%);
 }
-/* A faixa noturna mantém os tokens escuros mesmo no modo claro. */
-.light-theme body.home-route :is(.ph-night, [role='dialog'][class*='from-slate-950']) {
+/* Só o que fica sobre foto mantém os tokens escuros no modo claro. */
+.light-theme body.home-route :is(.ph-photo-dark, .ph-team, .ph-tile[data-photo], [role='dialog'][class*='from-slate-950']) {
   --popover: var(--uh) calc(58% * var(--us)) 14%; --popover-foreground: 40 24% 94%; --accent: var(--act); --accent-foreground: var(--uh) calc(69% * var(--us)) 13%;
   --background: var(--uh) calc(62% * var(--us)) 12%; --foreground: 40 24% 94%;
   --card: var(--uh) calc(54% * var(--us)) 17%; --card-foreground: 40 24% 94%;
@@ -71,7 +72,7 @@ body.home-route { background: hsl(var(--background)) !important; }
   overflow-x: clip;
 }
 .light-theme .ph { --alfa: #2456C8; --bravo: #167A49; --charlie: #C5323A; --delta: #9A6700; }
-.light-theme .ph .ph-night { --alfa: #5B97F5; --bravo: #35B779; --charlie: #EC5A5F; --delta: #E9B23C; }
+.light-theme .ph :is(.ph-team, .ph-photo-dark) { --alfa: #5B97F5; --bravo: #35B779; --charlie: #EC5A5F; --delta: #E9B23C; }
 .ph-night { background: hsl(var(--background)); color: hsl(var(--foreground)); }
 .ph-wrap { width: 100%; max-width: 1280px; margin-inline: auto; padding-inline: var(--gut); }
 .ph-sec { padding-block: clamp(64px, 9vw, 120px); scroll-margin-top: var(--app-header-height); }
@@ -102,7 +103,7 @@ body.home-route { background: hsl(var(--background)) !important; }
 .ph-link:hover { text-decoration-thickness: 4px; }
 .ph :is(button, a, input, select):focus-visible { outline: 3px solid var(--ipe); outline-offset: 3px; }
 .light-theme .ph :is(button, a, input, select):focus-visible { outline-color: hsl(var(--ring)); }
-.light-theme .ph .ph-night :is(button, a, input, select):focus-visible { outline-color: var(--ipe); }
+.light-theme .ph :is(.ph-team, .ph-photo-dark) :is(button, a, input, select):focus-visible { outline-color: var(--ipe); }
 
 /* Cabeçalho */
 .ph-head { position: fixed; inset: 0 0 auto; z-index: 40; height: var(--app-header-height);
@@ -401,8 +402,8 @@ body.home-route { background: hsl(var(--background)) !important; }
 
 /* Cabeçalho na cor da camiseta, nos dois modos */
 .ph-head { --background: var(--uh) calc(60% * var(--us)) 21%; --border: var(--uh) calc(45% * var(--us)) 33%; --muted: var(--uh) calc(50% * var(--us)) 32%; }
-.light-theme body.home-route .ph-head.ph-night { --background: var(--uh) calc(62% * var(--us)) 30%; --border: var(--uh) calc(50% * var(--us)) 40%; --muted: var(--uh) calc(52% * var(--us)) 40%; --muted-foreground: var(--uh) calc(40% * var(--us)) 86%; }
-.light-theme body.home-route .ph-end.ph-night { --background: var(--uh) calc(62% * var(--us)) 22%; }
+.light-theme body.home-route .ph-head.ph-night { background: hsl(var(--background) / .92); backdrop-filter: blur(14px); }
+.light-theme body.home-route .ph-end.ph-night { background: hsl(var(--muted)); }
 .light-theme .ph-tabbar { box-shadow: 0 0 0 1px hsl(var(--border)); }
 .light-theme .ph-consult .ph-btn-main { background: hsl(var(--primary)); color: #fff; }
 .light-theme .ph-consult .ph-btn-main:hover { background: hsl(var(--uh) calc(65% * var(--us)) 25%); }
@@ -493,3 +494,18 @@ body.home-route { background: hsl(var(--background)) !important; }
 .ph-team[data-called='true']::after { content: ''; position: absolute; inset: 0; z-index: 2; border-radius: inherit; box-shadow: inset 0 0 0 3px var(--t); animation: tc-answer .52s ease-out both; pointer-events: none; } @keyframes tc-answer { from { background: color-mix(in oklab, var(--t) 55%, transparent); } to { background: transparent; } }
 @media (max-width: 640px) { .ph-start .un-btn[data-variant='hero'] { min-height: 52px; padding-block: 5px; } .ph-start .un-btn small { white-space: nowrap; font-size: .875rem; margin-top: 2px; } .ph-team[data-duty='true'] { height: clamp(140px, 18dvh, 180px); } .ph-team:not([data-duty='true']) { height: clamp(92px, 11.5dvh, 116px); } .ph-tile { min-height: 84px; } }
 .ph-head-nav a, .ph-nav :is(a, button) { color: #fff; } .ph-team u { text-wrap: balance; }
+
+/* Modo claro de verdade: topo, cabeçalho e rodapé também ficam claros. A foto de fundo vira uma marca-d'água. */
+.light-theme .ph-start .ph-bg, .light-theme .ph-start .ph-scene { opacity: .13; filter: saturate(.6); }
+.light-theme .ph-start::before, .light-theme .ph-start::after { opacity: .0; }
+.light-theme .ph-start { background: linear-gradient(180deg, hsl(var(--uh) calc(40% * var(--us)) 95%), hsl(var(--background))); }
+.light-theme .un-btn[data-variant='hero'] { background: hsl(var(--uh) calc(62% * var(--us)) 22%); color: #fff; }
+.light-theme .un-btn[data-variant='hero'] small { color: #E1E5F1; }
+.light-theme .tc-top h1 .tc-line, .light-theme .tc-change { color: hsl(var(--foreground)); }
+.light-theme .tc-days button { background: hsl(var(--card)); box-shadow: 0 0 0 1px hsl(var(--border)); }
+.light-theme .ph-head .ph-nav a, .light-theme .ph-head .ph-nav button { color: hsl(var(--foreground)); }
+.light-theme .ph-start .tc-days button, .light-theme .ph-start .ph-box, .light-theme .ph-start .ph-tile:not(.ph-tile-main) { background: hsl(var(--card) / .94); box-shadow: 0 0 0 1px hsl(var(--border)); }
+.light-theme .ph-start .ph-tile:not(.ph-tile-main):hover { background: hsl(var(--muted)); }
+.light-theme .ph-start .tc-days button[data-on='true'] { background: var(--t); box-shadow: none; }
+.light-theme .ph-start .ph-field { background: hsl(var(--card)); }
+.ph-qr { margin: 22px 0 8px; }

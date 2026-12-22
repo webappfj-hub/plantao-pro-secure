@@ -40,7 +40,7 @@ import { RoundHistory } from './RoundHistory';
 import { enqueuePatrolAction, flushPatrolQueue, getQueueLength } from '../offlineQueue';
 import type { PatrolSlot } from '../types';
 import { UnitSwitcher } from '@/components/UnitSwitcher';
-import { unitFromName, useUnit } from '@/lib/unitTheme';
+import { defaultTeamFor, unitFromName, useUnit } from '@/lib/unitTheme';
 import { readQuickSession } from '../quickSession';
 import { RoundsCommandCenter as RondasHero } from './RoundsCommandCenter';
 import { ScheduleEditor } from './ScheduleEditor';
@@ -152,7 +152,10 @@ export function RoundsDashboard({ onShiftActiveChange }: RoundsDashboardProps = 
   // Guardada no aparelho: reabrir depois das 07:00 não pode perder a ronda da equipe anterior.
   const LOCK_KEY = 'plantaopro_round_team_v1';
   const [lockedTeam, setLockedTeam] = useState<string | null>(() => { try { const [u, t] = (localStorage.getItem(LOCK_KEY) ?? '').split('|'); return u === unitId ? t || null : null; } catch { return null; } });
-  const team: string = lockedTeam ?? dutyTeam;
+  // Feijó acompanha a escala real; as demais unidades começam na equipe Charlie.
+  const unitSlug = unitFromName(agent?.unit?.name)?.slug ?? themeUnit.slug;
+  const baseTeam = defaultTeamFor(unitSlug, dutyTeam);
+  const team: string = lockedTeam ?? baseTeam;
 
   // Só existe para visitante sem login — um agente autenticado nunca usa
   // isolamento por dispositivo, sua ronda é sempre a da equipe (compartilhada).

@@ -1,3 +1,4 @@
+import { AssinaturaQR } from '@/components/AssinaturaQR';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowLeftRight, CalendarDays, ChevronRight, ClipboardList, Clock, Mail, MessageCircle } from 'lucide-react';
 import { FullscreenButton } from '@/components/FullscreenButton';
@@ -42,6 +43,7 @@ export default function About() {
           <p>Dúvidas e sugestões vão direto para ele.</p>
           <a className="fd-line" href="mailto:plantaopro@proton.me"><Mail size={18} aria-hidden />Enviar e-mail</a>
           <div style={{ marginTop: 28 }}><DeveloperSignature compact /></div>
+          <AssinaturaQR />
           <small>Projeto independente e gratuito. Não é um aplicativo oficial do ISE nem do Governo do Acre. As fotos são ilustrativas.</small>
         </section>
       </main>

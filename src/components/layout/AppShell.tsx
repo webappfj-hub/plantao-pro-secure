@@ -15,9 +15,9 @@ export function AppShell() {
 
   return (
     <div className="typoclear min-h-[100dvh] sm:h-auto max-sm:h-[100dvh] flex flex-col bg-background overflow-x-clip max-sm:overflow-x-hidden">
+      {/* A barra inferior é irmã do <main> dentro de uma coluna de 100dvh: só o <main> rola, a barra não sai do lugar. */}
       <main
         className="flex-1 min-h-0 min-w-0 overflow-x-clip max-sm:overflow-x-hidden max-sm:overflow-y-auto"
-        style={isAuthed ? { paddingBottom: 'calc(56px + env(safe-area-inset-bottom))' } : undefined}
       >
         <Outlet />
       </main>

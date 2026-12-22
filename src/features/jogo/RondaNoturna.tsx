@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BatteryFull, Flag, Grid3x3, Lock, MapPin, Pause, Play, RotateCcw, Star, X } from 'lucide-react';
+import { BatteryFull, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Flag, Grid3x3, Lock, MapPin, Pause, Play, RotateCcw, Star, X } from 'lucide-react';
 import { Dialog, DialogClose, DialogDescription, DialogPortal, DialogTitle } from '@/components/ui/dialog';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { FullscreenButton } from '@/components/FullscreenButton';
@@ -187,6 +187,27 @@ function Board({ level, paused, onHud, onEnd }: { level: Level; paused: boolean;
   return <canvas ref={canvas} className="jg-canvas" aria-label="Mapa da ronda. Use as setas do teclado ou arraste o dedo para andar." />;
 }
 
+/** Direcional na tela, para celular: manda as mesmas teclas que o computador usa. */
+function Pad() {
+  const send = (key: string, type: 'keydown' | 'keyup') => window.dispatchEvent(new KeyboardEvent(type, { key }));
+  const btn = (key: string, label: string, Icon: typeof ChevronUp, area: string) => (
+    <button
+      type="button" aria-label={label} style={{ gridArea: area }}
+      onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); send(key, 'keydown'); }}
+      onPointerUp={() => send(key, 'keyup')} onPointerCancel={() => send(key, 'keyup')} onLostPointerCapture={() => send(key, 'keyup')}
+      onContextMenu={(e) => e.preventDefault()}
+    ><Icon size={30} aria-hidden /></button>
+  );
+  return (
+    <div className="jg-pad" role="group" aria-label="Direcional">
+      {btn('ArrowUp', 'Andar para cima', ChevronUp, 'u')}
+      {btn('ArrowLeft', 'Andar para a esquerda', ChevronLeft, 'l')}
+      {btn('ArrowRight', 'Andar para a direita', ChevronRight, 'r')}
+      {btn('ArrowDown', 'Andar para baixo', ChevronDown, 'd')}
+    </div>
+  );
+}
+
 /** Janela do jogo. `status` mostra o andamento da ronda real por cima da partida. */
 export default function RondaNoturna({ open, onOpenChange, status }: { open: boolean; onOpenChange: (v: boolean) => void; status?: string }) {
   const [screen, setScreen] = useState<Screen>('menu');
@@ -217,7 +238,7 @@ export default function RondaNoturna({ open, onOpenChange, status }: { open: boo
         <DialogPrimitive.Content className="jg" onEscapeKeyDown={(e) => { if (screen === 'play') { e.preventDefault(); setScreen('pause'); } }}>
           <DialogTitle className="sr-only">Ronda Noturna</DialogTitle>
           <DialogDescription className="sr-only">Jogo de labirinto com lanterna, em {LEVELS} níveis.</DialogDescription>
-          <header className="jg-bar">
+          <header className="jg-bar" data-screen={screen}>
             <b>Ronda Noturna</b>
             {screen !== 'menu' && <>
               <span className="jg-lv">Nível {n}</span>
@@ -272,6 +293,7 @@ export default function RondaNoturna({ open, onOpenChange, status }: { open: boo
               )}
             </div>
           )}
+          {screen === 'play' && <Pad />}
         </DialogPrimitive.Content>
       </DialogPortal>
     </Dialog>

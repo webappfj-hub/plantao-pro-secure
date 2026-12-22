@@ -11,7 +11,7 @@ interface ErrorDialogProps {
   onClose: () => void;
   title: string;
   message: string;
-  type?: 'error' | 'warning' | 'auth' | 'password' | 'team';
+  type?: 'error' | 'warning' | 'auth' | 'password' | 'team' | 'register';
   /** Nome da unidade à qual o agente está vinculado (exibido como chip institucional). */
   unit?: string;
   /** Nome do agente que motivou o bloqueio (ex.: tentativa de login na equipe errada). */
@@ -26,6 +26,7 @@ const HEADERS: Record<NonNullable<ErrorDialogProps['type']>, string> = {
   auth: 'Autenticação Requerida',
   password: 'Credencial Inválida',
   team: 'Equipe Não Autorizada',
+  register: 'Cadastro necessário',
 };
 
 function playChime() {

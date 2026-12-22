@@ -1,7 +1,6 @@
 /* Gestor de rondas. Classes gr-*; cores vêm do tema (caqui sobre azul-marinho). */
 .rounds-command-shell { background-image: none !important; }
 .gr-page { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0; }
-@media (max-width: 1023px) { .gr-page { padding-bottom: calc(56px + env(safe-area-inset-bottom)); } }
 .gr { --khaki: var(--ac); --bad: #EE6A6E; --good: #3DBB80; --warn: #E8B448; display: grid; gap: 18px; width: 100%; max-width: 1480px; margin: 0 auto; padding: 0 clamp(10px, 1.4vw, 20px) 14px; font-size: 1rem; line-height: 1.5; }
 .gr > * { min-width: 0; }
 .gr :is(h1, h2, h3) { letter-spacing: -0.02em; margin: 0; text-transform: none; }
@@ -21,7 +20,7 @@
 
 /* Barra na cor da camiseta, nos dois modos */
 .gr-bar { margin: 0 calc(50% - 50vw); padding: env(safe-area-inset-top, 0px) max(clamp(10px, 1.4vw, 20px), calc((100vw - 1480px) / 2 + 20px)) 0; background: hsl(var(--uh) calc(64% * var(--us)) 24%); color: #fff; --khaki: var(--ac); --foreground: 40 24% 96%; --muted: var(--uh) calc(50% * var(--us)) 36%; --border: var(--uh) calc(40% * var(--us)) 42%; }
-.light-theme .gr-bar { background: hsl(var(--uh) calc(62% * var(--us)) 30%); }
+.light-theme .gr-bar { background: hsl(var(--card)); color: hsl(var(--foreground)); box-shadow: 0 1px 0 hsl(var(--border)); } .light-theme .gr-bar :is(small, sup) { color: hsl(var(--muted-foreground)); }
 .gr-bar-row { display: flex; align-items: center; gap: 14px; min-height: 62px; }
 .gr-back { display: inline-grid; place-items: center; width: 44px; height: 44px; margin-left: -8px; border-radius: 8px; }
 .gr-back:hover { background: hsl(var(--muted)); }
@@ -268,5 +267,8 @@
 @media (max-width: 760px) { .gr-nextup { flex: 1 1 96px; margin-top: 8px; } .gr-points { margin-top: 10px; } .gr-points button { min-height: 40px; font-size: .875rem; } .gr-check { grid-template-columns: repeat(4, 1fr); } .gr-log-btns button { min-height: 54px; } }
 .gr-soon { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 18px 22px; border-radius: 12px; background: hsl(var(--uh) calc(62% * var(--us)) 30%); color: #fff; } .gr-soon p { font-size: 1.25rem; font-weight: 680; } .gr-soon span { display: block; font-size: 1rem; font-weight: 480; } .gr-soon b { font-size: clamp(2rem, 5vw, 3.5rem); line-height: 1; font-weight: 700; font-stretch: 92%; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .gr-bar .un-btn { min-height: 44px; } @media (max-width: 760px) { .gr-bar-unit .un-btn { width: 100%; } .gr-bar-unit .un-btn > svg { margin-left: auto; } }
-.gr-bar .un-btn { background: hsl(var(--uh) calc(62% * var(--us)) 15% / .85); color: #fff; }
+.gr-bar .un-btn { background: hsl(var(--uh) calc(62% * var(--us)) 15% / .85); color: #fff; } .light-theme .gr-bar .un-btn { background: hsl(var(--muted)); color: hsl(var(--foreground)); }
 .gr-bar :is(small, sup, time small) { color: color-mix(in oklab, var(--ac) 45%, #fff); }
+.light-theme .gr-bar { --foreground: var(--uh) calc(69% * var(--us)) 16%; --muted-foreground: var(--uh) calc(18% * var(--us)) 34%; --muted: var(--uh) calc(16% * var(--us)) 92%; --border: var(--uh) calc(16% * var(--us)) 84%; }
+.light-theme .gr-bar :is(h1, h2, b, p, span, time, .gr-clock, button, a, svg) { color: hsl(var(--foreground)); }
+.light-theme .gr-bar .gr-clock small { color: hsl(var(--muted-foreground)); }

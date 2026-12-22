@@ -1,3 +1,4 @@
+import { AssinaturaQR } from '@/components/AssinaturaQR';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeftRight, CalendarDays, CalendarOff, ClipboardList, Clock, Lock, LogIn, LogOut, MessageCircle, User, Users } from 'lucide-react';
@@ -206,6 +207,7 @@ export function HomePage(p: Props) {
 
       <footer className="ph-end ph-night">
         <div className="ph-wrap" ref={sign}>
+          <AssinaturaQR className="ph-qr" />
           <div className="ph-foot">
             <DeveloperSignature onDark compact />
             <button type="button" onClick={() => navigate('/about')}>Sobre</button>
