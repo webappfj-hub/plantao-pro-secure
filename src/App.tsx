@@ -27,7 +27,6 @@ import { SplashScreen } from "@/components/SplashScreen";
 
 import { PanelSkeleton } from "@/components/ui/panel-skeleton";
 import { InactivityGuard } from "@/components/InactivityGuard";
-import { ServiceWorkerUpdateBanner } from "@/components/ServiceWorkerUpdateBanner";
 
 
 // Lazy-loaded routes — split into async chunks to shrink initial bundle
@@ -153,7 +152,6 @@ const App = () => (
           <Toaster />
           <Sonner />
           <UnitNotice />
-          <ServiceWorkerUpdateBanner />
           <BrowserRouter>
             <AuthProvider>
               <ConfirmProvider>
