@@ -11,6 +11,7 @@ import artRonda from '@/assets/abertura/ronda.webp';
 import artDamas from '@/assets/abertura/comando.webp';
 import artCartas from '@/assets/abertura/equipe.webp';
 import artCaca from '@/assets/abertura/viatura.webp';
+import { Compartilhar } from './Compartilhar';
 import './jogos.css';
 
 const RondaNoturna = lazy(() => import('@/features/jogo/RondaNoturna'));
@@ -35,6 +36,7 @@ export function Jogos({ onClose, status, overlay }: { onClose: () => void; statu
         <button type="button" onClick={() => (game ? setId(null) : onClose())}><ArrowLeft size={18} aria-hidden />{game ? 'Jogos' : 'Voltar'}</button>
         <h1>{game?.name ?? 'Jogos do plantão'}</h1>
         {status && <b className="jx-status" role="status">{status}</b>}
+        <Compartilhar />
         <FullscreenButton />
       </header>
       {id === 'damas' && <Damas />}
