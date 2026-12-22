@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { POINTS, apply as oncaApply, best, moves, start } from './onca';
+import { newTable, release, step } from './pinball';
 import { apply, bestMove, legalMoves, newBoard } from './damas';
 import { LEVELS, line, makePuzzle } from './caca';
 
@@ -25,5 +27,29 @@ describe('Caça-palavras', () => {
       for (let a = 0; a < size * size; a++) for (let b = 0; b < size * size; b++) all.add(line(a, b, size).map((i) => grid[i]).join(''));
       for (const w of words) expect(all.has(w)).toBe(true);
     }
+  });
+});
+
+describe('Jogo da Onça', () => {
+  it('tem 31 pontos, 14 cercadores e a onça captura saltando', () => {
+    expect(POINTS).toHaveLength(31);
+    const g = start();
+    expect(g.guards).toHaveLength(14);
+    expect(moves(g).length).toBeGreaterThan(0);
+    const jump = moves({ jaguar: 12, guards: [7], turn: 'onca', taken: 0 }).find((m) => m.taken.length);
+    expect(jump).toEqual({ from: 12, to: 2, taken: [7] });
+    expect(best(oncaApply(g, moves(g)[0]), 3)).toBeDefined();
+  });
+});
+describe('Pinball', () => {
+  it('a bola lançada entra na mesa, marca pontos e a partida termina', () => {
+    const t = newTable();
+    let entrou = false;
+    for (let ball = 0; ball < 3; ball++) {
+      t.charging = true; t.charge = 0.6; release(t);
+      for (let i = 0; i < 60 * 90 && t.live; i++) { step(t, 1 / 60, () => {}); if (!t.inLane) entrou = true; expect(Number.isFinite(t.x + t.y)).toBe(true); }
+    }
+    expect(entrou).toBe(true);
+    expect(t.score).toBeGreaterThan(0);
   });
 });

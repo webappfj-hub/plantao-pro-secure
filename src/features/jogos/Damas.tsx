@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Crown, RotateCcw } from 'lucide-react';
+import { play as sfx } from './sfx';
 import { apply, bestMove, legalMoves, newBoard, type Move } from './damas';
 
 const LEVELS = [['Recruta', 2], ['Agente', 4], ['Comandante', 6]] as const;
@@ -29,13 +30,13 @@ export function Damas() {
     if (turn !== -1 || over) return;
     const t = window.setTimeout(() => {
       const m = bestMove(board, -1, depth);
-      if (m) setBoard(apply(board, m));
+      if (m) { sfx(m.taken.length ? 'take' : 'move'); setBoard(apply(board, m)); }
       setTurn(1);
     }, 550);
     return () => window.clearTimeout(t);
   }, [turn, board, depth, over]);
 
-  const play = (m: Move) => { setBoard(apply(board, m)); setSel(null); setTurn(-1); };
+  const play = (m: Move) => { sfx(m.taken.length ? 'take' : 'move'); setBoard(apply(board, m)); setSel(null); setTurn(-1); };
   const tap = (i: number) => {
     const m = targets.get(i);
     if (m) play(m); else setSel(mine.some((x) => x.from === i) ? i : null);

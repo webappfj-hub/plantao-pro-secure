@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from 'react';
-import { ArrowLeft, Flashlight, Grid2x2, Spade, TextSearch } from 'lucide-react';
+import { ArrowLeft, Cat, CircleDot, Flashlight, Grid2x2, Spade, TextSearch, Volume2, VolumeX } from 'lucide-react';
 import { FullscreenButton } from '@/components/FullscreenButton';
 import { Damas } from './Damas';
 import { Paciencia } from './Paciencia';
@@ -12,6 +12,11 @@ import artDamas from '@/assets/abertura/comando.webp';
 import artCartas from '@/assets/abertura/equipe.webp';
 import artCaca from '@/assets/abertura/viatura.webp';
 import { Compartilhar } from './Compartilhar';
+import { Onca } from './Onca';
+import { Pinball } from './Pinball';
+import { isMuted, setMuted } from './sfx';
+import artOnca from '@/assets/abertura/bravo.webp';
+import artPinball from '@/assets/midias/ronda-noturna.webp';
 import './jogos.css';
 
 const RondaNoturna = lazy(() => import('@/features/jogo/RondaNoturna'));
@@ -21,12 +26,15 @@ const GAMES = [
   { id: 'damas', art: artDamas, name: 'Damas', text: 'Regra brasileira, contra o computador, em três patentes.', Icon: Grid2x2 },
   { id: 'paciencia', art: artCartas, name: 'Paciência', text: 'Cartas com os naipes do plantão.', Icon: Spade },
   { id: 'caca', art: artCaca, name: 'Caça-palavras', text: 'Vocabulário da segurança, com cronômetro.', Icon: TextSearch },
+  { id: 'onca', art: artOnca, name: 'Jogo da Onça', text: 'Cerque a onça com a guarnição, ou jogue como ela.', Icon: Cat },
+  { id: 'pinball', art: artPinball, name: 'Pinball do Plantão', text: 'Sirenes, letras de RONDA e três bolas.', Icon: CircleDot },
 ] as const;
 type Id = (typeof GAMES)[number]['id'];
 
 /** Área de jogos. `overlay` abre por cima do gestor de rondas, sem interromper a contagem e os alertas. */
 export function Jogos({ onClose, status, overlay }: { onClose: () => void; status?: string; overlay?: boolean }) {
   const [id, setId] = useState<Id | null>(null);
+  const [mute, setMute] = useState(isMuted);
   if (id === 'ronda') return <Suspense fallback={null}><RondaNoturna open onOpenChange={(v) => { if (!v) setId(null); }} status={status} /></Suspense>;
   const game = GAMES.find((g) => g.id === id);
   return (
@@ -36,13 +44,16 @@ export function Jogos({ onClose, status, overlay }: { onClose: () => void; statu
         <button type="button" onClick={() => (game ? setId(null) : onClose())}><ArrowLeft size={18} aria-hidden />{game ? 'Jogos' : 'Voltar'}</button>
         <h1>{game?.name ?? 'Jogos do plantão'}</h1>
         {status && <b className="jx-status" role="status">{status}</b>}
+        <button type="button" aria-label={mute ? 'Ligar o som' : 'Desligar o som'} onClick={() => { setMuted(!mute); setMute(!mute); }}>{mute ? <VolumeX size={18} /> : <Volume2 size={18} />}</button>
         <Compartilhar />
         <FullscreenButton />
       </header>
       {id === 'damas' && <Damas />}
       {id === 'paciencia' && <Paciencia />}
       {id === 'caca' && <CacaPalavras />}
-      {game && <p className="jx-credit">Desenvolvido por Franc Denis · Unidade Socioeducativa de Feijó</p>}
+      {id === 'onca' && <Onca />}
+      {id === 'pinball' && <Pinball />}
+      {game && id !== 'paciencia' && id !== 'pinball' && <p className="jx-credit">Desenvolvido por Franc Denis · Unidade Socioeducativa de Feijó</p>}
       {!id && (
         <>
           <div className="jx-menu">

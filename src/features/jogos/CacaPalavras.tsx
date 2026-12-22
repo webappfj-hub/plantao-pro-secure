@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Check, Lock, RotateCcw } from 'lucide-react';
+import { play } from './sfx';
 import { CLUES, LEVELS, line, makePuzzle } from './caca';
 
 const KEY = 'plantaopro_caca_nivel_v1';
@@ -37,7 +38,8 @@ export function CacaPalavras() {
     const cells = line(start, i, puzzle.size);
     const text = cells.map((c) => puzzle.grid[c]).join('');
     const word = puzzle.words.find((w) => w === text || w === [...text].reverse().join(''));
-    if (word && !found.some((f) => f.word === word)) setFound([...found, { word, cells }]);
+    if (word && !found.some((f) => f.word === word)) { play(found.length + 1 === puzzle.words.length ? 'win' : 'target'); setFound([...found, { word, cells }]); }
+    else play('no');
     setStart(null); setOver(null);
   };
   const hit = new Set(found.flatMap((f) => f.cells));
