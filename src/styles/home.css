@@ -524,3 +524,15 @@ body.home-route { background: hsl(var(--background)) !important; }
 .un-btn[data-variant='hero'] b { font-size: 1.25rem; letter-spacing: -0.02em; }
 .un-btn[data-variant='hero'] small { margin-top: 1px; font-size: .8125rem; }
 @media (max-width: 640px) { .ph-start .un-btn[data-variant='hero'] { min-height: 46px; width: auto; } .ph-start .un-btn[data-variant='hero'] i { width: 32px; height: 32px; } }
+
+/* Gestor de rondas em destaque na barra */
+.ph-nav .ph-nav-gestor { display: inline-flex; align-items: center; gap: 7px; border: 1px solid hsl(var(--act)); border-radius: 4px; padding-inline: 12px; }
+.ph-nav .ph-nav-gestor:hover { background: hsl(var(--act)); color: #0d0f12; }
+.ph-nav button { white-space: nowrap; }
+.ph-gestor-mini { display: none; align-items: center; gap: 6px; min-height: 40px; padding: 0 10px; border: 1px solid hsl(var(--act)); border-radius: 4px; background: none; color: #fff; font-weight: 600; font-size: .875rem; cursor: pointer; }
+.light-theme .ph-gestor-mini { color: hsl(var(--foreground)); }
+@media (min-width: 1081px) and (max-width: 1260px) { .ph-nav { gap: 14px; } .ph-head .ph-clock { display: none; } }
+@media (max-width: 1080px) { .ph-gestor-mini { display: inline-flex; } }
+@media (max-width: 520px) { .ph-gestor-mini span { display: none; } }
+@media (max-width: 460px) { .ph-head .ph-word { display: none; } .ph-gestor-mini span { display: inline; } }
+@media (max-width: 350px) { .ph-gestor-mini span { display: none; } .ph-head .ph-wrap { gap: 6px; } }

@@ -124,11 +124,12 @@ export function HomePage(p: Props) {
           {!heroSeen && <UnitSwitcher className="ph-head-unit" />}
           <nav className="ph-nav" aria-label="Seções da página">
             <button type="button" onClick={() => goTo('inicio')}>Equipes</button>
-            <button type="button" onClick={() => navigate('/rondas')}>Rondas</button>
+            <button type="button" className="ph-nav-gestor" onClick={() => navigate('/rondas')}><ClipboardList size={17} aria-hidden />Gestor de rondas</button>
             <button type="button" onClick={() => openTab('escala')}>Escala</button>
             <button type="button" onClick={() => openTab('unidades')}>Unidades</button>
             <button type="button" onClick={() => openTab('codigos')}>Códigos</button>
           </nav>
+          <button type="button" className="ph-gestor-mini" onClick={() => navigate('/rondas')} aria-label="Gestor de rondas"><ClipboardList size={18} aria-hidden /><span>Rondas</span></button>
           <span className="ph-clock"><b className="ph-num">{hourFmt.format(now)}</b> no Acre</span>
           <OperatorHeaderControls />
           <button type="button" className="ph-btn ph-btn-main" onClick={enter}>{p.loggedIn ? 'Meu painel' : 'Entrar'}</button>
