@@ -1,3 +1,4 @@
+import { PresenceSync } from '@/components/PresenceSync';
 import { RouteFade } from '@/components/RouteFade';
 import { MagneticCta } from '@/components/MagneticCta';
 import { UnitNotice } from "@/components/UnitNotice";
@@ -158,6 +159,7 @@ const App = () => (
               <ConfirmProvider>
               <GlobalNavigationHandler>
                 <LowMotionSync />
+                <PresenceSync />
                 <RouteFade />
                 <MagneticCta />
                 <RoutePrefetcher />

@@ -1,3 +1,4 @@
+import { LiveOnline } from './LiveOnline';
 import { AssinaturaQR } from '@/components/AssinaturaQR';
 import { useSlidingTab } from '@/hooks/useSlidingTab';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
@@ -139,6 +140,7 @@ export function HomePage(p: Props) {
         <img key={unit.slug} src={unit.photo} alt="" className="ph-bg" />
         <div className="ph-wrap">
           <UnitSwitcher variant="hero" />
+          <LiveOnline />
           <TeamCall loggedIn={p.loggedIn} onPick={(t) => (p.loggedIn ? p.onOpenPanel() : p.onTeamClick(t))} />
           <div className="ph-quick">
             <div className="ph-box">

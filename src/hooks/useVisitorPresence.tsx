@@ -48,11 +48,14 @@ function getVisitorId(): string {
   }
 }
 
-type Listener = (count: number) => void;
+/** Retrato ao vivo: aparelhos com o site aberto e a unidade selecionada em cada um. Sem nome nem matrícula. */
+export interface LiveOnline { connected: boolean; total: number; byUnit: Record<string, number> }
+type Listener = (live: LiveOnline) => void;
+type VisitorMeta = { unit?: string; ts?: number };
 
 let sharedChannel: ReturnType<typeof supabase.channel> | null = null;
 let refCount = 0;
-let lastCount = 0;
+let live: LiveOnline = { connected: false, total: 0, byUnit: {} };
 let hiddenTimer: ReturnType<typeof setTimeout> | null = null;
 let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
 let listenersInstalled = false;
@@ -67,6 +70,7 @@ async function trackVisitor(channel: ReturnType<typeof supabase.channel>) {
       joined_at: new Date().toISOString(),
       path: typeof window !== 'undefined' ? window.location.pathname : '/',
       ts: Date.now(),
+      unit: document.documentElement.dataset.unit ?? '',
     });
   } catch {
     /* noop */
@@ -125,6 +129,20 @@ function installLifecycleListeners() {
   });
 }
 
+function publish(channel: ReturnType<typeof supabase.channel>) {
+  const people = Object.values(channel.presenceState<VisitorMeta>());
+  const byUnit: Record<string, number> = {};
+  // Várias abas do mesmo aparelho contam uma vez, pela unidade mais recente.
+  people.forEach((metas) => { const m = [...metas].sort((a, b) => (b.ts ?? 0) - (a.ts ?? 0))[0]; const u = m?.unit || 'outra'; byUnit[u] = (byUnit[u] ?? 0) + 1; });
+  live = { connected: people.length > 0, total: people.length, byUnit };
+  listeners.forEach((l) => l(live));
+}
+
+/** Avisa na hora que este aparelho trocou de unidade. */
+export function refreshPresence() {
+  if (sharedChannel && document.visibilityState !== 'hidden') void trackVisitor(sharedChannel);
+}
+
 function ensureChannel() {
   if (sharedChannel) return sharedChannel;
   const visitorId = getVisitorId();
@@ -132,25 +150,15 @@ function ensureChannel() {
     config: { presence: { key: visitorId } },
   });
   channel
-    .on('presence', { event: 'sync' }, () => {
-      const state = channel.presenceState();
-      lastCount = Object.keys(state).length;
-      listeners.forEach((l) => l(lastCount));
-    })
-    .on('presence', { event: 'join' }, () => {
-      const state = channel.presenceState();
-      lastCount = Object.keys(state).length;
-      listeners.forEach((l) => l(lastCount));
-    })
-    .on('presence', { event: 'leave' }, () => {
-      const state = channel.presenceState();
-      lastCount = Object.keys(state).length;
-      listeners.forEach((l) => l(lastCount));
-    })
+    .on('presence', { event: 'sync' }, () => publish(channel))
     .subscribe(async (status) => {
       if (status === 'SUBSCRIBED') {
         await trackVisitor(channel);
         startHeartbeat();
+      } else if (live.connected) {
+        // Sem conexão o número deixa de ser verdade: some até voltar.
+        live = { ...live, connected: false };
+        listeners.forEach((l) => l(live));
       }
     });
   sharedChannel = channel;
@@ -159,17 +167,19 @@ function ensureChannel() {
 }
 
 
-export function useVisitorPresence(): number {
-  const [count, setCount] = useState(lastCount);
+export const useVisitorPresence = (): number => useLiveOnline().total;
+
+export function useLiveOnline(): LiveOnline {
+  const [value, setValue] = useState(live);
 
   useEffect(() => {
     ensureChannel();
     refCount += 1;
-    listeners.add(setCount);
-    setCount(lastCount);
+    listeners.add(setValue);
+    setValue(live);
 
     return () => {
-      listeners.delete(setCount);
+      listeners.delete(setValue);
       refCount -= 1;
       if (refCount <= 0 && sharedChannel) {
         try {
@@ -181,10 +191,11 @@ export function useVisitorPresence(): number {
         supabase.removeChannel(sharedChannel);
         sharedChannel = null;
         refCount = 0;
+        live = { connected: false, total: 0, byUnit: {} };
       }
 
     };
   }, []);
 
-  return count;
+  return value;
 }
