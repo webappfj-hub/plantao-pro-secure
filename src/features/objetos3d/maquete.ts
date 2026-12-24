@@ -215,7 +215,7 @@ export async function montarMaquete(cv: HTMLCanvasElement, avisos: () => AvisosM
   } });
 
   let dito = '';
-  const diz = () => { const i = fecha > 0 && tocando ? -1 : quem(hora), k = `${Math.floor(hora / 5)}-${i}-${tocando}`; if (k !== dito) { dito = k; avisos().aoHora?.(hora, i, tocando); } };
+  const diz = () => { const i = fecha > 0 && tocando ? -1 : quem(hora), k = `${Math.floor(hora / (tocando ? Math.min(5, e.duracao / 400) : 5))}-${i}-${tocando}`; if (k !== dito) { dito = k; avisos().aoHora?.(hora, i, tocando); } };
   const agora = () => { const i = quem(hora), texto = e.nomes[i] ?? ''; if (texto === caminhante.texto) return; caminhante.texto = texto; if (caminhante.nome) { caminhante.g.remove(caminhante.nome); limpar(caminhante.nome); caminhante.nome = null; } if (texto) { caminhante.nome = placa(texto, String(i + 1)); caminhante.nome.position.y = 2.05; caminhante.g.add(caminhante.nome); } };
 
   let chave = '', chaveNomes = '', nomeUnidade = '';

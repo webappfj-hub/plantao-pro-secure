@@ -3,7 +3,7 @@ import { esculpir, espelhar, espelharOssos, pele, type Corpo, type Volume } from
 
 export type Especie = 'vulto' | 'rastejador' | 'bruto' | 'colosso';
 /** O que o monstro está fazendo, para a animação. */
-export interface Gesto { estado: 'caca' | 'arma' | 'salto' | 'tonto' | 'some'; /** Progresso do gesto, de 0 a 1. */ k: number; vel: number; flash: number }
+export interface Gesto { estado: 'caca' | 'arma' | 'golpe' | 'salto' | 'tonto' | 'some'; /** Progresso do gesto, de 0 a 1. */ k: number; vel: number; flash: number }
 export interface Monstro { g: T.Group; alto: number; anima: (q: Gesto, dt: number, t: number) => void; fechar: () => void }
 
 const OSSO = 0xcdbd98, COURO = 0x5a4640, ESCURO = 0x2f2422, CARNE = 0x7a2f28;
@@ -86,22 +86,26 @@ const forma = (nome: string, c: Corpo) => { let f = cache.get(nome); if (!f) cac
 export const prepararMonstros = async () => { for (const [n, c] of [['caveira', CAVEIRA], ['garra', GARRA], ['rastejador', RASTEJADOR], ['bruto', BRUTO]] as const) { forma(n, c); await new Promise((r) => setTimeout(r, 30)); } };
 
 const olhos = (pai: T.Object3D, lugares: [number, number, number, number][], cor: number) => { const m = new T.MeshBasicMaterial({ color: cor, toneMapped: false }); for (const [x, y, z, r] of lugares) for (const q of [-1, 1]) { const o = new T.Mesh(new T.SphereGeometry(r, 12, 10), m); o.position.set(q * x, y, z); pai.add(o); } return m; };
+/** Valores da pose que correm atrás do alvo: nenhum gesto começa ou termina de estalo. */
+const mola = <K extends string>(nomes: readonly K[]) => { const v = Object.fromEntries(nomes.map((n) => [n, 0])) as Record<K, number>; return (n: K, alvo: number, sobe: number, desce: number, dt: number) => (v[n] += (alvo - v[n]) * (1 - Math.exp(-dt * (alvo > v[n] ? sobe : desce)))); };
+const PARTES = ['arma', 'bate', 'tonto', 'voa', 'salta', 'recuo'] as const;
 const onda = (x: number) => Math.sin(x), suave = (a: number, b: number, v: number) => T.MathUtils.smoothstep(v, a, b);
 
 const criarBruto = (colosso: boolean): Monstro => {
   const { m: mat, un } = pele(0.42), { m, ossos: o } = forma('bruto', BRUTO).novo(mat), g = new T.Group(); g.add(m);
   mat.color.setScalar(0.62);
   if (colosso) { un.uCor.value.set(0.55, 0.16, 1); mat.color.set(0x77708f); m.scale.set(1.13, 1.09, 1.13); }
-  const luz = olhos(o.cabeca, [[0.062, 0.062, -0.193, 0.017]], colosso ? 0xd9a6ff : 0xffb02e), base = Object.fromEntries(Object.entries(o).map(([n, b]) => [n, b.position.clone()])); let f = Math.random() * 6, corre = 0, anda = 0;
+  const luz = olhos(o.cabeca, [[0.062, 0.062, -0.193, 0.017]], colosso ? 0xd9a6ff : 0xffb02e), base = Object.fromEntries(Object.entries(o).map(([n, b]) => [n, b.position.clone()])); let f = Math.random() * 6, corre = 0, anda = 0, lado = 1, antes = ''; const v = mola(PARTES);
   return { g, alto: colosso ? 2.62 : 2.44, anima(q, dt, t) {
     const s = t / 1000, investe = q.estado === 'salto' ? 1 : 0; corre += (investe - corre) * Math.min(1, dt * 9); anda += ((q.vel > 0.15 ? 1 : 0) - anda) * Math.min(1, dt * 7); f += q.vel * dt * (2.7 - corre * 0.7);
-    const p = anda * (0.5 + corre * 0.35), ar = onda(s * 2.1) * (1 - anda * 0.6), arma = q.estado === 'arma' ? suave(0, 0.72, q.k) : 0, bate = q.estado === 'arma' ? suave(0.78, 0.94, q.k) : 0, tonto = q.estado === 'tonto' ? 1 : 0;
-    o.quadril.position.y = base.quadril.y - 0.05 * anda + Math.abs(onda(f)) * 0.055 * anda - corre * 0.1; o.quadril.rotation.set(-0.06 - corre * 0.4 + bate * -0.3, onda(f) * 0.12 * anda, onda(f) * 0.07 * anda);
-    o.tronco.rotation.set(-0.04 + ar * 0.025 + arma * 0.32 - bate * 0.75, -onda(f) * 0.14 * anda, onda(s * 7) * 0.12 * tonto); o.peito.rotation.set(ar * 0.03 + arma * 0.12 - bate * 0.2, -onda(f) * 0.1 * anda, 0); o.peito.scale.setScalar(1 + ar * 0.014);
-    o.cabeca.rotation.set(0.12 + corre * 0.42 + arma * 0.1 + bate * 0.6 - tonto * 0.4 + onda(f * 2) * 0.05 * anda, onda(s * 0.9) * 0.16 * (1 - anda) + onda(s * 6) * 0.3 * tonto, onda(s * 1.3) * 0.06); o.queixo.rotation.x = -0.12 - Math.max(arma, corre, tonto * 0.4) * 0.55 - Math.max(0, onda(s * 1.7)) * 0.1;
-    for (const l of ['E', 'D']) { const w = l === 'E' ? 1 : -1, c = onda(f) * w; // braço contrário à perna do mesmo lado
+    const p = anda * (0.5 + corre * 0.35), ar = onda(s * 2.1) * (1 - anda * 0.6), arma = v('arma', q.estado === 'arma' ? suave(0, 0.6, q.k) : 0, 11, q.estado === 'golpe' ? 26 : 9, dt), bate = v('bate', q.estado === 'golpe' ? (q.k < 0.62 ? 1.12 : 0.35) : 0, 24, 6.5, dt), tonto = v('tonto', q.estado === 'tonto' ? 1 : 0, 12, 5, dt), recuo = v('recuo', q.flash > 0.5 ? 1 : 0, 34, 7, dt);
+    if (q.estado !== antes) { if (q.estado === 'arma') lado = Math.random() < 0.5 ? -1 : 1; antes = q.estado; } const varre = lado * (arma * 0.55 - bate * 0.85);
+    o.quadril.position.y = base.quadril.y - 0.05 * anda + Math.abs(onda(f)) * 0.055 * anda - corre * 0.1; o.quadril.rotation.set(-0.06 - corre * 0.4 + bate * -0.3 + recuo * 0.22, onda(f) * 0.12 * anda + varre * 0.35, onda(f) * 0.07 * anda);
+    o.tronco.rotation.set(-0.04 + ar * 0.025 + arma * 0.32 - bate * 0.62 + recuo * 0.4, -onda(f) * 0.14 * anda + varre * 0.6, onda(s * 7) * 0.12 * tonto); o.peito.rotation.set(ar * 0.03 + arma * 0.12 - bate * 0.2, -onda(f) * 0.1 * anda, 0); o.peito.scale.setScalar(1 + ar * 0.014);
+    o.cabeca.rotation.set(0.12 + corre * 0.42 + arma * 0.1 + bate * 0.6 - tonto * 0.4 + recuo * 0.45 + onda(f * 2) * 0.05 * anda, onda(s * 0.9) * 0.16 * (1 - anda) + onda(s * 6) * 0.3 * tonto, onda(s * 1.3) * 0.06); o.queixo.rotation.x = -0.12 - Math.max(arma, corre, tonto * 0.4) * 0.55 - Math.max(0, onda(s * 1.7)) * 0.1;
+    for (const l of ['E', 'D']) { const w = l === 'E' ? 1 : -1, c = onda(f) * w, mais = w === lado ? 1 : 0.42; // um braço puxa o golpe; braço contrário à perna do mesmo lado
       o[`coxa${l}`].rotation.x = 0.08 + c * p; o[`joelho${l}`].rotation.x = -0.05 - Math.max(0, -onda(f + 0.7) * w) * p * 1.5; o[`pe${l}`].rotation.x = Math.max(0, onda(f + 2.4) * w) * p * 0.5;
-      o[`ombro${l}`].rotation.set(-c * p * 0.62 + arma * 2.35 - bate * 1.3 - corre * 0.25, 0, w * -(0.04 + arma * 0.25 + ar * 0.02 + tonto * 0.15)); o[`cotovelo${l}`].rotation.x = 0.16 + Math.max(0, -c) * p * 0.5 + arma * 0.65 - bate * 0.6 + corre * 0.5; o[`mao${l}`].rotation.x = arma * -0.4 + bate * 0.5;
+      o[`ombro${l}`].rotation.set(-c * p * 0.62 + arma * 2.35 * mais + bate * (1.25 * mais - 0.2) - corre * 0.25 - recuo * 0.3, 0, w * -(0.04 + arma * 0.3 * mais - bate * 0.42 * mais + ar * 0.02 + tonto * 0.15)); o[`cotovelo${l}`].rotation.x = 0.16 + Math.max(0, -c) * p * 0.5 + arma * 0.8 * mais - bate * 0.1 + corre * 0.5; o[`mao${l}`].rotation.x = arma * -0.4 + bate * 0.5;
     }
     un.uBrasa.value = 0.5 + ar * 0.18 + arma * 1.3 + corre * 1.2; un.uFlash.value = q.flash; un.uSome.value = q.estado === 'some' ? q.k : 0; g.rotation.x = q.estado === 'some' ? q.k * 0.5 : 0; g.position.y = q.estado === 'some' ? -q.k * 0.45 : 0; if (q.estado === 'some' && q.k > 0.35) luz.color.setScalar(0);
   }, fechar() { mat.dispose(); luz.dispose(); m.skeleton.dispose(); } };
@@ -109,10 +113,10 @@ const criarBruto = (colosso: boolean): Monstro => {
 
 const criarRastejador = (): Monstro => {
   const { m: mat, un } = pele(0.33), { m, ossos: o } = forma('rastejador', RASTEJADOR).novo(mat), g = new T.Group(); g.add(m); un.uCor.value.set(1, 0.1, 0.04);
-  const luz = olhos(o.cabeca, [[0.05, 0.083, -0.246, 0.013], [0.082, 0.098, -0.182, 0.01]], 0xff3a22), y0 = o.tronco.position.y; let f = Math.random() * 6, anda = 0;
+  const luz = olhos(o.cabeca, [[0.05, 0.083, -0.246, 0.013], [0.082, 0.098, -0.182, 0.01]], 0xff3a22), y0 = o.tronco.position.y, v = mola(PARTES); let f = Math.random() * 6, anda = 0;
   return { g, alto: 1.35, anima(q, dt, t) {
-    const s = t / 1000, arma = q.estado === 'arma' ? suave(0, 0.8, q.k) : 0, salta = q.estado === 'salto' ? Math.sin(Math.min(1, q.k) * Math.PI) : 0, voa = q.estado === 'salto' ? 1 : 0, tonto = q.estado === 'tonto' ? 1 : 0; anda += ((q.vel > 0.15 ? 1 : 0) - anda) * Math.min(1, dt * 10); f += q.vel * dt * 3.1;
-    o.tronco.position.y = y0 + 0.08 + Math.abs(onda(f)) * 0.04 * anda + onda(s * 3) * 0.012 - arma * 0.24 + salta * 0.55; o.tronco.rotation.set(arma * 0.14 + salta * 0.35, onda(f) * 0.11 * anda, onda(f * 0.5) * 0.06 + tonto * onda(s * 11) * 0.16); o.bacia.rotation.set(0, -onda(f) * 0.2 * anda, 0); o.rabo.rotation.set(0.25 + arma * 0.8 + onda(s * 2) * 0.1, onda(s * 3.1) * 0.5, 0);
+    const s = t / 1000, arma = v('arma', q.estado === 'arma' ? suave(0, 0.8, q.k) : 0, 13, 22, dt), salta = v('salta', q.estado === 'salto' ? Math.sin(Math.min(1, q.k) * Math.PI) : 0, 40, 26, dt), voa = v('voa', q.estado === 'salto' ? 1 : 0, 24, 9, dt), tonto = v('tonto', q.estado === 'tonto' ? 1 : 0, 12, 5, dt), recuo = v('recuo', q.flash > 0.5 ? 1 : 0, 34, 7, dt); anda += ((q.vel > 0.15 ? 1 : 0) - anda) * Math.min(1, dt * 10); f += q.vel * dt * 3.1;
+    o.tronco.position.y = y0 + 0.08 + Math.abs(onda(f)) * 0.04 * anda + onda(s * 3) * 0.012 - arma * 0.24 + salta * 0.55; o.tronco.rotation.set(arma * 0.14 + salta * 0.35 + recuo * 0.5, onda(f) * 0.11 * anda, onda(f * 0.5) * 0.06 + tonto * onda(s * 11) * 0.16); o.bacia.rotation.set(0, -onda(f) * 0.2 * anda, 0); o.rabo.rotation.set(0.25 + arma * 0.8 + onda(s * 2) * 0.1, onda(s * 3.1) * 0.5, 0);
     o.cabeca.rotation.set(0.05 - arma * 0.1 + salta * 0.2, onda(s * 1.7) * 0.18 * (1 - arma), onda(s * 2.3) * 0.22); const abre = Math.max(arma, voa, 0.12 + Math.max(0, onda(s * 4.3)) * 0.14); o.queixo.rotation.x = -abre * 0.75; o.presaE.rotation.y = abre * 0.65; o.presaD.rotation.y = -abre * 0.65;
     for (const par of ['F', 'T'] as const) for (const l of ['E', 'D']) { const w = l === 'E' ? 1 : -1, fase = f + ((par === 'F') === (l === 'E') ? 0 : Math.PI), c = onda(fase) * anda, sobe = Math.max(0, Math.cos(fase)) * anda;
       o[`ombro${par}${l}`].rotation.set(c * 0.34 + (par === 'F' ? voa * 0.95 : -voa * 0.8), w * -c * 0.3, w * (-0.06 - sobe * 0.2 + arma * 0.18)); o[`cotovelo${par}${l}`].rotation.set(-c * 0.16 + (par === 'F' ? voa * 0.7 : -voa * 0.6), 0, w * (0.05 + sobe * 0.16 - arma * 0.16)); o[`mao${par}${l}`].rotation.x = -c * 0.2;
@@ -133,10 +137,10 @@ const criarVulto = (): Monstro => {
   const osso = new T.ShaderMaterial({ uniforms: un, vertexShader: 'attribute vec3 color; varying vec3 vN; varying vec3 vP; varying float ao; void main(){ ao = color.r; vP = position; vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: `uniform float some; uniform float dano; uniform float ira; uniform float t; varying vec3 vN; varying vec3 vP; varying float ao; ${RUIDO} void main(){ float q = r3(vP * 40.); if (q < some * 1.05) discard; float l = .28 + .72 * max(0., dot(normalize(vN), normalize(vec3(-.35, .5, .8)))), s = smoothstep(.02, .11, ao); vec3 c = vec3(.62, .72, .7) * l * s * (.55 + q * .6) + vec3(.1, .4, .5) * (1. - s) * (.25 + ira * .6); c = mix(c, vec3(1., .8, .45), dano * .6); gl_FragColor = vec4(c, 1.); }` });
   const corpo = new T.Mesh(manto, pano); corpo.renderOrder = 2; const caveira = new T.Group(), cv = new T.Mesh(forma('caveira', CAVEIRA).geo, osso); cv.position.y = -1.6; caveira.position.set(0, 1.62, -0.02); caveira.scale.setScalar(1.12); caveira.add(cv); const luz = olhos(caveira, [[0.045, 0.035, -0.15, 0.012]], 0x9ff2ff);
-  const garras = [-1, 1].map((q) => { const b = new T.Group(); b.add(new T.Mesh(forma('garra', GARRA).geo, osso)); b.position.set(q * 0.24, 1.38, -0.06); b.scale.x = q; g.add(b); return b; }); g.add(corpo, caveira);
+  const garras = [-1, 1].map((q) => { const b = new T.Group(); b.add(new T.Mesh(forma('garra', GARRA).geo, osso)); b.position.set(q * 0.24, 1.38, -0.06); b.scale.x = q; g.add(b); return b; }); g.add(corpo, caveira); const v = mola(PARTES); let mao = 0, antes = '';
   return { g, alto: 2.12, anima(q, dt, t) {
-    const s = t / 1000, arma = q.estado === 'arma' || q.estado === 'salto' ? suave(0, 0.7, q.k) : 0; un.t.value += dt * (q.estado === 'tonto' ? 0.4 : 1 + arma * 2); un.dano.value = q.flash; un.ira.value += (arma - un.ira.value) * Math.min(1, dt * 8); if (q.estado === 'some') { un.some.value = q.k; if (q.k > 0.4) luz.color.setScalar(0); } else un.some.value = Math.max(0, un.some.value - dt * 1.3);
-    g.rotation.x = -Math.min(0.28, q.vel * 0.1); caveira.rotation.set(arma * 0.25 + onda(s * 1.1) * 0.06, onda(s * 0.8) * 0.14, onda(s * 1.4) * 0.12 + (q.estado === 'tonto' ? onda(s * 14) * 0.2 : 0)); garras.forEach((b, i) => { const w = i ? 1 : -1; b.rotation.set(-0.42 + arma * 1.15 + onda(s * 1.6 + i) * 0.09, w * (-0.12 + arma * 0.35), 0); b.position.z = -0.06 - arma * 0.16; });
+    const s = t / 1000, arma = v('arma', q.estado === 'arma' || q.estado === 'salto' ? suave(0, 0.7, q.k) : 0, 11, 16, dt), bate = v('bate', q.estado === 'golpe' ? (q.k < 0.6 ? 1.1 : 0.3) : 0, 26, 7, dt), recuo = v('recuo', q.flash > 0.6 ? 1 : 0, 30, 6, dt); if (q.estado !== antes) { if (q.estado === 'arma') mao = 1 - mao; antes = q.estado; } un.t.value += dt * (q.estado === 'tonto' ? 0.4 : 1 + arma * 2); un.dano.value = q.flash; un.ira.value += (arma - un.ira.value) * Math.min(1, dt * 8); if (q.estado === 'some') { un.some.value = q.k; if (q.k > 0.4) luz.color.setScalar(0); } else un.some.value = Math.max(0, un.some.value - dt * 1.3);
+    g.rotation.x = -Math.min(0.28, q.vel * 0.1) - bate * 0.22 + recuo * 0.3 + arma * 0.1; caveira.rotation.set(arma * 0.25 - bate * 0.2 + recuo * 0.4 + onda(s * 1.1) * 0.06, onda(s * 0.8) * 0.14, onda(s * 1.4) * 0.12 + (q.estado === 'tonto' ? onda(s * 14) * 0.2 : 0)); garras.forEach((b, i) => { const w = i ? 1 : -1, mais = i === mao ? 1 : 0.35; b.rotation.set(-0.42 + arma * 1.75 * mais - bate * 0.75 * mais + onda(s * 1.6 + i) * 0.09, w * (-0.12 + arma * 0.55 * mais - bate * 0.7 * mais), w * bate * 0.4 * mais); b.position.z = -0.06 + arma * 0.1 * mais - bate * 0.42 * mais; });
   }, fechar() { pano.dispose(); osso.dispose(); luz.dispose(); } };
 };
 

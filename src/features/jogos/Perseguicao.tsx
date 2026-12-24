@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Car, ChevronLeft, ChevronRight, Eye, Megaphone, Music2, OctagonMinus, RotateCcw, Siren, Star, VolumeX, Zap } from 'lucide-react';
+import { Car, ChevronLeft, ChevronRight, ChevronsUp, Gauge, Eye, Megaphone, Music2, OctagonMinus, RotateCcw, Siren, Star, VolumeX, Zap } from 'lucide-react';
 import caminhonete from '@/assets/jogos2/of-caminhonete.webp';
 import van from '@/assets/jogos2/of-van.webp';
 import suv from '@/assets/jogos2/of-suv.webp';
@@ -25,14 +25,14 @@ const MISSOES: { unidade: string; nome: string; cena: CenarioId; lados: Local['l
   { unidade: 'CS Santa Juliana', nome: 'BR-364 ao pôr do sol', cena: 'rio', lados: 'mata', transito: 0.86, vel: 41, curva: 1.2, tempo: 93 },
 ];
 
-/** `placa`: centro (x, altura) e largura da placa na traseira, em frações do veículo. */
 const VEICULOS = [
-  { id: 'caminhonete', nome: 'Caminhonete', dica: 'Equilibrada', src: caminhonete, corte: 0.8, placa: [0.505, 0.7, 0.2], lant: 0.48, extra: 0, giro: 1, nitro: 1 },
-  { id: 'van', nome: 'Van de transporte', dica: 'Firme e com mais turbo', src: van, corte: 0.86, placa: [0.29, 0.725, 0.22], lant: 0.56, extra: -0.8, giro: 0.86, nitro: 1.45 },
-  { id: 'suv', nome: 'Utilitário', dica: 'Mais rápido, turbo curto', src: suv, corte: 0.81, placa: [0.505, 0.565, 0.2], lant: 0.455, extra: 1.4, giro: 1.12, nitro: 0.8 },
+  { id: 'caminhonete', nome: 'Caminhonete', dica: 'Equilibrada', src: caminhonete, corte: 0.8, lant: 0.48, extra: 0, giro: 1, nitro: 1 },
+  { id: 'van', nome: 'Van de transporte', dica: 'Firme e com mais turbo', src: van, corte: 0.86, lant: 0.56, extra: -0.8, giro: 0.86, nitro: 1.45 },
+  { id: 'suv', nome: 'Utilitário', dica: 'Mais rápido, turbo curto', src: suv, corte: 0.81, lant: 0.455, extra: 1.4, giro: 1.12, nitro: 0.8 },
 ] as const;
 
-const KEY = 'plantaopro_perseguicao_v1', KEY_CARRO = 'plantaopro_perseguicao_carro', KEY_VISAO = 'plantaopro_perseguicao_visao';
+const KEY = 'plantaopro_perseguicao_v1', KEY_CARRO = 'plantaopro_perseguicao_carro', KEY_VISAO = 'plantaopro_perseguicao_visao', KEY_ACELERA = 'plantaopro_perseguicao_aceleracao';
+const lerManual = () => { try { return localStorage.getItem(KEY_ACELERA) === 'manual'; } catch { return false; } };
 const lerDentro = () => { try { return localStorage.getItem(KEY_VISAO) !== 'fora'; } catch { return true; } };
 const ler = (): number[] => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } };
 const lerCarro = () => { try { return Math.max(0, VEICULOS.findIndex((v) => v.id === localStorage.getItem(KEY_CARRO))); } catch { return 0; } };
@@ -43,9 +43,9 @@ const MEIA = 7.4; // três faixas e dois acostamentos
 const LIMITE = 7; // a defensa
 /** Pinturas do trânsito, multiplicadas pela luz da lataria. */
 const TINTAS = {
-  sedan: [[0.2, 0.23, 0.28], [0.95, 0.96, 0.98], [0.16, 0.3, 0.62]],
-  hatch: [null, [0.2, 0.34, 0.62], [0.86, 0.8, 0.66], [0.26, 0.28, 0.31], [0.6, 0.2, 0.17], [0.3, 0.5, 0.42]],
-  caminhao: [null, [1, 1, 1], [0.36, 0.56, 0.86]],
+  sedan: [[0.09, 0.1, 0.12], [0.86, 0.87, 0.88], [0.05, 0.13, 0.36]],
+  hatch: [null, [0.05, 0.16, 0.38], [0.6, 0.52, 0.38], [0.08, 0.085, 0.095], [0.42, 0.05, 0.05], [0.07, 0.2, 0.15]],
+  caminhao: [null, [0.9, 0.9, 0.9], [0.1, 0.24, 0.52]],
 } satisfies Record<string, ([number, number, number] | null)[]>;
 
 export function Perseguicao() {
@@ -58,20 +58,24 @@ export function Perseguicao() {
   const [erro, setErro] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
   const hud = useRef<HTMLDivElement>(null);
-  const comando = useRef({ esq: false, dir: false, nitro: false, freio: false });
+  const comando = useRef({ esq: false, dir: false, nitro: false, freio: false, gas: false });
   const [toque, setToque] = useState(0);
   const acao = useRef<{ buzina: () => void; sirene: (n: number) => void; alternar: () => void }>({ buzina: () => {}, sirene: () => {}, alternar: () => {} });
   const [ligada, setLigada] = useState(true);
   const recadoRef = useRef<HTMLParagraphElement>(null), toqueRef = useRef(0); toqueRef.current = toque;
   // De dentro da viatura, na visão de quem dirige, ou de fora.
   const [dentro, setDentro] = useState(lerDentro), dentroRef = useRef(dentro); dentroRef.current = dentro;
+  // Aceleração automática (só dirigir) ou manual (segurar para acelerar).
+  const [manual, setManual] = useState(lerManual), manualRef = useRef(manual); manualRef.current = manual;
+  const trocarManual = useRef((_: boolean) => {});
+  trocarManual.current = (v) => { setManual(v); manualRef.current = v; comando.current = { ...comando.current, gas: false, nitro: false, freio: false }; try { localStorage.setItem(KEY_ACELERA, v ? 'manual' : 'automatica'); } catch { /* vale até fechar */ } };
   const trocarVisao = useRef(() => {});
   trocarVisao.current = () => { setDentro(!dentro); try { localStorage.setItem(KEY_VISAO, dentro ? 'fora' : 'dentro'); } catch { /* vale até fechar */ } };
   const trocarSirene = useRef(() => {});
   trocarSirene.current = () => { const n = (toque + 1) % 3; setToque(n); acao.current.sirene(n); };
   const [carroEscolhido, setCarro] = useState(lerCarro);
   const escolher = (i: number) => { setCarro(i); try { localStorage.setItem(KEY_CARRO, VEICULOS[i].id); } catch { /* vale até fechar */ } };
-  const comecar = (k: number) => { comando.current = { esq: false, dir: false, nitro: false, freio: false }; setFim(null); setPronto(false); setToque(0); setLigada(true); setFase(k); setRun((r) => r + 1); };
+  const comecar = (k: number) => { comando.current = { esq: false, dir: false, nitro: false, freio: false, gas: false }; setFim(null); setPronto(false); setToque(0); setLigada(true); setFase(k); setRun((r) => r + 1); };
 
   useEffect(() => {
     if (fase === null) return;
@@ -94,10 +98,10 @@ export function Perseguicao() {
       if (!vivo) return;
       eu = a.novo(); alvoC = b.novo(0); cena.add(eu.no, alvoC.no);
       const placa = pintar(320, 110, (x) => { x.fillStyle = '#eef0f3'; x.fillRect(0, 0, 320, 110); x.strokeStyle = '#12203f'; x.lineWidth = 6; x.strokeRect(5, 5, 310, 100); x.fillStyle = '#12203f'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '850 58px Archivo, Arial, sans-serif'; x.fillText(m.unidade.toUpperCase(), 160, 58, 290); });
-      const [plx, ply, plw] = ve.placa, w = a.h.Lg * plw * 1.04, pl = new T.Mesh(new T.PlaneGeometry(w, w * 0.34), new T.MeshStandardMaterial({ map: placa, roughness: 0.5 })); pl.position.set((plx - 0.5) * a.h.Lg, a.h.A * (1 - ply), a.h.L / 2 + 0.07); eu.casca.add(pl);
+      const pl = new T.Mesh(new T.PlaneGeometry(0.46, 0.158), new T.MeshStandardMaterial({ map: placa, roughness: 0.5 })); pl.position.set(0, a.h.placa, a.h.L / 2 + 0.022); eu.casca.add(pl); const [gy, gz] = a.h.giro;
       for (const [sx, hex] of [[-0.4, 0xff2b22], [0.4, 0x2a6bff]] as const) {
         const f = new T.Sprite(new T.SpriteMaterial({ map: eu.brilho, color: hex, blending: T.AdditiveBlending, depthWrite: false })), mt = new T.MeshBasicMaterial({ color: hex, toneMapped: false }), l = new T.Mesh(new T.CapsuleGeometry(0.055, 0.42, 6, 14).rotateZ(Math.PI / 2), mt);
-        l.position.set(sx, a.h.A - 0.03, -0.32); f.position.set(sx, a.h.A + 0.02, -0.2); eu.casca.add(f, l); flashes.push({ f, l, m: mt, cor: new T.Color(hex) });
+        l.position.set(sx * 0.8, gy, gz); f.position.set(sx * 0.8, gy + 0.03, gz + 0.12); eu.casca.add(f, l); flashes.push({ f, l, m: mt, cor: new T.Color(hex) });
       }
       const monta = (q: typeof b, n: number, de: number) => Array.from({ length: n }, (_, i) => { const k = q.novo(de + i); k.no.visible = false; cena.add(k.no); return k; });
       frota.push(monta(c, 6, 0), monta(b, 3, 1), monta(d, 3, 0));
@@ -128,17 +132,19 @@ export function Perseguicao() {
       const k = e.key.toLowerCase();
       if (k === 'arrowleft' || k === 'a') comando.current.esq = v;
       else if (k === 'arrowright' || k === 'd') comando.current.dir = v;
-      else if (k === 'arrowup' || k === ' ' || k === 'w') comando.current.nitro = v;
+      else if (k === 'arrowup' || k === 'w') { if (manualRef.current) comando.current.gas = v; else comando.current.nitro = v; }
+      else if (k === ' ' || k === 'shift') comando.current.nitro = v;
       else if (k === 'arrowdown' || k === 's') comando.current.freio = v;
       else if (k === 'h' || k === 'b') { if (v && !e.repeat) acao.current.buzina(); }
       else if (k === 'e' || k === 'f') { if (v && !e.repeat) acao.current.alternar(); }
+      else if (k === 'm') { if (v && !e.repeat) { trocarManual.current(!manualRef.current); dizer(manualRef.current ? 'Aceleração manual: segure para acelerar' : 'Aceleração automática'); } }
       else if (k === 'c' || k === 'v') { if (v && !e.repeat) trocarVisao.current(); }
       else if (k === 'q') { if (v && !e.repeat) trocarSirene.current(); }
       else return;
       e.preventDefault();
     };
     const down = (e: KeyboardEvent) => tecla(e, true), up = (e: KeyboardEvent) => tecla(e, false);
-    const soltar = () => { comando.current = { esq: false, dir: false, nitro: false, freio: false }; };
+    const soltar = () => { comando.current = { esq: false, dir: false, nitro: false, freio: false, gas: false }; };
     const oculto = () => motor.atualizar(0, false, 0);
     window.addEventListener('keydown', down); window.addEventListener('keyup', up); window.addEventListener('blur', soltar); document.addEventListener('visibilitychange', oculto);
 
@@ -184,10 +190,12 @@ export function Perseguicao() {
         andou += vel * dt; for (const o of carros) o.z += (o.v - vel) * dt; for (const o of obras) o.z -= vel * dt; motor.atualizar(vel / 60, false, 0, vel > 4 ? 0.6 : 0);
         if (prende <= 0) terminar(true, `Veículo interceptado com ${Math.ceil(resta)} s de sobra e a viatura em ${Math.round(vida)}%.`); return;
       }
-      const c = comando.current, turbo = c.nitro && nitro > 0.02 && !c.freio, topo = m.vel + ve.extra;
+      const c = comando.current, turbo = c.nitro && nitro > 0.02 && !c.freio, solto = manualRef.current && !turbo && (!c.gas || c.freio), topo = m.vel + ve.extra;
       nitro = Math.max(0, Math.min(1, nitro + (turbo ? (-dt * 0.36) / ve.nitro : dt * 0.055)));
       const fora = Math.abs(x) > 5.5;
-      vel += ((c.freio ? 15 : topo + (turbo ? 15 : 0) - (fora ? 9 : 0)) - vel) * Math.min(1, dt * (c.freio ? 1.9 : turbo ? 1.1 : 0.75));
+      vel += ((c.freio ? 15 : topo + (turbo ? 15 : 0) - (fora ? 9 : 0)) - vel) * Math.min(1, dt * (solto ? 0 : c.freio ? 1.9 : turbo ? 1.1 : 0.75));
+      // No manual, sem acelerador o motor segura o carro, e o freio leva até parar.
+      if (solto) vel = Math.max(0, vel - (c.freio ? 17 : 2.4 + vel * 0.06) * dt);
       andou += vel * dt; resta -= dt;
       curva += (alvoCurva - curva) * dt * 0.6; if (Math.random() < dt * 0.3) alvoCurva = (Math.random() * 2 - 1) * m.curva;
       const volante = (c.dir ? 1 : 0) - (c.esq ? 1 : 0), pega = Math.min(1, vel / 22) * (cn.chuva ? 0.86 : 1);
@@ -311,7 +319,7 @@ export function Perseguicao() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fase, run]);
 
-  const segurar = (k: 'esq' | 'dir' | 'nitro' | 'freio') => ({
+  const segurar = (k: 'esq' | 'dir' | 'nitro' | 'freio' | 'gas') => ({
     onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => { e.currentTarget.setPointerCapture(e.pointerId); comando.current[k] = true; },
     onPointerUp: () => { comando.current[k] = false; },
     onPointerCancel: () => { comando.current[k] = false; },
@@ -327,7 +335,13 @@ export function Perseguicao() {
         <h2>Perseguição</h2>
         <p>Um sedã vermelho está em fuga. Alcance, fique a menos de 15 m até fechar o cerco e faça ele encostar.</p>
         <ul className="pg-regras"><li><Siren size={18} aria-hidden /><span><b>Sirene ligada:</b> o trânsito abre para o acostamento, mas ele acelera.</span></li><li><VolumeX size={18} aria-hidden /><span><b>Sirene desligada:</b> ele relaxa, mas os carros fecham a sua faixa.</span></li></ul>
-        <p className="pg-how">Teclado: setas para dirigir, para cima usa o turbo, para baixo freia, E liga e desliga a sirene, Q troca o toque, H buzina e C alterna entre dentro e fora da viatura. No celular, use os botões na tela.</p>
+        <fieldset className="pg-modo">
+          <legend>Aceleração</legend>
+          {([[false, 'Automática', 'O carro acelera sozinho, você só dirige'], [true, 'Manual', 'Seta para cima ou W acelera, para baixo ou S freia']] as const).map(([v, nome, dica]) => (
+            <label key={nome} data-on={manual === v}><input type="radio" name="aceleracao" checked={manual === v} onChange={() => trocarManual.current(v)} /><b>{nome}</b><small>{dica}</small></label>
+          ))}
+        </fieldset>
+        <p className="pg-how">Teclado: setas ou A e D viram, {manual ? 'seta para cima ou W acelera, Espaço ou Shift solta o turbo' : 'seta para cima, W, Espaço ou Shift solta o turbo'}, seta para baixo ou S freia. E liga a sirene, Q troca o toque, H buzina, C muda a visão e M troca a aceleração. No celular, use os botões na tela.</p>
         <fieldset className="pg-carros">
           <legend>Escolha a viatura</legend>
           {VEICULOS.map((v, i) => (
@@ -371,11 +385,13 @@ export function Perseguicao() {
           <button type="button" aria-label="Virar para a esquerda" {...segurar('esq')}><ChevronLeft size={34} /></button>
           <button type="button" aria-label="Virar para a direita" {...segurar('dir')}><ChevronRight size={34} /></button>
           <div className="pg-mini">
+            <button type="button" aria-label={manual ? 'Aceleração manual. Trocar para automática' : 'Aceleração automática. Trocar para manual'} onPointerDown={(e) => { e.preventDefault(); trocarManual.current(!manual); }} onClick={(e) => { if (e.detail === 0) trocarManual.current(!manual); }} onContextMenu={(e) => e.preventDefault()}><Gauge size={21} /><small>{manual ? 'Manual' : 'Auto'}</small></button>
             <button type="button" aria-label={dentro ? 'Ver a viatura de fora' : 'Ver de dentro da viatura'} onPointerDown={(e) => { e.preventDefault(); trocarVisao.current(); }} onClick={(e) => { if (e.detail === 0) trocarVisao.current(); }} onContextMenu={(e) => e.preventDefault()}><Eye size={22} /><small>{dentro ? 'Dentro' : 'Fora'}</small></button>
             <button type="button" aria-label="Buzinar" onPointerDown={() => acao.current.buzina()} onContextMenu={(e) => e.preventDefault()}><Megaphone size={22} /></button>
             <button type="button" aria-label={`Trocar o toque da sirene. Agora: ${SIRENES[toque]}`} onPointerDown={(e) => { e.preventDefault(); trocarSirene.current(); }} onClick={(e) => { if (e.detail === 0) trocarSirene.current(); }} onContextMenu={(e) => e.preventDefault()}><Music2 size={20} /><small>{['Longa', 'Rápida', '2 tons'][toque]}</small></button>
             <button type="button" className="pc-sirene" aria-pressed={ligada} aria-label={ligada ? 'Desligar a sirene' : 'Ligar a sirene'} onPointerDown={(e) => { e.preventDefault(); acao.current.alternar(); }} onClick={(e) => { if (e.detail === 0) acao.current.alternar(); }} onContextMenu={(e) => e.preventDefault()}><Siren size={26} /><small>{ligada ? 'Ligada' : 'Desligada'}</small></button>
           </div>
+          {manual && <button type="button" className="pg-gas" aria-label="Acelerar" {...segurar('gas')}><ChevronsUp size={34} /></button>}
           <button type="button" className="pg-freio" aria-label="Freio" {...segurar('freio')}><OctagonMinus size={28} /></button>
           <button type="button" className="pg-nitro" aria-label="Turbo" {...segurar('nitro')}><Zap size={30} /></button>
         </div>

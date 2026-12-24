@@ -110,7 +110,7 @@ export function Evasao() {
     const escuta = { proximo: () => {} };
     let colega: Pessoa | null = null;
     void criarAgente(AGENTES[(quem + 1) % AGENTES.length]).then((c) => { if (vivo) { colega = c; c.no.visible = false; cena.add(c.no); } }).catch(() => {});
-    void Promise.all([criarAgente(ag, 'AGENTE'), ...visuais.map(criarFugitivo)]).then(([a, ...bs]) => {
+    void Promise.all([criarAgente(ag), ...visuais.map(criarFugitivo)]).then(([a, ...bs]) => {
       if (!vivo) return;
       agente = a; fugas = bs; fuga = bs[0]; cena.add(a.no, bs[0].no);
       escuta.proximo = () => {
