@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Car, ChevronLeft, ChevronRight, Megaphone, Music2, OctagonMinus, RotateCcw, Siren, Star, VolumeX, Zap } from 'lucide-react';
+import { Car, ChevronLeft, ChevronRight, Eye, Megaphone, Music2, OctagonMinus, RotateCcw, Siren, Star, VolumeX, Zap } from 'lucide-react';
 import caminhonete from '@/assets/jogos2/of-caminhonete.webp';
 import van from '@/assets/jogos2/of-van.webp';
 import suv from '@/assets/jogos2/of-suv.webp';
@@ -8,6 +8,7 @@ import { CENARIOS, type CenarioId } from './cenarios';
 import { T, criarPalco, pintar } from './tres';
 import { montarMundo, type Local } from './mundo3d';
 import { carregarCarro, reflexos, type Carro, type Modelo } from './carros3d';
+import { criarCabine } from './cabine';
 import { play } from './sfx';
 import { FAIXA, guiarTransito, novoVeic, type Obra, type Veic } from './transito';
 import { SIRENES, criarMotor } from './motor';
@@ -31,7 +32,8 @@ const VEICULOS = [
   { id: 'suv', nome: 'Utilitário', dica: 'Mais rápido, turbo curto', src: suv, corte: 0.81, placa: [0.505, 0.565, 0.2], lant: 0.455, extra: 1.4, giro: 1.12, nitro: 0.8 },
 ] as const;
 
-const KEY = 'plantaopro_perseguicao_v1', KEY_CARRO = 'plantaopro_perseguicao_carro';
+const KEY = 'plantaopro_perseguicao_v1', KEY_CARRO = 'plantaopro_perseguicao_carro', KEY_VISAO = 'plantaopro_perseguicao_visao';
+const lerDentro = () => { try { return localStorage.getItem(KEY_VISAO) !== 'fora'; } catch { return true; } };
 const ler = (): number[] => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } };
 const lerCarro = () => { try { return Math.max(0, VEICULOS.findIndex((v) => v.id === localStorage.getItem(KEY_CARRO))); } catch { return 0; } };
 
@@ -61,6 +63,10 @@ export function Perseguicao() {
   const acao = useRef<{ buzina: () => void; sirene: (n: number) => void; alternar: () => void }>({ buzina: () => {}, sirene: () => {}, alternar: () => {} });
   const [ligada, setLigada] = useState(true);
   const recadoRef = useRef<HTMLParagraphElement>(null), toqueRef = useRef(0); toqueRef.current = toque;
+  // De dentro da viatura, na visão de quem dirige, ou de fora.
+  const [dentro, setDentro] = useState(lerDentro), dentroRef = useRef(dentro); dentroRef.current = dentro;
+  const trocarVisao = useRef(() => {});
+  trocarVisao.current = () => { setDentro(!dentro); try { localStorage.setItem(KEY_VISAO, dentro ? 'fora' : 'dentro'); } catch { /* vale até fechar */ } };
   const trocarSirene = useRef(() => {});
   trocarSirene.current = () => { const n = (toque + 1) % 3; setToque(n); acao.current.sirene(n); };
   const [carroEscolhido, setCarro] = useState(lerCarro);
@@ -75,7 +81,7 @@ export function Perseguicao() {
     try { palco = criarPalco(cv); } catch { setErro(true); return; }
     const { r, cena, camera } = palco;
     const mundo = montarMundo(cena, r, { cena: m.cena, chao: 'asfalto', meia: MEIA, lados: m.lados, rodovia: true, nome: m.unidade.replace('CS ', '') }), { cn, escuro } = mundo;
-    const semReflexo = reflexos(r, cena, escuro ? 0.42 : 0.62);
+    const cabine = criarCabine(ve.id, escuro, !!cn.chuva, m.unidade), semReflexo = reflexos(r, cena, escuro ? 0.42 : 0.62); cabine.cena.environment = cena.environment; cabine.cena.environmentIntensity = escuro ? 0.16 : 0.45;
     const motor = criarMotor();
     let vivo = true, eu: Carro | null = null, alvoC: Carro | null = null;
     const frota: Carro[][] = [];
@@ -126,6 +132,7 @@ export function Perseguicao() {
       else if (k === 'arrowdown' || k === 's') comando.current.freio = v;
       else if (k === 'h' || k === 'b') { if (v && !e.repeat) acao.current.buzina(); }
       else if (k === 'e' || k === 'f') { if (v && !e.repeat) acao.current.alternar(); }
+      else if (k === 'c' || k === 'v') { if (v && !e.repeat) trocarVisao.current(); }
       else if (k === 'q') { if (v && !e.repeat) trocarSirene.current(); }
       else return;
       e.preventDefault();
@@ -193,7 +200,7 @@ export function Perseguicao() {
 
       // Quem chega na pista: de um a dois por vez, sempre com uma faixa livre.
       prox -= Math.max(6, vel - 18) * dt;
-      if (prox <= 0 && carros.length < 11) {
+      if (prox <= 0 && carros.filter((o) => o.z > -14).length < 11) {
         prox = m.transito * (11 + Math.random() * 10); const l = Math.floor(Math.random() * 3) - 1;
         for (const [q, z] of [[l, 150], ...(Math.random() < 0.45 ? [[((l + 2) % 3) - 1, 158 + Math.random() * 8]] : [])]) { if (obras.some((o) => Math.abs(o.z - z) < 26 && Math.abs(o.x - q * FAIXA) < 2)) continue; const s = Math.random(); carros.push(novoVeic(z, q, 17 + Math.random() * 5 - (s > 0.8 ? 3 : 0), s > 0.8 ? 2 : s > 0.55 ? 1 : 0, Math.floor(Math.random() * 6))); }
       }
@@ -206,7 +213,7 @@ export function Perseguicao() {
         const o = carros[i], dx = o.x - x;
         if (!o.passou && o.z < 0) { o.passou = true; const perto = Math.abs(dx) < 2.75; motor.passagem(dx / 5, perto); if (perto && protege <= 0 && vel > 30) { nitro = Math.min(1, nitro + 0.1); dizer('Raspando: +10% de turbo', 'bom'); } }
         if (protege <= 0 && !o.batido && o.z < 4.6 && o.z > -4.3 && Math.abs(dx) < 1.78) { o.batido = 1; o.v = Math.max(o.v, vel * 0.75); vel *= 0.55; bater(o.tipo === 2 ? 28 : 20, Math.sign(dx) || 1); }
-        if (o.z < -16 || o.z > 230) carros.splice(i, 1);
+        if (o.z < (dentroRef.current ? -60 : -16) || o.z > 230) carros.splice(i, 1);
       }
       for (let i = obras.length - 1; i >= 0; i--) { const o = obras[i]; o.z -= vel * dt; if (!o.batida && protege <= 0 && o.z < 9 && o.z > -7 && Math.abs(o.x - x) < 2.1) { o.batida = true; vel *= 0.7; bater(14, Math.sign(o.x - x) || 1); } if (o.z < -18) { obras.splice(i, 1); canteiros.reverse(); } }
 
@@ -233,11 +240,12 @@ export function Perseguicao() {
     const partes = hud.current ? Object.fromEntries(Array.from(hud.current.querySelectorAll<HTMLElement>('[data-k]')).map((e) => [e.dataset.k!, e])) : {};
     const por = (k: string, t: string) => { const e = partes[k]; if (e && e.textContent !== t) e.textContent = t; };
     const desenhar = (t: number, dt: number) => {
-      const retrato = camera.aspect < 1, bate = Math.floor(t / 110) % 4, vai = largada <= 0, fimCena = prende > 0 || (acabou && cerco >= 1);
+      const retrato = camera.aspect < 1, bate = Math.floor(t / 110) % 4, vai = largada <= 0, fimCena = prende > 0 || (acabou && cerco >= 1), naCabine = dentroRef.current && largada < 0.75 && !fimCena && !!eu;
       const turbo = vai && !fimCena && comando.current.nitro && nitro > 0.02 && !comando.current.freio, freia = (comando.current.freio && vai) || fimCena;
       mundo.mover(andou, camX, t, fimCena ? 0 : curva * 0.0011);
       const gira = (c: Carro, v: number, dir = 0) => { for (const k of c.rodas) { k.w.rotation.x -= (v * dt) / c.h.raio; if (k.frente) k.e.rotation.y = dir; } };
       if (eu) {
+        eu.no.visible = !naCabine;
         giroE += (-vx * 0.021 - curva * 0.04 - giroE) * Math.min(1, dt * 9); eu.no.position.set(x, 0, 0); eu.no.rotation.y = giroE;
         eu.casca.rotation.set(freia && vel > 3 ? -0.026 : turbo ? 0.02 : 0, 0, -rolagem * 0.05); eu.casca.position.y = Math.sin(andou * 0.9) * 0.008 * Math.min(1, vel / 20) + salto * 0.002;
         gira(eu, vai ? vel : 0, -vx * 0.032);
@@ -269,11 +277,18 @@ export function Perseguicao() {
       if (fimCena) { const a = t / 2600; pCam.set((x + f.x) / 2 + Math.sin(a) * (retrato ? 15 : 11) - 3, 2.4, -f.d / 2 + Math.cos(a) * (retrato ? 15 : 11)); pOl.set((x + f.x) / 2, 0.9, -f.d / 2); }
       else if (!vai) { const k = Math.max(0, largada - 0.6) / 2.6; pCam.set(x + Math.sin(k * 2.1) * 6.4, 1.1 + (1 - k) * 1.3, Math.cos(k * 2.1) * (dist - 0.4)); pOl.set(x, 1, -8 * (1 - k)); }
       else { pCam.set(camX, (van ? 3.2 : 2.35) + (retrato ? 1 : 0), dist); pOl.set(camX * 0.9 + vx * 0.13, van ? 1.5 : 1.25, -13); }
-      const q = 1 - Math.exp(-dt * (vai && !fimCena ? 7 : 3.2)); cam.lerp(pCam, q); olhar.lerp(pOl, q); camera.position.copy(cam);
-      const treme = tremor * 0.5 + (vai && !fimCena ? Math.max(0, vel - m.vel) * 0.0016 : 0); if (treme > 0) { camera.position.x += (Math.random() - 0.5) * treme; camera.position.y += (Math.random() - 0.5) * treme * 0.6; }
-      camera.lookAt(olhar); if (vai && !fimCena) camera.rotation.z += -vx * 0.0034 - curva * 0.012;
-      const fov = (retrato ? 66 : 56) + (turbo ? 14 : 0); if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3.2); camera.updateProjectionMatrix(); }
+      const q = 1 - Math.exp(-dt * (vai && !fimCena ? 7 : 3.2)); cam.lerp(pCam, q); olhar.lerp(pOl, q);
+      if (naCabine) { const alto = van ? 1.95 : 1.5; cam.set(x - 0.36 - rolagem * 0.012, alto + salto * 0.003 + Math.sin(andou * 0.9) * 0.006 * Math.min(1, vel / 20), -0.2 + (turbo ? 0.04 : freia ? -0.07 : 0)); olhar.set(cam.x + vx * 0.42 + curva * 1.5, cam.y - 2.1 - (freia ? 0.35 : 0) + (turbo ? 0.15 : 0), -20.2); }
+      camera.position.copy(cam);
+      const treme = tremor * (naCabine ? 0.16 : 0.5) + (vai && !fimCena ? Math.max(0, vel - m.vel) * (naCabine ? 0.0005 : 0.0016) : 0); if (treme > 0) { camera.position.x += (Math.random() - 0.5) * treme; camera.position.y += (Math.random() - 0.5) * treme * 0.6; }
+      camera.lookAt(olhar); if (vai && !fimCena) camera.rotation.z += -vx * (naCabine ? 0.0022 : 0.0034) - curva * 0.012;
+      const fov = naCabine ? (retrato ? 80 : 62) + (turbo ? 7 : 0) : (retrato ? 66 : 56) + (turbo ? 14 : 0); if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3.2); camera.updateProjectionMatrix(); }
+      if (naCabine) {
+        cabine.mover({ volta: comando.current.dir === comando.current.esq ? 0 : comando.current.dir ? 1 : -1, vx, vel: vai ? vel : 0, topo: m.vel + 18, nitro, vida, sirene, bate, turbo, freia, x, alvo: { x: f.x, d: f.d }, carros, obras, cerco, salto, rolagem, tremor, aspecto: camera.aspect, fov: camera.fov }, dt, t);
+        cabine.espelho(r, cena, mundo, x);
+      }
       r.render(cena, camera);
+      if (naCabine) { r.autoClear = false; r.clearDepth(); r.render(cabine.cena, cabine.camera); r.autoClear = true; }
 
       const n = Math.ceil(largada), txt = largada > 0 ? `${n > 3 ? 3 : n}|${m.unidade}` : largada > -0.8 ? `Vai|Alcance o sedã vermelho` : '';
       if (largada <= 0 && largada > -1) largada -= dt;
@@ -281,7 +296,7 @@ export function Perseguicao() {
       const kmh = vai ? Math.round(vel * 3.6) : 0; por('dist', `${Math.max(0, Math.round(f.d))} m`); por('tempo', `${Math.max(0, Math.ceil(resta))}`); por('dano', `${Math.round(vida)}%`); por('kmh', String(kmh)); por('marcha', vai ? String(Math.min(6, 1 + Math.floor(kmh / 32))) : 'N');
       if (partes.arco) partes.arco.style.strokeDashoffset = String(100 - Math.min(100, kmh / 2.1)); if (partes.nitro) partes.nitro.style.transform = `scaleX(${nitro})`; if (partes.vida) partes.vida.style.transform = `scaleX(${vida / 100})`;
       if (partes.alvo) partes.alvo.style.left = `${Math.max(3, Math.min(97, 8 + (f.d / 200) * 89))}%`; if (partes.cerco) { partes.cerco.parentElement!.dataset.on = String(cerco > 0.01 && !acabou); partes.cerco.style.transform = `scaleX(${cerco})`; }
-      if (hud.current) { hud.current.dataset.turbo = String(turbo); hud.current.dataset.pouco = String(resta < 11 && vai); }
+      if (hud.current) { hud.current.dataset.turbo = String(turbo); hud.current.dataset.cabine = String(naCabine); hud.current.dataset.pouco = String(resta < 11 && vai); }
     };
 
     const loop = (t: number) => {
@@ -291,7 +306,7 @@ export function Perseguicao() {
       quadro = requestAnimationFrame(loop);
     };
     quadro = requestAnimationFrame(loop);
-    return () => { vivo = false; cancelAnimationFrame(quadro); semReflexo(); mundo.fim(); palco.fechar(); motor.parar(); acao.current = { buzina: () => {}, sirene: () => {}, alternar: () => {} }; window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', soltar); document.removeEventListener('visibilitychange', oculto); };
+    return () => { vivo = false; cancelAnimationFrame(quadro); semReflexo(); cabine.fechar(); mundo.fim(); palco.fechar(); motor.parar(); acao.current = { buzina: () => {}, sirene: () => {}, alternar: () => {} }; window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', soltar); document.removeEventListener('visibilitychange', oculto); };
     // O carro só muda no menu; `run` reinicia a pista.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fase, run]);
@@ -312,7 +327,7 @@ export function Perseguicao() {
         <h2>Perseguição</h2>
         <p>Um sedã vermelho está em fuga. Alcance, fique a menos de 15 m até fechar o cerco e faça ele encostar.</p>
         <ul className="pg-regras"><li><Siren size={18} aria-hidden /><span><b>Sirene ligada:</b> o trânsito abre para o acostamento, mas ele acelera.</span></li><li><VolumeX size={18} aria-hidden /><span><b>Sirene desligada:</b> ele relaxa, mas os carros fecham a sua faixa.</span></li></ul>
-        <p className="pg-how">Teclado: setas para dirigir, para cima usa o turbo, para baixo freia, E liga e desliga a sirene, Q troca o toque e H buzina. No celular, use os botões na tela.</p>
+        <p className="pg-how">Teclado: setas para dirigir, para cima usa o turbo, para baixo freia, E liga e desliga a sirene, Q troca o toque, H buzina e C alterna entre dentro e fora da viatura. No celular, use os botões na tela.</p>
         <fieldset className="pg-carros">
           <legend>Escolha a viatura</legend>
           {VEICULOS.map((v, i) => (
@@ -356,6 +371,7 @@ export function Perseguicao() {
           <button type="button" aria-label="Virar para a esquerda" {...segurar('esq')}><ChevronLeft size={34} /></button>
           <button type="button" aria-label="Virar para a direita" {...segurar('dir')}><ChevronRight size={34} /></button>
           <div className="pg-mini">
+            <button type="button" aria-label={dentro ? 'Ver a viatura de fora' : 'Ver de dentro da viatura'} onPointerDown={(e) => { e.preventDefault(); trocarVisao.current(); }} onClick={(e) => { if (e.detail === 0) trocarVisao.current(); }} onContextMenu={(e) => e.preventDefault()}><Eye size={22} /><small>{dentro ? 'Dentro' : 'Fora'}</small></button>
             <button type="button" aria-label="Buzinar" onPointerDown={() => acao.current.buzina()} onContextMenu={(e) => e.preventDefault()}><Megaphone size={22} /></button>
             <button type="button" aria-label={`Trocar o toque da sirene. Agora: ${SIRENES[toque]}`} onPointerDown={(e) => { e.preventDefault(); trocarSirene.current(); }} onClick={(e) => { if (e.detail === 0) trocarSirene.current(); }} onContextMenu={(e) => e.preventDefault()}><Music2 size={20} /><small>{['Longa', 'Rápida', '2 tons'][toque]}</small></button>
             <button type="button" className="pc-sirene" aria-pressed={ligada} aria-label={ligada ? 'Desligar a sirene' : 'Ligar a sirene'} onPointerDown={(e) => { e.preventDefault(); acao.current.alternar(); }} onClick={(e) => { if (e.detail === 0) acao.current.alternar(); }} onContextMenu={(e) => e.preventDefault()}><Siren size={26} /><small>{ligada ? 'Ligada' : 'Desligada'}</small></button>
