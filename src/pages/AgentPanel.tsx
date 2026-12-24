@@ -672,7 +672,7 @@ export default function AgentPanel() {
                 {mountedTabs.has('plantoes') && <SectionBoundary label="plantoes" loadingLabel="Carregando plantões" fallback={<ModuleFallback compact={compact} />}>
                 <div className="pn-cols">
                   <div className="pn-pane">
-                    <ProfessionalShiftTimer agentId={agent.id} />
+                    <ProfessionalShiftTimer agentId={agent.id} team={agent.team} />
                     <NextShiftCountdown agentId={agent.id} agentName={agent.name} agentUnitId={agent.unit_id} agentTeam={agent.team} />
                   </div>
                   <div className="pn-pane">

@@ -20,7 +20,7 @@ const SelectTrigger = React.forwardRef<
       // Base styles - professional tactical look
       "flex h-11 w-full items-center justify-between gap-2",
       "rounded-lg border-2 border-slate-700/50",
-      "bg-slate-800/80 backdrop-blur-sm",
+      "bg-slate-800/80",
       "px-4 py-2.5 text-sm font-medium text-slate-100",
       // Placeholder styling
       "placeholder:text-slate-400",

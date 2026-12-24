@@ -432,22 +432,6 @@ export function ShiftCalendarOverview({ agentId }: ShiftCalendarOverviewProps) {
 
   return (
     <Card className="relative overflow-hidden bg-slate-800/50 border-slate-700">
-      {/* Fundo decorativo em SVG: moldura de calendário sem grid */}
-      <svg aria-hidden className="pointer-events-none absolute inset-0 h-full w-full opacity-[0.05]" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <linearGradient id="cal-frame" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="hsl(var(--primary))" stopOpacity="0.8" />
-            <stop offset="100%" stopColor="hsl(var(--primary))" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-      </svg>
-      <svg aria-hidden viewBox="0 0 100 100" className="pointer-events-none absolute -top-6 -right-6 h-28 w-28 opacity-20">
-        <rect x="14" y="22" width="72" height="64" rx="6" stroke="url(#cal-frame)" strokeWidth="1.5" fill="none" />
-        <line x1="14" y1="36" x2="86" y2="36" stroke="url(#cal-frame)" strokeWidth="1.5" />
-        <line x1="32" y1="14" x2="32" y2="28" stroke="url(#cal-frame)" strokeWidth="2.5" strokeLinecap="round" />
-        <line x1="68" y1="14" x2="68" y2="28" stroke="url(#cal-frame)" strokeWidth="2.5" strokeLinecap="round" />
-      </svg>
-
       <CardHeader className="pb-1.5 pt-2.5 px-3 relative">
         <div className="flex items-center justify-between gap-2">
           <CardTitle className="flex items-center gap-1.5 text-xs md:text-sm">
@@ -548,44 +532,17 @@ export function ShiftCalendarOverview({ agentId }: ShiftCalendarOverviewProps) {
 
 
       <CardContent className="space-y-2 relative px-3 pb-3">
-        {/* Resumo do mês: Cumpridos x Não cumpridos */}
-        <div className="grid grid-cols-2 gap-1.5">
-          <div className="flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-1.5">
-            <CheckCircle2 className="h-4 w-4 text-emerald-400 flex-shrink-0" />
-            <div className="min-w-0">
-              <p className="text-sm font-bold text-emerald-300 leading-none tabular-nums">{doneCount}</p>
-              <p className="text-[9px] text-emerald-200/70 uppercase tracking-wide mt-0.5">Cumpridos</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 rounded-md border border-rose-500/30 bg-rose-500/10 px-2 py-1.5">
-            <XCircle className="h-4 w-4 text-rose-400 flex-shrink-0" />
-            <div className="min-w-0">
-              <p className="text-sm font-bold text-rose-300 leading-none tabular-nums">{missedCount}</p>
-              <p className="text-[9px] text-rose-200/70 uppercase tracking-wide mt-0.5">Não cumpridos</p>
-            </div>
-          </div>
-        </div>
-
-        {/* Stats compactos */}
-        <div className="grid grid-cols-4 gap-1">
-          {[
-            { v: shiftDays, label: 'Plantões', box: 'bg-amber-500/10 border-amber-500/25', text: 'text-amber-400' },
-            { v: vacationDays, label: 'Férias', box: 'bg-purple-500/10 border-purple-500/25', text: 'text-purple-400' },
-            { v: leaveDays, label: 'Folgas', box: 'bg-blue-500/10 border-blue-500/25', text: 'text-blue-400' },
-            { v: `${totalBhHours > 0 ? '+' : ''}${totalBhHours}`, label: 'BH', box: 'bg-green-500/10 border-green-500/25', text: 'text-green-400' },
-          ].map((s) => (
-            <div key={s.label} className={`${s.box} border rounded py-1 px-1 text-center`}>
-              <p className={`text-xs md:text-sm font-bold ${s.text} leading-none tabular-nums`}>{s.v}</p>
-              <p className="text-[8px] text-muted-foreground uppercase mt-0.5 truncate tracking-wide">{s.label}</p>
-            </div>
-          ))}
-        </div>
-
+        <dl className="cal-sum">
+          {([
+            ['Plantões', shiftDays], ['Cumpridos', doneCount], ['Não cumpridos', missedCount], ['Folgas', leaveDays], ['Férias', vacationDays],
+            ['Horas no banco', `${totalBhHours > 0 ? '+' : ''}${totalBhHours.toLocaleString('pt-BR')}h`],
+          ] as const).map(([label, v]) => <div key={label} data-zero={v === 0 || undefined}><dt>{label}</dt><dd>{v}</dd></div>)}
+        </dl>
 
         {/* Grid compacto do mês */}
-        <div className="bg-slate-900/60 rounded-md p-1.5 border border-slate-700/50 mx-auto w-full max-w-[320px]">
+        <div className="bg-slate-900/60 rounded-md p-1.5 border border-slate-700/50 w-full cal-grid">
           <div className="grid grid-cols-7 gap-0.5 mb-1">
-            {['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map((day, i) => (
+            {['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].map((day, i) => (
               <div key={i} className="text-center text-[9px] text-muted-foreground font-semibold uppercase">
                 {day}
               </div>
@@ -594,7 +551,7 @@ export function ShiftCalendarOverview({ agentId }: ShiftCalendarOverviewProps) {
 
           <div className="grid grid-cols-7 gap-0.5">
             {Array.from({ length: startingDayOfWeek }).map((_, i) => (
-              <div key={`empty-${i}`} className="h-7 sm:h-8" />
+              <div key={`empty-${i}`} className="h-11 sm:h-12" />
             ))}
 
             <TooltipProvider delayDuration={150}>
@@ -658,14 +615,14 @@ export function ShiftCalendarOverview({ agentId }: ShiftCalendarOverviewProps) {
                         type="button"
                         onClick={() => openDay(day)}
                         aria-label={`Abrir jornada de ${format(day, "d 'de' MMMM", { locale: ptBR })}`}
-                        className={`relative h-7 sm:h-8 w-full rounded border flex flex-col items-center justify-center text-[10px] font-medium transition-all cursor-pointer hover:brightness-125 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${dayColors} ${filterDimClass} ${
+                        className={`relative h-11 sm:h-12 w-full rounded border flex flex-col items-center justify-center text-[10px] font-medium transition-all cursor-pointer hover:brightness-125 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${dayColors} ${filterDimClass} ${
                           isTodayDay ? 'ring-2 ring-primary ring-offset-1 ring-offset-slate-900 shadow-lg shadow-primary/30' : ''
                         }`}
                       >
 
                         <span
                           className={`leading-none tabular-nums ${isTodayDay ? 'font-bold' : ''} ${
-                            isShiftDone ? 'line-through decoration-emerald-400/70 decoration-[1.5px]' : ''
+                            ''
                           }`}
                         >
                           {format(day, 'd')}

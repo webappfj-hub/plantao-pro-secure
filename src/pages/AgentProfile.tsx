@@ -153,7 +153,7 @@ export default function AgentProfile() {
   }
 
   return (
-    <div className="min-h-screen flex">
+    <div className="gs gs-page">
       <Sidebar />
       <div className="flex-1 flex flex-col">
         <main className="flex-1 p-6 overflow-auto">
@@ -299,11 +299,6 @@ export default function AgentProfile() {
                 <AgentTransferHistory agentId={agent.id} agentName={agent.name} />
               </TabsContent>
             </Tabs>
-
-            {/* Developer Credit */}
-            <p className="text-center text-xs text-muted-foreground mt-8">
-              Desenvolvido por <span className="text-primary font-medium">CS FEIJÓ</span>
-            </p>
           </div>
         </main>
       </div>

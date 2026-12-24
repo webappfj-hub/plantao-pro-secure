@@ -18,13 +18,17 @@ export function GlobalUtilityDock() {
   const { user, masterSession } = useAuth();
   const { pathname } = useLocation();
   const isAuthed = !!user || !!masterSession;
-  const hasHeaderControls = ['/', '/rondas', '/about', '/agent-panel', '/jogo', '/jogos', '/codigos'].includes(pathname);
+  const hasHeaderControls = ['/', '/rondas', '/about', '/agent-panel', '/jogo', '/jogos', '/codigos', '/master', '/admin'].includes(pathname);
 
   if (hasHeaderControls) return null;
 
+  // Páginas com menu lateral: no computador os controles ficam no pé do menu, sem cobrir a página.
+  const inSidebar = /^\/(dashboard|agents|overtime|units|settings|unit)(\/|$)/.test(pathname);
+
   return (
     <div
-      className="fixed right-4 z-[65] flex flex-col items-center gap-2.5 sm:right-6"
+      data-in-sidebar={inSidebar || undefined}
+      className="gs-dock fixed right-4 z-[65] flex flex-col items-center gap-2.5 sm:right-6"
       style={{ bottom: 'calc(76px + env(safe-area-inset-bottom))' }}
     >
       {isAuthed && <AgentQuickServicesMenu />}

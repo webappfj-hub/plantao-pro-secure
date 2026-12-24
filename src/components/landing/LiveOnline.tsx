@@ -13,7 +13,7 @@ export function LiveOnline() {
   return (
     <Popover>
       <PopoverTrigger className="lo-pill" aria-label={`${total} online agora, ${here} em ${mine.name}. Ver por unidade`}>
-        <i aria-hidden /><b key={total} className="mi-count">{total}</b> online agora
+        <i aria-hidden /><b key={total} className="mi-count">{total}</b> <em>online<u> agora</u></em>
         <span>{here} em {mine.name}</span><ChevronDown size={15} aria-hidden />
       </PopoverTrigger>
       <PopoverContent align="start" className="lo-panel">

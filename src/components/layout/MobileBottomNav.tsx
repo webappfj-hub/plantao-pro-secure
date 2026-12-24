@@ -31,6 +31,8 @@ export function MobileBottomNav() {
   const navigate = useNavigate();
   const isAuthed = !!user || !!masterSession;
   const fullPath = pathname + search;
+  // O painel master e o geral já trazem a própria navegação embaixo.
+  if (pathname === '/master' || pathname === '/dashboard') return null;
 
   return (
     <nav

@@ -1,7 +1,7 @@
 /* Base visual do app: caqui e azul-marinho. Janelas, menu lateral e botões de ícone. */
 @font-face { font-family: 'Archivo'; src: url('../assets/fonts/archivo-latin.woff2') format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
 /* Cor da unidade: --uh é o matiz, --us a força da cor, --act o destaque. Quem troca é src/lib/unitTheme.ts. */
-:root { --uh: 222; --us: 0.2; --act: 38 52% 64%; --ac: hsl(var(--act)); --ac2: color-mix(in oklab, var(--ac) 74%, #fff); --ac3: color-mix(in oklab, var(--ac) 80%, #000); }
+:root { --uh: 203; --us: 0.78; --act: 45 92% 61%; --ac: hsl(var(--act)); --ac2: color-mix(in oklab, var(--ac) 74%, #fff); --ac3: color-mix(in oklab, var(--ac) 80%, #000); }
 /* Caqui é claro: texto branco por cima dele não tem contraste. */
 .dark .bg-primary.text-white, .dark .bg-primary .text-white { color: hsl(var(--primary-foreground)); }
 
@@ -142,12 +142,12 @@
 .ab-top .ab-full { position: absolute; top: calc(14px + env(safe-area-inset-top)); right: max(clamp(20px, 4vw, 56px), calc((100vw - 1168px) / 2)); width: 44px; height: 44px; padding: 0; color: #fff; }
 
 /* Troca de unidade: cartões escuros, cantos retos, ícone em contorno */
-.un-btn { display: inline-flex; align-items: center; gap: 10px; max-width: 100%; min-height: 42px; padding: 4px 12px 4px 5px; border-radius: 4px; background: hsl(var(--muted)); color: hsl(var(--foreground)); text-align: left; box-shadow: inset 3px 0 0 var(--ac); transition: background-color .15s, transform .14s; }
+.un-btn { display: inline-flex; align-items: center; gap: 10px; max-width: 100%; min-height: 42px; padding: 4px 12px 4px 5px; border-radius: 4px; background: hsl(var(--muted)); color: hsl(var(--foreground)); text-align: left; transition: background-color .15s, transform .14s; }
 .un-btn:active { transform: scale(.98); }
 .un-btn i, .un-pop i { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 3px; background: hsl(var(--uh) calc(60% * var(--us)) 6%); color: var(--ac); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ac) 55%, transparent); }
 .un-btn i { animation: gr-pop .4s cubic-bezier(.23,1,.32,1); }
 .un-btn span { min-width: 0; } .un-btn b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 660; line-height: 1.15; } .un-btn > svg { flex: none; transition: transform .2s; } .un-btn[data-state='open'] > svg { transform: rotate(180deg); }
-.un-btn[data-variant='hero'] { gap: 14px; padding: 6px 16px 6px 9px; background: hsl(var(--uh) calc(60% * var(--us)) 6% / .88); box-shadow: inset 4px 0 0 var(--ac); }
+.un-btn[data-variant='hero'] { gap: 14px; padding: 6px 16px 6px 9px; background: hsl(var(--uh) calc(60% * var(--us)) 6% / .88); }
 .un-btn[data-variant='hero'] i { width: 46px; height: 46px; border-radius: 3px; } .un-btn[data-variant='hero'] b { font-size: clamp(1.5rem, 2.6vw, 2.125rem); line-height: 1; font-weight: 760; font-stretch: 112%; letter-spacing: -0.035em; } .un-btn small { display: block; margin-top: 4px; font-size: .9375rem; line-height: 1.15; color: hsl(var(--foreground) / .85); }
 @media (hover: hover) { .un-btn[data-variant='hero']:hover, .un-btn:hover { background: hsl(var(--uh) calc(60% * var(--us)) 16%); color: #fff; } }
 @media (hover: hover) { .light-theme .un-btn:not([data-variant='hero']):not(.gr-bar *):not(.ph-head *):not(.fd-drawer *):hover { background: hsl(var(--border)); color: hsl(var(--foreground)); } }
@@ -175,11 +175,13 @@
 .fd-unit { flex: none; width: 100%; min-height: 48px; background: hsl(var(--uh) calc(56% * var(--us)) 26%); color: #fff; } .fd-unit > svg { margin-left: auto; }
 
 /* Aparência tática: cantos retos e superfícies chapadas */
-.ph-tile, .ph-box, .ph-tool, .ph-team, .ph-month, .ph-tabbar, .tc-days button, .gr-panel, .gr-card, .gr-btn, .ph-btn, .ph-field, .fd-window { border-radius: 4px !important; }
+.ph-box, .ph-tile, .ph-tool, .ph-team, .ph-month, .gr-panel, .gr-card, .fd-window { border-radius: 12px !important; }
+.ph-tabbar { border-radius: 11px !important; }
+.tc-days button, .gr-btn, .ph-btn, .ph-field { border-radius: 8px !important; }
 .ph-tile svg, .ph-box svg { stroke-width: 1.6; }
 .un-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; } .un-head p { margin: 0 2px; }
 .un-pop .un-lock { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 11px; border-radius: 3px; background: transparent; box-shadow: inset 0 0 0 1px hsl(var(--uh) calc(50% * var(--us)) 26%); font-size: .9375rem; font-weight: 600; color: #EDEFF2; transform: none; }
 @media (hover: hover) { .un-pop .un-lock:hover { background: hsl(var(--uh) calc(60% * var(--us)) 14%); transform: none; } } .un-pop .un-lock[aria-pressed='true'] { box-shadow: inset 0 0 0 1px var(--ac); color: var(--ac); }
 .un-pop .un-note { margin: 12px 2px 0; font-size: .875rem; line-height: 1.4; color: #B9BFCA; font-weight: 450; }
-.qr-sig { display: flex; align-items: center; gap: 16px; margin: 0; padding: 12px; max-width: 460px; border-radius: 4px; box-shadow: inset 3px 0 0 var(--ac), inset 0 0 0 1px color-mix(in oklab, currentColor 22%, transparent); text-align: left; }
+.qr-sig { display: flex; align-items: center; gap: 16px; margin: 0; padding: 12px; max-width: 460px; border-radius: 4px; box-shadow: inset 0 0 0 1px color-mix(in oklab, currentColor 22%, transparent); text-align: left; }
 .qr-sig img { flex: none; width: 104px; height: 104px; border-radius: 2px; } .qr-sig b { display: block; line-height: 1.25; font-weight: 680; } .qr-sig span { display: block; margin-top: 4px; font-size: .875rem; line-height: 1.4; }

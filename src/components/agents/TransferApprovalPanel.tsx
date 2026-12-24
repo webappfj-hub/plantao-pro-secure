@@ -240,7 +240,7 @@ export function TransferApprovalPanel({ showHistory = false }: TransferApprovalP
             {!showHistory && pendingCount > 0 && (
               <div className="flex items-center gap-2">
                 <Bell className="h-4 w-4 text-primary" />
-                <Badge className="bg-gradient-to-r from-primary to-orange-500 text-black border-0 font-bold px-3">
+                <Badge className="border-0 font-bold px-3">
                   {pendingCount} pendente{pendingCount > 1 ? 's' : ''}
                 </Badge>
               </div>

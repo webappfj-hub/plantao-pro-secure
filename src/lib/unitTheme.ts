@@ -17,16 +17,16 @@ export interface UnitTheme {
   hue: number; sat: number; accent: string;
 }
 
-/** Um tema por unidade: fundo grafite quase preto e um único destaque, sóbrio. */
+/** Um tema por unidade: fundo escuro com cor de verdade (não cinza) e um único destaque vivo. */
 export const UNITS: UnitTheme[] = [
-  { slug: 'feijo', name: 'CS Feijó', city: 'Feijó', icon: Shield, photo: feijo, hue: 222, sat: 0.2, accent: '38 52% 64%' },
-  { slug: 'acre', name: 'CS Acre', city: 'Rio Branco', icon: Crosshair, photo: acre, hue: 150, sat: 0.16, accent: '84 30% 56%' },
-  { slug: 'aquiri', name: 'CS Aquiri', city: 'Rio Branco', icon: Radar, photo: aquiri, hue: 200, sat: 0.2, accent: '192 48% 56%' },
-  { slug: 'mocinha', name: 'CS Mocinha Magalhães', city: 'Rio Branco', icon: Binoculars, photo: mocinha, hue: 350, sat: 0.14, accent: '4 64% 58%' },
-  { slug: 'juliana', name: 'CS Santa Juliana', city: 'Rio Branco', icon: Siren, photo: juliana, hue: 60, sat: 0.12, accent: '42 86% 58%' },
-  { slug: 'purus', name: 'CS Purus', city: 'Sena Madureira', icon: ScanEye, photo: fachada, hue: 24, sat: 0.14, accent: '26 72% 56%' },
-  { slug: 'jurua', name: 'CS Juruá', city: 'Cruzeiro do Sul', icon: Compass, photo: jurua, hue: 232, sat: 0.2, accent: '214 62% 64%' },
-  { slug: 'brasileia', name: 'CS Brasiléia', city: 'Brasiléia', icon: RadioTower, photo: fachada, hue: 210, sat: 0.06, accent: '0 0% 80%' },
+  { slug: 'feijo', name: 'CS Feijó', city: 'Feijó', icon: Shield, photo: feijo, hue: 203, sat: 0.78, accent: '45 92% 61%' },
+  { slug: 'acre', name: 'CS Acre', city: 'Rio Branco', icon: Crosshair, photo: acre, hue: 158, sat: 0.6, accent: '78 56% 62%' },
+  { slug: 'aquiri', name: 'CS Aquiri', city: 'Rio Branco', icon: Radar, photo: aquiri, hue: 188, sat: 0.68, accent: '172 58% 62%' },
+  { slug: 'mocinha', name: 'CS Mocinha Magalhães', city: 'Rio Branco', icon: Binoculars, photo: mocinha, hue: 345, sat: 0.44, accent: '8 80% 68%' },
+  { slug: 'juliana', name: 'CS Santa Juliana', city: 'Rio Branco', icon: Siren, photo: juliana, hue: 78, sat: 0.36, accent: '49 90% 60%' },
+  { slug: 'purus', name: 'CS Purus', city: 'Sena Madureira', icon: ScanEye, photo: fachada, hue: 22, sat: 0.46, accent: '29 88% 63%' },
+  { slug: 'jurua', name: 'CS Juruá', city: 'Cruzeiro do Sul', icon: Compass, photo: jurua, hue: 232, sat: 0.62, accent: '212 84% 72%' },
+  { slug: 'brasileia', name: 'CS Brasiléia', city: 'Brasiléia', icon: RadioTower, photo: fachada, hue: 212, sat: 0.3, accent: '202 26% 84%' },
 ];
 
 const KEY = 'plantaopro_unit_v1';

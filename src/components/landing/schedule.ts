@@ -38,6 +38,20 @@ export const daysUntil = (start: Date, now: Date) => {
   return Math.round((Date.UTC(a.y, a.m, a.d) - Date.UTC(b.y, b.m, b.d)) / DAY);
 };
 
+/** Feriados nacionais de data fixa (mês 0-11). */
+const HOLIDAYS: [number, number, string][] = [
+  [0, 1, 'Ano-Novo'], [3, 21, 'Tiradentes'], [4, 1, 'Dia do Trabalho'], [8, 7, 'Independência'], [9, 12, 'N. Sra. Aparecida'],
+  [10, 2, 'Finados'], [10, 15, 'República'], [10, 20, 'Consciência Negra'], [11, 25, 'Natal'],
+];
+/** Próximos feriados a partir de hoje, contando o de hoje. */
+export function nextHolidays(now: Date, count: number) {
+  const t = acreDay(now);
+  return [t.y, t.y + 1]
+    .flatMap((y) => HOLIDAYS.map(([m, d, name]) => ({ y, m, d, name })))
+    .filter((h) => Date.UTC(h.y, h.m, h.d) >= Date.UTC(t.y, t.m, t.d))
+    .slice(0, count);
+}
+
 export function whenLabel(days: number) {
   if (days <= 0) return 'hoje';
   return days === 1 ? 'amanhã' : `em ${days} dias`;

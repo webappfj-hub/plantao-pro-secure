@@ -347,7 +347,7 @@ Documento gerado automaticamente pelo PlantãoPro
               onClick={() => setFilter(f)}
               className={
                 filter === f
-                  ? 'bg-orange-500 hover:bg-orange-600 text-black'
+                  ? ''
                   : 'border-slate-600 text-slate-300'
               }
             >

@@ -4,7 +4,7 @@ import { useSlidingTab } from '@/hooks/useSlidingTab';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeftRight, CalendarDays, CalendarOff, ClipboardList, Clock, Gamepad2, Lock, LogIn, LogOut, MessageCircle, User, Users } from 'lucide-react';
+import { CalendarDays, ClipboardList, Gamepad2, Lock, LogIn, LogOut, User, Users } from 'lucide-react';
 import { PlantaoMark } from '@/components/brand/PlantaoMark';
 import { DeveloperSignature } from '@/components/DeveloperSignature';
 import { HomeAgentInfoBanner } from '@/components/HomeAgentInfoBanner';
@@ -19,16 +19,17 @@ import { ScaleCalendar } from './ScaleCalendar';
 import { UnitsRoad } from './UnitsRoad';
 import { RadioCodes } from '@/features/codigos/RadioCodes';
 import { TeamCall } from './TeamCall';
-import { TEAM_NAME, TZ } from './schedule';
+import { DutyObject, type DutyObjectId } from './DutyObjects';
+import { TEAM_NAME, TZ, rotationFrom } from './schedule';
 
 import { UnitSwitcher } from '@/components/UnitSwitcher';
 import { useUnit } from '@/lib/unitTheme';
 
-const SHORTCUTS = [
-  { name: 'Banco de horas', icon: Clock, to: '/agent-panel?tab=bh' },
-  { name: 'Permutas', icon: ArrowLeftRight, to: '/agent-panel?tab=permutas' },
-  { name: 'Folgas', icon: CalendarOff, to: '/agent-panel?tab=folgas' },
-  { name: 'Chat da equipe', icon: MessageCircle, to: '/agent-panel?tab=chat' },
+const SHORTCUTS: { name: string; id: DutyObjectId; note: string }[] = [
+  { name: 'Banco de horas', id: 'bh', note: 'Lance e confira as suas horas' },
+  { name: 'Permutas', id: 'permutas', note: 'Troque com um colega' },
+  { name: 'Folgas', id: 'folgas', note: 'Peça e acompanhe os dias' },
+  { name: 'Chat da equipe', id: 'chat', note: 'Fale com quem está no turno' },
 ];
 const TABS = [
   { id: 'escala', label: 'Escala do mês' },
@@ -139,8 +140,7 @@ export function HomePage(p: Props) {
       <section className="ph-start ph-night" id="inicio" ref={hero}>
         <img key={unit.slug} src={unit.photo} alt="" className="ph-bg" />
         <div className="ph-wrap">
-          <UnitSwitcher variant="hero" />
-          <LiveOnline />
+          <div className="ph-top"><UnitSwitcher variant="hero" /><LiveOnline /></div>
           <TeamCall loggedIn={p.loggedIn} onPick={(t) => (p.loggedIn ? p.onOpenPanel() : p.onTeamClick(t))} />
           <div className="ph-quick">
             <div className="ph-box">
@@ -183,8 +183,10 @@ export function HomePage(p: Props) {
             )}
             </div>
             {SHORTCUTS.map((x) => (
-              <button key={x.name} type="button" className="ph-tile" onClick={() => (p.loggedIn ? navigate(x.to) : p.onRestricted(x.name))}>
-                <x.icon size={24} aria-hidden data-icon={x.to.split("=")[1]} /><b>{x.name}</b>
+              <button key={x.name} type="button" className="ph-tile" onClick={() => (p.loggedIn ? navigate(`/agent-panel?tab=${x.id}`) : p.onRestricted(x.name))}>
+                <DutyObject id={x.id} now={now} order={rotationFrom(duty.team)} />
+                <b>{x.name}</b>
+                <small>{x.note}</small>
                 {!p.loggedIn && <Lock size={14} aria-label="Exige matrícula" className="ph-tile-lock" />}
               </button>
             ))}

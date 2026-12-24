@@ -384,7 +384,7 @@ export default function Agents() {
   if (!user && !masterSession) return null;
 
   return (
-    <div className="min-h-screen flex">
+    <div className="gs gs-page">
       <Sidebar />
       <div className="flex-1 flex flex-col">
         <main className="flex-1 p-6 overflow-auto">
@@ -393,7 +393,6 @@ export default function Agents() {
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div>
                 <h1 className="font-tactical text-xl font-bold tracking-[0.14em] flex items-center gap-2">
-                  <Users className="h-6 w-6 text-primary" />
                   Agentes
                 </h1>
                 <p className="text-muted-foreground">
@@ -660,14 +659,6 @@ export default function Agents() {
                 )}
               </CardContent>
             </Card>
-            
-            {/* Developer Credit */}
-            <div className="text-center pt-4 border-t border-border/30">
-              <p className="text-xs text-muted-foreground">
-                Desenvolvido por <span className="text-primary font-semibold">CS FEIJÓ</span>
-              </p>
-              <p className="text-[10px] text-muted-foreground/60 mt-0.5">Feijó, Acre • © {new Date().getFullYear()} PlantãoPro</p>
-            </div>
           </div>
         </main>
       </div>
