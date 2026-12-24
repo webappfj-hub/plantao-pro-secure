@@ -3,6 +3,7 @@ import { Bike, Car, ChevronLeft, ChevronRight, ChevronsUp, Gauge, Eye, Megaphone
 import caminhonete from '@/assets/jogos2/of-caminhonete.webp';
 import van from '@/assets/jogos2/of-van.webp';
 import suv from '@/assets/jogos2/of-suv.webp';
+import motoEsporte from '@/assets/jogos2/mt-esporte.webp';
 import motoNaked from '@/assets/jogos2/mt-naked.webp';
 import motoRua from '@/assets/jogos2/mt-rua.webp';
 import motoEletrica from '@/assets/jogos2/mt-eletrica.webp';
@@ -46,7 +47,8 @@ const VEICULOS = [
 ] as const;
 /** Motos de corrida. `esc` é a velocidade em relação aos carros; todos correm na mesma classe. */
 const MOTOS: { id: ModeloMoto; nome: string; dica: string; src: string; esc: number; extra: number; giro: number; nitro: number; som: number }[] = [
-  { id: 'naked', nome: 'Naked 650', dica: 'Quatro cilindros, a mais rápida', src: motoNaked, esc: 1.12, extra: 0, giro: 1.12, nitro: 1, som: 1.75 },
+  { id: 'esporte', nome: 'Esportiva 650', dica: 'Carenada de pista, a mais rápida', src: motoEsporte, esc: 1.2, extra: 0, giro: 1.14, nitro: 1, som: 1.9 },
+  { id: 'naked', nome: 'Naked 650', dica: 'Quatro cilindros, ágil na curva', src: motoNaked, esc: 1.1, extra: 0, giro: 1.12, nitro: 1, som: 1.75 },
   { id: 'rua', nome: 'Urbana 160', dica: 'Baixa cilindrada, leve e fácil', src: motoRua, esc: 0.88, extra: 0, giro: 1.18, nitro: 1.1, som: 1.4 },
   { id: 'eletrica', nome: 'Bicicleta elétrica', dica: 'Devagar, disputa no detalhe', src: motoEletrica, esc: 0.56, extra: 0, giro: 1.05, nitro: 1.3, som: 2.3 },
 ];
@@ -128,7 +130,7 @@ export function Perseguicao() {
     const mundo = montarMundo(cena, r, { cena: m.cena, chao: 'asfalto', meia: MEIA, lados: motos ? 'mata' : m.lados, rodovia: !motos, autodromo: motos, nome: m.unidade.replace('CS ', '') }), { cn, escuro } = mundo;
     const semReflexo = reflexos(r, cena, escuro ? 0.42 : 0.62), cabine = duas ? null : criarCabine(ve.id as (typeof VEICULOS)[0 | 1 | 2]['id'], escuro, !!cn.chuva, m.unidade); if (cabine) { cabine.cena.environment = cena.environment; cabine.cena.environmentIntensity = escuro ? 0.16 : 0.45; }
     const motor = criarMotor(mt0?.som ?? (duas ? 1.5 : 1));
-    type Rodante = Omit<Carro, 'rodas'> & { rodas: { e: T.Object3D; w: T.Object3D; frente: boolean }[]; quem?: T.Mesh | null };
+    type Rodante = Omit<Carro, 'rodas'> & { rodas: { e: T.Object3D; w: T.Object3D; frente: boolean }[]; quem?: T.Mesh | null; painel?: ((vel: number, giro: number, marcha: number, pos: string) => void) | null };
     let vivo = true, eu: Rodante | null = null, alvoC: Rodante | null = null;
     // Quem aparece na abordagem: agente, parceiro, quem fugia e o cão.
     let gente: { agente: Awaited<ReturnType<typeof criarAgente>>; parceiro: Awaited<ReturnType<typeof criarAgente>>; fuga: Awaited<ReturnType<typeof criarFugitivo>>; cao: ReturnType<typeof criarCao>; prisao: ReturnType<typeof criarPrisao> } | null = null;
@@ -141,8 +143,8 @@ export function Perseguicao() {
     const flashes: { f: T.Sprite; l: T.Mesh; m: T.MeshBasicMaterial; cor: T.Color }[] = [], piscas: T.Sprite[][][] = [];
     const linear = (q: [number, number, number]) => new T.Color(...q).getHex(), vf = fugitivoDa(fase);
     void Promise.all([
-      mt0 ? carregarMoto(mt0.id, [{ tinta: 0xe8a90c }], [{ corpo: 'agente', capacete: 0xffc22e, cores: { calca: 0x17191e, camisa: 0x17191e } }]) : duas ? carregarMoto('policia', [{ tinta: 0xf1f3f5 }], [{ corpo: 'agente', capacete: 0xf1f3f5 }]) : carregarCarro(ve.id as Modelo),
-      mt0 ? carregarMoto(mt0.id, EQUIPES.map((q) => ({ tinta: linear(q.cor) })), EQUIPES.map((q, i) => ({ corpo: 'camisa', capacete: new T.Color(q.css).getHex(), cores: { camisa: linear(q.cor), calca: [0x17191e, 0x23252b, 0x2b2320][i % 3], tenis: 0x111214 } })), true) : carregarCarro('sedan', corrida ? EQUIPES.map((q) => q.cor) : [null, ...TINTAS.sedan]),
+      mt0 ? carregarMoto(mt0.id, [{ tinta: 0xe8a90c }], [mt0.id === 'eletrica' ? { corpo: 'agente', capacete: 0xffc22e, cores: { calca: 0x17191e, camisa: 0x17191e } } : { corpo: 'camisa', capacete: 0xffc22e, risco: 0x15171b, macacao: 0xe8a90c, nome: 'Agente', numero: '10' }], false, ['10']) : duas ? carregarMoto('policia', [{ tinta: 0xf1f3f5 }], [{ corpo: 'agente', capacete: 0xf1f3f5 }]) : carregarCarro(ve.id as Modelo),
+      mt0 ? carregarMoto(mt0.id, EQUIPES.map((q) => ({ tinta: linear(q.cor) })), EQUIPES.map((q, i) => ({ corpo: 'camisa', capacete: linear(q.cor), nome: q.nome, numero: q.numero, ...(mt0.id === 'eletrica' ? { cores: { camisa: linear(q.cor), calca: [0x17191e, 0x23252b, 0x2b2320][i % 3], tenis: 0x111214 } } : { macacao: linear(q.cor) }) })), true, EQUIPES.map((q) => q.numero)) : carregarCarro('sedan', corrida ? EQUIPES.map((q) => q.cor) : [null, ...TINTAS.sedan]),
       mt0 ? null : carregarCarro('hatch', corrida ? EQUIPES.map((q) => q.cor) : TINTAS.hatch), corrida ? null : carregarCarro('caminhao', TINTAS.caminhao),
       alvoMoto ? carregarMoto('naked', [{ tinta: 0x15171b, aro: 0xb3141c }], [{ corpo: vf.m ? 'camisa' : 'moletom', capacete: 0x0e0f12, cores: vf.c }]) : null,
       corrida ? null : carregarMoto('rua', [{ tinta: 0xb3141c }, { tinta: 0x1a1c20 }, { tinta: 0x1c4fa8 }], NA_MOTO, true), corrida ? null : carregarMoto('eletrica', [{ tinta: 0x2fae7a }, { tinta: 0xf1f0ec }, { tinta: 0x3a78c8 }, { tinta: 0xd97a2b }], NA_ELETRICA, true),
@@ -395,7 +397,7 @@ export function Perseguicao() {
       mundo.mover(andou, camX, t, fimCena ? 0 : curva * 0.0011);
       const gira = (c: Rodante, v: number, dir = 0) => { for (const k of c.rodas) { k.w.rotation.x -= (v * dt) / c.h.raio; if (k.frente) k.e.rotation.y = dir; } };
       if (eu) {
-        eu.no.visible = !cab; if (eu.quem) { eu.quem.visible = algema < 0 || !gente; eu.quem.geometry.setDrawRange(0, naCabine ? eu.quem.geometry.userData.frente : Infinity); }
+        eu.no.visible = !cab; if (eu.quem) { eu.quem.visible = algema < 0 || !gente; eu.quem.geometry.setDrawRange(0, naCabine ? eu.quem.geometry.userData.frente : Infinity); for (const o of eu.quem.children) o.visible = !naCabine; }
         giroE += (-vx * 0.021 - curva * 0.04 - giroE) * Math.min(1, dt * 9); eu.no.position.set(x, 0, 0); eu.no.rotation.y = giroE;
         inclina += ((algema >= 0 || (prende > 0 && vel < 1) ? 0.13 : vai ? Math.max(-0.68, Math.min(0.68, -vx * 0.055 - curva * 0.2 * Math.min(1, vel / 14))) : 0) - inclina) * Math.min(1, dt * 7);
         eu.casca.rotation.set(freia && vel > 3 ? -0.026 : turbo ? 0.02 : 0, 0, duas ? inclina : -rolagem * 0.05); eu.casca.position.y = Math.sin(andou * 0.9) * 0.008 * Math.min(1, vel / 20) + salto * 0.002;
@@ -460,6 +462,7 @@ export function Perseguicao() {
       if (combate) { por('fase', `Fase ${combate.etapa} de 3`); por('meta', combate.etapa === 1 ? 'Chegue a menos de 50 m' : combate.etapa === 2 ? `Acerte ${combate.resta} foguete${combate.resta > 1 ? 's' : ''}` : 'Prenda: cole nele ou acerte mais um'); if (partes.defesa) { const p = combate.etapa === 3 ? 0 : combate.resta / combate.defesa; partes.defesa.style.transform = `scaleX(${p})`; } const bt = fogoRef.current; if (bt) { bt.dataset.on = String(combate.municao >= 1); bt.style.setProperty('--carga', String(combate.municao >= MUNICAO ? 1 : combate.municao % 1)); const n = bt.querySelector('b')!, s = String(Math.floor(combate.municao)); if (n.textContent !== s) n.textContent = s; } }
       else { const { volta, parte } = naVolta(andou, voltas), pos = posicao(rivais, andou); por('pos', `${pos}º`); por('volta', `Volta ${volta} de ${voltas}`); por('melhor', melhorVolta ? cronometro(melhorVolta) : '–'); if (partes.eu) partes.eu.style.left = `${parte * 100}%`; rivais.forEach((o, i) => { const q = partes[`r${i}`]; if (q) q.style.left = `${naVolta(o.s, voltas).parte * 100}%`; });
         if (t - placar > 250) { placar = t; const linhas = [...rivais.map((o, i) => ({ nome: o.nome, s: o.s, css: EQUIPES[i].css })), { nome: 'Você', s: andou, css: '#ffc93c' }].sort((a, b) => b.s - a.s); linhas.forEach((l, i) => { const e = partes[`l${i}`]; if (!e) return; const d = (l.s - andou) / Math.max(12, vel); e.dataset.eu = String(l.nome === 'Você'); e.dataset.perto = String(Math.abs(i - linhas.findIndex((q) => q.nome === 'Você')) < 2); e.style.setProperty('--cor', l.css); const txt = `${i + 1} ${l.nome}|${l.nome === 'Você' ? '' : `${d > 0 ? '−' : '+'}${Math.abs(d).toFixed(1)}`}`; if (e.dataset.t !== txt) { e.dataset.t = txt; const [a, b] = txt.split('|'); e.children[0].textContent = a; e.children[1].textContent = b; } }); } }
+      if (duas && naCabine) { const mc = Math.min(6, 1 + Math.floor(kmh / 32)); eu?.painel?.(kmh, vai ? 0.28 + Math.min(0.72, ((kmh - (mc - 1) * 32) / (mc === 6 ? 110 : 32)) * 0.72) : 0.2, vai ? mc : 0, corrida ? `${posicao(rivais, andou)}º` : `${Math.round(vida)}%`); }
       por('dano', `${Math.round(vida)}%`); por('kmh', String(kmh)); por('marcha', vai ? String(Math.min(6, 1 + Math.floor(kmh / 32))) : 'N');
       if (partes.arco) partes.arco.style.strokeDashoffset = String(100 - Math.min(100, kmh / (2.1 * esc))); if (partes.nitro) partes.nitro.style.transform = `scaleX(${nitro})`; if (partes.vida) partes.vida.style.transform = `scaleX(${vida / 100})`;
       if (partes.alvo) partes.alvo.style.left = `${Math.max(3, Math.min(97, 8 + (f.d / 200) * 89))}%`; if (partes.cerco) { partes.cerco.parentElement!.dataset.on = String(cerco > 0.01 && !acabou); partes.cerco.style.transform = `scaleX(${cerco})`; }
@@ -497,7 +500,7 @@ export function Perseguicao() {
         <h2>{motos ? 'Corrida de motos' : corrida ? 'Corrida de carros' : 'Perseguição'}</h2>
         <fieldset className="pg-modo pg-voltas">
           <legend>Modo de jogo</legend>
-          {([['perseguicao', 'Perseguição', 'Três fases até algemar quem foge'], ['corrida', 'Carros', 'Na rodovia, contra cinco rivais'], ['motos', 'Motos', 'No autódromo, em três classes']] as const).map(([v, nome, dica]) => (
+          {([['perseguicao', 'Perseguição', 'Três fases até algemar quem foge'], ['corrida', 'Carros', 'Na rodovia, contra cinco rivais'], ['motos', 'Motos', 'No autódromo, em quatro classes']] as const).map(([v, nome, dica]) => (
             <label key={nome} data-on={modo === v}><input type="radio" name="modo" checked={modo === v} onChange={() => trocarModo(v)} /><b>{nome}</b><small>{dica}</small></label>
           ))}
         </fieldset>

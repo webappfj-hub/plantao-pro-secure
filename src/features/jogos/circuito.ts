@@ -3,9 +3,9 @@ import { FAIXA, novoVeic, type Obra, type Veic } from './transito';
 /** Corrida em circuito: voltas, rivais e classificação. Distâncias em metros. */
 export const VOLTA = 1400, LINHA = 46, PONTOS = [10, 7, 5, 3, 2, 1], VOLTAS = [3, 5, 8] as const;
 export interface Rival extends Veic { nome: string; s: number; ritmo: number; jeito: number; arranca: number; tonto: number; fim: number | null }
-export const EQUIPES: { nome: string; cor: [number, number, number]; css: string }[] = [
-  { nome: 'Juruá', cor: [0.62, 0.03, 0.03], css: '#e5483f' }, { nome: 'Purus', cor: [0.03, 0.3, 0.13], css: '#3fbf72' }, { nome: 'Aquiri', cor: [0.8, 0.42, 0.02], css: '#f2a531' },
-  { nome: 'Feijó', cor: [0.8, 0.82, 0.84], css: '#e8ebee' }, { nome: 'Brasiléia', cor: [0.04, 0.2, 0.55], css: '#5b93f5' },
+export const EQUIPES: { nome: string; cor: [number, number, number]; css: string; numero: string }[] = [
+  { nome: 'Juruá', cor: [0.62, 0.03, 0.03], css: '#e5483f', numero: '27' }, { nome: 'Purus', cor: [0.03, 0.3, 0.13], css: '#3fbf72', numero: '64' }, { nome: 'Aquiri', cor: [0.8, 0.42, 0.02], css: '#f2a531', numero: '8' },
+  { nome: 'Feijó', cor: [0.8, 0.82, 0.84], css: '#e8ebee', numero: '33' }, { nome: 'Brasiléia', cor: [0.04, 0.2, 0.55], css: '#5b93f5', numero: '91' },
 ];
 
 /** O grid sai em duas filas; a viatura larga por último, no metro 0. */
