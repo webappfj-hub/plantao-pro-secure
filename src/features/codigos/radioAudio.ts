@@ -1,3 +1,4 @@
+import { instrumentos } from '@/lib/som';
 import { isMuted, mixer } from '@/features/jogos/sfx';
 import { pronuncia, type Fala } from './codes';
 
@@ -7,22 +8,19 @@ export const setVolume = (v: number) => { volume = v; };
 
 const ruido = (dur: number, vol: number, freq: number, laco = false) => {
   const m = !isMuted() && volume > 0 && mixer(); if (!m) return () => {};
-  const { ctx, out } = m, b = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * dur), ctx.sampleRate), d = b.getChannelData(0);
-  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const { ctx, out, ruido: b } = m;
   const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
   s.buffer = b; s.loop = laco; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 0.7; g.gain.value = vol * volume;
-  s.connect(f).connect(g).connect(out); s.start();
+  s.connect(f).connect(g).connect(out); s.start(0, Math.random()); if (!laco) s.stop(ctx.currentTime + dur);
   return () => { g.gain.setTargetAtTime(0, ctx.currentTime, 0.03); s.stop(ctx.currentTime + 0.2); };
 };
-const bipe = (freq: number, dur: number, atraso = 0) => {
+const bipe = (freq: number, dur: number, atraso = 0, vol = 0.45) => {
   const m = !isMuted() && volume > 0 && mixer(); if (!m) return;
-  const { ctx, out } = m, t = ctx.currentTime + atraso, o = ctx.createOscillator(), g = ctx.createGain();
-  o.type = 'square'; o.frequency.value = freq; g.gain.setValueAtTime(0.05 * volume, t); g.gain.setValueAtTime(0, t + dur);
-  o.connect(g).connect(out); o.start(t); o.stop(t + dur + 0.02);
+  instrumentos(m).nota({ f: freq, t: atraso, dur: dur + 0.03, vol: vol * volume, tipo: 'triangle', corte: 2600, ataque: 0.006 });
 };
-export const clique = () => { ruido(0.025, 0.35, 2600); };
-export const tecla = () => bipe(1250, 0.05);
-export const alarme = () => [0, 0.16, 0.32, 0.48].forEach((d, i) => bipe(i % 2 ? 1500 : 980, 0.14, d));
+export const clique = () => { ruido(0.03, 0.8, 2300); };
+export const tecla = () => bipe(1174.66, 0.05);
+export const alarme = () => [0, 0.16, 0.32, 0.48].forEach((d, i) => bipe(i % 2 ? 880 : 698.46, 0.14, d, 0.34));
 export const temVoz = () => typeof speechSynthesis !== 'undefined' && speechSynthesis.getVoices().some((v) => /^pt/i.test(v.lang));
 
 let vez = 0;
@@ -48,10 +46,10 @@ function voz(quem: Fala['quem'], texto: string) {
 export async function transmitir(falas: Fala[], aoFalar: (i: number) => void) {
   calar(); const minha = vez;
   for (let i = 0; i < falas.length; i++) {
-    aoFalar(i); clique(); const chiado = ruido(1.5, 0.045, 1900, true);
+    aoFalar(i); clique(); const chiado = ruido(1.5, 0.035, 1900, true);
     await pausa(160); if (vez === minha) await voz(falas[i].quem, falas[i].texto);
     chiado(); if (vez !== minha) return false;
-    bipe(1050, 0.07); bipe(780, 0.07, 0.08); await pausa(380); if (vez !== minha) return false;
+    bipe(1174.66, 0.07, 0, 0.2); bipe(880, 0.09, 0.09, 0.2); await pausa(380); if (vez !== minha) return false;
   }
   aoFalar(-1); return true;
 }

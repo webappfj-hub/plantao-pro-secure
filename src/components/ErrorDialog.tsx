@@ -1,3 +1,4 @@
+import { tocar } from '@/lib/som';
 import { useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -29,25 +30,7 @@ const HEADERS: Record<NonNullable<ErrorDialogProps['type']>, string> = {
   register: 'Cadastro necessário',
 };
 
-function playChime() {
-  try {
-    const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
-    const now = ctx.currentTime;
-    [880, 587].forEach((f, i) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(f, now + i * 0.14);
-      gain.gain.setValueAtTime(0, now + i * 0.14);
-      gain.gain.linearRampToValueAtTime(0.09, now + i * 0.14 + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.14 + 0.35);
-      osc.start(now + i * 0.14);
-      osc.stop(now + i * 0.14 + 0.4);
-    });
-  } catch {}
-}
+const playChime = () => tocar('negado');
 
 /**
  * Diálogo institucional de bloqueio/restrição de acesso — usado para conta

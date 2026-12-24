@@ -137,7 +137,7 @@ function Board({ level, paused, onHud, onEnd }: { level: Level; paused: boolean;
     // Poeira suspensa no facho.
     const pts = new Float32Array(270 * 3).map(() => Math.random()); const po = new T.Points(new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(pts.map((v, i) => (i % 3 === 1 ? v * ALT : (v - 0.5) * 9)), 3)), new T.PointsMaterial({ color: 0xfff0d0, size: 0.014, transparent: true, opacity: 0.4, depthWrite: false })); cena.add(po);
 
-    const som = criarCorrida();
+    const som = criarCorrida('cimento');
     // Ferramentas: guarda uma, saca outra, e cada uma tem o próprio gesto.
     const f = { atual: 'lanterna' as Ferramenta, prox: null as Ferramenta | null, alto: 0, uso: 0, combo: 0, bloq: 0, foco: 0, focoA: 0, nv: 0, rota: 0, espera: 0, chamada: 0, aviso: 0, po: 6, jato: 0 };
     let abertas = 0, dica = 0;
