@@ -578,3 +578,7 @@ body:has(.sp) .ph-dock { display: none; }
 @media (max-width: 380px) { .lo-pill { max-width: 100%; font-size: .875rem; } }
 @media (prefers-reduced-motion: reduce) { .lo-pill > i { animation: none; } }
 @media (min-width: 641px) { .lo-pill { margin-left: 12px; } }
+/* Notebook: com a marca no topo, o botão Entrar não pode sair da tela. */
+@media (min-width: 1081px) and (max-width: 1480px) { .ph-head .ph-nav { gap: 16px; } .ph-head .ph-wrap { gap: 14px; } }
+@media (min-width: 1081px) and (max-width: 1400px) { .ph-head .ph-clock { display: none; } }
+@media (min-width: 1081px) and (max-width: 1200px) { .ph-head .ph-nav { display: none; } .ph-head .ph-brand { margin-right: auto; } }

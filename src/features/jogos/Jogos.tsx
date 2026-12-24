@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { ArrowLeft, Car, Cat, CircleDot, Flashlight, Footprints, Grid2x2, Spade, TextSearch, Volume2, VolumeX } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { ArrowLeft, Car, Cat, ChevronLeft, ChevronRight, CircleDot, Flashlight, Footprints, Grid2x2, Play, Spade, TextSearch, Volume2, VolumeX } from 'lucide-react';
 import { FullscreenButton } from '@/components/FullscreenButton';
 import { AssinaturaQR } from '@/components/AssinaturaQR';
 import fundo from '@/assets/abertura/bandeira.webp';
@@ -22,6 +22,8 @@ import artCartas from '@/assets/abertura/equipe.webp';
 import artCaca from '@/assets/abertura/viatura.webp';
 import artOnca from '@/assets/abertura/bravo.webp';
 import artPinball from '@/assets/midias/ronda-noturna.webp';
+import { Objeto3D } from '@/features/objetos3d/Objeto3D';
+import type { Vitrine } from '@/features/objetos3d/vitrine';
 import './jogos.css';
 
 const GAMES = [
@@ -40,6 +42,10 @@ type Id = (typeof GAMES)[number]['id'];
 export function Jogos({ onClose, status, overlay }: { onClose: () => void; status?: string; overlay?: boolean }) {
   const [id, setId] = useState<Id | null>(null);
   const [mute, setMute] = useState(isMuted);
+  const [foco, setFoco] = useState(0);
+  const roda = useRef<Vitrine | null>(null), avisos = useRef({ aoFocar: setFoco });
+  const ir = (i: number) => { const k = (i + GAMES.length) % GAMES.length; setFoco(k); roda.current?.irPara(k); };
+  const frente = GAMES[foco];
   const game = GAMES.find((g) => g.id === id);
   return (
     <div className={`jx${overlay ? ' jx-over' : ''}${game ? ' jx-play' : ' jx-home'}`}>
@@ -62,14 +68,31 @@ export function Jogos({ onClose, status, overlay }: { onClose: () => void; statu
       {id === 'pinball' && <Pinball />}
       {!id && (
         <>
-          <div className="jx-menu jx-hub mi-list">
-            {GAMES.map((g) => (
-              <button key={g.id} type="button" onClick={() => setId(g.id)}>
-                <img src={g.art} alt="" />
-                <b><g.Icon size={17} aria-hidden />{g.name}</b><span>{g.text}</span><em>Jogar</em>
-              </button>
-            ))}
-          </div>
+          <Objeto3D<Vitrine>
+            className="jx-roda" rotulo="Roda com um objeto de cada jogo. Os botões abaixo fazem a mesma escolha."
+            montar={(cv) => import('@/features/objetos3d/vitrine').then((v) => v.montarVitrine(cv, () => avisos.current, foco))}
+            aoMontar={(v) => { roda.current = v; }}
+            reserva={
+              <div className="jx-menu jx-hub mi-list">
+                {GAMES.map((g) => (
+                  <button key={g.id} type="button" onClick={() => setId(g.id)}>
+                    <img src={g.art} alt="" />
+                    <b><g.Icon size={17} aria-hidden />{g.name}</b><span>{g.text}</span><em>Jogar</em>
+                  </button>
+                ))}
+              </div>
+            }
+          >
+            <div className="jx-frente">
+              <button type="button" className="jx-seta" aria-label="Jogo anterior" onClick={() => ir(foco - 1)}><ChevronLeft size={26} aria-hidden /></button>
+              <div aria-live="polite"><h2>{frente.name}</h2><p>{frente.text}</p></div>
+              <button type="button" className="jx-seta" aria-label="Próximo jogo" onClick={() => ir(foco + 1)}><ChevronRight size={26} aria-hidden /></button>
+              <button type="button" className="jx-jogar" onClick={() => setId(frente.id)}><Play size={20} fill="currentColor" aria-hidden />Jogar</button>
+            </div>
+            <nav className="jx-lista" aria-label="Todos os jogos">
+              {GAMES.map((g, i) => <button key={g.id} type="button" aria-pressed={i === foco} onClick={() => ir(i)}><g.Icon size={18} aria-hidden />{g.name}</button>)}
+            </nav>
+          </Objeto3D>
           <footer className="jx-sign"><AssinaturaQR /></footer>
         </>
       )}
