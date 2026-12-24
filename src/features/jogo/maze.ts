@@ -6,7 +6,7 @@ export interface Level {
   start: Cell; exit: Cell; posts: Cell[]; packs: Cell[];
   /** A partir do nível 5 os postos seguem a ordem numerada. */
   ordered: boolean;
-  /** Segundos de lanterna. */
+  /** Segundos de lanterna, já com a folga para as fugas e as ameaças da noite. */
   battery: number;
 }
 
@@ -79,7 +79,7 @@ export function buildLevel(n: number, aspect = 1): Level {
   for (const p of posts) { steps += distances(wall, at)[p.y][p.x]; at = p; }
   steps += distances(wall, at)[far.y][far.x];
   const slack = Math.max(1.55, 2.9 - n * 0.07);
-  return { n, size, w, h, wall, start, exit: far, posts, packs, ordered: n >= 5, battery: Math.round((steps / TILES_PER_SECOND) * slack + 8) };
+  return { n, size, w, h, wall, start, exit: far, posts, packs, ordered: n >= 5, battery: Math.round((steps / TILES_PER_SECOND) * slack + 8 + 24 + Math.min(20, n) * 2.5) };
 }
 
 /** Estrelas pela carga que sobrou: 3 com metade ou mais, 2 com um quarto ou mais. */

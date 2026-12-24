@@ -66,3 +66,4 @@
 .rw button:focus-visible { outline: 3px solid hsl(var(--act)); outline-offset: -3px; }
 @media (max-width: 900px) { .rw { right: 10px; bottom: calc(92px + env(safe-area-inset-bottom)); width: min(292px, calc(100vw - 20px)); } }
 @media (prefers-reduced-motion: reduce) { .rw, .rw * { animation: none !important; transition: none !important; } }
+.light-theme .ph[data-area] .ph-foot [role='note'] > * { color: hsl(var(--foreground)); }

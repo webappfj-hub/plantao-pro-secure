@@ -50,7 +50,7 @@ const trama = () => pintar(64, 64, (c) => { for (let y = 0; y < 64; y += 2) for 
 /** Colete com tiras costuradas (MOLLE). */
 const tiras = () => pintar(64, 128, (c) => { c.fillStyle = '#9a9a9a'; c.fillRect(0, 0, 64, 128); for (let y = 6; y < 128; y += 26) { c.fillStyle = '#ffffff'; c.fillRect(0, y, 64, 13); c.fillStyle = '#4a4a4a'; c.fillRect(0, y + 13, 64, 2.5); c.fillRect(0, y - 2, 64, 2); for (let x = 8; x < 64; x += 22) { c.fillStyle = '#555'; c.fillRect(x, y, 2, 13); } } });
 
-export interface Pessoa { no: T.Group; osso: (n: string) => T.Object3D | undefined; pose: (ciclo: number, correndo: number, parado: number, dt: number) => void }
+export interface Pessoa { no: T.Group; osso: (n: string) => T.Object3D | undefined; pose: (ciclo: number, correndo: number, parado: number, dt: number) => void; /** Balança um osso para a frente (positivo) ou para trás, por cima da animação do quadro. */ girar: (osso: string, ang: number) => void }
 /** Carrega o personagem uma vez; `novo` devolve cópias que dividem malha e tecido. */
 export async function molde(url: string, cores: Record<string, number> = {}): Promise<{ novo: () => Pessoa }> {
   const g = await new GLTFLoader().loadAsync(url), pano = trama();
@@ -69,12 +69,19 @@ export async function molde(url: string, cores: Record<string, number> = {}): Pr
     const corpo = clone(g.scene), no = new T.Group(); no.add(corpo);
     const mx = new T.AnimationMixer(corpo), acao = (n: string) => { const a = mx.clipAction(T.AnimationClip.findByName(g.animations, n)); a.play(); return a; };
     const corre = acao('Run'), para = acao('Idle'), dur = corre.getClip().duration;
+    const antes = new Map<T.Object3D, T.Quaternion>(), qa = new T.Quaternion(), qb = new T.Quaternion(), ex = new T.Vector3();
     return {
       no, osso: (n) => corpo.getObjectByName(n),
       /** `ciclo` (0 a 1) comanda a passada, para o pé e o som baterem juntos. */
       pose(ciclo, correndo, parado, dt) {
+        antes.forEach((q, b) => b.quaternion.copy(q)); antes.clear(); // o mixer não reescreve osso parado
         corre.setEffectiveWeight(correndo); para.setEffectiveWeight(parado); corre.setEffectiveTimeScale(0);
         corre.time = (((ciclo % 1) + 1) % 1) * dur; mx.update(dt);
+      },
+      girar(n, ang) {
+        const b = corpo.getObjectByName(n); if (!b?.parent) return; if (!antes.has(b)) antes.set(b, b.quaternion.clone());
+        no.getWorldQuaternion(qa); b.parent.getWorldQuaternion(qb).invert(); ex.set(1, 0, 0).applyQuaternion(qa).applyQuaternion(qb);
+        b.quaternion.premultiply(qa.setFromAxisAngle(ex, ang));
       },
     };
   } };

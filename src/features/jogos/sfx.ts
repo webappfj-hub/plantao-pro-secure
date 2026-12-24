@@ -55,6 +55,14 @@ const SOUNDS = {
   target: () => { tone(880, 0.1, 'sine', 0.14); tone(1320, 0.14, 'sine', 0.1, 1320, 0.07); },
   launch: () => tone(260, 0.4, 'sawtooth', 0.09, 1200),
   drain: () => tone(600, 0.6, 'sawtooth', 0.09, 180),
+  urro: () => { tone(120, 0.9, 'sawtooth', 0.13, 48); tone(78, 1, 'square', 0.05, 36); noise(0.7, 0.3, 300); },
+  assombro: () => { tone(420, 1.1, 'sine', 0.09, 760); tone(437, 1.1, 'sine', 0.07, 640, 0.08); noise(0.9, 0.12, 1700); },
+  sumiu: () => { tone(900, 0.7, 'sine', 0.1, 110); noise(0.5, 0.25, 2600); },
+  tombo: () => { tone(150, 0.5, 'sawtooth', 0.12, 32); noise(0.35, 0.5, 240); },
+  pancada: () => { noise(0.12, 0.6, 420); tone(130, 0.16, 'triangle', 0.22, 48); },
+  bloqueio: () => { noise(0.1, 0.5, 1500); tone(240, 0.22, 'triangle', 0.16, 120); },
+  dor: () => { noise(0.18, 0.5, 260); tone(210, 0.28, 'sawtooth', 0.1, 80); },
+  jato: () => noise(0.75, 0.55, 3400),
   siren: () => [0, 0.25, 0.5].forEach((d) => tone(650, 0.24, 'square', 0.06, 980, d)),
 };
 /** Para sons contínuos (motor, sirene): o mesmo contexto e volume geral. */
