@@ -52,7 +52,7 @@ const tiras = () => pintar(64, 128, (c) => { c.fillStyle = '#9a9a9a'; c.fillRect
 
 export interface Pessoa { no: T.Group; osso: (n: string) => T.Object3D | undefined; pose: (ciclo: number, correndo: number, parado: number, dt: number) => void; /** Balança um osso para a frente (positivo) ou para trás, por cima da animação do quadro. */ girar: (osso: string, ang: number) => void }
 /** Carrega o personagem uma vez; `novo` devolve cópias que dividem malha e tecido. */
-export async function molde(url: string, cores: Record<string, number> = {}): Promise<{ novo: () => Pessoa }> {
+export async function molde(url: string, cores: Record<string, number> = {}, passada: 'Run' | 'Walk' = 'Run'): Promise<{ novo: () => Pessoa }> {
   const g = await new GLTFLoader().loadAsync(url), pano = trama();
   pano.wrapS = pano.wrapT = T.RepeatWrapping; pano.repeat.set(6, 6);
   g.scene.rotation.y = Math.PI;
@@ -68,7 +68,7 @@ export async function molde(url: string, cores: Record<string, number> = {}): Pr
   return { novo() {
     const corpo = clone(g.scene), no = new T.Group(); no.add(corpo);
     const mx = new T.AnimationMixer(corpo), acao = (n: string) => { const a = mx.clipAction(T.AnimationClip.findByName(g.animations, n)); a.play(); return a; };
-    const corre = acao('Run'), para = acao('Idle'), dur = corre.getClip().duration;
+    const corre = acao(passada), para = acao('Idle'), dur = corre.getClip().duration;
     const antes = new Map<T.Object3D, T.Quaternion>(), qa = new T.Quaternion(), qb = new T.Quaternion(), ex = new T.Vector3();
     return {
       no, osso: (n) => corpo.getObjectByName(n),
