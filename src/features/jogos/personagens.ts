@@ -1,13 +1,13 @@
 import agenteUrl from '@/assets/jogos3d/agente.glb?url';
 import fugaUrl from '@/assets/jogos3d/fuga.glb?url';
 import fuga2Url from '@/assets/jogos3d/fuga2.glb?url';
-import { T, molde, pintar, type Pessoa } from './tres';
+import { T, molde, type Pessoa } from './tres';
 
 /** Agentes que o jogador pode escolher. Todos com rosto genérico; o que muda é a roupa. */
 export const AGENTES = [
   { id: 'farda', nome: 'Farda completa', dica: 'Colete e boné. Aguenta mais tropeços', cores: {}, esconde: /^$/, oculos: false, vel: 0, folego: 1, vida: 4 },
   { id: 'polo', nome: 'Polo e cáqui', dica: 'Sem colete. Fôlego que dura mais', cores: { camisa: 0x1a2440, calca: 0xb39a6c, bota: 0x3a2a1c }, esconde: /colete/, oculos: false, vel: 0, folego: 1.35, vida: 3 },
-  { id: 'paisana', nome: 'À paisana', dica: 'Camiseta, jeans e óculos. O mais rápido', cores: { camisa: 0x171e30, calca: 0x3d4f6b, bota: 0xd9dadc }, esconde: /colete|bone|cinto/, oculos: true, vel: 0.22, folego: 0.9, vida: 3 },
+  { id: 'paisana', nome: 'À paisana', dica: 'Camiseta, jeans e óculos. O mais rápido', cores: { camisa: 0x171e30, calca: 0x3d4f6b, bota: 0xd9dadc }, esconde: /colete|bone|cinto|dizeres/, oculos: true, vel: 0.22, folego: 0.9, vida: 3 },
 ] as const;
 export type Agente = (typeof AGENTES)[number];
 
@@ -17,21 +17,14 @@ export function vestir(p: Pessoa, a: Agente) {
   p.pose(0, 0, 1, 0); p.no.updateMatrixWorld(true);
   const b = p.osso('Head');
   if (a.oculos && b) {
-    const g = new T.Group(), lente = new T.MeshStandardMaterial({ color: 0x07090c, roughness: 0.12, metalness: 0.4 });
-    for (const q of [-1, 1]) { const l = new T.Mesh(new T.BoxGeometry(0.056, 0.036, 0.012), lente); l.position.x = q * 0.034; const h = new T.Mesh(new T.BoxGeometry(0.007, 0.009, 0.1), lente); h.position.set(q * 0.068, 0.006, 0.05); g.add(l, h); }
-    g.position.copy(p.no.worldToLocal(b.getWorldPosition(new T.Vector3()))).add(new T.Vector3(0, 0.052, -0.118)); p.no.add(g); g.updateMatrixWorld(true); b.attach(g);
+    const g = new T.Group(), lente = new T.MeshStandardMaterial({ color: 0x0b0e13, roughness: 0.08, metalness: 0.6, side: T.DoubleSide }), aro = new T.MeshStandardMaterial({ color: 0x08090b, roughness: 0.45, side: T.DoubleSide });
+    const arco = (r: number, h: number, de: number, ate: number, m: T.Material, y = 0) => { const k = new T.Mesh(new T.CylinderGeometry(r, r * 0.97, h, 14, 1, true, Math.PI + de, ate - de), m); k.position.y = y; k.scale.x = 0.8; g.add(k); };
+    for (const q of [-1, 1]) { arco(0.117, 0.034, q > 0 ? 0.1 : -0.86, q > 0 ? 0.86 : -0.1, lente); arco(0.1185, 0.006, q > 0 ? 0.06 : -0.9, q > 0 ? 0.9 : -0.06, aro, 0.018); arco(0.116, 0.009, q > 0 ? 0.86 : -1.75, q > 0 ? 1.75 : -0.86, aro, 0.012); } arco(0.118, 0.006, -0.12, 0.12, aro, 0.006);
+    g.position.copy(p.no.worldToLocal(b.getWorldPosition(new T.Vector3()))).add(new T.Vector3(0, 0.041, -0.008)); p.no.add(g); g.updateMatrixWorld(true); b.attach(g);
   }
   return p;
 }
-export async function criarAgente(a: Agente, costas?: string) {
-  const p = (await molde(agenteUrl, a.cores)).novo();
-  if (costas && a.id !== 'paisana') {
-    const nome = pintar(512, 128, (c) => { c.fillStyle = '#f2f3f5'; c.font = '900 104px Archivo, Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(costas, 256, 68, 490); });
-    const raio = a.id === 'farda' ? 0.5 : 0.465, placa = new T.Mesh(new T.CylinderGeometry(raio, raio, 0.06, 12, 1, true, Math.PI - 0.24, 0.48), new T.MeshStandardMaterial({ map: nome, transparent: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2 }));
-    placa.position.set(0, 0.02, 0.315); p.osso('Spine2')?.add(placa);
-  }
-  return vestir(p, a);
-}
+export const criarAgente = async (a: Agente) => vestir((await molde(agenteUrl, a.cores)).novo(), a);
 
 /** Quem foge. O agasalho vermelho vem primeiro; os outros variam sem repetir na mesma partida. */
 export const FUGITIVOS: { m: 0 | 1; c: Record<string, number> }[] = [

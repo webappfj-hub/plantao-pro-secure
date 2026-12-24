@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 
@@ -24,9 +25,13 @@ export function criarPalco(cv: HTMLCanvasElement, sombras = true) {
   const cena = new T.Scene(), camera = new T.PerspectiveCamera(60, 1, 0.05, 260);
   const medir = () => { const b = cv.getBoundingClientRect(); if (!b.width || !b.height) return; r.setSize(b.width, b.height, false); camera.aspect = b.width / b.height; camera.updateProjectionMatrix(); };
   const ro = new ResizeObserver(medir); ro.observe(cv); medir();
+  // Aparelho que não acompanha: baixa a nitidez aos poucos até o movimento ficar liso.
+  let vigia = 0, antes = 0, soma = 0, conta = -45;
+  const vigiar = (t: number) => { vigia = requestAnimationFrame(vigiar); const d = t - antes; antes = t; if (d > 400) { soma = 0; conta = -20; return; } if (++conta <= 0) return; soma += d; if (conta < 50) return; if (soma / conta > 23 && r.getPixelRatio() > 0.8) { r.setPixelRatio(Math.max(0.8, r.getPixelRatio() * 0.82)); medir(); } soma = 0; conta = -10; };
+  vigia = requestAnimationFrame(vigiar);
   const fechar = () => {
     curva.value.set(0, 0);
-    ro.disconnect();
+    ro.disconnect(); cancelAnimationFrame(vigia);
     cena.traverse((o) => { const m = o as T.Mesh; m.geometry?.dispose(); for (const k of ([] as T.Material[]).concat(m.material ?? [])) { for (const v of Object.values(k)) if (v instanceof T.Texture) v.dispose(); k.dispose(); } });
     r.dispose();
   };
@@ -47,14 +52,14 @@ export function pintar(w: number, h: number, f: (c: CanvasRenderingContext2D) =>
 /** Trama de tecido: relevo fino para a farda não parecer plástico. */
 const trama = () => pintar(64, 64, (c) => { for (let y = 0; y < 64; y += 2) for (let x = 0; x < 64; x += 2) { const v = 110 + ((x + y) % 4 ? 36 : 0) + Math.random() * 60; c.fillStyle = `rgb(${v},${v},${v})`; c.fillRect(x, y, 2, 2); } });
 
-/** Colete com tiras costuradas (MOLLE). */
-const tiras = () => pintar(64, 128, (c) => { c.fillStyle = '#9a9a9a'; c.fillRect(0, 0, 64, 128); for (let y = 6; y < 128; y += 26) { c.fillStyle = '#ffffff'; c.fillRect(0, y, 64, 13); c.fillStyle = '#4a4a4a'; c.fillRect(0, y + 13, 64, 2.5); c.fillRect(0, y - 2, 64, 2); for (let x = 8; x < 64; x += 22) { c.fillStyle = '#555'; c.fillRect(x, y, 2, 13); } } });
+/** Letreiro das costas da farda. */
+const dizeres = () => pintar(512, 218, (c) => { c.fillStyle = '#eef0f3'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '900 116px Archivo, Arial, sans-serif'; c.fillText('AGENTE', 256, 76, 470); c.font = '800 56px Archivo, Arial, sans-serif'; c.fillText('SOCIOEDUCATIVO', 256, 172, 470); });
 
 export interface Pessoa { no: T.Group; osso: (n: string) => T.Object3D | undefined; pose: (ciclo: number, correndo: number, parado: number, dt: number) => void; /** Balança um osso para a frente (positivo) ou para trás, por cima da animação do quadro. */ girar: (osso: string, ang: number) => void }
 /** Carrega o personagem uma vez; `novo` devolve cópias que dividem malha e tecido. */
 export async function molde(url: string, cores: Record<string, number> = {}, passada: 'Run' | 'Walk' = 'Run'): Promise<{ novo: () => Pessoa }> {
-  const g = await new GLTFLoader().loadAsync(url), pano = trama();
-  pano.wrapS = pano.wrapT = T.RepeatWrapping; pano.repeat.set(6, 6);
+  const g = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url), pano = trama(), fios = (g.parser.json as { asset: { extras?: { trama?: number } } }).asset.extras?.trama ?? 6;
+  pano.wrapS = pano.wrapT = T.RepeatWrapping; pano.repeat.set(fios, fios);
   g.scene.rotation.y = Math.PI;
   g.scene.traverse((o) => {
     const m = o as T.SkinnedMesh; if (!m.isMesh) return;
@@ -62,8 +67,8 @@ export async function molde(url: string, cores: Record<string, number> = {}, pas
     const k = m.material as T.MeshStandardMaterial;
     if (cores[k.name] !== undefined) k.color.set(cores[k.name]);
     k.vertexColors = true;
-    if (k.name === 'colete') { const t = tiras(); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(1.6, 0.42); k.map = t; k.bumpMap = t; k.bumpScale = 3; k.color.set(0x2a2d33); }
-    else if (!/pele|bota|cabelo/.test(k.name)) { k.bumpMap = pano; k.bumpScale = 0.9; }
+    if (/dizeres/.test(k.name)) { k.map = dizeres(); k.vertexColors = false; k.transparent = true; k.depthWrite = false; k.polygonOffset = true; k.polygonOffsetFactor = -2; m.castShadow = false; }
+    else if (!/pele|bota|cabelo|detalhe/.test(k.name)) { k.bumpMap = pano; k.bumpScale = 0.9; }
   });
   return { novo() {
     const corpo = clone(g.scene), no = new T.Group(); no.add(corpo);

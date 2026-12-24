@@ -2,6 +2,7 @@ import { T, pintar, type Pessoa } from '@/features/jogos/tres';
 import { AGENTES, criarAgente } from '@/features/jogos/personagens';
 import { play } from '@/features/jogos/sfx';
 import { distances, type Cell, type Level } from './maze';
+import type { Pavilhao } from './pavilhao';
 import { criarMonstro, prepararMonstros, type Especie, type Monstro } from './monstros';
 
 /** O que a noite reserva em cada nível: a fila cresce, e a cada cinco níveis fecha com um colosso. */
@@ -25,7 +26,7 @@ const FICHA: Record<Especie, { v: number; hp: number; peso: number; arma: number
   colosso: { v: 1.3, hp: 9, peso: 0.2, arma: 0.8, perto: 1.1, som: 'urro', chega: 'O colosso está no pavilhão. Apare a investida e bata enquanto ele está tonto.', cai: 'Colosso derrotado' },
 };
 
-interface Mal { tipo: Especie; x: number; y: number; vx: number; vy: number; hp: number; max: number; estado: 'caca' | 'arma' | 'salto' | 'tonto' | 'some'; t: number; dura: number; espera: number; investe: boolean; dx: number; dy: number; acertou: boolean; olha: number; flash: number; nasce: number; sumido: number; semente: number; corpo: Monstro; g: T.Group; barra: T.Sprite; fundo: T.Sprite }
+interface Mal { tipo: Especie; x: number; y: number; vx: number; vy: number; hp: number; max: number; estado: 'caca' | 'arma' | 'golpe' | 'salto' | 'tonto' | 'some'; /** Segundos batendo em uma porta fechada. */ porta: number; t: number; dura: number; espera: number; investe: boolean; dx: number; dy: number; acertou: boolean; olha: number; flash: number; nasce: number; sumido: number; semente: number; corpo: Monstro; g: T.Group; barra: T.Sprite; fundo: T.Sprite }
 export interface Placar { vida: number; abates: number; sequencia: number }
 
 interface Contexto {
@@ -36,9 +37,10 @@ interface Contexto {
   sentir: (q: 'dor' | 'bloqueio' | 'acerto') => void;
   carga: (parte: number) => void;
   defende: () => boolean;
+  pav: Pavilhao;
 }
 
-export function criarAmeacas({ cena, level, CEL, ALT, me, falar, sentir, carga, defende }: Contexto) {
+export function criarAmeacas({ cena, level, CEL, ALT, me, falar, sentir, carga, defende, pav }: Contexto) {
   const { wall, w, h } = level, px = (c: number) => c * CEL;
   const solido = (x: number, y: number) => wall[Math.floor(y)]?.[Math.floor(x)] !== false;
   const placar: Placar = { vida: 5, abates: 0, sequencia: 0 };
@@ -81,9 +83,8 @@ export function criarAmeacas({ cena, level, CEL, ALT, me, falar, sentir, carga, 
   void prepararMonstros().then(() => { prontos = true; });
 
   /* ---------- Movimento ---------- */
-  const cabe = (x: number, y: number, raio: number) => !solido(x - raio, y - raio) && !solido(x + raio, y - raio) && !solido(x - raio, y + raio) && !solido(x + raio, y + raio);
   /** Anda sem atravessar parede. Devolve verdadeiro se bateu em uma. */
-  const anda = (o: { x: number; y: number }, dx: number, dy: number, raio = 0.2) => { let bateu = false; if (cabe(o.x + dx, o.y, raio)) o.x += dx; else bateu = Math.abs(dx) > Math.abs(dy); if (cabe(o.x, o.y + dy, raio)) o.y += dy; else bateu = bateu || Math.abs(dy) > Math.abs(dx); return bateu; };
+  const anda = (o: { x: number; y: number }, dx: number, dy: number, raio = 0.2, cabe = pav.cabeMal) => { let bateu = false; if (cabe(o.x + dx, o.y, raio)) o.x += dx; else bateu = Math.abs(dx) > Math.abs(dy); if (cabe(o.x, o.y + dy, raio)) o.y += dy; else bateu = bateu || Math.abs(dy) > Math.abs(dx); return bateu; };
   /** Próximo ponto descendo o mapa de distâncias: sempre pelo meio do corredor. */
   const guia = (o: { x: number; y: number }, d: number[][]) => {
     const cx = Math.floor(o.x), cy = Math.floor(o.y), aqui = d[cy]?.[cx] ?? -1; if (aqui <= 0) return { x: cx + 0.5, y: cy + 0.5 };
@@ -91,7 +92,7 @@ export function criarAmeacas({ cena, level, CEL, ALT, me, falar, sentir, carga, 
     const fora = n[0] ? Math.abs(o.y - cy - 0.5) : Math.abs(o.x - cx - 0.5); // alinha antes de dobrar a esquina
     return fora > 0.22 ? { x: cx + 0.5, y: cy + 0.5 } : { x: cx + n[0] + 0.5, y: cy + n[1] + 0.5 };
   };
-  const enxerga = (x: number, y: number) => { const d = Math.hypot(x - me.x, y - me.y); for (let k = 0.2; k < d; k += 0.2) if (solido(me.x + ((x - me.x) * k) / d, me.y + ((y - me.y) * k) / d)) return false; return true; };
+  const enxerga = (x: number, y: number) => { const d = Math.hypot(x - me.x, y - me.y); for (let k = 0.1; k < d; k += 0.18) if (pav.cego(me.x + ((x - me.x) * k) / d, me.y + ((y - me.y) * k) / d)) return false; return true; };
   const relativo = (x: number, y: number) => { const ax = x - me.x, ay = y - me.y, d = Math.hypot(ax, ay) || 0.001; return { d, c: (ax * Math.cos(me.a) + ay * Math.sin(me.a)) / d, lado: Math.atan2(ay, ax) - me.a, ux: ax / d, uy: ay / d }; };
   let ateMim = distances(wall, level.start), refaz = 0;
 
@@ -100,7 +101,7 @@ export function criarAmeacas({ cena, level, CEL, ALT, me, falar, sentir, carga, 
     const op: Cell[] = []; for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const d = ateMim[y][x]; if (d >= 5 && d <= 10 && !enxerga(x + 0.5, y + 0.5)) op.push({ x, y }); }
     const c = op[Math.floor(Math.random() * op.length)]; if (!c) return false;
     const F = FICHA[tipo], corpo = criarMonstro(tipo), g = new T.Group(), { f, b } = barras(), max = F.hp + (level.n > 12 && tipo !== 'vulto' ? 1 : 0); g.add(corpo.g, f, b); cena.add(g);
-    males.push({ tipo, x: c.x + 0.5, y: c.y + 0.5, vx: 0, vy: 0, hp: max, max, estado: 'caca', t: 0, dura: 1, espera: 0.8, investe: false, dx: 0, dy: 0, acertou: false, olha: 0, flash: 0, nasce: 0, sumido: 0, semente: Math.random() * 9, corpo, g, barra: b, fundo: f });
+    males.push({ tipo, x: c.x + 0.5, y: c.y + 0.5, vx: 0, vy: 0, hp: max, max, estado: 'caca', porta: 0, t: 0, dura: 1, espera: 0.8, investe: false, dx: 0, dy: 0, acertou: false, olha: 0, flash: 0, nasce: 0, sumido: 0, semente: Math.random() * 9, corpo, g, barra: b, fundo: f });
     play(F.som); falar(F.chega, 3.8); return true;
   };
   const fere = (o: Mal, dano: number, ux: number, uy: number, empurra: number, tonto: number) => {
@@ -115,7 +116,7 @@ export function criarAmeacas({ cena, level, CEL, ALT, me, falar, sentir, carga, 
   const atinge = (o: Mal, r: ReturnType<typeof relativo>) => {
     if (defende() && r.c > 0.3) { sentir('bloqueio'); fere(o, o.investe ? 1 : 0, r.ux, r.uy, 6, o.investe ? 2.2 : 1.3); falar(o.investe ? 'Investida aparada! Bata agora' : 'Escudo segurou', 1.6); return; }
     if (dor > 0) return; dor = 0.95; placar.vida--; combo = 0; sentir('dor');
-    if (o.tipo !== 'vulto') anda(me, -r.ux * (o.investe ? 0.5 : 0.22), -r.uy * (o.investe ? 0.5 : 0.22), 0.25);
+    if (o.tipo !== 'vulto') anda(me, -r.ux * (o.investe ? 0.5 : 0.22), -r.uy * (o.investe ? 0.5 : 0.22), 0.2, pav.cabe);
     if (placar.vida === 2) falar('Fôlego baixo: cada posto conferido recupera um.', 3);
   };
   const arma = (o: Mal, dura: number, investe: boolean, r: ReturnType<typeof relativo>) => { o.estado = 'arma'; o.t = o.dura = dura; o.investe = investe; o.dx = -r.ux; o.dy = -r.uy; o.acertou = false; if (investe) play(FICHA[o.tipo].som); };
@@ -147,8 +148,13 @@ export function criarAmeacas({ cena, level, CEL, ALT, me, falar, sentir, carga, 
         const r = relativo(o.x, o.y), quer = F.v + level.n * 0.02, ve = o.tipo === 'vulto' || enxerga(o.x, o.y), grande = o.tipo === 'bruto' || o.tipo === 'colosso'; let ax = 0, ay = 0, pega = 7;
         if (o.estado === 'tonto') { pega = 4; if (o.t <= 0) { o.estado = 'caca'; o.espera = Math.max(o.espera, 0.4); } }
         else if (o.estado === 'arma') {
-          if (o.t <= 0) { if (o.investe) { o.estado = 'salto'; o.t = o.dura = grande ? 1.5 : 0.42; } else { o.estado = 'caca'; o.espera = o.tipo === 'colosso' ? 0.9 : 1.5; if (r.d < F.perto + 0.2) atinge(o, r); if (grande) { tremeu = 1; solta(px(o.x + o.dx * 0.5), 0.1, px(o.y + o.dy * 0.5), CLARO, 18, 1.6); } } }
+          if (o.t <= 0) { if (o.investe) { o.estado = 'salto'; o.t = o.dura = grande ? 1.5 : 0.42; } else { o.estado = 'golpe'; o.t = o.dura = grande ? 0.5 : 0.4; o.dx = -r.ux; o.dy = -r.uy; o.acertou = false; } }
           else if (o.investe && o.t > 0.16) { o.dx = -r.ux; o.dy = -r.uy; } // mira até pouco antes de partir
+        } else if (o.estado === 'golpe') {
+          // O golpe sai com o corpo: avança, bate no meio do gesto e só depois se recompõe. Dá para sair da frente.
+          const k = 1 - o.t / o.dura, v = k < 0.4 ? (grande ? 2.6 : 3.2) * (r.d > 0.5 ? 1 : 0) : 0; ax = o.dx * v; ay = o.dy * v; pega = 14;
+          if (!o.acertou && k > 0.34) { o.acertou = true; if (r.d < F.perto + 0.15 && -(r.ux * o.dx + r.uy * o.dy) > 0.5) atinge(o, r); if (grande) { tremeu = Math.max(tremeu, 1); solta(px(o.x + o.dx * 0.5), 0.1, px(o.y + o.dy * 0.5), CLARO, 18, 1.6); } }
+          if ((o.estado as string) === 'golpe' && o.t <= 0) { o.estado = 'caca'; o.espera = o.tipo === 'colosso' ? 0.7 : 1.2; }
         } else if (o.estado === 'salto') {
           const v = grande ? 4.6 : 5.6; ax = o.dx * v; ay = o.dy * v; pega = 12;
           if (!o.acertou && r.d < (grande ? 0.75 : 0.6)) { o.acertou = true; atinge(o, r); if (grande && (o.estado as string) === 'salto') o.t = Math.min(o.t, 0.15); }
@@ -168,23 +174,27 @@ export function criarAmeacas({ cena, level, CEL, ALT, me, falar, sentir, carga, 
             const d = Math.hypot(tx - o.x, ty - o.y) || 1, recua = o.tipo === 'rastejador' && o.espera > 0.2 && r.d < 1.5 ? -0.7 : 1, v = quer * recua * (1 + o.sumido * 0.7); ax = ((tx - o.x) / d) * v; ay = ((ty - o.y) / d) * v;
           }
         }
+        // Porta fechada no caminho: esmurra até ela ceder. Vultos atravessam.
+        const trava = o.tipo !== 'vulto' && o.estado === 'caca' && (ax || ay) ? pav.fechada(o.x, o.y, ax, ay) : undefined;
+        if (trava) { ax = ay = 0; const ciclo = grande ? 1 : 0.75, antes = Math.floor(o.porta / ciclo); o.porta += dt; if (Math.floor(o.porta / ciclo) > antes) { const cedeu = pav.pancada(trava, o.x, o.y, o.tipo === 'colosso' ? 2 : o.tipo === 'bruto' ? 1 : 0.5); if (r.d < 6) { play(cedeu ? 'tombo' : 'pancada'); tremeu = Math.max(tremeu, cedeu ? 1.5 : 0.7); } solta(px(trava.cx), 1.3, px(trava.cy), CLARO, cedeu ? 34 : 8, cedeu ? 2.4 : 1.2); if (cedeu && r.d < 6) falar('Arrombaram a porta!', 1.8); } }
+        else o.porta = 0;
         const k = Math.min(1, dt * pega); o.vx += (ax - o.vx) * k; o.vy += (ay - o.vy) * k;
         if (o.tipo === 'vulto') { o.x = Math.max(0.6, Math.min(w - 0.6, o.x + o.vx * dt)); o.y = Math.max(0.6, Math.min(h - 0.6, o.y + o.vy * dt)); }
-        else if (anda(o, o.vx * dt, o.vy * dt, grande ? 0.26 : 0.2) && o.estado === 'salto' && grande) { tremeu = 1.6; play('pancada'); solta(px(o.x), 1.2, px(o.y), CLARO, 30, 2.2); o.estado = 'tonto'; o.t = o.dura = 1.9; o.vx = -o.dx; o.vy = -o.dy; if (r.d < 4) falar('Ele bateu na parede. Aproveite!', 1.8); }
+        else if (anda(o, o.vx * dt, o.vy * dt, grande ? 0.26 : 0.2) && o.estado === 'salto' && grande) { const p = pav.fechada(o.x - o.dx * 0.2, o.y - o.dy * 0.2, o.dx, o.dy); tremeu = 1.6; if (p && pav.pancada(p, o.x, o.y, 9)) { play('tombo'); solta(px(p.cx), 1.3, px(p.cy), CLARO, 40, 2.6); falar('Arrombaram a porta!', 1.8); continue; } play('pancada'); solta(px(o.x), 1.2, px(o.y), CLARO, 30, 2.2); o.estado = 'tonto'; o.t = o.dura = 1.9; o.vx = -o.dx; o.vy = -o.dy; if (r.d < 4) falar('Ele bateu na parede. Aproveite!', 1.8); }
       }
     },
     desenhar(dt: number, t: number) {
       let perto: Mal | null = null, menor = 9;
       for (const o of males) {
         const r = relativo(o.x, o.y); if (r.d < menor && o.estado !== 'some') { menor = r.d; perto = o; }
-        const preso = o.estado === 'salto', alvo = preso ? -Math.atan2(o.dy, o.dx) - Math.PI / 2 : -Math.atan2(me.y - o.y, me.x - o.x) - Math.PI / 2; o.olha += Math.atan2(Math.sin(alvo - o.olha), Math.cos(alvo - o.olha)) * Math.min(1, dt * (preso ? 14 : 7));
+        const preso = o.estado === 'salto' || o.estado === 'golpe', alvo = preso ? -Math.atan2(o.dy, o.dx) - Math.PI / 2 : -Math.atan2(me.y - o.y, me.x - o.x) - Math.PI / 2; o.olha += Math.atan2(Math.sin(alvo - o.olha), Math.cos(alvo - o.olha)) * Math.min(1, dt * (preso ? 14 : 7));
         o.g.position.set(px(o.x), o.tipo === 'vulto' ? 0.1 + Math.sin(t / 520 + o.semente) * 0.08 : 0, px(o.y)); o.g.rotation.set(0, o.olha, 0); o.g.scale.setScalar(o.tipo === 'vulto' ? 1 : 0.4 + 0.6 * o.nasce);
-        const k = o.estado === 'some' ? Math.min(1, o.t) : 1 - o.t / o.dura; o.corpo.anima({ estado: o.estado, k, vel: Math.hypot(o.vx, o.vy) * CEL * 0.42, flash: o.flash }, dt, t + o.semente * 700); if (o.tipo === 'vulto') o.corpo.g.visible = o.sumido < 0.92;
+        const k = o.estado === 'some' ? Math.min(1, o.t) : 1 - o.t / o.dura; o.corpo.anima({ estado: o.porta > 0 ? 'arma' : o.estado, k: o.porta > 0 ? (o.porta / (o.tipo === 'rastejador' ? 0.75 : 1)) % 1 : k, vel: Math.hypot(o.vx, o.vy) * CEL * 0.42, flash: o.flash }, dt, t + o.semente * 700); if (o.tipo === 'vulto') o.corpo.g.visible = o.sumido < 0.92;
         const v = o.estado !== 'some' && o.sumido < 0.4 && (o.hp < o.max || o.tipo === 'colosso'); o.barra.visible = o.fundo.visible = v;
         if (v) { const largo = o.tipo === 'colosso' ? 1.6 : 1, alto = Math.min(ALT - 0.12, o.corpo.alto); o.fundo.position.set(0, alto, 0); o.fundo.scale.x = 0.62 * largo; const lado = new T.Vector3(-Math.sin(me.a), 0, Math.cos(me.a)).applyAxisAngle(new T.Vector3(0, 1, 0), -o.g.rotation.y).multiplyScalar(-0.29 * largo); o.barra.position.set(lado.x, alto, lado.z); o.barra.scale.x = 0.58 * largo * Math.max(0.02, o.hp / o.max); }
       }
       if (perto) { luzMal.position.set(px(perto.x), perto.tipo === 'rastejador' ? 0.8 : 1.5, px(perto.y)); luzMal.color.copy(COR[perto.tipo]); }
-      luzMal.intensity += ((perto ? ((perto.estado === 'arma' || perto.estado === 'salto' ? 2.6 : 1.5) + Math.sin(t / 90) * 0.4) * Math.min(1, 0.35 + menor * 0.35) : 0) - luzMal.intensity) * Math.min(1, dt * 5);
+      luzMal.intensity += ((perto ? ((perto.estado === 'arma' || perto.estado === 'golpe' || perto.estado === 'salto' ? 2.6 : 1.5) + Math.sin(t / 90) * 0.4) * Math.min(1, 0.35 + menor * 0.35) : 0) - luzMal.intensity) * Math.min(1, dt * 5);
       colegas.forEach((p) => p.pose(0, 0, 1, dt));
       for (let i = 0; i < N; i++) { if (vida[i] <= 0) continue; const j = i * 3; vida[i] -= dt; if (vida[i] <= 0) { pos[j + 1] = -50; continue; } const a = Math.exp(-dt * 2.6); vel[j] *= a; vel[j + 1] = vel[j + 1] * a - dt * 0.5; vel[j + 2] *= a; for (let k = 0; k < 3; k++) { pos[j + k] += vel[j + k] * dt; cor[j + k] = base[j + k] * Math.min(1, vida[i] * 1.8); } if (pos[j + 1] > ALT) pos[j + 1] = ALT; }
       gp.attributes.position.needsUpdate = gp.attributes.color.needsUpdate = true;
@@ -192,52 +202,5 @@ export function criarAmeacas({ cena, level, CEL, ALT, me, falar, sentir, carga, 
     /** Maior perigo fora da vista, para a seta na borda da tela. */
     aviso() { const o = males.filter((v) => v.estado !== 'some').map((v) => ({ v, r: relativo(v.x, v.y) })).filter((v) => v.r.d < 4.5 && v.r.c < 0.72).sort((a, b) => a.r.d - b.r.d)[0]; return o ? o.r.lado : null; },
     fechar() { vivo = ativo = false; males.forEach((o) => o.corpo.fechar()); },
-  };
-}
-
-/* ---------- Ferramentas em 3D na mão ---------- */
-/** Escudo e extintor: desenhados por cima da cena, com luz própria, para nunca entrarem na parede. */
-export function criarMaos() {
-  const cena = new T.Scene(), camera = new T.PerspectiveCamera(52, 1, 0.05, 10);
-  cena.add(new T.HemisphereLight(0xb9c8e6, 0x1a1512, 1.1)); const s = new T.DirectionalLight(0xfff0d8, 2.1); s.position.set(-0.6, 1.2, 1); cena.add(s);
-  const mat = (cor: number, r = 0.6, m = 0) => new T.MeshStandardMaterial({ color: cor, roughness: r, metalness: m });
-  const luva = mat(0x15171b, 0.75), manga = mat(0x1f3157, 0.9), preto = mat(0x101215, 0.45), cinza = mat(0x9aa2aa, 0.35, 0.4);
-  const faz = (geo: T.BufferGeometry, m: T.Material, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); return o; };
-  /** Punho fechado em torno de uma barra no eixo X. */
-  const punho = () => { const g = new T.Group(); g.add(faz(new T.CapsuleGeometry(0.04, 0.05, 6, 14), luva, 0, -0.005, 0.03, 0, 0, Math.PI / 2)); for (let i = 0; i < 4; i++) { g.add(faz(new T.TorusGeometry(0.03, 0.0135, 9, 16, 4.6), luva, -0.036 + i * 0.024, 0, 0, 0, Math.PI / 2, 0)); } g.add(faz(new T.CapsuleGeometry(0.0145, 0.04, 6, 10), luva, 0.045, 0.024, 0.02, 0.4, 0, 1.1)); return g; };
-  const antebraco = (g: T.Group, x: number, y: number, z: number, para: T.Vector3) => { const de = new T.Vector3(x, y, z), d = para.clone().sub(de), n = d.length(); const c = (r1: number, r2: number, a: number, b: number, m: T.Material) => { const o = new T.Mesh(new T.CylinderGeometry(r1, r2, n * (b - a), 20), m); o.position.copy(de).addScaledVector(d, (a + b) / 2); o.quaternion.setFromUnitVectors(new T.Vector3(0, -1, 0), d.clone().normalize()); g.add(o); }; c(0.036, 0.043, 0, 0.24, luva); c(0.052, 0.078, 0.2, 1, manga); };
-
-  const escudo = new T.Group(); {
-    const R = 0.95, A = 0.74, H = 0.86, plastico = new T.MeshPhysicalMaterial({ color: 0xbcd3e8, transparent: true, opacity: 0.17, roughness: 0.08, clearcoat: 1, side: T.DoubleSide, depthWrite: false });
-    const arco = (alt: number, raio: number, m: T.Material, y: number) => { const o = new T.Mesh(new T.CylinderGeometry(raio, raio, alt, 40, 1, true, Math.PI - A / 2, A), m); o.position.set(0, y, R); return o; };
-    const borda = mat(0x14171c, 0.5); borda.side = T.DoubleSide; escudo.add(arco(H, R, plastico, 0), arco(0.03, R - 0.004, borda, H / 2), arco(0.03, R - 0.004, borda, -H / 2), arco(0.13, R + 0.004, borda, 0.2));
-    for (const q of [-1, 1]) escudo.add(faz(new T.BoxGeometry(0.022, H, 0.022), borda, Math.sin((q * A) / 2) * R, 0, R - Math.cos(A / 2) * R));
-    // Do lado de dentro o letreiro aparece espelhado, como no escudo de verdade.
-    const t = pintar(512, 96, (c) => { c.fillStyle = '#14171c'; c.fillRect(0, 0, 512, 96); c.translate(512, 0); c.scale(-1, 1); c.fillStyle = '#e9eef4'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '800 54px Archivo, Arial, sans-serif'; c.fillText('SOCIOEDUCATIVO', 256, 50, 480); });
-    escudo.add(faz(new T.PlaneGeometry(0.52, 0.098), new T.MeshBasicMaterial({ map: t }), 0, 0.2, 0.062));
-    escudo.add(faz(new T.CylinderGeometry(0.017, 0.017, 0.2, 14), preto, 0.03, -0.1, 0.12, 0, 0, Math.PI / 2)); for (const x of [-0.07, 0.13]) escudo.add(faz(new T.BoxGeometry(0.025, 0.035, 0.12), preto, x, -0.1, 0.065));
-    const p = punho(); p.position.set(0.03, -0.1, 0.12); escudo.add(p); antebraco(escudo, 0.04, -0.11, 0.17, new T.Vector3(0.24, -0.56, 0.42));
-  }
-  const extintor = new T.Group(); {
-    const verm = new T.MeshPhysicalMaterial({ color: 0xc0181f, roughness: 0.25, clearcoat: 1 }), perfil = [[0, -0.42], [0.07, -0.42], [0.078, -0.4], [0.078, -0.09], [0.066, -0.045], [0.03, -0.02], [0.022, 0.01], [0, 0.01]].map(([x, y]) => new T.Vector2(x, y));
-    const tubo = new T.Group(); tubo.position.set(0.25, -0.2, -0.72); tubo.rotation.set(0.12, 0, -0.1); tubo.add(new T.Mesh(new T.LatheGeometry(perfil, 40), verm), faz(new T.BoxGeometry(0.05, 0.035, 0.06), cinza, 0, 0.025, 0), faz(new T.BoxGeometry(0.028, 0.012, 0.17), preto, 0, 0.06, 0.05, 0.12), faz(new T.BoxGeometry(0.026, 0.01, 0.15), preto, 0, 0.022, 0.055, -0.05));
-    const rot = pintar(256, 256, (c) => { c.fillStyle = '#f2efe6'; c.fillRect(0, 0, 256, 256); c.fillStyle = '#b5161d'; c.fillRect(0, 0, 256, 70); c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = '800 44px Archivo, Arial, sans-serif'; c.fillText('PÓ ABC', 128, 52); c.fillStyle = '#1b1d21'; c.font = '800 88px Archivo, Arial, sans-serif'; c.fillText('6 kg', 128, 170); }); const r = new T.Mesh(new T.CylinderGeometry(0.0795, 0.0795, 0.16, 24, 1, true, -0.9, 1.8), new T.MeshStandardMaterial({ map: rot, roughness: 0.5 })); r.position.y = -0.2; tubo.add(r);
-    const p1 = punho(); p1.rotation.y = Math.PI / 2; p1.position.set(0, 0.045, 0.06); tubo.add(p1); extintor.add(tubo); antebraco(extintor, 0.27, -0.17, -0.6, new T.Vector3(0.5, -0.52, -0.22));
-    extintor.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3([new T.Vector3(0.23, -0.17, -0.74), new T.Vector3(0.12, -0.2, -0.86), new T.Vector3(0.0, -0.33, -0.8), new T.Vector3(-0.04, -0.28, -0.66), new T.Vector3(-0.03, -0.21, -0.74)]), 40, 0.0125, 10), preto));
-    const bico = new T.Group(); bico.position.set(-0.03, -0.2, -0.76); bico.rotation.set(0.05, -0.05, 0); bico.add(faz(new T.CylinderGeometry(0.018, 0.018, 0.16, 16), preto, 0, 0, 0, Math.PI / 2), faz(new T.CylinderGeometry(0.043, 0.019, 0.19, 22, 1, true), Object.assign(mat(0x14161a, 0.4), { side: T.DoubleSide }), 0, 0, -0.17, -Math.PI / 2)); const p2 = punho(); p2.rotation.y = Math.PI / 2; bico.add(p2); extintor.add(bico); antebraco(extintor, -0.04, -0.23, -0.69, new T.Vector3(-0.3, -0.52, -0.3));
-  }
-  cena.add(escudo, extintor); escudo.visible = extintor.visible = false;
-  return {
-    /** `alto` 0 a 1 (sacada), `p` progresso do golpe de 0 a 1 (0 parado). */
-    pose(qual: 'escudo' | 'extintor' | null, alto: number, p: number, passo: number, vira: number, aspecto: number) {
-      escudo.visible = qual === 'escudo'; extintor.visible = qual === 'extintor'; if (!qual) return false;
-      camera.aspect = aspecto; camera.fov = aspecto < 1 ? 66 : 52; camera.updateProjectionMatrix();
-      const e = 1 - (1 - alto) ** 3, soco = p > 0 ? Math.sin(Math.min(1, p * 1.5) * Math.PI) : 0, cai = (1 - e) * 0.8, bx = passo * 0.008 - vira * 0.012, by = -Math.abs(passo) * 0.012 - cai;
-      if (qual === 'escudo') { escudo.position.set((aspecto < 1 ? -0.02 : -0.13) + bx + soco * 0.09, -0.13 + by + soco * 0.05, -0.92 - soco * 0.3); escudo.rotation.set(soco * -0.12 + (1 - e) * 0.5, 0.16 - soco * 0.16, 0.05 - vira * 0.03); }
-      else { extintor.position.set((aspecto < 1 ? -0.06 : 0.1) + bx + (p > 0 ? (Math.random() - 0.5) * 0.005 : 0), 0.02 + by, 0.02 + (p > 0 ? 0.03 : 0)); extintor.rotation.set((1 - e) * 0.4, -vira * 0.03, 0); }
-      return true;
-    },
-    cena, camera,
-    fechar() { cena.traverse((o) => { const m = o as T.Mesh; m.geometry?.dispose(); for (const k of ([] as T.Material[]).concat(m.material ?? [])) { (k as T.MeshStandardMaterial).map?.dispose(); k.dispose(); } }); },
   };
 }

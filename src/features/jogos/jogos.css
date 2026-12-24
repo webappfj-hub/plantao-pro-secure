@@ -364,3 +364,10 @@
 @media (max-width: 900px), (max-height: 539px) { .jx-home .jl { flex: none; } .jl section { min-height: auto; } .jx-home .jx-sign { margin-top: 12px; } }
 .pc-hud[data-cabine='true'] .pc-painel { display: none; }
 @media (max-width: 700px) { .pc-hud .pc-rota { margin-left: 12px; } }
+/* Escolha da aceleração na Perseguição */
+.pg-pad .pg-gas { margin-left: auto; border-color: #59c98a; background: rgb(24 112 66 / .62); } .pg-pad .pg-gas + .pg-freio { margin-left: 0; }
+@media (max-width: 480px) { .pg-pad:has(.pg-gas) { gap: 6px; padding: 0 8px; } .pg-pad:has(.pg-gas) > button { width: 66px; height: 66px; } }
+.pg-modo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; padding: 0; border: 0; } .pg-modo legend { margin-bottom: 6px; font-weight: 650; }
+.pg-modo label { position: relative; display: grid; align-content: start; gap: 2px; padding: 10px 12px; border-radius: 8px; border: 1px solid rgb(255 255 255 / .16); background: rgb(20 24 31 / .85); text-align: left; cursor: pointer; transition: border-color .2s, background-color .2s; }
+.pg-modo label[data-on='true'] { border-color: hsl(var(--act)); background: hsl(var(--act) / .16); } .pg-modo label:focus-within { outline: 2px solid hsl(var(--act)); outline-offset: 2px; }
+.pg-modo input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; cursor: pointer; } .pg-modo b { font-size: .9375rem; } .pg-modo small { font-size: .75rem; line-height: 1.3; color: #c4c7ce; }
