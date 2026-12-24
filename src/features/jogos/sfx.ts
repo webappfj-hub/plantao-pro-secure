@@ -56,6 +56,7 @@ const SOUNDS = {
   launch: () => tone(260, 0.4, 'sawtooth', 0.09, 1200),
   drain: () => tone(600, 0.6, 'sawtooth', 0.09, 180),
   urro: () => { tone(120, 0.9, 'sawtooth', 0.13, 48); tone(78, 1, 'square', 0.05, 36); noise(0.7, 0.3, 300); },
+  chiado: () => { noise(0.5, 0.35, 4200); tone(640, 0.35, 'sawtooth', 0.06, 190); tone(910, 0.22, 'square', 0.03, 300, 0.1); },
   assombro: () => { tone(420, 1.1, 'sine', 0.09, 760); tone(437, 1.1, 'sine', 0.07, 640, 0.08); noise(0.9, 0.12, 1700); },
   sumiu: () => { tone(900, 0.7, 'sine', 0.1, 110); noise(0.5, 0.25, 2600); },
   tombo: () => { tone(150, 0.5, 'sawtooth', 0.12, 32); noise(0.35, 0.5, 240); },

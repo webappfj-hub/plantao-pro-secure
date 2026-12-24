@@ -82,8 +82,9 @@
 .jg-ferr button { position: relative; } .jg-ferr em { position: absolute; top: 3px; right: 5px; min-width: 17px; padding: 0 4px; border-radius: 5px; background: #C0181F; color: #fff; font-style: normal; font-size: .75rem; line-height: 17px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
 .jg-dor { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, transparent 42%, rgb(168 16 12 / .82) 100%); } .jg-cena[data-dor='true'] .jg-dor { animation: jg-dor .75s ease-out; } @keyframes jg-dor { 12% { opacity: 1; } }
 .jg-seta { position: absolute; left: 50%; top: 50%; width: 0; height: 0; opacity: 0; pointer-events: none; transition: opacity .2s; } .jg-seta i { position: absolute; left: -46px; top: calc(-1 * min(34vh, 40vw)); width: 92px; height: 30px; background: #FF4B36; clip-path: polygon(50% 0, 100% 100%, 50% 62%, 0 100%); opacity: .9; animation: jg-pulsa .7s ease-in-out infinite alternate; } @keyframes jg-pulsa { to { opacity: .45; } }
-.jg-alvo { position: absolute; left: 50%; top: 74px; translate: -50% 0; display: flex; align-items: center; gap: 9px; padding: 6px 14px 6px 8px; border-radius: 8px; background: #C01822; color: #fff; font-weight: 680; font-size: .9375rem; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; transition: opacity .2s; } .jg-alvo[data-on='false'] { opacity: 0; } .jg-alvo i { display: grid; }
+
 .jg-over .jg-resumo { display: grid; gap: 6px; margin: 0 0 12px; padding: 0; list-style: none; } .jg-resumo li { display: flex; align-items: center; justify-content: center; gap: 8px; } .jg-resumo svg { color: var(--ac); }
-@media (max-width: 760px) { .jg-vida svg { width: 13px; height: 13px; } .jg-alvo { left: 8px; translate: none; top: 62px; font-size: .8125rem; } .jg-abates { display: none !important; } }
+@media (max-width: 760px) { .jg-vida svg { width: 13px; height: 13px; } .jg-abates { display: none !important; } }
 @media (max-width: 640px) { .jg-ferr button { padding: 5px 2px; } }
 @media (prefers-reduced-motion: reduce) { .jg-seta i { animation: none; } .jg-cena[data-dor='true'] .jg-dor { animation-duration: .3s; } }
+.jg-bar > b { white-space: nowrap; } @media (min-width: 761px) and (max-width: 1080px) { .jg-bar[data-screen='play'] > b { display: none; } }

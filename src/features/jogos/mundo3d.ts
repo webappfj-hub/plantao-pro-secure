@@ -157,6 +157,8 @@ export function montarMundo(cena: T.Scene, r: T.WebGLRenderer, L: Local) {
       if (chuva) { chuva.position.y = -((t / 1000) * 13) % 4.5; chuva.position.x = x * 0.6; }
       curva.value.set(dobra, 0.00013);
     },
+    /** Para o retrovisor: leva um dos trechos para trás da viatura enquanto a imagem é tirada. */
+    olharAtras(v: boolean) { outro.position.z += (v ? 2 : -2) * TRECHO; },
     fim() { cena.remove(g); g.traverse((o) => { const m = o as T.Mesh; m.geometry?.dispose(); for (const k of ([] as T.Material[]).concat(m.material ?? [])) { for (const v of Object.values(k)) if (v instanceof T.Texture) v.dispose(); k.dispose(); } }); sol.shadow.map?.dispose(); },
   };
 }

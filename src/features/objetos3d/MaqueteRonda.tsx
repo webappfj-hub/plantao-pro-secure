@@ -17,7 +17,7 @@ export function MaqueteRonda({ rotulo, reserva, children, aoHorario, aoTrocar, a
   const estado = useRef<EstadoMaquete>(e); estado.current = e;
   const avisos = useRef<AvisosMaquete>({}); avisos.current = { aoHorario, aoTrocar, aoPassar, aoHora: (min, i, tocando) => setTela({ min, i, tocando }) };
   const quem = e.nomes[tela.i], prox = e.nomes[tela.i + 1];
-  const trajeto = !quem ? 'Puxe o agente pela rua' : prox ? `${quem} anda até ${prox}` : e.nomes.length > 1 ? `${quem} fecha a volta` : `${quem} dá a volta`;
+  const trajeto = tela.i < 0 && tela.tocando ? 'Ronda concluída' : !quem ? 'Puxe o agente pela rua' : prox ? `${quem} anda até ${prox}` : e.nomes.length > 1 ? `${quem} fecha a volta` : `${quem} dá a volta`;
   const nomes = e.nomes.join('\u0001');
   useEffect(() => { peca.current?.atualizar(estado.current); }, [e.inicio, e.duracao, nomes, e.ativo, e.agora, e.unidade, e.vivo]);
 

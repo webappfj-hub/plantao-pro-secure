@@ -362,3 +362,5 @@
 @media (min-width: 620px) { .pg-pad .pg-abordar { bottom: 62px; } }
 @media (max-width: 700px) { .pv-dupla { gap: 12px; } .pv-dupla span { font-size: .75rem; } .pv-folego { bottom: calc(172px + env(safe-area-inset-bottom, 0px)); left: 12px; width: 130px; translate: none; } .pg-pad:has(.pv-desliza) { gap: 6px; padding: 0 8px; } .pg-pad:has(.pv-desliza) > button:not(.pg-abordar) { width: 64px; height: 64px; } .pv-agentes img { height: 96px; } }
 @media (max-width: 900px), (max-height: 539px) { .jx-home .jl { flex: none; } .jl section { min-height: auto; } .jx-home .jx-sign { margin-top: 12px; } }
+.pc-hud[data-cabine='true'] .pc-painel { display: none; }
+@media (max-width: 700px) { .pc-hud .pc-rota { margin-left: 12px; } }

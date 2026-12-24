@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, BatteryFull, Binoculars, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Flashlight, Gavel, Grid3x3, Hand, Lock, MapPin, Pause, Play, RadioTower, RotateCcw, FireExtinguisher, Heart, Shield, Skull, Star, UserRoundCheck, Volume2, VolumeX } from 'lucide-react';
+import { ArrowLeft, BatteryFull, Binoculars, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Flashlight, Gavel, Grid3x3, Hand, Lock, MapPin, Pause, Play, RadioTower, RotateCcw, FireExtinguisher, Flame, Heart, Shield, Skull, Star, Volume2, VolumeX } from 'lucide-react';
 import { Dialog, DialogClose, DialogDescription, DialogPortal, DialogTitle } from '@/components/ui/dialog';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { FullscreenButton } from '@/components/FullscreenButton';
@@ -16,6 +16,7 @@ import { isMuted, play, setMuted } from '@/features/jogos/sfx';
 import capa from '@/assets/midias/ronda-noturna.webp';
 import { LEVELS, TILES_PER_SECOND, buildLevel, distances, readStars, saveStars, starsFor, type Level } from './maze';
 import { criarAmeacas, criarMaos, type Placar } from './ameacas';
+import { prepararMonstros } from './monstros';
 import './jogo.css';
 
 type Screen = 'menu' | 'play' | 'pause' | 'won' | 'lost';
@@ -46,7 +47,7 @@ function Board({ level, paused, onHud, onEnd }: { level: Level; paused: boolean;
   const mao = useRef<HTMLImageElement>(null);
   const cenaRef = useRef<HTMLDivElement>(null);
   const msg = useRef<HTMLParagraphElement>(null);
-  const seta = useRef<HTMLDivElement>(null), alvoRef = useRef<HTMLDivElement>(null), poRef = useRef<HTMLElement>(null);
+  const seta = useRef<HTMLDivElement>(null), poRef = useRef<HTMLElement>(null);
   const [ferr, setFerr] = useState<Ferramenta>('lanterna');
   const acao = useRef<{ trocar: (f: Ferramenta) => void; usar: () => void }>({ trocar: () => {}, usar: () => {} });
   const usarNome = FERRAMENTAS.find((f) => f.id === ferr)!.usar;
@@ -138,7 +139,7 @@ function Board({ level, paused, onHud, onEnd }: { level: Level; paused: boolean;
     const f = { atual: 'lanterna' as Ferramenta, prox: null as Ferramenta | null, alto: 0, uso: 0, foco: 0, focoA: 0, nv: 0, rota: 0, espera: 0, chamada: 0, aviso: 0, po: 6, jato: 0 };
     const falar = (t: string, s = 4) => { if (msg.current) { msg.current.textContent = t; msg.current.dataset.on = 'true'; } f.aviso = s; };
     const ameacas = criarAmeacas({
-      cena, level, CEL, ALT, me, portas, falar,
+      cena, level, CEL, ALT, me, falar,
       sentir: (q) => { tranco = q === 'dor' ? 2.6 : 1.3; navigator.vibrate?.(q === 'dor' ? [60, 40, 60] : 30); play(q === 'dor' ? 'dor' : q === 'bloqueio' ? 'bloqueio' : 'pancada'); hudAt = 0; if (q === 'dor' && cenaRef.current) { cenaRef.current.dataset.dor = 'false'; void cenaRef.current.offsetWidth; cenaRef.current.dataset.dor = 'true'; } },
       carga: (k) => { left = Math.max(1, Math.min(level.battery, left + level.battery * k)); hudAt = 0; },
       defende: () => f.atual === 'escudo' && !f.prox && f.alto > 0.7,
@@ -263,7 +264,7 @@ function Board({ level, paused, onHud, onEnd }: { level: Level; paused: boolean;
       if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
       camera.position.set(px(me.x) - dz * passo * 0.022 * forca, OLHO - Math.abs(passo) * 0.045 * forca, px(me.y) + dx * passo * 0.022 * forca);
       camera.lookAt(camera.position.x + dx, camera.position.y - 0.05, camera.position.z + dz); camera.rotation.z -= me.va * 0.008;
-      const carga = left / level.battery, falha = carga < 0.15 && Math.sin(t / 47) * Math.sin(t / 131) > 0.35 ? 0.25 : 1;
+      const carga = left / level.battery, medo = ameacas.medo, falha = (carga < 0.15 || medo > 0.3) && Math.sin(t / 47) * Math.sin(t / 131) > (carga < 0.15 ? 0.35 : 0.85 - medo * 0.45) ? 0.25 : 1;
       // Perto da parede a mão recua o foco e a luz rebatida clareia o corredor, como na vida real.
       let livreM = 0; while (livreM < 7 && !solid(me.x + (dx * livreM) / CEL, me.y + (dz * livreM) / CEL)) livreM += 0.15;
       abertura += (livreM - abertura) * Math.min(1, dt * 6);
@@ -274,9 +275,8 @@ function Board({ level, paused, onHud, onEnd }: { level: Level; paused: boolean;
       lanterna.target.position.set(lanterna.position.x + mira.x * 6 + dz * desvio, OLHO - 0.4 + passo * 0.09 * forca, lanterna.position.z + mira.z * 6 - dx * desvio);
       maoPose(dt, passo, forca); tranco = Math.max(0, tranco - dt * 7); camera.rotation.x += tranco * 0.012; camera.rotation.z += tranco > 1.4 ? Math.sin(t / 22) * 0.02 : 0;
       ameacas.desenhar(pausedRef.current ? 0 : dt, t);
-      const lado = ameacas.aviso(), ri = ameacas.rumoInterno();
+      const lado = ameacas.aviso(); tranco = Math.max(tranco, ameacas.tremor());
       if (seta.current) { seta.current.style.opacity = lado === null ? '0' : '1'; if (lado !== null) seta.current.style.transform = `rotate(${lado}rad)`; }
-      if (alvoRef.current) { alvoRef.current.dataset.on = String(!!ri); if (ri) { (alvoRef.current.firstElementChild as HTMLElement).style.transform = `rotate(${ri.lado}rad)`; const tx = `${ameacas.interno?.estado === 'conduz' ? 'Conduza ao alojamento' : 'Interno em fuga'}, ${Math.max(1, Math.round(ri.d * CEL))} m`, sp = alvoRef.current.lastElementChild!; if (sp.textContent !== tx) sp.textContent = tx; } }
       if (poRef.current && poRef.current.textContent !== String(f.po)) poRef.current.textContent = String(f.po);
       f.focoA += (f.foco - f.focoA) * Math.min(1, dt * 7); lanterna.angle = 0.68 - f.focoA * 0.4; lanterna.intensity *= (f.atual === 'lanterna' ? 0.8 + f.focoA * 1.5 : 0.62);
       const nvAlvo = f.atual === 'visao' && f.alto > 0.8 && !f.prox ? 1 : 0; f.nv += (nvAlvo - f.nv) * Math.min(1, dt * (nvAlvo ? 7 : 14));
@@ -300,10 +300,8 @@ function Board({ level, paused, onHud, onEnd }: { level: Level; paused: boolean;
         level.posts.forEach((c, i) => { ctx.fillStyle = done[i] ? '#2fbf73' : !level.ordered || i === prox ? '#ffc24a' : '#8b7a52'; ctx.beginPath(); ctx.arc((c.x + 0.5) * m, (c.y + 0.5) * m, m * 0.5, 0, 7); ctx.fill(); });
         level.packs.forEach((c, i) => { if (packs[i]) return; ctx.fillStyle = '#35d07f'; ctx.fillRect((c.x + 0.33) * m, (c.y + 0.15) * m, m * 0.34, m * 0.7); });
         ctx.fillStyle = done.every(Boolean) ? '#2fbf73' : '#d4574e'; ctx.fillRect(level.exit.x * m, level.exit.y * m, m, m);
-        const cs = ameacas.alojamento; ctx.fillStyle = '#4f9dff'; ctx.fillRect(cs.x * m, cs.y * m, m, m);
         const bola = (x: number, y: number, cor: string, k: number) => { ctx.fillStyle = cor; ctx.beginPath(); ctx.arc(x * m, y * m, m * k, 0, 7); ctx.fill(); };
-        ameacas.males.forEach((o) => { if (f.nv > 0.5 || Math.hypot(o.x - me.x, o.y - me.y) < 5) bola(o.x, o.y, o.tipo === 'vulto' ? '#8fe6ff' : '#ff6a2b', 0.48); });
-        const it = ameacas.interno; if (it) { bola(it.x, it.y, '#fff', 0.72); bola(it.x, it.y, '#e0232e', 0.52); }
+        ameacas.males.forEach((o) => { if (f.nv > 0.5 || Math.hypot(o.x - me.x, o.y - me.y) < 5) bola(o.x, o.y, { vulto: '#8fe6ff', rastejador: '#ff4a3a', bruto: '#ff8a2b', colosso: '#b98aff' }[o.tipo], o.tipo === 'colosso' ? 0.75 : 0.48); });
         ctx.save(); ctx.translate(me.x * m, me.y * m); ctx.rotate(me.a); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(m * 0.95, 0); ctx.lineTo(-m * 0.6, -m * 0.62); ctx.lineTo(-m * 0.3, 0); ctx.lineTo(-m * 0.6, m * 0.62); ctx.fill(); ctx.restore();
       }
     };
@@ -332,7 +330,6 @@ function Board({ level, paused, onHud, onEnd }: { level: Level; paused: boolean;
       <canvas ref={mapa} className="jg-mapa" aria-hidden />
       <div className="jg-dor" aria-hidden />
       <div ref={seta} className="jg-seta" aria-hidden><i /></div>
-      <div ref={alvoRef} className="jg-alvo" data-on="false" aria-hidden><i><ChevronUp size={22} strokeWidth={3} /></i><span /></div>
       <p className="jg-msg" ref={msg} role="status" data-on="false" />
       <div className="jg-ferr" role="toolbar" aria-label="Ferramentas da ronda">
         {FERRAMENTAS.map((f, i) => <button key={f.id} type="button" aria-pressed={ferr === f.id} aria-label={f.nome} title={`${f.nome} (${i + 1})`} onPointerDown={(e) => { e.preventDefault(); acao.current.trocar(f.id); }} onClick={(e) => { if (e.detail === 0) acao.current.trocar(f.id); }}><f.Icon size={21} aria-hidden /><small>{f.nome}</small>{f.id === 'extintor' && <em ref={poRef}>6</em>}</button>)}
@@ -386,13 +383,13 @@ export default function RondaNoturna({ open, onOpenChange, status, onWin }: { op
   const total = stars.reduce((a, b) => a + b, 0);
   const start = (k: number) => { const a = stageAspect(); setAspect(a); setN(k); setRun((r) => r + 1); setHud({ left: buildLevel(k, a).battery, done: 0, vida: 5, abates: 0 }); setScreen('play'); };
   const end = useCallback((won: boolean, left: number, q: Resumo) => {
-    // Interno que saiu custa uma estrela.
-    const nota = Math.max(1, starsFor(left, level.battery) - q.fugiram);
+    const nota = starsFor(left, level.battery);
     if (won) { setStars(saveStars(level.n, nota)); onWin?.(nota); }
     setResumo(q); setHud((h) => ({ ...h, left, vida: Math.max(0, q.vida), abates: q.abates }));
     setScreen(won ? 'won' : 'lost');
   }, [level]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (!open) setScreen('menu'); }, [open]);
+  // Os monstros são esculpidos enquanto se lê o menu.
+  useEffect(() => { if (!open) setScreen('menu'); else void prepararMonstros(); }, [open]);
   useEffect(() => {
     const hide = () => { if (document.hidden) setScreen((s) => (s === 'play' ? 'pause' : s)); };
     document.addEventListener('visibilitychange', hide);
@@ -429,12 +426,12 @@ export default function RondaNoturna({ open, onOpenChange, status, onWin }: { op
               <img src={capa} alt="" />
               <div>
                 <h2>Patrulha Noturna</h2>
-                <p>A luz caiu e algo anda pelo pavilhão. Confira os postos, impeça as fugas e chegue à saída.</p>
+                <p>A luz caiu e algo anda pelo pavilhão. Confira os postos, enfrente o que aparecer e chegue à saída.</p>
                 <ul>
                   <li><MapPin size={18} aria-hidden />Passe por cada posto amarelo. Do nível 5 em diante, siga a ordem dos números. A saída abre no fim.</li>
-                  <li><Gavel size={18} aria-hidden />Criaturas: tonfa, escudo ou extintor. Com o escudo na mão, ataques pela frente são barrados.</li>
-                  <li><Flashlight size={18} aria-hidden />Vultos: concentre o foco da lanterna neles ou use o extintor.</li>
-                  <li><UserRoundCheck size={18} aria-hidden />Interno em fuga, de vermelho: alcance e siga junto até o alojamento. Com ele não se usa força.</li>
+                  <li><Shield size={18} aria-hidden />Brutos investem e rastejadores saltam. O escudo de frente apara e deixa o monstro tonto.</li>
+                  <li><Flashlight size={18} aria-hidden />Vultos somem na névoa: concentre o foco da lanterna neles ou use o extintor.</li>
+                  <li><Flame size={18} aria-hidden />Derrube um atrás do outro para ganhar mais carga. A cada cinco níveis surge um colosso.</li>
                   <li><BatteryFull size={18} aria-hidden />A pilha verde recarrega a lanterna e o extintor. Portas com luz âmbar pedem o teste com a tonfa.</li>
                 </ul>
                 <p className="jg-how">Setas para andar e virar, 1 a 6 para trocar de ferramenta e espaço ou um clique para usar. No celular, use o direcional e os botões na tela.</p>
@@ -454,10 +451,10 @@ export default function RondaNoturna({ open, onOpenChange, status, onWin }: { op
               {screen !== 'play' && (
                 <div className="jg-over" role="alertdialog" aria-label="Fim de partida ou pausa">
                   <div>
-                    {screen === 'won' && <Stars n={Math.max(1, starsFor(hud.left, level.battery) - (resumo?.fugiram ?? 0))} size={44} />}
+                    {screen === 'won' && <Stars n={starsFor(hud.left, level.battery)} size={44} />}
                     <h2>{screen === 'won' ? (n === LEVELS ? 'Ronda completa' : 'Posto a posto, tudo conferido') : screen === 'lost' ? (resumo?.motivo === 'folego' ? 'Você ficou sem fôlego' : 'A lanterna apagou') : 'Jogo pausado'}</h2>
                     <p>{screen === 'won' ? `Sobrou ${pct}% de carga.` : screen === 'lost' ? `Você conferiu ${hud.done} de ${level.posts.length} postos.` : `Nível ${n}, ${pct}% de carga.`}</p>
-                    {screen !== 'pause' && resumo && <ul className="jg-resumo"><li><Skull size={18} aria-hidden /><b>{resumo.abates}</b>ameaças vencidas</li><li><UserRoundCheck size={18} aria-hidden /><b>{resumo.conduzidos} de {resumo.fugas}</b>internos reconduzidos</li></ul>}
+                    {screen !== 'pause' && resumo && <ul className="jg-resumo"><li><Skull size={18} aria-hidden /><b>{resumo.abates}</b>ameaças vencidas</li><li><Flame size={18} aria-hidden /><b>{resumo.sequencia}</b>maior sequência</li></ul>}
                     {screen === 'pause' && <button type="button" autoFocus className="gr-btn" onClick={() => setScreen('play')}><Play size={18} fill="currentColor" aria-hidden />Voltar ao jogo</button>}
                     {screen === 'won' && n < LEVELS && <button type="button" autoFocus className="gr-btn" onClick={() => start(n + 1)}>Ir para o nível {n + 1}</button>}
                     <button type="button" className={screen === 'lost' ? 'gr-btn' : 'gr-btn-line'} onClick={() => start(n)}><RotateCcw size={18} aria-hidden />Repetir o nível</button>
