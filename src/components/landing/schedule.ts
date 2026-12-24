@@ -39,7 +39,7 @@ export const daysUntil = (start: Date, now: Date) => {
 };
 
 /** Feriados nacionais de data fixa (mês 0-11). */
-const HOLIDAYS: [number, number, string][] = [
+export const HOLIDAYS: [number, number, string][] = [
   [0, 1, 'Ano-Novo'], [3, 21, 'Tiradentes'], [4, 1, 'Dia do Trabalho'], [8, 7, 'Independência'], [9, 12, 'N. Sra. Aparecida'],
   [10, 2, 'Finados'], [10, 15, 'República'], [10, 20, 'Consciência Negra'], [11, 25, 'Natal'],
 ];
