@@ -29,10 +29,7 @@
 }
 
 /* Folhinha de mesa da escala */
-.fl { flex: 1; min-height: clamp(480px, 72dvh, 700px); margin: 0 -18px -18px; border-radius: 0 0 12px 12px; background: radial-gradient(90% 75% at 50% 40%, hsl(var(--uh) calc(34% * var(--us)) 44%), hsl(var(--uh) calc(55% * var(--us)) 15%)); }
-.fl-dica { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: 20px 14px 10px; text-align: center; color: #fff; background: linear-gradient(0deg, rgb(6 12 17 / .8), transparent); pointer-events: none; }
 .ph-scale > section:first-of-type { align-self: start; }
 @media (min-width: 961px) { .ph-scale.ph-scale { grid-template-columns: minmax(440px, .8fr) minmax(0, 1.2fr); } }
-@media (max-width: 640px) { .fl { min-height: 430px; margin: 0 -10px -12px; } }
 
 /* Vitrine dos jogos: a roda ocupa a tela, com o jogo da frente embaixo */
