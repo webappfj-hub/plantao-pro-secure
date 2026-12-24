@@ -6,6 +6,7 @@ import { fmtClockTime, fmtDuration } from '../quickSession';
 import { minuteOfDay, roundBeep } from '../roundTools';
 import { RoundLogbook } from './RoundLogbook';
 import { RoundRing } from './RoundRing';
+import { MaqueteRonda } from '@/features/objetos3d/MaqueteRonda';
 
 const Jogos = lazy(() => import('@/features/jogos/Jogos').then((m) => ({ default: m.Jogos })));
 const p2 = (n: number) => String(n).padStart(2, '0');
@@ -58,10 +59,18 @@ export function QuickRoundHero({ team, unitName, names, phase, now, triggerMs, p
     <div className="gr-live">
       <section className="gr-panel gr-live-main" data-state={state} data-photo aria-label={running ? 'Ronda em andamento' : 'Ronda programada'}>
         <img src={ronda} alt="" className="gr-photo" />
+        <MaqueteRonda
+          vivo={running} rotulo={running ? `${names[cur]} em ronda, faltam ${fmtClock(left)}` : `Começa em ${fmtClock(left)}`}
+          inicio={Math.round(minuteOfDay(triggerMs))} duracao={totalMs / 60_000} nomes={names} ativo={hover} agora={Math.floor(minuteOfDay(now) * 4) / 4} unidade={unitName} aoPassar={setHover}
+          reserva={(
         <RoundRing radar start={minuteOfDay(triggerMs)} duration={totalMs / 60_000} now={minuteOfDay(now)} count={n} progress={running ? elapsed / perAgentMs : 0} active={hover >= 0 ? hover : cur} onHover={setHover} label={running ? `${names[cur]} em ronda, faltam ${fmtClock(left)}` : `Começa em ${fmtClock(left)}`}>
           <b className="gr-big">{fmtClock(left)}</b>
           <span>{running ? (last ? 'para encerrar' : 'para a rendição') : 'para assumir'}</span>
         </RoundRing>
+          )}
+        >
+          <p className="mq-conta"><b className="gr-big">{fmtClock(left)}</b><span>{running ? (last ? 'para encerrar' : 'para a rendição') : 'para assumir'}</span></p>
+        </MaqueteRonda>
         <div className="gr-live-now">
           <p className="gr-live-k">{running ? 'Na ronda agora' : 'Ronda programada'}</p>
           <p className="gr-live-name" key={cur}>{running ? names[cur] : `Começa às ${hm(triggerMs)}`}</p>

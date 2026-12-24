@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone } from 'three/addons/utils/SkeletonUtils.js';
 
 /**
  * Curva do mundo: a rua dobra e cai no horizonte sem mudar a física, que segue em linha reta.
@@ -50,10 +51,11 @@ const trama = () => pintar(64, 64, (c) => { for (let y = 0; y < 64; y += 2) for 
 const tiras = () => pintar(64, 128, (c) => { c.fillStyle = '#9a9a9a'; c.fillRect(0, 0, 64, 128); for (let y = 6; y < 128; y += 26) { c.fillStyle = '#ffffff'; c.fillRect(0, y, 64, 13); c.fillStyle = '#4a4a4a'; c.fillRect(0, y + 13, 64, 2.5); c.fillRect(0, y - 2, 64, 2); for (let x = 8; x < 64; x += 22) { c.fillStyle = '#555'; c.fillRect(x, y, 2, 13); } } });
 
 export interface Pessoa { no: T.Group; osso: (n: string) => T.Object3D | undefined; pose: (ciclo: number, correndo: number, parado: number, dt: number) => void }
-export async function pessoa(url: string, cores: Record<string, number> = {}): Promise<Pessoa> {
-  const g = await new GLTFLoader().loadAsync(url), no = new T.Group(), pano = trama();
+/** Carrega o personagem uma vez; `novo` devolve cópias que dividem malha e tecido. */
+export async function molde(url: string, cores: Record<string, number> = {}): Promise<{ novo: () => Pessoa }> {
+  const g = await new GLTFLoader().loadAsync(url), pano = trama();
   pano.wrapS = pano.wrapT = T.RepeatWrapping; pano.repeat.set(6, 6);
-  g.scene.rotation.y = Math.PI; no.add(g.scene);
+  g.scene.rotation.y = Math.PI;
   g.scene.traverse((o) => {
     const m = o as T.SkinnedMesh; if (!m.isMesh) return;
     m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false;
@@ -63,15 +65,19 @@ export async function pessoa(url: string, cores: Record<string, number> = {}): P
     if (k.name === 'colete') { const t = tiras(); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(1.6, 0.42); k.map = t; k.bumpMap = t; k.bumpScale = 3; k.color.set(0x2a2d33); }
     else if (!/pele|bota|cabelo/.test(k.name)) { k.bumpMap = pano; k.bumpScale = 0.9; }
   });
-  const mx = new T.AnimationMixer(g.scene), acao = (n: string) => { const a = mx.clipAction(T.AnimationClip.findByName(g.animations, n)); a.play(); return a; };
-  const corre = acao('Run'), para = acao('Idle'), dur = corre.getClip().duration;
-  return {
-    no, osso: (n) => g.scene.getObjectByName(n),
-    /** `ciclo` (0 a 1) comanda a passada, para o pé e o som baterem juntos. */
-    pose(ciclo, correndo, parado, dt) {
-      corre.setEffectiveWeight(correndo); para.setEffectiveWeight(parado); corre.setEffectiveTimeScale(0);
-      corre.time = (((ciclo % 1) + 1) % 1) * dur; mx.update(dt);
-    },
-  };
+  return { novo() {
+    const corpo = clone(g.scene), no = new T.Group(); no.add(corpo);
+    const mx = new T.AnimationMixer(corpo), acao = (n: string) => { const a = mx.clipAction(T.AnimationClip.findByName(g.animations, n)); a.play(); return a; };
+    const corre = acao('Run'), para = acao('Idle'), dur = corre.getClip().duration;
+    return {
+      no, osso: (n) => corpo.getObjectByName(n),
+      /** `ciclo` (0 a 1) comanda a passada, para o pé e o som baterem juntos. */
+      pose(ciclo, correndo, parado, dt) {
+        corre.setEffectiveWeight(correndo); para.setEffectiveWeight(parado); corre.setEffectiveTimeScale(0);
+        corre.time = (((ciclo % 1) + 1) % 1) * dur; mx.update(dt);
+      },
+    };
+  } };
 }
+export const pessoa = async (url: string, cores?: Record<string, number>) => (await molde(url, cores)).novo();
 export { T };

@@ -17,6 +17,7 @@ import { ShareScheduleButton } from './ShareScheduleButton';
 import { QuickRoundHero } from './QuickRoundHero';
 import { RoundLogbook } from './RoundLogbook';
 import { RoundRing } from './RoundRing';
+import { MaqueteRonda } from '@/features/objetos3d/MaqueteRonda';
 import { CANCEL_PHRASE, minuteOfDay, phraseOk, splitNames } from '../roundTools';
 import { addLocalHistory, clearLocalHistory, fmtClockTime, fmtDuration, needsSeconds, readLocalHistory, type LocalHistoryRow } from '../quickSession';
 
@@ -529,8 +530,13 @@ export function QuickRoundsMode({ unitId, unitName, team, onSessionActiveChange,
 
   return (
     <div className="gr-build">
-      <section className="gr-panel gr-when" aria-label="Horário da ronda">
-        <header className="gr-card-h"><h2>Horário</h2><span>Arraste o início e o fim</span></header>
+      <section className="gr-panel gr-when mq-painel" aria-label="Horário da ronda">
+        <MaqueteRonda
+          rotulo="Maquete da unidade em um relógio de 24 horas. Os horários também podem ser digitados logo abaixo."
+          inicio={toMin(startTime)} duracao={durationMinutes} nomes={activeNames} ativo={shownSlice} agora={Math.floor(minuteOfDay(now))} unidade={unitName}
+          aoHorario={(a, b) => { setStartTime(toHm(a)); setEndTime(toHm(b)); }} aoPassar={setHover}
+          aoTrocar={(de, para) => { const n = [...activeNames]; n.splice(para, 0, ...n.splice(de, 1)); setNames(n); }}
+          reserva={(
         <RoundRing start={toMin(startTime)} duration={durationMinutes} now={minuteOfDay(now)} count={activeNames.length} active={shownSlice} onHover={setHover} onChange={(a, b) => { setStartTime(toHm(a)); setEndTime(toHm(b)); }} label={activeNames.length ? `${activeNames.length} agentes, ${fmtDuration(perAgentMsPreview)} para cada` : 'Aguardando os nomes'}>
           {shownSlice >= 0 ? (
             <><b className="gr-mid">{activeNames[shownSlice]}</b><span>{slotOf(shownSlice)}</span></>
@@ -538,6 +544,9 @@ export function QuickRoundsMode({ unitId, unitName, team, onSessionActiveChange,
             <><b className="gr-big">{fmtDuration(total)}</b><span>de ronda</span></>
           )}
         </RoundRing>
+          )}
+        >
+          <div className="mq-pe">
         <div className="gr-times">
           <label>Início<input type="time" value={startTime} onChange={(e) => e.target.value && setStartTime(e.target.value)} aria-label="Horário de início do rodízio" /></label>
           <label>Fim<input type="time" value={endTime} onChange={(e) => e.target.value && setEndTime(e.target.value)} aria-label="Horário de término do rodízio" /></label>
@@ -547,6 +556,8 @@ export function QuickRoundsMode({ unitId, unitName, team, onSessionActiveChange,
             <button key={a + b} type="button" aria-pressed={startTime === a && endTime === b} onClick={() => { setStartTime(a); setEndTime(b); }}>{a.slice(0, 2)}h às {b.slice(0, 2)}h</button>
           ))}
         </div>
+          </div>
+        </MaqueteRonda>
       </section>
 
       <section className="gr-panel gr-who" aria-label="Agentes da ronda">
