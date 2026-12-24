@@ -3,6 +3,8 @@ export const FAIXA = 3.4;
 /** Centro do acostamento: para onde os carros abrem quando ouvem a sirene. */
 export const ACOSTAMENTO = 6.3;
 export interface Veic { z: number; x: number; alvoX: number; v: number; vBase: number; tipo: number; cor: number; reage: number; abrindo: boolean; pisca: number; batido: number; giro: number; passou: boolean }
+/** Tipos: 0 hatch, 1 sedã, 2 caminhão, 3 moto, 4 bicicleta elétrica, que anda sempre na beira. */
+export const MOTO = 3, ELETRICA = 4, BEIRA = 7.45;
 export interface Obra { z: number; x: number; batida: boolean }
 
 export const novoVeic = (z: number, faixa: number, v: number, tipo: number, cor: number): Veic => ({ z, x: faixa * FAIXA, alvoX: faixa * FAIXA, v, vBase: v, tipo, cor, reage: 0.25 + Math.random() * 0.5, abrindo: false, pisca: 0, batido: 0, giro: 0, passou: false });
@@ -15,6 +17,7 @@ const livre = (x: number, z: number, eu: Veic, todos: Veic[]) => !todos.some((o)
 export function guiarTransito(todos: Veic[], obras: Obra[], viaturaX: number, sirene: boolean, vViatura: number, dt: number) {
   for (const o of todos) {
     o.z += (o.v - vViatura) * dt;
+    if (o.tipo === ELETRICA) { o.giro = 0; continue; }
     if (o.batido > 0) { o.v = Math.max(0, o.v - 9 * dt); o.x += (o.x > 0 ? 1 : -1) * Math.min(1, o.v / 8) * 1.6 * dt; continue; }
     o.reage -= dt; o.pisca = Math.max(0, o.pisca - dt);
     if (o.z > 6 && o.z < 92 && o.reage <= 0) {

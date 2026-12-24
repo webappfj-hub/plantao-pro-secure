@@ -1,0 +1,44 @@
+import { FAIXA, novoVeic, type Obra, type Veic } from './transito';
+
+/** Corrida em circuito: voltas, rivais e classificação. Distâncias em metros. */
+export const VOLTA = 1400, LINHA = 46, PONTOS = [10, 7, 5, 3, 2, 1], VOLTAS = [3, 5, 8] as const;
+export interface Rival extends Veic { nome: string; s: number; ritmo: number; jeito: number; arranca: number; tonto: number; fim: number | null }
+export const EQUIPES: { nome: string; cor: [number, number, number]; css: string }[] = [
+  { nome: 'Juruá', cor: [0.62, 0.03, 0.03], css: '#e5483f' }, { nome: 'Purus', cor: [0.03, 0.3, 0.13], css: '#3fbf72' }, { nome: 'Aquiri', cor: [0.8, 0.42, 0.02], css: '#f2a531' },
+  { nome: 'Feijó', cor: [0.8, 0.82, 0.84], css: '#e8ebee' }, { nome: 'Brasiléia', cor: [0.04, 0.2, 0.55], css: '#5b93f5' },
+];
+
+/** O grid sai em duas filas; a viatura larga por último, no metro 0. */
+export const largar = (vel: number, nivel: number): Rival[] => EQUIPES.map(({ nome }, i) => {
+  const x = i % 2 ? -1 : 1, r = novoVeic(8 + i * 7, x, 0, i % 2, i);
+  return { ...r, nome, s: 8 + i * 7, ritmo: vel + (i * 0.85 - 0.6 + nivel * 0.12) * Math.min(1, vel / 34), jeito: i * 1.7, arranca: 0, tonto: 0, fim: null };
+});
+
+const PISTAS = [0, -FAIXA, FAIXA];
+export function guiarRivais(rivais: Rival[], eu: { s: number; x: number; v: number }, obras: Obra[], fimS: number, tempo: number, dt: number) {
+  for (const o of rivais) {
+    const vao = o.s - eu.s, outros = [...rivais.filter((q) => q !== o).map((q) => ({ s: q.s, x: q.x, alvoX: q.alvoX, v: q.v })), { s: eu.s, x: eu.x, alvoX: eu.x, v: eu.v }];
+    o.arranca -= dt; o.tonto = Math.max(0, o.tonto - dt); o.reage -= dt; o.batido = 0;
+    // Disputa: quem dispara alivia, quem ficou para trás aperta, e de perto alguém tenta passar.
+    let quer = o.ritmo + Math.sin(o.s / 170 + o.jeito) * 1.3 + (vao > 60 ? -Math.min(3.4, (vao - 60) / 26) : vao < -14 ? Math.min(5.5, (-vao - 14) / 9) : 0) + (o.arranca > 0 ? 6 : 0);
+    if (o.arranca < -7 && vao < 0 && vao > -26) o.arranca = 1.3 + Math.sin(o.jeito + o.s) * 0.4;
+    const vago = (x: number) => !outros.some((q) => (Math.abs(q.x - x) < 2 || Math.abs(q.alvoX - x) < 1.6) && q.s - o.s > -8 && q.s - o.s < 15) && !obras.some((b) => Math.abs(b.x - x) < 2.2 && b.z - vao > -8 && b.z - vao < 50);
+    const frente = outros.filter((q) => Math.abs(q.x - o.x) < 1.9 && q.s > o.s && q.s - o.s < 17).sort((a, b) => a.s - b.s)[0], obra = obras.some((b) => Math.abs(b.x - o.alvoX) < 2.2 && b.z - vao > -6 && b.z - vao < 48);
+    if ((frente || obra) && o.reage <= 0) { const x = PISTAS.slice().sort((a, b) => Math.abs(a - o.x) - Math.abs(b - o.x)).find((q) => Math.abs(q - o.x) > 1 && vago(q)); if (x !== undefined) { o.alvoX = x; o.reage = 0.9; } }
+    if (frente && frente.s - o.s < 9) quer = Math.min(quer, frente.v - 0.8);
+    if (o.tonto > 0) quer *= 0.62; if (o.fim !== null) quer = Math.min(quer, 26);
+    o.v += (quer - o.v) * Math.min(1, dt * (o.tonto > 0 ? 3 : 0.85)); o.s += o.v * dt;
+    const anda = Math.min(Math.abs(o.alvoX - o.x), 4.4 * dt), lado = Math.sign(o.alvoX - o.x);
+    o.giro += ((anda / Math.max(dt, 0.001)) * lado - o.giro) * Math.min(1, dt * 7); o.x += lado * anda; o.z = o.s - eu.s;
+    if (o.fim === null && o.s >= fimS) o.fim = tempo;
+  }
+}
+/** Volta em que se está (a primeira é a 1) e quanto dela já passou, de 0 a 1. */
+export const naVolta = (s: number, voltas: number) => { const q = Math.max(0, s - LINHA) / VOLTA; return { volta: Math.min(voltas, 1 + Math.floor(q)), parte: q % 1 }; };
+export const posicao = (rivais: Rival[], s: number) => 1 + rivais.filter((r) => r.s > s).length;
+/** Tabela final; quem ainda não chegou entra com o tempo estimado. */
+export const tabela = (rivais: Rival[], tempo: number, fimS: number) => [{ nome: 'Você', tempo, eu: true }, ...rivais.map((r) => ({ nome: r.nome, tempo: r.fim ?? tempo + Math.max(0.1, (fimS - r.s) / Math.max(12, r.ritmo)), eu: false }))].sort((a, b) => a.tempo - b.tempo);
+/** A curva do traçado: igual em toda volta, para dar para aprender a pista. */
+export const tracado = (s: number, nivel: number) => { const a = ((s - LINHA) / VOLTA) * Math.PI * 2; return 0.62 * Math.sin(a * 2 + nivel) + 0.42 * Math.sin(a * 5 + nivel * 2.1) + 0.25 * Math.sin(a * 9 + 1); };
+export const relogio = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+export const cronometro = (s: number) => `${relogio(s)},${Math.floor((s % 1) * 10)}`;

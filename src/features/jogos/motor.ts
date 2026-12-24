@@ -6,7 +6,8 @@ const SIR = 0.05;
 export const SIRENES = ['Contínua', 'Rápida', 'Dois tons', 'Desligada'] as const;
 
 /** Som da perseguição: motor com marchas, sirene de três toques com eco, freio, buzina, trânsito e rádio. O motor é a base; o resto fica por cima sem encobrir. */
-export function criarMotor() {
+/** `timbre` acima de 1 deixa o ronco mais agudo: moto gira mais que carro. */
+export function criarMotor(timbre = 1) {
   const m = mixer();
   if (!m) return { atualizar: () => {}, batida: () => {}, bip: () => {}, buzina: () => {}, passagem: () => {}, sirene: () => {}, radio: () => {}, parar: () => {} };
   const { ctx, out, eco: sala, ruido } = m;
@@ -66,7 +67,7 @@ export function criarMotor() {
       alvo(volSirene.gain, toque === 3 ? 0 : t - ligada < 3 ? SIR : SIR * 0.55, t - ligada < 3 ? 0.08 : 0.8);
       const g = freio * Math.min(1, v * 1.6);
       alvo(guincho.g.gain, g * 0.13, 0.07); alvo(guincho.filtro.frequency, 1150 + v * 420 + Math.sin(t * 23) * 60, 0.03); alvo(arrasto.g.gain, g * 0.045, 0.06);
-      const f = 48 + marcha * 9 + giro * 46;
+      const f = (48 + marcha * 9 + giro * 46) * timbre;
       alvo(o1.frequency, f); alvo(o2.frequency, f * 1.012); alvo(o3.frequency, f / 2); alvo(lfo.frequency, f / 2);
       alvo(passa.frequency, 220 + f * 4 + (comTurbo ? 500 : 0));
       alvo(volMotor.gain, 0.012 + v * 0.009);

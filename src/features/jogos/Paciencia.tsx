@@ -33,7 +33,7 @@ function fits(to: number, pile: Card[], card: Card, count: number) {
 
 function Face({ s, r }: { s: number; r: number }) {
   const { Icon } = SUITS[s];
-  const corner = <><b>{RANKS[r]}</b><Icon aria-hidden fill="currentColor" /></>;
+  const corner = <><b data-dez={r === 9}>{RANKS[r]}</b><Icon aria-hidden fill="currentColor" /></>;
   const court = COURT[r - 10];
   return (
     <span className="pc-face">
@@ -71,22 +71,31 @@ export function Paciencia() {
     return () => window.clearInterval(t);
   }, [won, game.moves > 0]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Medidas: a carta cresce até caber na largura e na altura disponíveis.
-  const gap = Math.max(3, Math.min(14, size.w * 0.014));
-  const cw = Math.max(36, Math.min((size.w - gap * 8) / 7, (size.h - gap * 3) / (1.42 * 3.05), 132));
-  const ch = cw * 1.42;
-  const left = (size.w - (cw * 7 + gap * 6)) / 2;
-  const colX = (c: number) => left + c * (cw + gap);
-  const topY = ch + gap * 2;
-  const pileX = (p: number) => colX(p === 0 ? 0 : p === 1 ? 1 : p < 6 ? p + 1 : p - 6);
+  // Medidas: a carta cresce até caber. Em pé (celular) usa a largura toda e fica mais alta; deitado, o monte e as fundações vão para os lados.
+  const deitado = size.h < 440 && size.w > size.h * 1.7, estreito = !deitado && size.w < 860;
+  const gap = estreito ? Math.max(2, size.w * 0.007) : Math.max(4, Math.min(14, size.w * 0.014)), casas = deitado ? 10 : 7;
+  const cw = Math.max(36, Math.min((size.w - gap * (casas + 1)) / casas, deitado ? (size.h - gap * 3) / 2.84 : (size.h - gap * 3) / (1.42 * 3.05), 132));
+  const ch = cw * (estreito ? Math.max(1.42, Math.min(1.72, (size.h * 0.17) / cw)) : 1.42), grande = cw < 104;
+  const left = (size.w - (cw * casas + gap * (casas - 1))) / 2, colX = (c: number) => left + c * (cw + gap), linha2 = gap * 2 + ch;
+  const topY = deitado ? gap : ch + gap * (estreito ? 4 : 2);
+  /** Lugar de cada monte na mesa. */
+  const lugar = (p: number) => {
+    if (p >= 6) return { x: colX(p - 6 + (deitado ? 1 : 0)), y: topY };
+    if (!deitado) return { x: colX(p < 2 ? p : p + 1), y: gap };
+    return p < 2 ? { x: colX(0), y: p ? linha2 : gap } : { x: colX(8 + (p % 2)), y: p > 3 ? linha2 : gap };
+  };
 
   const spot = (p: number) => {
-    const pile = game.piles[p];
-    if (p < 6) return pile.map(() => ({ x: pileX(p), y: gap }));
-    const need = pile.slice(0, -1).reduce((t, c) => t + (c.up ? 0.27 : 0.12), 0) * ch;
-    const k = need > 0 ? Math.min(cw < 62 ? 1.7 : 1.1, (size.h - topY - ch - gap) / need) : 1;
-    let y = topY;
-    return pile.map((c) => { const at = { x: pileX(p), y }; y += (c.up ? 0.27 : 0.12) * ch * k; return at; });
+    const pile = game.piles[p], { x, y: y0 } = lugar(p);
+    if (p < 6) return pile.map(() => ({ x, y: y0, ix: cw * 0.5 }));
+    // Se a coluna não cabe, as cartas viradas encolhem primeiro: o número das abertas precisa aparecer.
+    const acima = pile.slice(0, -1), abertas = acima.filter((c) => c.up).length, viradas = acima.length - abertas, livre = size.h - topY - ch - gap;
+    let aberta = ch * (grande ? 0.36 : 0.3), virada = ch * 0.13;
+    if (abertas * aberta + viradas * virada > livre) { virada = Math.max(ch * 0.045, Math.min(virada, viradas ? (livre - abertas * aberta) / viradas : virada)); if (abertas) aberta = Math.min(aberta, (livre - viradas * virada) / abertas); }
+    let y = y0;
+    // Coluna muito apertada (celular deitado): o número encolhe para continuar inteiro.
+    const ix = Math.min(cw * 0.5, Math.max(13, aberta * 1.02));
+    return pile.map((c, i) => { const at = { x, y, ix: i === pile.length - 1 ? cw * 0.5 : ix }; y += c.up ? aberta : virada; return at; });
   };
 
   const commit = (piles: Card[][]) => { setPast((v) => [...v.slice(-80), game]); setGame({ piles, moves: game.moves + 1 }); setSel(null); };
@@ -134,14 +143,15 @@ export function Paciencia() {
     if (!drag) return;
     setDrag(null);
     if (!drag.on) return tap(drag.pile, drag.i);
-    const r = table.current!.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-    const col = Math.floor((x - left + gap / 2) / (cw + gap));
-    const to = y < topY - gap / 2 ? (col >= 3 && col <= 6 ? col - 1 : -1) : col >= 0 && col <= 6 ? col + 6 : -1;
+    // Vale onde está o dedo; se ali não há monte, vale o centro da carta arrastada.
+    const r = table.current!.getBoundingClientRect(), px = e.clientX - r.left - table.current!.clientLeft, py = e.clientY - r.top - table.current!.clientTop, de = spot(drag.pile)[drag.i];
+    const acha = (x: number, y: number) => [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].find((p) => { const q = lugar(p); return x >= q.x - gap / 2 && x <= q.x + cw + gap / 2 && y >= q.y - gap && (p >= 6 || y <= q.y + ch + gap); }) ?? -1;
+    let to = acha(px, py); if (to < 0 || to === drag.pile) to = acha(de.x + drag.dx + cw / 2, de.y + drag.dy + ch * 0.3);
     if (to < 0 || !move(drag.pile, drag.i, to)) play('no');
   };
   const restart = () => { setGame(deal()); setPast([]); setSel(null); setSecs(0); play('card'); };
   const slot = (p: number, label: string, onClick: () => void) => (
-    <button key={p} type="button" className="pc-slot" style={{ left: pileX(p), top: p < 6 ? gap : topY }} onClick={onClick} aria-label={label}>
+    <button key={p} type="button" className="pc-slot" style={{ left: lugar(p).x, top: lugar(p).y }} onClick={onClick} aria-label={label}>
       {p === 0 ? <RotateCcw aria-hidden /> : p >= 2 && p <= 5 ? 'A' : p >= 6 ? 'K' : ''}
     </button>
   );
@@ -158,14 +168,14 @@ export function Paciencia() {
         <button type="button" disabled={!past.length} onClick={() => { setGame(past[past.length - 1]); setPast(past.slice(0, -1)); setSel(null); play('card'); }}><Undo2 size={16} aria-hidden />Desfazer</button>
         <button type="button" onClick={restart}><RotateCcw size={16} aria-hidden />Nova partida</button>
       </div>
-      <div className="pc-table" data-small={cw < 62} ref={table} style={{ '--cw': `${cw}px` } as React.CSSProperties}>
+      <div className="pc-table" data-small={grande} ref={table} style={{ '--cw': `${cw}px`, '--ch': `${ch}px` } as React.CSSProperties}>
         {slot(0, 'Virar o descarte', draw)}
         {[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((p) => slot(p, p < 6 ? 'Fundação' : 'Coluna vazia', () => { if (sel) move(sel.pile, sel.i, p); }))}
-        {cards.map(({ c, p, i, x, y }) => {
+        {cards.map(({ c, p, i, x, y, ix }) => {
           const dragged = drag?.on && drag.pile === p && i >= drag.i;
           return (
             <button key={`${c.s}-${c.r}`} type="button" className="pc-card" data-up={c.up} data-red={SUITS[c.s].red} data-sel={sel?.pile === p && i >= sel.i} data-drag={dragged}
-              style={{ transform: `translate(${x + (dragged ? drag!.dx : 0)}px, ${y + (dragged ? drag!.dy : 0)}px)`, zIndex: (dragged ? 200 : 0) + i + 1 }}
+              style={{ transform: `translate(${x + (dragged ? drag!.dx : 0)}px, ${y + (dragged ? drag!.dy : 0)}px)`, zIndex: (dragged ? 200 : 0) + i + 1, '--ix': `${ix}px` } as React.CSSProperties}
               onPointerDown={(e) => down(e, p, i)} onPointerMove={moving} onPointerUp={drop} onPointerCancel={() => setDrag(null)}
               onClick={(e) => { if (p === 0) draw(); else if (e.detail === 0) tap(p, i); else if (!c.up && sel) tap(p, i); }}
               aria-label={c.up ? `${RANKS[c.r]} de ${SUITS[c.s].name}` : 'Carta virada'}>
