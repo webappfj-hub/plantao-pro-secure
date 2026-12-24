@@ -22,7 +22,6 @@
 :is(.gr-bar, .pn-top)::after { animation-iteration-count: 3; }
 /* Fotos: param de derivar. O mouse ainda move a do plantão do dia. */
 .ph-team[data-open='true'] img, .ph0-hero > img { animation: none; }
-.tc-sweep::after { animation-iteration-count: 1; }
 .tc-badge i::after { animation-iteration-count: 3; animation-fill-mode: forwards; }
 @media (max-width: 900px), (pointer: coarse) { .ph-bg { animation: none; } }
 

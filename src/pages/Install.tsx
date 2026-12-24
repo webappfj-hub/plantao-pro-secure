@@ -1,281 +1,93 @@
-import { smoothScroll } from '@/lib/scroll';
-import { usePWAInstall } from '@/hooks/usePWAInstall';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { 
-  Download, 
-  Smartphone, 
-  Share, 
-  Plus, 
-  CheckCircle2,
-  Zap,
-  Bell,
-  Wifi,
-  Shield,
-  Clock,
-  Users,
-  ArrowLeft,
-  PartyPopper
-} from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ArrowLeft, CheckCircle2, Copy, Download, EllipsisVertical, MonitorDown, Share, SquarePlus } from 'lucide-react';
 import { toast } from 'sonner';
+import { PlantaoMark } from '@/components/brand/PlantaoMark';
+import { usePWAInstall } from '@/hooks/usePWAInstall';
+
+type Os = 'android' | 'ios' | 'pc';
+const OS: { id: Os; label: string; steps: [string, string, string] }[] = [
+  { id: 'android', label: 'Android', steps: ['No Chrome, toque nos três pontos, no alto da tela.', 'Escolha “Adicionar à tela inicial” ou “Instalar app”.', 'Confirme. O escudo aparece junto dos seus aplicativos.'] },
+  { id: 'ios', label: 'iPhone', steps: ['No Safari, toque no botão Compartilhar.', 'Role a lista e escolha “Adicionar à Tela de Início”.', 'Toque em Adicionar. O escudo aparece na tela de início.'] },
+  { id: 'pc', label: 'Computador', steps: ['No Chrome ou no Edge, procure o ícone de instalar na barra de endereço.', 'Clique em Instalar.', 'O PlantãoPro abre em janela própria, com atalho no computador.'] },
+];
+
+/** Aparelho desenhado que mostra a tela de cada passo. */
+function Phone({ os, step }: { os: Os; step: number }) {
+  const ios = os === 'ios';
+  return (
+    <div className="in-phone" data-os={os} aria-hidden>
+      <div className="in-screen">
+        {step === 2 ? (
+          <div className="in-home">
+            {Array.from({ length: 6 }, (_, i) => <span key={i} />)}
+            <div className="in-app"><img src="/icon-192.png" alt="" /><small>PlantãoPro</small></div>
+          </div>
+        ) : (
+          <>
+            <div className="in-bar" data-at="top"><span>PlantãoPro</span>{!ios && <span className="in-hot" data-hot={step === 0}>{os === 'pc' ? <MonitorDown size={19} /> : <EllipsisVertical size={19} />}</span>}</div>
+            <div className="in-site"><PlantaoMark size={86} />PlantãoPro</div>
+            {ios && <div className="in-bar" data-at="bottom"><span className="in-hot" data-hot={step === 0}><Share size={19} /></span></div>}
+            {step === 1 && (
+              <div className="in-sheet">
+                <p data-off="true"><Copy size={18} />Copiar</p>
+                <p data-hot="true">{os === 'pc' ? <Download size={18} /> : <SquarePlus size={18} />}{ios ? 'Adicionar à Tela de Início' : os === 'pc' ? 'Instalar' : 'Adicionar à tela inicial'}</p>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export default function Install() {
   const navigate = useNavigate();
   const { isInstallable, isInstalled, isIOS, promptInstall } = usePWAInstall();
+  const [os, setOs] = useState<Os>(() => (/android/i.test(navigator.userAgent) ? 'android' : /iphone|ipad|ipod/i.test(navigator.userAgent) ? 'ios' : 'pc'));
+  const [step, setStep] = useState(0);
+  // Depois do primeiro toque, quem manda no passo é a pessoa.
+  const [auto, setAuto] = useState(() => !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+  useEffect(() => {
+    if (!auto || step === 2) return;
+    const t = window.setTimeout(() => setStep((s) => Math.min(2, s + 1)), 3600);
+    return () => window.clearTimeout(t);
+  }, [auto, step]);
 
-  const handleInstall = async () => {
-    if (isIOS) {
-      // Scroll to instructions
-      document.getElementById('ios-instructions')?.scrollIntoView({ behavior: smoothScroll() });
-      return;
-    }
-
-    const success = await promptInstall();
-    if (success) {
-      toast.success('App instalado com sucesso!', {
-        description: 'O PlantãoPro foi adicionado à sua tela inicial.',
-        icon: <PartyPopper className="h-5 w-5 text-primary" />,
-      });
-    }
+  const install = async () => {
+    if (await promptInstall()) toast.success('PlantãoPro instalado', { description: 'O atalho já está na sua tela inicial.' });
   };
+  const current = OS.find((o) => o.id === os)!;
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-900 via-slate-900 to-slate-800">
-      {/* Header */}
-      <header className="sticky top-0 z-50 bg-slate-900/80 backdrop-blur-xl border-b border-slate-800">
-        <div className="max-w-2xl mx-auto px-4 py-4 flex items-center gap-4">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => navigate(-1)}
-            className="text-muted-foreground hover:text-foreground"
-          >
-            <ArrowLeft className="h-5 w-5" />
-          </Button>
-          <div className="flex-1">
-            <h1 className="font-bold text-lg">Instalar PlantãoPro</h1>
-            <p className="text-xs text-muted-foreground">Tenha acesso rápido e offline</p>
-          </div>
-        </div>
-      </header>
-
-      <main className="max-w-2xl mx-auto px-4 py-8 space-y-8">
-        {/* Hero Section */}
-        <div className="text-center space-y-6">
-          {/* App Icon */}
-          <div className="inline-flex p-1 rounded-3xl bg-gradient-to-br from-primary/20 to-primary/10 border border-primary/30">
-            <img 
-              src="/icon-512.png" 
-              alt="PlantãoPro" 
-              className="w-24 h-24 rounded-2xl shadow-2xl shadow-primary/20"
-            />
-          </div>
-
+    <div className="in">
+      <main className="in-wrap">
+        <button type="button" className="in-back" onClick={() => navigate('/')}><ArrowLeft size={20} aria-hidden />Início</button>
+        <div className="in-grid">
           <div>
-            <h2 className="text-3xl font-black text-primary">
-              PlantãoPro
-            </h2>
-            <p className="text-muted-foreground mt-2">
-              Gestão completa de plantões e escalas
-            </p>
-          </div>
-
-          {/* Status Badge */}
-          {isInstalled ? (
-            <Badge className="bg-green-500/20 text-green-400 border-green-500/30 px-4 py-2">
-              <CheckCircle2 className="h-4 w-4 mr-2" />
-              App Instalado
-            </Badge>
-          ) : (
-            <Badge className="bg-primary/20 text-primary border-primary/30 px-4 py-2">
-              <Download className="h-4 w-4 mr-2" />
-              Disponível para Instalação
-            </Badge>
-          )}
-        </div>
-
-        {/* Features Grid */}
-        <div className="grid grid-cols-2 gap-3">
-          <Card className="bg-slate-800/50 border-slate-700">
-            <CardContent className="p-4 flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-primary/20">
-                <Zap className="h-5 w-5 text-primary" />
-              </div>
-              <div>
-                <p className="font-medium text-sm">Acesso Rápido</p>
-                <p className="text-xs text-muted-foreground">Direto da tela inicial</p>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="bg-slate-800/50 border-slate-700">
-            <CardContent className="p-4 flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-green-500/20">
-                <Bell className="h-5 w-5 text-green-400" />
-              </div>
-              <div>
-                <p className="font-medium text-sm">Alertas</p>
-                <p className="text-xs text-muted-foreground">Alertas de plantões</p>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="bg-slate-800/50 border-slate-700">
-            <CardContent className="p-4 flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-blue-500/20">
-                <Wifi className="h-5 w-5 text-blue-400" />
-              </div>
-              <div>
-                <p className="font-medium text-sm">Modo Offline</p>
-                <p className="text-xs text-muted-foreground">Funciona sem internet</p>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="bg-slate-800/50 border-slate-700">
-            <CardContent className="p-4 flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-purple-500/20">
-                <Shield className="h-5 w-5 text-purple-400" />
-              </div>
-              <div>
-                <p className="font-medium text-sm">Seguro</p>
-                <p className="text-xs text-muted-foreground">Dados protegidos</p>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* App Features */}
-        <Card className="bg-slate-800/50 border-slate-700">
-          <CardContent className="p-5 space-y-4">
-            <h3 className="font-bold text-lg">O que você pode fazer:</h3>
-            <div className="space-y-3">
-              <div className="flex items-center gap-3">
-                <Clock className="h-5 w-5 text-primary" />
-                <span className="text-sm">Controle de plantões em tempo real</span>
-              </div>
-              <div className="flex items-center gap-3">
-                <Users className="h-5 w-5 text-primary" />
-                <span className="text-sm">Gerenciamento de equipe</span>
-              </div>
-              <div className="flex items-center gap-3">
-                <Bell className="h-5 w-5 text-primary" />
-                <span className="text-sm">Notificações de aniversários</span>
-              </div>
-              <div className="flex items-center gap-3">
-                <CheckCircle2 className="h-5 w-5 text-primary" />
-                <span className="text-sm">Banco de horas automatizado</span>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Install Button */}
-        {!isInstalled && (
-          <div className="space-y-4">
-            <Button
-              onClick={handleInstall}
-              disabled={!isInstallable && !isIOS}
-              className="w-full h-14 bg-gradient-to-r from-primary to-primary hover:from-primary hover:to-primary text-black font-bold text-lg shadow-lg shadow-primary/30"
-            >
-              <Download className="h-5 w-5 mr-2" />
-              {isIOS ? 'Como Instalar' : 'Instalar App'}
-            </Button>
-
-            {!isInstallable && !isIOS && (
-              <p className="text-center text-sm text-muted-foreground">
-                Abra este site no navegador Chrome para instalar o app
-              </p>
+            <h1>Deixe a escala a um toque</h1>
+            <p className="in-lead">Instalado, o PlantãoPro abre direto da tela inicial, em tela cheia e sem a barra do navegador.</p>
+            {isInstalled ? (
+              <>
+                <p className="in-ok"><CheckCircle2 size={26} aria-hidden />Já está instalado neste aparelho.</p>
+                <button type="button" className="in-go" onClick={() => navigate('/agent-panel')}>Abrir meu painel</button>
+              </>
+            ) : (
+              <>
+                <div className="in-os" role="tablist" aria-label="Seu aparelho">
+                  {OS.map((o) => <button key={o.id} type="button" role="tab" aria-selected={o.id === os} onClick={() => { setOs(o.id); setStep(0); setAuto(false); }}>{o.label}</button>)}
+                </div>
+                <ol className="in-steps">
+                  {current.steps.map((s, i) => (
+                    <li key={s}><button type="button" aria-current={i === step ? 'step' : undefined} onClick={() => { setStep(i); setAuto(false); }}><i>{i + 1}</i>{s}</button></li>
+                  ))}
+                </ol>
+                {isInstallable && !isIOS && <button type="button" className="in-go" onClick={install}><Download size={20} aria-hidden />Instalar agora</button>}
+              </>
             )}
           </div>
-        )}
-
-        {/* iOS Instructions */}
-        {isIOS && !isInstalled && (
-          <Card id="ios-instructions" className="bg-gradient-to-br from-slate-800 to-slate-800/50 border-primary/30">
-            <CardContent className="p-5 space-y-4">
-              <div className="flex items-center gap-2">
-                <Smartphone className="h-5 w-5 text-primary" />
-                <h3 className="font-bold text-lg">Instruções para iPhone/iPad</h3>
-              </div>
-              
-              <div className="space-y-4">
-                {/* Step 1 */}
-                <div className="flex items-start gap-3 p-3 bg-slate-700/50 rounded-lg">
-                  <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary flex items-center justify-center">
-                    <span className="text-black font-bold">1</span>
-                  </div>
-                  <div className="flex-1">
-                    <p className="font-medium text-foreground">
-                      Toque no botão de Compartilhar
-                    </p>
-                    <p className="text-sm text-muted-foreground mt-1">
-                      Procure o ícone <Share className="h-4 w-4 inline-block mx-1" /> na barra inferior do Safari
-                    </p>
-                  </div>
-                </div>
-
-                {/* Step 2 */}
-                <div className="flex items-start gap-3 p-3 bg-slate-700/50 rounded-lg">
-                  <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary flex items-center justify-center">
-                    <span className="text-black font-bold">2</span>
-                  </div>
-                  <div className="flex-1">
-                    <p className="font-medium text-foreground">
-                      Role para baixo e toque em "Adicionar à Tela de Início"
-                    </p>
-                    <p className="text-sm text-muted-foreground mt-1">
-                      Procure a opção com o ícone <Plus className="h-4 w-4 inline-block mx-1" />
-                    </p>
-                  </div>
-                </div>
-
-                {/* Step 3 */}
-                <div className="flex items-start gap-3 p-3 bg-slate-700/50 rounded-lg">
-                  <div className="flex-shrink-0 w-8 h-8 rounded-full bg-green-500 flex items-center justify-center">
-                    <CheckCircle2 className="h-4 w-4 text-white" />
-                  </div>
-                  <div className="flex-1">
-                    <p className="font-medium text-foreground">
-                      Confirme tocando em "Adicionar"
-                    </p>
-                    <p className="text-sm text-muted-foreground mt-1">
-                      O PlantãoPro aparecerá na sua tela inicial como um app nativo!
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Already Installed Message */}
-        {isInstalled && (
-          <Card className="bg-green-500/10 border-green-500/30">
-            <CardContent className="p-5 text-center space-y-4">
-              <CheckCircle2 className="h-12 w-12 text-green-400 mx-auto" />
-              <div>
-                <h3 className="font-bold text-lg text-green-400">App Instalado!</h3>
-                <p className="text-sm text-muted-foreground mt-1">
-                  O PlantãoPro já está na sua tela inicial. Aproveite!
-                </p>
-              </div>
-              <Button
-                onClick={() => navigate('/agent-panel')}
-                className="bg-green-500 hover:bg-green-600 text-white"
-              >
-                Abrir App
-              </Button>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Footer */}
-        <p className="text-center text-xs text-muted-foreground pt-4">
-          Desenvolvido por <span className="text-primary">CS FEIJÓ</span>
-        </p>
+          <Phone key={`${os}-${step}`} os={os} step={isInstalled ? 2 : step} />
+        </div>
       </main>
     </div>
   );

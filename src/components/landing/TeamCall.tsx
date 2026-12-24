@@ -3,6 +3,8 @@ import { useServerTime } from '@/hooks/useServerTime';
 import { getDutyTeam } from '@/lib/dutyTeam';
 import type { TeamKey } from '@/lib/teamColors';
 import { TEAM_NAME, TZ, rotationFrom } from './schedule';
+import { ShiftRuler } from './ShiftRuler';
+import { TeamPatch } from './TeamPatch';
 import alfa from '@/assets/midias/turma-alfa.webp';
 import bravo from '@/assets/midias/turma-bravo.webp';
 import charlie from '@/assets/midias/turma-charlie.webp';
@@ -42,7 +44,7 @@ function Countdown({ ms }: { ms: number }) {
 /**
  * Chamada do plantão: ao abrir, o título chama Alfa, Bravo, Charlie e Delta, a
  * foto de cada uma acende e a equipe de serviço fica à frente. Depois, a
- * página responde ao toque e ao mouse, que ilumina as fotos como lanterna.
+ * página responde ao toque e ao mouse.
  */
 export function TeamCall({ loggedIn, onPick }: { loggedIn: boolean; onPick: (t: TeamKey) => void }) {
   const now = useServerTime(1000);
@@ -89,13 +91,10 @@ export function TeamCall({ loggedIn, onPick }: { loggedIn: boolean; onPick: (t: 
   };
   const home = () => { window.clearTimeout(back.current); back.current = window.setTimeout(() => setPicked(0), 450); };
   useEffect(() => () => window.clearTimeout(back.current), []);
-  const done = 1 - duty.msToChange / DAY;
 
-  const light = (e: PointerEvent) => {
+  const tilt = (e: PointerEvent) => {
     if (e.pointerType === 'touch' || !box.current) return;
     const r = box.current.getBoundingClientRect();
-    box.current.style.setProperty('--lx', `${e.clientX - r.left}px`);
-    box.current.style.setProperty('--ly', `${e.clientY - r.top}px`);
     box.current.style.setProperty('--px', ((e.clientX - r.left) / r.width - 0.5).toFixed(3));
     box.current.style.setProperty('--py', ((e.clientY - r.top) / r.height - 0.5).toFixed(3));
   };
@@ -109,18 +108,19 @@ export function TeamCall({ loggedIn, onPick }: { loggedIn: boolean; onPick: (t: 
         </h1>
         <p className="tc-change"><Countdown ms={duty.msToChange} /><span>para a rendição</span></p>
       </div>
+      <ShiftRuler msToChange={duty.msToChange} team={duty.team} />
       <div className="tc-days" role="group" aria-label="Próximos plantões. Toque em um dia para ver a equipe." onPointerLeave={(e) => e.pointerType === 'mouse' && home()}>
         {Array.from({ length: DAYS }, (_, d) => {
           const t = order[d % 4];
           return (
             <button key={d} type="button" data-team={t} data-on={!calling && d === picked} data-same={!calling && t === shown} aria-pressed={d === picked} aria-label={`${week(dayAt(d))}, ${dayMonth(dayAt(d))}, equipe ${TEAM_NAME[t]}`} onPointerEnter={(e) => e.pointerType === 'mouse' && pick(d)} onClick={() => pick(d)}>
               <span>{d === 0 ? 'Agora' : weekShort(dayAt(d))}</span><b>{dayNum(dayAt(d))}</b><em>{TEAM_NAME[t]}</em>
-              <i style={d === 0 ? { width: `${100 - (duty.msToChange / DAY) * 100}%` } : undefined} />
+              <i />
             </button>
           );
         })}
       </div>
-      <div className="ph-teams" ref={box} onPointerMove={light} onPointerLeave={(e) => { if (e.pointerType !== 'mouse') return; box.current?.style.setProperty('--px', '0'); box.current?.style.setProperty('--py', '0'); home(); }}>
+      <div className="ph-teams" ref={box} onPointerMove={tilt} onPointerLeave={(e) => { if (e.pointerType !== 'mouse') return; box.current?.style.setProperty('--px', '0'); box.current?.style.setProperty('--py', '0'); home(); }}>
         {order.map((t, i) => (
           <button
             key={t}
@@ -136,18 +136,10 @@ export function TeamCall({ loggedIn, onPick }: { loggedIn: boolean; onPick: (t: 
             onClick={() => onPick(t)}
           >
             <img src={TEAM_PHOTO[t]} alt="" />
-            {i === 0 && (
-              <span className="tc-duty" aria-hidden>
-                <i className="tc-sweep" />
-                <i className="tc-aim" />
-                <span className="tc-badge"><i />Plantão do dia</span>
-                <svg viewBox="0 0 100 100" className="tc-ring"><circle cx="50" cy="50" r="43" /><circle cx="50" cy="50" r="43" pathLength={100} strokeDasharray={`${done * 100} 100`} /><text x="50" y="49">{Math.floor(done * 100)}%</text><text x="50" y="66" className="s">cumprido</text></svg>
-              </span>
-            )}
-            <span><b>{TEAM_NAME[t]}</b><small><u>{feira(dayAt(i))}, {dayMonthShort(dayAt(i))}</u>{i === 0 ? 'De serviço até as 07:00' : i === 1 ? 'Próximo plantão, 07:00' : `Daqui a ${i} dias`}</small><em>{loggedIn ? 'Abrir painel' : 'Entrar'}</em></span>
+            <span className="tc-id" aria-hidden><TeamPatch team={t} size={38} />{i === 0 && <span className="tc-badge"><i />De serviço</span>}</span>
+            <span className="tc-name"><b>{TEAM_NAME[t]}</b><small><u>{feira(dayAt(i))}, {dayMonthShort(dayAt(i))}</u>{i === 0 ? 'De serviço até as 07:00' : i === 1 ? 'Próximo plantão, 07:00' : `Daqui a ${i} dias`}</small><em>{loggedIn ? 'Abrir painel' : 'Entrar'}</em></span>
           </button>
         ))}
-        <div className="tc-light" aria-hidden />
       </div>
     </div>
   );

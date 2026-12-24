@@ -268,8 +268,6 @@
 
 /* Giroflex: um fio de luz azul e vermelha no topo, em ritmo lento */
 .gr-bar, .pn-top, .ph-head { position: relative; } .ph-head { position: fixed; }
-:is(.gr-bar, .pn-top, .ph-head)::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; pointer-events: none; background: linear-gradient(90deg, #2F6BFF, transparent 38% 62%, #D4574E); animation: gr-siren 2.6s ease-in-out infinite; }
-@keyframes gr-siren { 0%, 100% { opacity: .95; background: linear-gradient(90deg, #2F6BFF, transparent 46%, transparent 80%, #D4574E22); } 50% { opacity: .95; background: linear-gradient(90deg, #2F6BFF22, transparent 20%, transparent 54%, #D4574E); } }
 @media (max-width: 760px) { .gr-nextup { flex: 1 1 96px; margin-top: 8px; } .gr-points { margin-top: 10px; } .gr-points button { min-height: 40px; font-size: .875rem; } .gr-check { grid-template-columns: repeat(4, 1fr); } .gr-log-btns button { min-height: 54px; } }
 .gr-soon { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 18px 22px; border-radius: 12px; background: hsl(var(--uh) calc(62% * var(--us)) 30%); color: #fff; } .gr-soon p { font-size: 1.25rem; font-weight: 680; } .gr-soon span { display: block; font-size: 1rem; font-weight: 480; } .gr-soon b { font-size: clamp(2rem, 5vw, 3.5rem); line-height: 1; font-weight: 700; font-stretch: 92%; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .gr-bar .un-btn { min-height: 44px; } @media (max-width: 760px) { .gr-bar-unit .un-btn { width: 100%; } .gr-bar-unit .un-btn > svg { margin-left: auto; } }

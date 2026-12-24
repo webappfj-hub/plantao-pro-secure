@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import { CalendarPlus, ChevronLeft, ChevronRight } from 'lucide-react';
 import { TEAM_KEYS, type TeamKey } from '@/lib/teamColors';
 import { TEAM_PHOTO } from './TeamCall';
+import { TeamPatch } from './TeamPatch';
+import { WhoWorks } from './WhoWorks';
 import { TEAM_NAME, TZ, acreDay, buildIcs, daysUntil, nextShifts, teamOn, whenLabel } from './schedule';
 
 const DOW = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -44,8 +46,8 @@ export function ScaleCalendar({ now, initialTeam }: { now: Date; initialTeam: Te
           ))}
         </div>
         <div className="ph-lead1">
-          <h2 key={team}>{TEAM_NAME[team]}</h2>
-          <p>Próximo plantão</p>
+          <TeamPatch key={team} team={team} size={58} />
+          <h2>Próximo plantão da {TEAM_NAME[team]}</h2>
           <p className="ph-when" key={`${team}-d`}>{long.format(upcoming[0]).replace('-feira', '')}<span>{whenLabel(daysUntil(upcoming[0], now))}, às 07:00</span></p>
         </div>
         <ol className="ph-next">
@@ -53,6 +55,7 @@ export function ScaleCalendar({ now, initialTeam }: { now: Date; initialTeam: Te
         </ol>
         <button type="button" className="ph-btn ph-btn-main" onClick={download}><CalendarPlus size={19} aria-hidden />Salvar na minha agenda</button>
         <p className="ph-note">Leva os plantões dos próximos 12 meses para o celular.</p>
+        <WhoWorks now={now} onShow={(yy, mm, t) => { setPicked(t); setOffset((yy - today.y) * 12 + mm - today.m); }} />
       </section>
       <section className="ph-month" aria-label="Escala do mês">
         <div className="ph-monthbar">
