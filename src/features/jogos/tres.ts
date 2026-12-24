@@ -55,7 +55,7 @@ const trama = () => pintar(64, 64, (c) => { for (let y = 0; y < 64; y += 2) for 
 /** Letreiro das costas da farda. */
 const dizeres = () => pintar(512, 218, (c) => { c.fillStyle = '#eef0f3'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '900 116px Archivo, Arial, sans-serif'; c.fillText('AGENTE', 256, 76, 470); c.font = '800 56px Archivo, Arial, sans-serif'; c.fillText('SOCIOEDUCATIVO', 256, 172, 470); });
 
-export interface Pessoa { no: T.Group; osso: (n: string) => T.Object3D | undefined; pose: (ciclo: number, correndo: number, parado: number, dt: number) => void; /** Balança um osso para a frente (positivo) ou para trás, por cima da animação do quadro. */ girar: (osso: string, ang: number) => void }
+export interface Pessoa { no: T.Group; osso: (n: string) => T.Object3D | undefined; pose: (ciclo: number, correndo: number, parado: number, dt: number) => void; /** Balança um osso para a frente (positivo) ou para trás, por cima da animação do quadro. */ girar: (osso: string, ang: number) => void; /** Vira um osso para que o osso filho aponte para um lugar do mundo. */ mirar: (osso: string, filho: string, alvo: T.Vector3) => void }
 /** Carrega o personagem uma vez; `novo` devolve cópias que dividem malha e tecido. */
 export async function molde(url: string, cores: Record<string, number> = {}, passada: 'Run' | 'Walk' = 'Run'): Promise<{ novo: () => Pessoa }> {
   const g = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url), pano = trama(), fios = (g.parser.json as { asset: { extras?: { trama?: number } } }).asset.extras?.trama ?? 6;
@@ -87,6 +87,11 @@ export async function molde(url: string, cores: Record<string, number> = {}, pas
         const b = corpo.getObjectByName(n); if (!b?.parent) return; if (!antes.has(b)) antes.set(b, b.quaternion.clone());
         no.getWorldQuaternion(qa); b.parent.getWorldQuaternion(qb).invert(); ex.set(1, 0, 0).applyQuaternion(qa).applyQuaternion(qb);
         b.quaternion.premultiply(qa.setFromAxisAngle(ex, ang));
+      },
+      mirar(n, filho, alvo) {
+        const b = corpo.getObjectByName(n), f = corpo.getObjectByName(filho); if (!b?.parent || !f) return; if (!antes.has(b)) antes.set(b, b.quaternion.clone());
+        const o = b.getWorldPosition(new T.Vector3()), de = f.getWorldPosition(new T.Vector3()).sub(o).normalize(), para2 = alvo.clone().sub(o).normalize(); qa.setFromUnitVectors(de, para2); b.parent.getWorldQuaternion(qb);
+        b.quaternion.premultiply(qb.clone().invert().multiply(qa).multiply(qb)); b.updateMatrixWorld(true);
       },
     };
   } };

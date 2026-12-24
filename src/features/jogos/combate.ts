@@ -42,7 +42,7 @@ export function criarCombate(nivel: number, sorte: () => number = Math.random) {
           f.esquiva = 2.7 - nivel * 0.15;
           if (sorte() < 0.68 + nivel * 0.045) { const op = [-1, 0, 1].map((q) => q * FAIXA).filter((q) => Math.abs(q - g.x) > 2 && !carros.some((o) => Math.abs(o.x - q) < 2 && Math.abs(o.z - f.d) < 12)).sort((a, b) => Math.abs(a - f.x) - Math.abs(b - f.x)); if (op.length) { f.alvoX = op[0]; f.desvio = 0.9; ev.push({ que: 'esquivou', x: f.x, z: f.d }); } }
         }
-        const carro = carros.find((o) => !o.batido && Math.abs(o.x - g.x) < 1.25 && o.z - 2 <= g.z && o.z + 2 >= antes);
+        const carro = carros.find((o) => !o.batido && o.tipo < 3 && Math.abs(o.x - g.x) < 1.25 && o.z - 2 <= g.z && o.z + 2 >= antes);
         if (carro && carro.z < f.d) { foguetes.splice(i, 1); ev.push({ que: 'carro', x: g.x, z: carro.z, carro }); continue; }
         if (antes <= f.d && g.z >= f.d - 2 && Math.abs(g.x - f.x) < 1.6 && (f.escudo <= 0 || c.etapa === 3)) { foguetes.splice(i, 1); ev.push(...c.acertar(f)); continue; }
         if (g.z > f.d + 24) { foguetes.splice(i, 1); ev.push({ que: 'errou', x: g.x, z: g.z }); }

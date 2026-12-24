@@ -397,3 +397,11 @@
 @media (max-width: 700px) { .pc-tabela li[data-perto='false'] { display: none; } .pc-tabela { left: 12px; top: 64px; } .pc-tabela > b { font-size: 2.5rem; } .pc-tabela li { min-width: 118px; padding: 2px 7px; font-size: .75rem; } .pc-hud .pc-recado { top: 30%; } }
 @media (max-width: 400px) { .pg-pad .pg-leme button { width: 74px; height: 74px; } .pg-pad > :is(.pg-freio, .pg-nitro) { width: 70px; height: 70px; } .pg-pad { gap: 8px; } .pg-leme { gap: 8px; } }
 @media (max-height: 480px) { .pc-tabela { top: 52px; } .pc-tabela > b { font-size: 2rem; } .pc-tabela li { padding: 0 7px; font-size: .6875rem; } .pc-fase { top: 62px; } .pc-hud .pc-cerco { top: 118px; } .pg-pad .pg-fogo { bottom: calc(100% + 92px); width: 76px; height: 76px; } }
+
+.pg-viaturas { grid-template-columns: repeat(4, minmax(0, 1fr)); } @media (max-width: 720px) { .pg-viaturas { grid-template-columns: 1fr 1fr; } } .pg-motos img { height: 104px; }
+.pg-stage[data-cena='true'] :is(.pg-pad, .pc-fase, .pc-painel, .pc-rota) { visibility: hidden; }
+.pv-cao { position: relative; background-image: conic-gradient(hsl(var(--act) / .85) calc(var(--carga, 0) * 360deg), transparent 0) !important; } .pv-cao::before { content: ''; position: absolute; inset: 3px; border-radius: inherit; background: #10141b; } .pv-cao > * { position: relative; } .pv-cao[data-on='true']::before { background: hsl(var(--act)); } .pv-cao[data-on='true'] { color: #14110a; }
+.pv-agentes { grid-template-columns: repeat(5, minmax(0, 1fr)); } @media (max-width: 720px) { .pv-agentes { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.pg-stage[data-cena='true'] .pc-recado { top: auto; bottom: 9%; }
+.pg-stage[data-cena='true'] .pv-folego { visibility: hidden; }
+@media (max-width: 619px) { .pg-pad .pg-abordar { bottom: calc(100% + 84px); } .pc-hud .pv-folego { bottom: calc(112px + env(safe-area-inset-bottom, 0px)); } .pv-dupla { gap: 9px; } .pv-dupla span b { font-size: 1.125rem; line-height: 1.5; white-space: nowrap; } }

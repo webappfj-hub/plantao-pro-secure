@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Footprints, Hand, RadioTower, RotateCcw, Star, Wind } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Dog, Footprints, Hand, RadioTower, RotateCcw, Star, Wind } from 'lucide-react';
 import capa from '@/assets/jogos2/capa-fuga.webp';
 import retratoFarda from '@/assets/jogos2/ag-farda.webp';
 import retratoPolo from '@/assets/jogos2/ag-polo.webp';
 import retratoPaisana from '@/assets/jogos2/ag-paisana.webp';
+import retratoPolicial from '@/assets/jogos2/ag-policial.webp';
+import retratoK9 from '@/assets/jogos2/ag-k9.webp';
+import { ABORDAGEM, FECHA, criarPrisao } from './prisao3d';
+import { criarCao, type Cao } from './cao3d';
 import { CENARIOS, type CenarioId } from './cenarios';
 import { montarMundo, type Local, type Mundo } from './mundo3d';
 import { AGENTES, FUGITIVOS, criarAgente, criarFugitivo, gesto } from './personagens';
@@ -14,11 +18,11 @@ import { play } from './sfx';
 
 /** Evasão: corrida a pé, em terceira pessoa, até alcançar quem fugiu. Sem arma e sem agressão: termina em recondução. */
 const MISSOES: { unidade: string; nome: string; cena: CenarioId; fugas: number; gap: number; vFuga: number; espaco: number; tempo: number }[] = [
-  { unidade: 'CS Feijó', nome: 'Fundos da unidade, à noite', cena: 'noite', fugas: 1, gap: 15, vFuga: 4.75, espaco: 12, tempo: 150 },
-  { unidade: 'CS Brasiléia', nome: 'Pasto e estrada de terra', cena: 'dia', fugas: 2, gap: 15, vFuga: 4.8, espaco: 11, tempo: 250 },
-  { unidade: 'CS Purus', nome: 'Trilha na mata, ao amanhecer', cena: 'amanhecer', fugas: 2, gap: 16, vFuga: 4.85, espaco: 10, tempo: 250 },
-  { unidade: 'CS Juruá', nome: 'Vila na beira do rio', cena: 'rio', fugas: 3, gap: 15, vFuga: 4.9, espaco: 9.5, tempo: 350 },
-  { unidade: 'CS Acre', nome: 'Ruas de Rio Branco', cena: 'cidade', fugas: 3, gap: 16, vFuga: 5, espaco: 9, tempo: 360 },
+  { unidade: 'CS Feijó', nome: 'Fundos da unidade, à noite', cena: 'noite', fugas: 1, gap: 22, vFuga: 4.97, espaco: 12, tempo: 150 },
+  { unidade: 'CS Brasiléia', nome: 'Pasto e estrada de terra', cena: 'dia', fugas: 2, gap: 22, vFuga: 5.02, espaco: 11, tempo: 250 },
+  { unidade: 'CS Purus', nome: 'Trilha na mata, ao amanhecer', cena: 'amanhecer', fugas: 2, gap: 23, vFuga: 5.07, espaco: 10, tempo: 250 },
+  { unidade: 'CS Juruá', nome: 'Vila na beira do rio', cena: 'rio', fugas: 3, gap: 22, vFuga: 5.12, espaco: 9.5, tempo: 350 },
+  { unidade: 'CS Acre', nome: 'Ruas de Rio Branco', cena: 'cidade', fugas: 3, gap: 23, vFuga: 5.22, espaco: 9, tempo: 360 },
 ];
 /** Lugares de cada missão. A partida começa num deles, sorteado, e cada evadido foge por um diferente. */
 const L = (cena: CenarioId, chao: Local['chao'], lados: Local['lados'], meia = 2.9): Local => ({ cena, chao, lados, meia });
@@ -41,10 +45,12 @@ const ALCANCE = 3.2; // distância em que dá para abordar
 const KEY = 'plantaopro_evasao_v1', KEY_AGENTE = 'plantaopro_evasao_agente';
 const lerAgente = () => { try { return Math.max(0, AGENTES.findIndex((a) => a.id === localStorage.getItem(KEY_AGENTE))); } catch { return 0; } };
 const ler = (): number[] => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } };
-const RETRATOS = [retratoFarda, retratoPolo, retratoPaisana];
+const RETRATOS = [retratoFarda, retratoPolo, retratoPaisana, retratoPolicial, retratoK9];
 type Fim = { venceu: boolean; estrelas: number; motivo: string };
 type Obst = { z: number; lane: number; k: number; batido: boolean };
-type Acao = 'esq' | 'dir' | 'pular' | 'deslizar' | 'abordar' | 'apoio';
+type Acao = 'esq' | 'dir' | 'pular' | 'deslizar' | 'abordar' | 'apoio' | 'cao';
+/** Segundos em que os dois param antes da algema. */
+const FREIA = 1.3, CENA = FREIA + ABORDAGEM + 0.5;
 
 export function Evasao() {
   const [fase, setFase] = useState<number | null>(null);
@@ -55,7 +61,7 @@ export function Evasao() {
   const hud = useRef<HTMLDivElement>(null);
   const agir = useRef<(a: Acao) => void>(() => {});
   const forca = useRef(false);
-  const botao = useRef<HTMLButtonElement>(null);
+  const botao = useRef<HTMLButtonElement>(null), caoRef = useRef<HTMLButtonElement>(null), palcoRef = useRef<HTMLDivElement>(null);
   const aviso = useRef<HTMLDivElement>(null);
   const [pronto, setPronto] = useState(false);
   const [erro, setErro] = useState(false);
@@ -108,7 +114,7 @@ export function Evasao() {
 
     let agente: Pessoa | null = null, fuga: Pessoa | null = null, fugas: Pessoa[] = [], vivo = true;
     const escuta = { proximo: () => {} };
-    let colega: Pessoa | null = null;
+    let colega: Pessoa | null = null, cao: Cao | null = null; const prisao = criarPrisao(cena);
     void criarAgente(AGENTES[(quem + 1) % AGENTES.length]).then((c) => { if (vivo) { colega = c; c.no.visible = false; cena.add(c.no); } }).catch(() => {});
     void Promise.all([criarAgente(ag), ...visuais.map(criarFugitivo)]).then(([a, ...bs]) => {
       if (!vivo) return;
@@ -118,7 +124,7 @@ export function Evasao() {
         fuga = fugas[pegos] ?? fugas[0]; cena.add(fuga.no);
         const velho = mundo; mundo = montarMundo(cena, r, locais[pegos % locais.length]); velho.fim(); acender(); decorar();
       };
-      setPronto(true);
+      setPronto(true); cao = criarCao(); cena.add(cao.no);
     }).catch(() => { if (vivo) setErro(true); });
     const som = criarCorrida();
 
@@ -130,6 +136,8 @@ export function Evasao() {
     const l0 = Math.floor(Math.random() * 3) - 1, f = { lane: l0, x: l0 * FAIXA, y: 0, vy: 0, fase: 0, desl: 0 };
     const obst: Obst[] = [];
     let desl = 0, atola = 0, recado = 0, semApoio = MISSOES[fase].fugas > 2 ? 2 : 1, cerco = 0, colegaZ = -99, colegaX = 0, derruba = 7, empurra = 0, aguaZ = -99, aguaX = 0, proxAgua = 90, alcanca = 0, sorriso = 0;
+    // O cão corre ao lado; solto, dispara, cerca quem foge por alguns segundos e volta.
+    const recarga = ag.id === 'k9' ? 8 : 16; let caoEm: 'lado' | 'vai' | 'cerca' | 'volta' = 'lado', caoZ = 0.6, caoX = 0, caoY = 0, caoVy = 0, caoV = 0, caoT = 0, caoEspera = 7, late = 0;
     const dizer = (t: string, tom = '') => { const e = recadoRef.current; if (!e) return; e.textContent = t; e.dataset.tom = tom; e.dataset.on = 'true'; recado = 1.7; };
     let drible = 0, folga = 0, dobra = 0, alvoDobra = 0, deslK = 0, fDesl = 0;
     som.radio();
@@ -141,18 +149,21 @@ export function Evasao() {
       else if (a === 'abordar') {
         if (gap > ALCANCE || y > 0 || desl > 0) return; alcanca = 0.5;
         // Precisa estar na mesma faixa; fora dela a mão passa no vazio.
-        if (Math.abs(x - f.x) < 0.45) { captura = 2.6; obst.length = 0; play('target'); }
+        if (Math.abs(x - f.x) < 0.45) { captura = CENA; obst.length = 0; play('target'); }
         else { tropeco = 0.35; som.pulo(); }
       } else if (a === 'apoio') {
         if (semApoio < 1 || cerco > 0) return;
         semApoio--; setApoios(semApoio); cerco = 5; colegaZ = gap + 15; colegaX = (f.lane === 0 ? 1 : -f.lane) * FAIXA; som.radio(); dizer('Apoio na frente: ele vai perder o ritmo', 'bom');
+      } else if (a === 'cao') {
+        if (!cao || caoEm !== 'lado' || caoEspera > 0) return;
+        caoEm = 'vai'; late = 0.6; play('latido'); dizer('Cão solto: ele vai segurar o ritmo de quem foge', 'bom');
       } else if (a === 'deslizar') { if (y > 0) vy = -9; if (desl <= 0) { desl = 0.8; som.pulo(); poeira(x, 5); } }
       else if (y <= 0) { desl = 0; vy = IMPULSO; y = 0.001; som.pulo(); }
     };
     const down = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
       if (k === 'shift') { forca.current = true; return; }
-      const a: Acao | null = k === 'arrowleft' || k === 'a' ? 'esq' : k === 'arrowright' || k === 'd' ? 'dir' : k === 'arrowup' || k === ' ' || k === 'w' ? 'pular' : k === 'arrowdown' || k === 's' ? 'deslizar' : k === 'r' ? 'apoio' : k === 'e' || k === 'enter' ? 'abordar' : null;
+      const a: Acao | null = k === 'arrowleft' || k === 'a' ? 'esq' : k === 'arrowright' || k === 'd' ? 'dir' : k === 'arrowup' || k === ' ' || k === 'w' ? 'pular' : k === 'arrowdown' || k === 's' ? 'deslizar' : k === 'r' ? 'apoio' : k === 'c' || k === 'f' ? 'cao' : k === 'e' || k === 'enter' ? 'abordar' : null;
       if (!a || (k === 'enter' && acabou)) return;
       e.preventDefault();
       if (!e.repeat) agir.current(a);
@@ -191,13 +202,13 @@ export function Evasao() {
       if (largada > 0) { largada -= dt; return; }
       if (captura > 0) {
         // Alcançou: os dois desaceleram juntos.
-        captura -= dt; vel = Math.max(0, vel - dt * 7); passada += (vel * dt) / PASSADA; f.fase = passada; gap += (0.5 - gap) * dt * 4; andou += vel * dt; lane = f.lane;
-        x += (f.x + (f.x > 0.1 ? -0.4 : 0.4) - x) * dt * 6; vx = 0; som.vento(0);
+        const cenaT = CENA - FREIA - captura; captura -= dt; vel = Math.max(0, vel - dt * 7); if (cenaT < FECHA && cenaT + dt >= FECHA) play('algema'); if (cenaT < 0.2 && cenaT + dt >= 0.2) play('latido'); caoEm = 'volta'; passada += (vel * dt) / PASSADA; f.fase = passada; gap += (1.75 - gap) * dt * 4; andou += vel * dt; lane = f.lane;
+        x += (f.x - x) * Math.min(1, dt * 5); vx = 0; som.vento(0);
         for (const o of obst) o.z -= vel * dt; colegaZ -= vel * dt;
         if (captura <= 0) {
           pegos++; cerco = 0; colegaZ = -99; aguaZ = -99; derruba = 6; desl = 0;
-          if (pegos >= m.fugas) { terminar(true, m.fugas > 1 ? `Os ${m.fugas} evadidos foram alcançados e reconduzidos à unidade.` : 'Evadido alcançado e reconduzido à unidade em segurança.'); return; }
-          gap = m.gap + Math.random() * 4; f.lane = Math.floor(Math.random() * 3) - 1; f.x = f.lane * FAIXA; lane = Math.floor(Math.random() * 3) - 1; x = lane * FAIXA; obst.length = 0; prox = 20; folga = 3; largada = 1.5; andou = Math.random() * 90; vel = 0; passada = 0; pePrev = 0; escuta.proximo(); cam.set(x * METRO + (Math.random() < 0.5 ? -3 : 3), 2.6, 6.5); som.radio();
+          if (pegos >= m.fugas) { terminar(true, m.fugas > 1 ? `Os ${m.fugas} evadidos foram alcançados e algemados e reconduzidos à unidade.` : 'Evadido alcançado, algemado e reconduzido à unidade em segurança.'); return; }
+          gap = m.gap + Math.random() * 4; f.lane = Math.floor(Math.random() * 3) - 1; f.x = f.lane * FAIXA; lane = Math.floor(Math.random() * 3) - 1; x = lane * FAIXA; obst.length = 0; prox = 20; folga = 3; largada = 1.5; prisao.some(); caoEm = 'lado'; caoZ = 0.6; caoEspera = 6; andou = Math.random() * 90; vel = 0; passada = 0; pePrev = 0; escuta.proximo(); cam.set(x * METRO + (Math.random() < 0.5 ? -3 : 3), 2.6, 6.5); som.radio();
         }
         return;
       }
@@ -212,7 +223,13 @@ export function Evasao() {
       drible = Math.max(0, drible - dt); folga -= dt;
       if (gap < ALCANCE && folga <= 0) { folga = 2.6; if (Math.random() < 0.55) drible = 0.55; f.lane = f.lane === 0 ? (Math.random() < 0.5 ? -1 : 1) : 0; }
       if (gap >= ALCANCE) folga = Math.max(folga, 1.5);
-      gap = Math.max(1.3, gap + (m.vFuga + (drible > 0 ? 3.6 : 0) - (cerco > 0 ? 1.7 : 0) - vel) * dt);
+      gap = Math.max(1.3, gap + (m.vFuga + (drible > 0 ? 3.6 : 0) - (cerco > 0 ? 1.7 : 0) - (caoEm === 'cerca' ? 1.2 : 0) - vel) * dt);
+      caoEspera -= dt; caoT -= dt;
+      if (caoEm === 'vai' && caoZ > gap - 1.1) { caoEm = 'cerca'; caoT = ag.id === 'k9' ? 5 : 3.6; late = 1; play('latido'); dizer('O cão alcançou: aproveite para chegar', 'bom'); }
+      else if (caoEm === 'cerca' && caoT <= 0) { caoEm = 'volta'; }
+      else if (caoEm === 'volta' && Math.abs(caoZ - 0.6) < 0.3) { caoEm = 'lado'; caoEspera = recarga; }
+      if (caoEm === 'cerca' && Math.floor(caoT * 0.8) !== Math.floor((caoT + dt) * 0.8)) { late = 0.6; play('latido'); }
+      if (caoRef.current) { caoRef.current.dataset.on = String(caoEm === 'lado' && caoEspera <= 0); caoRef.current.style.setProperty('--carga', String(caoEm === 'lado' ? Math.max(0, Math.min(1, 1 - caoEspera / recarga)) : 0)); }
       // Quem foge derruba tambores no caminho.
       derruba -= dt; if (derruba <= 0 && gap > 5 && gap < 17) { derruba = 6.5 - fase * 0.6 + Math.random() * 4; empurra = 0.5; obst.push({ z: gap + 0.6, lane: f.lane, k: 6, batido: false }); play('bloqueio'); dizer('Ele derrubou um tambor: pule', 'alerta'); }
       colegaZ -= vel * dt; aguaZ -= vel * dt; proxAgua -= vel * dt; if (proxAgua <= 0) { proxAgua = 120 + Math.random() * 70; aguaZ = 56; aguaX = (Math.floor(Math.random() * 3) - 1) * FAIXA; }
@@ -266,6 +283,16 @@ export function Evasao() {
       for (const o of obst) { const g = reserva[o.k].find((q) => !q.visible); if (!g) continue; g.visible = true; g.position.set(o.lane * FAIXA * METRO, 0, -o.z); if (o.k === 6) g.children[0].rotation.x = o.z * 3; else g.rotation.x = o.batido && o.k !== 7 && o.z < 1.5 ? -0.25 : 0; }
       agua.visible = aguaZ > -3 && aguaZ < 58; agua.position.set(aguaX * METRO, 0.75 + Math.sin(t / 260) * 0.07, -aguaZ); agua.rotation.y = t / 500;
       if (colega) { colega.no.visible = colegaZ > -4 && colegaZ < 60; if (colega.no.visible) { colega.pose(0, 0, 1, dt); colega.girar('LeftArm', 1.2); colega.girar('RightArm', 1.2); colega.no.position.set(colegaX * METRO, 0, -colegaZ); colega.no.rotation.y = Math.PI; } }
+      const cenaT = pego ? Math.min(ABORDAGEM, captura > 0 ? CENA - FREIA - captura : ABORDAGEM) : -1, naCena = cenaT >= 0;
+      if (cao) {
+        late = Math.max(0, late - dt); const lado = x > 0.2 ? -1 : 1, solto = caoEm === 'vai' || caoEm === 'cerca';
+        const alvoZ = pego ? -fz + 0.75 : solto ? gap - (caoEm === 'cerca' ? 0.4 : 0.6) : 0.6, alvoX = pego ? fx + 1.05 : solto ? fx + (caoEm === 'cerca' ? Math.sin(t / 260) * 0.95 : 0.5) : px + lado * 0.95;
+        const antesZ = caoZ; caoZ += Math.sign(alvoZ - caoZ) * Math.min(Math.abs(alvoZ - caoZ), (solto ? 5.6 : pego ? 3.4 : 4.2) * dt); caoX += (alvoX - caoX) * Math.min(1, dt * 5);
+        caoV = Math.max(0, (largada > 0 ? 0 : vel) + (caoZ - antesZ) / Math.max(dt, 0.001));
+        if (caoY <= 0 && !pego && obst.some((o) => OBST[o.k] !== 'lama' && Math.abs(o.lane * FAIXA * METRO - caoX) < 0.95 && o.z - caoZ > 0 && o.z - caoZ < 1.5)) caoVy = 5.6; caoVy -= GRAV * dt; caoY = Math.max(0, caoY + caoVy * dt); if (caoY <= 0) caoVy = 0;
+        cao.no.position.set(caoX, caoY, -caoZ); const vira = naCena ? 2.1 : 0; cao.no.rotation.y += (vira - cao.no.rotation.y) * Math.min(1, dt * 5); cao.no.rotation.x = caoY > 0 ? caoVy * 0.05 : 0; cao.anima(caoV, dt, late > 0 ? Math.abs(Math.sin(late * 14)) : naCena ? 0.3 + Math.sin(t / 160) * 0.12 : 0.15);
+      }
+      if (palcoRef.current) palcoRef.current.dataset.cena = String(pego);
       for (const g of graos) { if (g.t <= 0) continue; g.t -= dt; g.p.position.addScaledVector(g.v, dt); g.v.multiplyScalar(1 - dt * 2); g.p.scale.addScalar(dt * 0.9); g.p.material.opacity = Math.max(0, g.t) * 0.5; if (g.t <= 0) g.p.visible = false; }
       // Personagens: a passada vem da distância percorrida; parar é uma transição, não um corte.
       parado += ((largada > 0 || (pego && vel < 1.6) ? 1 : 0) - parado) * Math.min(1, dt * 5);
@@ -287,21 +314,24 @@ export function Evasao() {
         fuga.no.position.set(fx, f.y, fz);
         fuga.no.rotation.set(-0.05 + fDesl * 1.02, -(f.lane * FAIXA - f.x) * 0.9, 0);
       }
+      // Os dois já pararam: mãos na cabeça, mãos para trás e algema.
+      if (naCena && agente && fuga) { prisao.quadro(cenaT, dt, agente, fuga, new T.Vector3(fx, 0, fz)); agente.no.rotation.x = agente.no.rotation.z = 0; if (colega) { colega.no.visible = true; colega.pose(t / 4000, 0, 1, dt); colega.no.position.set(fx + 1.45, 0, fz + 1.1); colega.no.rotation.y = 0.75; } }
       seta.visible = !pego && largada <= 0 && !!fuga; seta.position.set(fx, f.y + 2.15 + Math.sin(t / 220) * 0.06, fz); seta.rotation.y = t / 700;
       // Lanterna na mão direita, com o balanço do corpo.
-      if (escuro) { const b = Math.sin((passada / 3) * Math.PI) * 0.35 * (1 - parado); lanterna.position.set(px + 0.3, 1.15 + y, -0.45); lanterna.target.position.set(px * 0.7 + fx * 0.3 + b, 0.25, -9); }
+      if (escuro) { const b = Math.sin((passada / 3) * Math.PI) * 0.35 * (1 - parado); lanterna.intensity = pego ? 44 : 90; lanterna.position.set(px + 0.3, 1.15 + y, pego ? 2.4 : -0.45); lanterna.target.position.set(px * 0.7 + fx * 0.3 + b, 0.25, -9); }
       // Câmera: persegue com atraso, abre no pique e dá a volta na abordagem.
       const corre = forca.current && folego > 0.03 && !pego, dist = retrato ? 5.2 : 3.75;
-      const alvoCam = pego ? new T.Vector3((px + fx) / 2 + (px > fx ? 2.5 : -2.5), 1.65, retrato ? 4.2 : 2.7) : new T.Vector3(px * 0.72, (retrato ? 2.5 : 1.95) - deslK * 0.55, dist + (corre ? 0.55 : 0));
-      const alvoOl = pego ? new T.Vector3((px + fx) / 2, 1.05, fz / 2) : new T.Vector3(px * 0.6, retrato ? 0.75 : 1.15, -6);
+      const giraC = -0.75 - Math.max(0, Math.min(1, cenaT / ABORDAGEM)) * 1.55, raioC = retrato ? 4.1 : 3.3;
+      const alvoCam = naCena ? new T.Vector3(fx + Math.sin(giraC) * raioC, 1.6, fz + 0.2 + Math.cos(giraC) * raioC) : pego ? new T.Vector3((px + fx) / 2 + -2.5, 1.65, retrato ? 4.2 : 2.7) : new T.Vector3(px * 0.72, (retrato ? 2.5 : 1.95) - deslK * 0.55, dist + (corre ? 0.55 : 0));
+      const alvoOl = naCena ? new T.Vector3(fx + 0.1, retrato ? 1.05 : 1.02, fz + 0.15) : pego ? new T.Vector3((px + fx) / 2, 1.05, fz / 2) : new T.Vector3(px * 0.6, retrato ? 0.75 : 1.15, -6);
       const q = 1 - Math.exp(-dt * (pego ? 2.6 : 6)); cam.lerp(alvoCam, q); olhar.lerp(alvoOl, q);
       camera.position.copy(cam); if (largada <= 0 && !pego) { camera.position.y += Math.sin((passada / 3) * Math.PI * 2) * 0.026 * (1 - parado); camera.position.x += Math.sin((passada / 3) * Math.PI) * 0.018 * (1 - parado); }
       if (tremor > 0) { camera.position.x += (Math.random() - 0.5) * tremor * 0.22; camera.position.y += (Math.random() - 0.5) * tremor * 0.16; }
       camera.lookAt(olhar); camera.rotation.z -= vx * 0.012;
-      const fov = (retrato ? 66 : 61) + (corre ? 8 : 0); if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); }
+      const fov = naCena ? (retrato ? 58 : 46) : (retrato ? 66 : 61) + (corre ? 8 : 0); if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); }
       r.render(cena, camera);
 
-      const av = aviso.current, txt = largada > 0 ? (pegos ? `${m.fugas - pegos > 1 ? `Faltam ${m.fugas - pegos}` : 'Falta 1'}|O próximo fugiu por aqui` : `${m.unidade}|Evasão confirmada`) : captura > 0 ? 'Alcançado|Calma, acabou. Vamos voltar.' : '';
+      const av = aviso.current, txt = largada > 0 ? (pegos ? `${m.fugas - pegos > 1 ? `Faltam ${m.fugas - pegos}` : 'Falta 1'}|O próximo fugiu por aqui` : `${m.unidade}|Evasão confirmada`) : captura > CENA - FREIA ? 'Alcançado|Mãos na cabeça' : '';
       if (av && av.dataset.t !== txt) { av.dataset.t = txt; const [a, b] = txt.split('|'); av.replaceChildren(); if (a) { const h = document.createElement('b'), p = document.createElement('span'); h.textContent = a; p.textContent = b; av.append(h, p); } }
       por('dist', `${Math.max(0, Math.round(gap))} m`); por('tempo', `${Math.max(0, Math.ceil(resta))}`); por('vida', `${Math.max(0, vida)} de ${ag.vida}`); por('pegos', `${pegos} de ${m.fugas}`);
       if (partes.folego) partes.folego.style.transform = `scaleX(${folego})`; if (partes.alvo) partes.alvo.style.left = `${Math.min(97, 5 + (gap / LONGE) * 92)}%`;
@@ -333,8 +363,8 @@ export function Evasao() {
       <img src={capa} alt="Agente corre por uma estrada de terra atrás de uma pessoa em fuga, ao anoitecer" />
       <div>
         <h2>Evasão</h2>
-        <p>Alguém fugiu da unidade. Alcance e leve de volta em segurança. Pule cercas, pneus e tambores, deslize sob as cancelas e desvie das caixas.</p>
-        <p className="pg-how">Teclado: setas para os lados, para cima pula, para baixo desliza, Shift corre mais, R chama o apoio e E aborda, na mesma faixa. No celular, arraste o dedo ou use os botões.</p>
+        <p>Alguém fugiu da unidade. Alcance e leve de volta em segurança. O cão corre com você: solte para ele cercar quem foge. Pule cercas, pneus e tambores, deslize sob as cancelas e desvie das caixas.</p>
+        <p className="pg-how">Teclado: setas para os lados, para cima pula, para baixo desliza, Shift corre mais, C solta o cão, R chama o apoio e E aborda, na mesma faixa. No celular, arraste o dedo ou use os botões.</p>
         <fieldset className="pg-carros pv-agentes">
           <legend>Escolha o agente</legend>
           {AGENTES.map((v, i) => (
@@ -355,7 +385,7 @@ export function Evasao() {
   );
 
   return (
-    <div className="pg-stage">
+    <div className="pg-stage" ref={palcoRef}>
       <canvas key={run} ref={canvas} aria-label="Trilha: o agente corre atrás de uma pessoa em fuga" />
       <div className="pg-aviso" ref={aviso} aria-live="polite" />
       {(!pronto || erro) && <div className="pg-carrega" role="status">{erro ? 'Este aparelho não conseguiu abrir o jogo em 3D.' : 'Preparando a missão…'}</div>}
@@ -374,7 +404,7 @@ export function Evasao() {
           <button type="button" ref={botao} className="pg-abordar" data-on="false" {...toque('abordar')}><Hand size={22} aria-hidden />Abordar<kbd>E</kbd></button>
           <button type="button" aria-label="Ir para a esquerda" {...toque('esq')}><ChevronLeft size={34} /></button>
           <button type="button" aria-label="Ir para a direita" {...toque('dir')}><ChevronRight size={34} /></button>
-          <div className="pg-mini"><button type="button" aria-label={`Chamar apoio. Restam ${apoios}`} data-off={apoios < 1} {...toque('apoio')}><RadioTower size={22} aria-hidden /><small>Apoio {apoios}</small></button></div>
+          <div className="pg-mini"><button type="button" ref={caoRef} className="pv-cao" data-on="false" aria-label="Soltar o cão" {...toque('cao')}><Dog size={24} aria-hidden /><small>Cão</small></button><button type="button" aria-label={`Chamar apoio. Restam ${apoios}`} data-off={apoios < 1} {...toque('apoio')}><RadioTower size={22} aria-hidden /><small>Apoio {apoios}</small></button></div>
           <button type="button" className="pg-pular pv-desliza" aria-label="Deslizar" {...toque('deslizar')}><ArrowDown size={32} /></button>
           <button type="button" className="pg-pular" aria-label="Pular" {...toque('pular')}><ArrowUp size={32} /></button>
           <button type="button" className="pg-nitro" aria-label="Correr mais" onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); forca.current = true; }} onPointerUp={solta} onPointerCancel={solta} onLostPointerCapture={solta} onContextMenu={(e) => e.preventDefault()}><Wind size={30} /></button>

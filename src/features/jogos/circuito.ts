@@ -11,7 +11,7 @@ export const EQUIPES: { nome: string; cor: [number, number, number]; css: string
 /** O grid sai em duas filas; a viatura larga por último, no metro 0. */
 export const largar = (vel: number, nivel: number): Rival[] => EQUIPES.map(({ nome }, i) => {
   const x = i % 2 ? -1 : 1, r = novoVeic(8 + i * 7, x, 0, i % 2, i);
-  return { ...r, nome, s: 8 + i * 7, ritmo: vel - 0.6 + i * 0.85 + nivel * 0.12, jeito: i * 1.7, arranca: 0, tonto: 0, fim: null };
+  return { ...r, nome, s: 8 + i * 7, ritmo: vel + (i * 0.85 - 0.6 + nivel * 0.12) * Math.min(1, vel / 34), jeito: i * 1.7, arranca: 0, tonto: 0, fim: null };
 });
 
 const PISTAS = [0, -FAIXA, FAIXA];

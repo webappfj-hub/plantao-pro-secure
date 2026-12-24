@@ -1,16 +1,26 @@
 import { useEffect, useRef, useState } from 'react';
-import { Car, ChevronLeft, ChevronRight, ChevronsUp, Gauge, Eye, Megaphone, Music2, Flag, OctagonMinus, Rocket, RotateCcw, Siren, Star, Trophy, Zap } from 'lucide-react';
+import { Bike, Car, ChevronLeft, ChevronRight, ChevronsUp, Gauge, Eye, Megaphone, Music2, Flag, OctagonMinus, Rocket, RotateCcw, Siren, Star, Trophy, Zap } from 'lucide-react';
 import caminhonete from '@/assets/jogos2/of-caminhonete.webp';
 import van from '@/assets/jogos2/of-van.webp';
 import suv from '@/assets/jogos2/of-suv.webp';
+import motoNaked from '@/assets/jogos2/mt-naked.webp';
+import motoRua from '@/assets/jogos2/mt-rua.webp';
+import motoEletrica from '@/assets/jogos2/mt-eletrica.webp';
+import motoPolicia from '@/assets/jogos2/mt-policia.webp';
+import capaMotos from '@/assets/jogos2/capa-motos.webp';
 import capa from '@/assets/jogos2/capa.webp';
 import { CENARIOS, type CenarioId } from './cenarios';
 import { T, criarPalco, pintar } from './tres';
 import { montarMundo, type Local } from './mundo3d';
 import { carregarCarro, reflexos, type Carro, type Modelo } from './carros3d';
 import { criarCabine } from './cabine';
+import { carregarMoto, type ModeloMoto } from './motos3d';
+import { emPe, type Quem } from './piloto';
+import { ABORDAGEM, FECHA, criarPrisao } from './prisao3d';
+import { criarCao, prepararCao } from './cao3d';
+import { AGENTES, FUGITIVOS, criarAgente, criarFugitivo } from './personagens';
 import { play } from './sfx';
-import { FAIXA, guiarTransito, novoVeic, type Obra, type Veic } from './transito';
+import { BEIRA, ELETRICA, FAIXA, guiarTransito, MOTO, novoVeic, type Obra, type Veic } from './transito';
 import { SIRENES, criarMotor } from './motor';
 import { criarCombate, MUNICAO, type Evento } from './combate';
 import { criarEfeitos } from './efeitos3d';
@@ -32,12 +42,28 @@ const VEICULOS = [
   { id: 'caminhonete', nome: 'Caminhonete', dica: 'Equilibrada', src: caminhonete, corte: 0.8, lant: 0.48, extra: 0, giro: 1, nitro: 1 },
   { id: 'van', nome: 'Van de transporte', dica: 'Firme e com mais turbo', src: van, corte: 0.86, lant: 0.56, extra: -0.8, giro: 0.86, nitro: 1.45 },
   { id: 'suv', nome: 'Utilitário', dica: 'Mais rápido, turbo curto', src: suv, corte: 0.81, lant: 0.455, extra: 1.4, giro: 1.12, nitro: 0.8 },
+  { id: 'moto', nome: 'Moto oficial', dica: 'Passa em qualquer vão', src: motoPolicia, corte: 0, lant: 0, extra: 2, giro: 1.2, nitro: 0.9 },
 ] as const;
+/** Motos de corrida. `esc` é a velocidade em relação aos carros; todos correm na mesma classe. */
+const MOTOS: { id: ModeloMoto; nome: string; dica: string; src: string; esc: number; extra: number; giro: number; nitro: number; som: number }[] = [
+  { id: 'naked', nome: 'Naked 650', dica: 'Quatro cilindros, a mais rápida', src: motoNaked, esc: 1.12, extra: 0, giro: 1.12, nitro: 1, som: 1.75 },
+  { id: 'rua', nome: 'Urbana 160', dica: 'Baixa cilindrada, leve e fácil', src: motoRua, esc: 0.88, extra: 0, giro: 1.18, nitro: 1.1, som: 1.4 },
+  { id: 'eletrica', nome: 'Bicicleta elétrica', dica: 'Devagar, disputa no detalhe', src: motoEletrica, esc: 0.56, extra: 0, giro: 1.05, nitro: 1.3, som: 2.3 },
+];
+const TEMPO: Record<CenarioId, string> = { noite: 'À noite, com chuva', dia: 'De dia, pista seca', amanhecer: 'Ao amanhecer', rio: 'Ao pôr do sol', cidade: 'Ao entardecer' };
+type Modo = 'perseguicao' | 'corrida' | 'motos';
+/** Quem foge muda a cada missão. */
+const ALVOS = [{ tipo: 'sedan', nome: 'o sedã vermelho' }, { tipo: 'moto', nome: 'a moto preta' }, { tipo: 'hatch', nome: 'o hatch vermelho' }] as const;
+const alvoDa = (k: number) => ALVOS[k % 3], fugitivoDa = (k: number) => FUGITIVOS[[0, 3, 5, 1, 4, 2][k % 6]];
+/** Gente do trânsito: adultos na moto e, na bicicleta elétrica, adolescentes e adultos. Todos de capacete. */
+const NA_MOTO: Quem[] = [{ corpo: 'camisa', capacete: 0xc8202a, cores: { camisa: 0xe8e4da, calca: 0x2f3e58 } }, { corpo: 'moletom', capacete: 0x17181a, cores: { moletom: 0x2f3d2c, bermuda: 0x3b3f47 } }, { corpo: 'camisa', capacete: 0xf1f0ec, cores: { camisa: 0xd97a2b, calca: 0x23252b } }];
+const NA_ELETRICA: Quem[] = [{ corpo: 'moletom', altura: 0.9, capacete: 0xffc22e, cores: { moletom: 0x2f6fb8, bermuda: 0x23252b } }, { corpo: 'camisa', capacete: 0xf1f0ec, cores: { camisa: 0x2f6a58, calca: 0x6b5f4c } }, { corpo: 'moletom', altura: 0.88, capacete: 0xe0508a, cores: { moletom: 0xe9e4dc, bermuda: 0x3c4a66 } }, { corpo: 'camisa', altura: 0.93, capacete: 0x2fae7a, cores: { camisa: 0xb23a48, calca: 0x2b3448 } }];
 
 const KEY = 'plantaopro_perseguicao_v1', KEY_CARRO = 'plantaopro_perseguicao_carro', KEY_VISAO = 'plantaopro_perseguicao_visao', KEY_ACELERA = 'plantaopro_perseguicao_aceleracao', KEY_CORRIDA = 'plantaopro_corrida_v1', KEY_MODO = 'plantaopro_perseguicao_modo';
+const chaveMarcas = (modo: Modo, classe: number) => (modo === 'motos' ? `${KEY_CORRIDA}_${MOTOS[classe].id}` : KEY_CORRIDA);
 type Marca = { pos: number; volta: number } | null;
-const lerMarcas = (): Marca[] => { try { return JSON.parse(localStorage.getItem(KEY_CORRIDA) || '[]'); } catch { return []; } };
-const lerModo = () => { try { return localStorage.getItem(KEY_MODO) === 'corrida'; } catch { return false; } };
+const lerMarcas = (chave: string): Marca[] => { try { return JSON.parse(localStorage.getItem(chave) || '[]'); } catch { return []; } };
+const lerModo = (): Modo => { try { const v = localStorage.getItem(KEY_MODO); return v === 'corrida' || v === 'motos' ? v : 'perseguicao'; } catch { return 'perseguicao'; } };
 const lerManual = () => { try { return localStorage.getItem(KEY_ACELERA) === 'manual'; } catch { return false; } };
 const lerDentro = () => { try { return localStorage.getItem(KEY_VISAO) !== 'fora'; } catch { return true; } };
 const ler = (): number[] => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } };
@@ -62,8 +88,9 @@ export function Perseguicao() {
   const [fim, setFim] = useState<Fim | null>(null);
   const [estrelas, setEstrelas] = useState<number[]>(ler);
   // Perseguição (três fases) ou corrida (voltas contra cinco rivais).
-  const [corrida, setCorrida] = useState(lerModo), [voltas, setVoltas] = useState<number>(VOLTAS[0]), [marcas, setMarcas] = useState<Marca[]>(lerMarcas);
-  const trocarModo = (v: boolean) => { setCorrida(v); try { localStorage.setItem(KEY_MODO, v ? 'corrida' : 'perseguicao'); } catch { /* vale até fechar */ } };
+  const [modo, setModo] = useState(lerModo), [classe, setClasse] = useState(0), corrida = modo !== 'perseguicao', motos = modo === 'motos', [voltas, setVoltas] = useState<number>(VOLTAS[0]), [marcas, setMarcas] = useState<Marca[]>(() => lerMarcas(chaveMarcas(lerModo(), 0)));
+  const trocarModo = (v: Modo) => { setModo(v); setMarcas(lerMarcas(chaveMarcas(v, classe))); try { localStorage.setItem(KEY_MODO, v); } catch { /* vale até fechar */ } };
+  const trocarClasse = (i: number) => { setClasse(i); setMarcas(lerMarcas(chaveMarcas(modo, i))); };
   const gasRef = useRef<HTMLDivElement>(null), fogoRef = useRef<HTMLButtonElement>(null), palcoRef = useRef<HTMLDivElement>(null);
   // Mouse: a posição na tela é a posição na pista. Vale até alguém usar as setas.
   const mouse = useRef({ on: false, x: 0, turboAte: 0 });
@@ -94,40 +121,57 @@ export function Perseguicao() {
   useEffect(() => {
     if (fase === null) return;
     const cv = canvas.current!;
-    const m = MISSOES[fase], ve = VEICULOS[carroEscolhido];
+    const mt0 = motos ? MOTOS[classe] : null, esc = mt0?.esc ?? 1, ve = mt0 ?? VEICULOS[carroEscolhido], duas = ve.id === 'moto' || !!mt0, m = { ...MISSOES[fase], vel: MISSOES[fase].vel * esc, curva: MISSOES[fase].curva * (motos ? 1.35 : 1) }, alvo = alvoDa(fase), alvoMoto = !corrida && alvo.tipo === 'moto';
     let palco: ReturnType<typeof criarPalco>;
     try { palco = criarPalco(cv); } catch { setErro(true); return; }
     const { r, cena, camera } = palco;
-    const mundo = montarMundo(cena, r, { cena: m.cena, chao: 'asfalto', meia: MEIA, lados: m.lados, rodovia: true, nome: m.unidade.replace('CS ', '') }), { cn, escuro } = mundo;
-    const cabine = criarCabine(ve.id, escuro, !!cn.chuva, m.unidade), semReflexo = reflexos(r, cena, escuro ? 0.42 : 0.62); cabine.cena.environment = cena.environment; cabine.cena.environmentIntensity = escuro ? 0.16 : 0.45;
-    const motor = criarMotor();
-    let vivo = true, eu: Carro | null = null, alvoC: Carro | null = null;
-    const frota: Carro[][] = [], frotaR: Carro[] = [], rivais: Rival[] = corrida ? largar(m.vel, fase) : [], fimS = LINHA + VOLTA * voltas;
+    const mundo = montarMundo(cena, r, { cena: m.cena, chao: 'asfalto', meia: MEIA, lados: motos ? 'mata' : m.lados, rodovia: !motos, autodromo: motos, nome: m.unidade.replace('CS ', '') }), { cn, escuro } = mundo;
+    const semReflexo = reflexos(r, cena, escuro ? 0.42 : 0.62), cabine = duas ? null : criarCabine(ve.id as (typeof VEICULOS)[0 | 1 | 2]['id'], escuro, !!cn.chuva, m.unidade); if (cabine) { cabine.cena.environment = cena.environment; cabine.cena.environmentIntensity = escuro ? 0.16 : 0.45; }
+    const motor = criarMotor(mt0?.som ?? (duas ? 1.5 : 1));
+    type Rodante = Omit<Carro, 'rodas'> & { rodas: { e: T.Object3D; w: T.Object3D; frente: boolean }[]; quem?: T.Mesh | null };
+    let vivo = true, eu: Rodante | null = null, alvoC: Rodante | null = null;
+    // Quem aparece na abordagem: agente, parceiro, quem fugia e o cão.
+    let gente: { agente: Awaited<ReturnType<typeof criarAgente>>; parceiro: Awaited<ReturnType<typeof criarAgente>>; fuga: Awaited<ReturnType<typeof criarFugitivo>>; cao: ReturnType<typeof criarCao>; prisao: ReturnType<typeof criarPrisao> } | null = null;
+    const frota: Rodante[][] = [], frotaR: Rodante[] = [], rivais: Rival[] = corrida ? largar(m.vel, fase) : [], fimS = LINHA + VOLTA * voltas;
     const combate = corrida ? null : criarCombate(fase), efeitos = criarEfeitos(cena, escuro);
     // Luz de cinema: um preenchimento atrás da câmera para a traseira dos carros não ficar preta.
     const enche = new T.DirectionalLight(escuro ? 0xa9c0ff : 0xffffff, escuro ? 0.8 : 1.1); enche.position.set(3, 5, 12); cena.add(enche);
     const luzR = new T.PointLight(0xff2b22, 0, 24, 1.5), luzB = new T.PointLight(0x2a6bff, 0, 24, 1.5); cena.add(luzR, luzB);
-    const farol = new T.SpotLight(0xfff2d8, escuro ? 520 : 0, 80, 0.46, 0.85, 1.45); cena.add(farol, farol.target);
+    const farol = new T.SpotLight(0xfff2d8, escuro ? (motos ? 260 : 520) : 0, 80, 0.46, 0.85, 1.45); cena.add(farol, farol.target);
     const flashes: { f: T.Sprite; l: T.Mesh; m: T.MeshBasicMaterial; cor: T.Color }[] = [], piscas: T.Sprite[][][] = [];
-    void Promise.all([carregarCarro(ve.id as Modelo), carregarCarro('sedan', corrida ? EQUIPES.map((q) => q.cor) : [null, ...TINTAS.sedan]), carregarCarro('hatch', corrida ? EQUIPES.map((q) => q.cor) : TINTAS.hatch), corrida ? null : carregarCarro('caminhao', TINTAS.caminhao)]).then(([a, b, c, d]) => {
+    const linear = (q: [number, number, number]) => new T.Color(...q).getHex(), vf = fugitivoDa(fase);
+    void Promise.all([
+      mt0 ? carregarMoto(mt0.id, [{ tinta: 0xe8a90c }], [{ corpo: 'agente', capacete: 0xffc22e, cores: { calca: 0x17191e, camisa: 0x17191e } }]) : duas ? carregarMoto('policia', [{ tinta: 0xf1f3f5 }], [{ corpo: 'agente', capacete: 0xf1f3f5 }]) : carregarCarro(ve.id as Modelo),
+      mt0 ? carregarMoto(mt0.id, EQUIPES.map((q) => ({ tinta: linear(q.cor) })), EQUIPES.map((q, i) => ({ corpo: 'camisa', capacete: new T.Color(q.css).getHex(), cores: { camisa: linear(q.cor), calca: [0x17191e, 0x23252b, 0x2b2320][i % 3], tenis: 0x111214 } })), true) : carregarCarro('sedan', corrida ? EQUIPES.map((q) => q.cor) : [null, ...TINTAS.sedan]),
+      mt0 ? null : carregarCarro('hatch', corrida ? EQUIPES.map((q) => q.cor) : TINTAS.hatch), corrida ? null : carregarCarro('caminhao', TINTAS.caminhao),
+      alvoMoto ? carregarMoto('naked', [{ tinta: 0x15171b, aro: 0xb3141c }], [{ corpo: vf.m ? 'camisa' : 'moletom', capacete: 0x0e0f12, cores: vf.c }]) : null,
+      corrida ? null : carregarMoto('rua', [{ tinta: 0xb3141c }, { tinta: 0x1a1c20 }, { tinta: 0x1c4fa8 }], NA_MOTO, true), corrida ? null : carregarMoto('eletrica', [{ tinta: 0x2fae7a }, { tinta: 0xf1f0ec }, { tinta: 0x3a78c8 }, { tinta: 0xd97a2b }], NA_ELETRICA, true),
+      motos ? null : Promise.all(([{ corpo: 'camisa' }, { corpo: 'moletom', altura: 0.9 }, { corpo: 'camisa', cores: { camisa: 0xffc22e, calca: 0x23252b } }] as Quem[]).map((q) => emPe(q))),
+      corrida ? null : new Promise((ok) => { setTimeout(() => ok(prepararCao()), 0); }),
+    ]).then(([a, b, c, d, am, mr, el, povo]) => {
       if (!vivo) return;
-      eu = a.novo(); cena.add(eu.no); if (!corrida) { alvoC = b.novo(0); cena.add(alvoC.no); }
+      eu = a.novo() as Rodante; cena.add(eu.no); if (!corrida) { alvoC = (am ?? (alvo.tipo === 'hatch' ? c! : b)).novo(alvo.tipo === 'hatch' ? 4 : 0) as Rodante; cena.add(alvoC.no); }
+      // Gente na beira da estrada, do lado de fora da defensa.
+      if (povo) { const mg = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }); [[-1, -18, 0], [-1, -18.9, 1], [1, -47, 2], [1, -63, 0], [1, -63.8, 1], [-1, -97, 2]].forEach(([s, z, q], i) => { const o = new T.Mesh(povo[q], mg); o.position.set(s * (MEIA + 1.9 + (i % 3) * 0.25), 0, z); o.rotation.y = s * (Math.PI / 2) + (i % 2 ? 0.5 : -0.4); o.castShadow = true; mundo.encostar(o); }); }
+      if (!motos) {
       const placa = pintar(320, 110, (x) => { x.fillStyle = '#eef0f3'; x.fillRect(0, 0, 320, 110); x.strokeStyle = '#12203f'; x.lineWidth = 6; x.strokeRect(5, 5, 310, 100); x.fillStyle = '#12203f'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '850 58px Archivo, Arial, sans-serif'; x.fillText(m.unidade.toUpperCase(), 160, 58, 290); });
-      const pl = new T.Mesh(new T.PlaneGeometry(0.46, 0.158), new T.MeshStandardMaterial({ map: placa, roughness: 0.5 })); pl.position.set(0, a.h.placa, a.h.L / 2 + 0.022); eu.casca.add(pl); const [gy, gz] = a.h.giro;
+      const pl = new T.Mesh(new T.PlaneGeometry(0.46, 0.158), new T.MeshStandardMaterial({ map: placa, roughness: 0.5 })); pl.position.set(0, a.h.placa, duas ? 0.98 : a.h.L / 2 + 0.022); if (duas) pl.scale.setScalar(0.5); eu.casca.add(pl); const [gy, gz] = a.h.giro;
       for (const [sx, hex] of [[-0.4, 0xff2b22], [0.4, 0x2a6bff]] as const) {
-        const f = new T.Sprite(new T.SpriteMaterial({ map: eu.brilho, color: hex, blending: T.AdditiveBlending, depthWrite: false })), mt = new T.MeshBasicMaterial({ color: hex, toneMapped: false }), l = new T.Mesh(new T.CapsuleGeometry(0.055, 0.42, 6, 14).rotateZ(Math.PI / 2), mt);
-        l.position.set(sx * 0.8, gy, gz); f.position.set(sx * 0.8, gy + 0.03, gz + 0.12); eu.casca.add(f, l); flashes.push({ f, l, m: mt, cor: new T.Color(hex) });
+        const f = new T.Sprite(new T.SpriteMaterial({ map: eu.brilho, color: hex, blending: T.AdditiveBlending, depthWrite: false })), mt = new T.MeshBasicMaterial({ color: hex, toneMapped: false }), l = new T.Mesh(new T.CapsuleGeometry(duas ? 0.035 : 0.055, duas ? 0.1 : 0.42, 6, 14).rotateZ(Math.PI / 2), mt);
+        const k = duas ? 0.34 : 0.8; l.position.set(sx * k, gy + (duas ? 0.03 : 0), gz); f.position.set(sx * k, gy + 0.03, gz + 0.12); eu.casca.add(f, l); flashes.push({ f, l, m: mt, cor: new T.Color(hex) });
       }
-      const monta = (q: typeof b, n: number, de: number) => Array.from({ length: n }, (_, i) => { const k = q.novo(de + i); k.no.visible = false; cena.add(k.no); return k; });
+      }
+      const monta = (q: { novo: (i?: number) => Rodante }, n: number, de: number) => Array.from({ length: n }, (_, i) => { const k = q.novo(de + i); k.no.visible = false; cena.add(k.no); return k; });
       if (!d) for (const [i, q] of EQUIPES.entries()) {
-        const k = (i % 2 ? b : c).novo(i), nome = new T.Sprite(new T.SpriteMaterial({ map: pintar(256, 64, (x) => { x.fillStyle = 'rgba(8,11,17,.8)'; x.beginPath(); x.roundRect(4, 6, 248, 52, 12); x.fill(); x.fillStyle = q.css; x.fillRect(18, 18, 10, 28); x.fillStyle = '#fff'; x.font = '750 32px Archivo, Arial, sans-serif'; x.textBaseline = 'middle'; x.fillText(q.nome, 42, 34, 200); }), depthWrite: false, toneMapped: false, fog: false })); nome.scale.set(1.7, 0.425, 1); nome.position.y = 2.05; k.no.add(nome); cena.add(k.no); frotaR.push(k);
+        const k = (c && i % 2 === 0 ? c : b).novo(i) as Rodante, nome = new T.Sprite(new T.SpriteMaterial({ map: pintar(256, 64, (x) => { x.fillStyle = 'rgba(8,11,17,.8)'; x.beginPath(); x.roundRect(4, 6, 248, 52, 12); x.fill(); x.fillStyle = q.css; x.fillRect(18, 18, 10, 28); x.fillStyle = '#fff'; x.font = '750 32px Archivo, Arial, sans-serif'; x.textBaseline = 'middle'; x.fillText(q.nome, 42, 34, 200); }), depthWrite: false, toneMapped: false, fog: false })); nome.scale.set(1.7, 0.425, 1); nome.position.y = 2.05; nome.name = 'nome'; k.no.add(nome); cena.add(k.no); frotaR.push(k);
       } else {
-      frota.push(monta(c, 6, 0), monta(b, 3, 1), monta(d, 3, 0));
-      frota.forEach((l, t) => { piscas[t] = l.map((k) => [-1, 1].map((q) => { const z = new T.Sprite(new T.SpriteMaterial({ map: k.brilho, color: 0xffa020, blending: T.AdditiveBlending, depthWrite: false })); z.position.set(q * k.h.Lg * 0.44, k.h.A * (t === 2 ? 0.16 : 0.44), k.h.L / 2 + 0.1); z.scale.setScalar(1.15); k.casca.add(z); return z; })); });
+      frota.push(monta(c!, 6, 0), monta(b, 3, 1), monta(d, 3, 0), monta(mr!, 3, 0), monta(el!, 4, 0));
+      frota.slice(0, 3).forEach((l, t) => { piscas[t] = l.map((k) => [-1, 1].map((q) => { const z = new T.Sprite(new T.SpriteMaterial({ map: k.brilho, color: 0xffa020, blending: T.AdditiveBlending, depthWrite: false })); z.position.set(q * k.h.Lg * 0.44, k.h.A * (t === 2 ? 0.16 : 0.44), k.h.L / 2 + 0.1); z.scale.setScalar(1.15); k.casca.add(z); return z; })); });
       }
       // Os efeitos são preparados aqui, para a primeira explosão não travar a imagem.
       r.compile(cena, camera);
       setPronto(true);
+      if (!corrida) void Promise.all([criarAgente(AGENTES[0]), criarAgente(AGENTES[1]), criarFugitivo(vf)]).then(([agente, parceiro, fuga]) => { if (!vivo) return; const cao = criarCao(); gente = { agente, parceiro, fuga, cao, prisao: criarPrisao(cena) }; for (const o of [agente.no, parceiro.no, fuga.no, cao.no]) { o.visible = false; cena.add(o); } }).catch(() => { /* sem a cena, a missão termina direto */ });
     }).catch(() => { if (vivo) setErro(true); });
     const fumaca = pintar(64, 64, (c) => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,.7)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
     const nuvem = Array.from({ length: 60 }, () => { const p = new T.Sprite(new T.SpriteMaterial({ map: fumaca, color: cn.chuva ? 0xb9c6da : 0xb8aea2, transparent: true, depthWrite: false, opacity: 0 })); p.visible = false; cena.add(p); return { p, t: 0, v: new T.Vector3() }; });
@@ -153,7 +197,7 @@ export function Perseguicao() {
     let x = 0, vx = 0, vel = 0, vida = 100, nitro = 1, tempo = 0, andou = 0, tremor = 0, curva = 0, alvoCurva = 0, acabou = false, largada = 3.2, contagem = 4;
     let placar = 0;
     let camX = 0, rolagem = 0, rolagemV = 0, salto = 0, saltoV = 0, sirene = !corrida, protege = 0, raspa = 0, sai = 0, giroE = 0;
-    let leme = 0, furo = 0, puxa = 1, giraF = 0, chegou = 0, voltaAntes = 1, inicioVolta = 0, melhorVolta = 0, posAntes = 6, colado = 0, motivo = '';
+    let inclina = 0, inclinaF = 0, algema = -1, proxBike = 60, leme = 0, furo = 0, puxa = 1, giraF = 0, chegou = 0, voltaAntes = 1, inicioVolta = 0, melhorVolta = 0, posAntes = 6, colado = 0, motivo = '';
     let prox = 8, proxObra = 420 + Math.random() * 200, proxBonus = 260, cerco = 0, prende = 0, recado = 0, avisouPerto = false, semBuzina = 0;
     const carros: Veic[] = [], obras: Obra[] = [];
     const f = { d: corrida ? 1 : 125, x: corrida ? 0 : FAIXA, alvoX: FAIXA, v: 30, arranca: 0, pensa: 1, giro: 0, esquiva: 0, desvio: 0, tonto: 0, escudo: 0 };
@@ -219,8 +263,8 @@ export function Perseguicao() {
     };
     /** Bandeirada: guarda a posição e a melhor volta e mostra a tabela. */
     const bandeirada = () => {
-      acabou = true; motor.parar(); const linhas = tabela(rivais, tempo, fimS), pos = 1 + linhas.findIndex((l) => l.eu), antes = lerMarcas(), velha = antes[fase], recorde = !velha || melhorVolta < velha.volta;
-      const novas = Array.from({ length: MISSOES.length }, (_, i) => antes[i] ?? null); novas[fase] = { pos: Math.min(pos, velha?.pos ?? 6), volta: recorde ? melhorVolta : velha!.volta }; setMarcas(novas); try { localStorage.setItem(KEY_CORRIDA, JSON.stringify(novas)); } catch { /* vale até fechar */ }
+      acabou = true; motor.parar(); const linhas = tabela(rivais, tempo, fimS), pos = 1 + linhas.findIndex((l) => l.eu), antes = lerMarcas(chaveMarcas(modo, classe)), velha = antes[fase], recorde = !velha || melhorVolta < velha.volta;
+      const novas = Array.from({ length: MISSOES.length }, (_, i) => antes[i] ?? null); novas[fase] = { pos: Math.min(pos, velha?.pos ?? 6), volta: recorde ? melhorVolta : velha!.volta }; setMarcas(novas); try { localStorage.setItem(chaveMarcas(modo, classe), JSON.stringify(novas)); } catch { /* vale até fechar */ }
       play(pos <= 3 ? 'win' : 'lose'); setFim({ venceu: pos <= 3, estrelas: Math.max(0, 4 - pos), motivo: `${pos}º lugar, ${PONTOS[pos - 1]} pontos no campeonato.`, corrida: { linhas, volta: melhorVolta, recorde } });
     };
     const reagir = (ev: Evento[]) => {
@@ -244,21 +288,27 @@ export function Perseguicao() {
       if (largada > 0) {
         largada -= dt; const n = Math.ceil(largada);
         if (n < contagem) { contagem = n; motor.bip(n <= 0); }
-        motor.atualizar(0.12 + Math.max(0, Math.sin(largada * 7)) * 0.1, false, 0); if (largada <= 0) vel = 14; return;
+        motor.atualizar(0.12 + Math.max(0, Math.sin(largada * 7)) * 0.1, false, 0); if (largada <= 0) vel = 14 * esc; return;
       }
       semBuzina -= dt; protege -= dt; tremor = Math.max(0, tremor - dt);
       if (recado > 0) { recado -= dt; if (recado <= 0 && recadoRef.current) recadoRef.current.dataset.on = 'false'; }
       // Interceptado: os dois encostam e param, com a câmera dando a volta.
+      if (algema >= 0) {
+        const antesA = algema; algema += dt; for (const o of carros) o.z += o.v * dt; motor.atualizar(0, false, 0);
+        if (antesA < FECHA && algema >= FECHA) { play('algema'); dizer('Algemado. Situação controlada', 'bom'); }
+        if (antesA < 0.25 && algema >= 0.25) { play('latido'); dizer('Mãos na cabeça. Vire de costas', 'alerta'); }
+        if (algema > ABORDAGEM + 0.5) terminar(true, `${motivo || 'Cerco fechado.'} Fugitivo algemado em ${relogio(tempo)}, com a viatura em ${Math.round(vida)}%.`); return;
+      }
       if (prende > 0) {
-        prende -= dt; vel = Math.max(0, vel - 15 * dt); f.v = Math.max(0, f.v - 15 * dt); f.d += (8.4 - f.d) * dt * 2.2; const antesX = f.x; f.x += (5.7 - f.x) * dt * 1.8; f.giro = (f.x - antesX) / Math.max(dt, 0.001); const ax = x; x += (4.4 - x) * dt * 1.6; vx = (x - ax) / Math.max(dt, 0.001);
+        prende -= dt; vel = Math.max(0, vel - 15 * dt); f.v = Math.max(0, f.v - 15 * dt); f.d += (((eu.h.L + (alvoC?.h.L ?? 4.6)) / 2 + 4.1) - f.d) * dt * 2.2; const antesX = f.x; f.x += (5.7 - f.x) * dt * 1.8; f.giro = (f.x - antesX) / Math.max(dt, 0.001); const ax = x; x += (4.4 - x) * dt * 1.6; vx = (x - ax) / Math.max(dt, 0.001);
         andou += vel * dt; for (const o of carros) o.z += (o.v - vel) * dt; for (const o of obras) o.z -= vel * dt; motor.atualizar(vel / 60, false, 0, vel > 4 ? 0.6 : 0);
-        if (prende <= 0) terminar(true, `${motivo || 'Cerco fechado.'} Veículo preso em ${relogio(tempo)}, com a viatura em ${Math.round(vida)}%.`); return;
+        if (prende <= 0) { if (gente) { algema = 0; vel = f.v = 0; if (recadoRef.current) recadoRef.current.dataset.on = 'false'; } else terminar(true, `${motivo || 'Cerco fechado.'} Veículo preso em ${relogio(tempo)}, com a viatura em ${Math.round(vida)}%.`); } return;
       }
       if (chegou > 0) { chegou -= dt; vel = Math.max(9, vel - 11 * dt); andou += vel * dt; x += (0 - x) * dt; vx = -x; guiarRivais(rivais, { s: andou, x, v: vel }, obras, fimS, tempo + 2.6 - chegou, dt); f.x = x; f.d = 1; for (const o of obras) o.z -= vel * dt; motor.atualizar(vel / 60, false, 0, 0.3); if (chegou <= 0) bandeirada(); return; }
       const c = comando.current, empurra = performance.now() < mouse.current.turboAte, turbo = (c.nitro || empurra) && nitro > 0.02 && !c.freio, solto = manualRef.current && !turbo && (!c.gas || c.freio), topo = m.vel + ve.extra;
       nitro = Math.max(0, Math.min(1, nitro + (turbo ? (-dt * 0.36) / ve.nitro : dt * 0.055)));
       const fora = Math.abs(x) > 5.5;
-      vel += ((c.freio ? 15 : topo + (turbo ? 15 : 0) - (fora ? 9 : 0) - (furo > 0 ? 9 : 0)) - vel) * Math.min(1, dt * (solto ? 0 : c.freio ? 1.9 : turbo ? 1.1 : 0.75));
+      vel += ((c.freio ? 15 * esc : topo + ((turbo ? 15 : 0) - (fora ? 9 : 0) - (furo > 0 ? 9 : 0)) * esc) - vel) * Math.min(1, dt * (solto ? 0 : c.freio ? 1.9 : turbo ? 1.1 : 0.75));
       // No manual, sem acelerador o motor segura o carro, e o freio leva até parar.
       if (solto) vel = Math.max(0, vel - (c.freio ? 17 : 2.4 + vel * 0.06) * dt);
       andou += vel * dt; tempo += dt; furo -= dt;
@@ -268,7 +318,7 @@ export function Perseguicao() {
       if (rato) leme += (Math.max(-1, Math.min(1, (mouse.current.x * 6.6 - x) * 0.6 - vx * 0.075)) - leme) * Math.min(1, dt * 16);
       else if (!tecla) leme -= leme * Math.min(1, dt * 14);
       else { if (leme * tecla < 0.5) leme = tecla * 0.5; leme = Math.max(-1, Math.min(1, leme + tecla * dt * 2.6)); }
-      const pega = Math.min(1, vel / 22) * (cn.chuva ? 0.88 : 1);
+      const pega = Math.min(1, vel / (22 * esc)) * (cn.chuva ? 0.88 : 1);
       vx += (leme * 10.6 * ve.giro * pega - vx) * Math.min(1, dt * (tecla || rato ? 6.8 : 8.5) * (cn.chuva ? 0.75 : 1));
       x += (vx - curva * (corrida ? 1.5 : 0.9) * (vel / m.vel) + (furo > 0 ? puxa * (1.7 + Math.sin(tempo * 17) * 0.7) : 0)) * dt;
       if (Math.abs(x) > LIMITE) { const s = Math.sign(x); x = s * LIMITE; if (raspa <= 0) { raspa = 0.45; if (!corrida) vida = Math.max(0, vida - 3); tremor = 0.3; faisca(s, 18); play('bloqueio'); } vx = -s * 2.2; vel *= 1 - dt * 0.9; } raspa -= dt;
@@ -280,9 +330,11 @@ export function Perseguicao() {
       prox -= Math.max(6, vel - 18) * dt;
       if (!corrida && prox <= 0 && carros.filter((o) => o.z > -14).length < 11) {
         prox = m.transito * (11 + Math.random() * 10); const l = Math.floor(Math.random() * 3) - 1;
-        for (const [q, z] of [[l, 150], ...(Math.random() < 0.45 ? [[((l + 2) % 3) - 1, 158 + Math.random() * 8]] : [])]) { if (obras.some((o) => Math.abs(o.z - z) < 26 && Math.abs(o.x - q * FAIXA) < 2)) continue; const s = Math.random(); carros.push(novoVeic(z, q, 17 + Math.random() * 5 - (s > 0.8 ? 3 : 0), s > 0.8 ? 2 : s > 0.55 ? 1 : 0, Math.floor(Math.random() * 6))); }
+        for (const [q, z] of [[l, 150], ...(Math.random() < 0.45 ? [[((l + 2) % 3) - 1, 158 + Math.random() * 8]] : [])]) { if (obras.some((o) => Math.abs(o.z - z) < 26 && Math.abs(o.x - q * FAIXA) < 2)) continue; const s = Math.random(); carros.push(novoVeic(z, q, 17 + Math.random() * 5 - (s > 0.8 ? 3 : 0), s > 0.84 ? 2 : s > 0.62 ? 1 : s > 0.38 ? MOTO : 0, Math.floor(Math.random() * 6))); }
       }
-      proxObra -= vel * dt; if (fase > 0 && proxObra <= 0 && obras.length < 2) { proxObra = 520 - fase * 26 + Math.random() * 260; const q = (Math.random() < 0.5 ? -1 : 1) * (Math.random() < 0.3 ? 0 : 1) * FAIXA; if (!carros.some((o) => o.z > 135 && Math.abs(o.x - q) < 2)) { obras.push({ z: 165, x: q, batida: false }); const i = obras.length - 1; canteiros[i].cones.forEach((k) => { k.rotation.set(0, 0, 0); k.position.y = 0; }); dizer(`Obra na faixa ${q < -1 ? 'da esquerda' : q > 1 ? 'da direita' : 'do meio'}`, 'alerta'); } }
+      // Bicicletas elétricas passam devagar, sempre rente à defensa.
+      proxBike -= vel * dt; if (!corrida && proxBike <= 0) { proxBike = 110 + Math.random() * 130; const s = Math.random() < 0.7 ? 1 : -1, n = Math.random() < 0.35 ? 2 : 1; for (let i = 0; i < n; i++) { const o = novoVeic(150 + i * 4.5, 0, 6.5 + Math.random() * 1.5 - i * 0.2, ELETRICA, Math.floor(Math.random() * 4)); o.x = o.alvoX = s * BEIRA; carros.push(o); } }
+      proxObra -= vel * dt; if (fase > 0 && !motos && proxObra <= 0 && obras.length < 2) { proxObra = 520 - fase * 26 + Math.random() * 260; const q = (Math.random() < 0.5 ? -1 : 1) * (Math.random() < 0.3 ? 0 : 1) * FAIXA; if (!carros.some((o) => o.z > 135 && Math.abs(o.x - q) < 2)) { obras.push({ z: 165, x: q, batida: false }); const i = obras.length - 1; canteiros[i].cones.forEach((k) => { k.rotation.set(0, 0, 0); k.position.y = 0; }); dizer(`Obra na faixa ${q < -1 ? 'da esquerda' : q > 1 ? 'da direita' : 'do meio'}`, 'alerta'); } }
       proxBonus -= vel * dt; if (proxBonus <= 0) { proxBonus = 330 + Math.random() * 200; const b = bonus[vida < 60 && Math.random() < 0.7 ? 1 : 0]; if (b.z < -10) { b.z = 150; b.x = (Math.floor(Math.random() * 3) - 1) * FAIXA; } }
       for (const [i, b] of bonus.entries()) { if (b.z < -10) continue; b.z -= vel * dt; if (Math.abs(b.z) < 2.4 && Math.abs(b.x - x) < 1.7) { b.z = -99; play('target'); if (i) { vida = Math.min(100, vida + 25); dizer('Reparo: +25%', 'bom'); } else { nitro = Math.min(1, nitro + 0.5); dizer('Turbo recarregado', 'bom'); } } }
 
@@ -290,7 +342,10 @@ export function Perseguicao() {
       for (let i = carros.length - 1; i >= 0; i--) {
         const o = carros[i], dx = o.x - x;
         if (!o.passou && o.z < 0) { o.passou = true; const perto = Math.abs(dx) < 2.75; motor.passagem(dx / 5, perto); if (perto && protege <= 0 && vel > 30) { nitro = Math.min(1, nitro + 0.1); dizer('Raspando: +10% de turbo', 'bom'); } }
-        if (protege <= 0 && !o.batido && o.z < 4.6 && o.z > -4.3 && Math.abs(dx) < 1.78) { o.batido = 1; o.v = Math.max(o.v, vel * 0.75); vel *= 0.55; bater(o.tipo === 2 ? 28 : 20, Math.sign(dx) || 1); }
+        if (o.tipo === ELETRICA) { if (protege <= 0 && o.z < 5 && o.z > -3 && Math.abs(dx) < 1.55) { protege = 1.4; vida = Math.max(1, vida - 4); vel *= 0.6; vx = -Math.sign(dx) * 5; dizer('Tem gente na beira: volte para a pista', 'alerta'); motor.buzina(); } if (o.z < -60) carros.splice(i, 1); continue; }
+        // Moto no caminho: os dois se desequilibram e quem pilota abre para o lado.
+        if (o.tipo === MOTO) { if (protege <= 0 && o.z < 4 && o.z > -3.4 && Math.abs(dx) < (duas ? 1 : 1.42)) { const l = Math.sign(dx) || 1; o.x += l * 0.7; o.alvoX = Math.max(-6.4, Math.min(6.4, x + l * 3.4)); o.v = Math.max(o.v, vel * 0.7); vel *= 0.7; bater(12, l); dizer('Cuidado com quem está de moto', 'alerta'); } }
+        else if (protege <= 0 && !o.batido && o.z < 4.6 && o.z > -4.3 && Math.abs(dx) < (duas ? 1.36 : 1.78)) { o.batido = 1; o.v = Math.max(o.v, vel * 0.75); vel *= 0.55; bater(o.tipo === 2 ? 28 : 20, Math.sign(dx) || 1); }
         if (o.z < (dentroRef.current ? -60 : -16) || o.z > 230) carros.splice(i, 1);
       }
       for (let i = obras.length - 1; i >= 0; i--) { const o = obras[i]; o.z -= vel * dt; if (!o.batida && protege <= 0 && o.z < 9 && o.z > -7 && Math.abs(o.x - x) < 2.1) { o.batida = true; vel *= 0.7; bater(14, Math.sign(o.x - x) || 1); } if (o.z < -18) { obras.splice(i, 1); canteiros.reverse(); } }
@@ -298,8 +353,8 @@ export function Perseguicao() {
       if (corrida) {
         guiarRivais(rivais, { s: andou, x, v: vel }, obras, fimS, tempo, dt);
         for (const o of rivais) {
-          const dz = o.z, dx = o.x - x, lado = Math.sign(dx) || 1; if (Math.abs(dz) > 4.4 || Math.abs(dx) > 1.86) continue;
-          if (Math.abs(dz) < 3 || Math.abs(dx) > 1.3) { const k = (1.88 - Math.abs(dx)) / 2; x -= lado * k; o.x += lado * k; vx = -lado * 2.4; } else if (dz > 0) { o.s = andou + 4.45; vel = Math.min(vel, o.v - 1.5); o.v += 1.5; } else { o.s = andou - 4.45; o.v = Math.min(o.v, vel - 2); o.tonto = 0.5; }
+          const dz = o.z, dx = o.x - x, lado = Math.sign(dx) || 1; if (Math.abs(dz) > (duas ? 2.2 : 4.4) || Math.abs(dx) > (duas ? 0.86 : 1.86)) continue;
+          if (Math.abs(dz) < (duas ? 1.5 : 3) || Math.abs(dx) > (duas ? 0.6 : 1.3)) { const k = ((duas ? 0.88 : 1.88) - Math.abs(dx)) / 2; x -= lado * k; o.x += lado * k; vx = -lado * 2.4; } else if (dz > 0) { o.s = andou + (duas ? 2.25 : 4.45); vel = Math.min(vel, o.v - 1.5); o.v += 1.5; } else { o.s = andou - (duas ? 2.25 : 4.45); o.v = Math.min(o.v, vel - 2); o.tonto = 0.5; }
           if (protege <= 0) { protege = 0.6; tremor = 0.3; motor.batida(); faisca(lado, 16); }
         }
         // Vácuo: colado atrás de um rival, o ar abre caminho e o turbo recarrega.
@@ -319,7 +374,7 @@ export function Perseguicao() {
       const quer = m.vel + (sirene ? 1.2 : -3.2) + (f.arranca > 0 ? 12 : 0) - (f.d > 130 ? 5 : 0) + (f.d < 7 ? 2.5 : 0) + Math.sin(andou / 130) * 1.6 - (combate!.etapa === 3 ? 2.4 : combate!.etapa === 2 ? 0.8 : 0) - (f.d > 90 ? 3 : 0) - (f.tonto > 0 ? 9 : 0);
       f.v += ((travado ? 21 : quer) - f.v) * Math.min(1, dt * (travado ? 2.6 : 1.3)); f.d += (f.v - vel) * dt;
       const ax = f.x; f.x += Math.sign(f.alvoX - f.x) * Math.min(Math.abs(f.alvoX - f.x), (f.desvio > 0 ? 6.4 : 5.6) * dt); f.giro += ((f.x - ax) / Math.max(dt, 0.001) - f.giro) * Math.min(1, dt * 7);
-      if (f.d < 4.9 && f.d > -4.9 && Math.abs(f.x - x) < 1.95) { if (f.d >= 0) { f.d = 5; f.v = Math.max(f.v, vel + 2); vel = Math.min(vel, f.v - 1); if (protege <= 0) bater(6, Math.sign(f.x - x) || 1); } else f.d = Math.min(f.d, -5); }
+      if (f.d < 4.9 && f.d > -4.9 && Math.abs(f.x - x) < (duas || alvoMoto ? 1.4 : 1.95)) { if (f.d >= 0) { f.d = 5; f.v = Math.max(f.v, vel + 2); vel = Math.min(vel, f.v - 1); if (protege <= 0) bater(6, Math.sign(f.x - x) || 1); } else f.d = Math.min(f.d, -5); }
       if (f.d < -9) { f.d = -9; f.v = vel; } if (f.d > 190) { f.d = 190; f.v = Math.min(f.v, vel); }
       reagir(combate!.passo(dt, f, x, vel, carros)); if (prende > 0) return;
       const noCerco = f.d < 15; cerco = Math.max(0, Math.min(1, cerco + (noCerco && combate!.etapa > 1 ? dt / (sirene ? 2.8 : 5) : -dt * 0.22)));
@@ -335,19 +390,20 @@ export function Perseguicao() {
     const partes = hud.current ? Object.fromEntries(Array.from(hud.current.querySelectorAll<HTMLElement>('[data-k]')).map((e) => [e.dataset.k!, e])) : {};
     const por = (k: string, t: string) => { const e = partes[k]; if (e && e.textContent !== t) e.textContent = t; };
     const desenhar = (t: number, dt: number) => {
-      const retrato = camera.aspect < 1, bate = Math.floor(t / 110) % 4, vai = largada <= 0, fimCena = prende > 0 || chegou > 0 || (acabou && (corrida || vida > 0)), naCabine = dentroRef.current && largada < 0.75 && !fimCena && !!eu;
+      const retrato = camera.aspect < 1, bate = Math.floor(t / 110) % 4, vai = largada <= 0, fimCena = prende > 0 || algema >= 0 || chegou > 0 || (acabou && (corrida || vida > 0)), naCabine = dentroRef.current && largada < 0.75 && !fimCena && !!eu, cab = naCabine && !!cabine;
       const turbo = vai && !fimCena && (comando.current.nitro || performance.now() < mouse.current.turboAte) && nitro > 0.02 && !comando.current.freio, freia = (comando.current.freio && vai) || fimCena;
       mundo.mover(andou, camX, t, fimCena ? 0 : curva * 0.0011);
-      const gira = (c: Carro, v: number, dir = 0) => { for (const k of c.rodas) { k.w.rotation.x -= (v * dt) / c.h.raio; if (k.frente) k.e.rotation.y = dir; } };
+      const gira = (c: Rodante, v: number, dir = 0) => { for (const k of c.rodas) { k.w.rotation.x -= (v * dt) / c.h.raio; if (k.frente) k.e.rotation.y = dir; } };
       if (eu) {
-        eu.no.visible = !naCabine;
+        eu.no.visible = !cab; if (eu.quem) { eu.quem.visible = algema < 0 || !gente; eu.quem.geometry.setDrawRange(0, naCabine ? eu.quem.geometry.userData.frente : Infinity); }
         giroE += (-vx * 0.021 - curva * 0.04 - giroE) * Math.min(1, dt * 9); eu.no.position.set(x, 0, 0); eu.no.rotation.y = giroE;
-        eu.casca.rotation.set(freia && vel > 3 ? -0.026 : turbo ? 0.02 : 0, 0, -rolagem * 0.05); eu.casca.position.y = Math.sin(andou * 0.9) * 0.008 * Math.min(1, vel / 20) + salto * 0.002;
+        inclina += ((algema >= 0 || (prende > 0 && vel < 1) ? 0.13 : vai ? Math.max(-0.68, Math.min(0.68, -vx * 0.055 - curva * 0.2 * Math.min(1, vel / 14))) : 0) - inclina) * Math.min(1, dt * 7);
+        eu.casca.rotation.set(freia && vel > 3 ? -0.026 : turbo ? 0.02 : 0, 0, duas ? inclina : -rolagem * 0.05); eu.casca.position.y = Math.sin(andou * 0.9) * 0.008 * Math.min(1, vel / 20) + salto * 0.002;
         gira(eu, vai ? vel : 0, -vx * 0.032);
-        eu.lanternas.forEach((l) => { l.material.opacity = freia ? 1 : 0.4; l.scale.setScalar(freia ? 1.2 : 0.5); });
-        flashes.forEach(({ f: s, m: mt, cor }, i) => { const on = sirene && (i ? bate === 2 || bate === 0 : bate === 1 || bate === 3); s.material.opacity = on ? 0.95 : 0; s.scale.setScalar(on ? 2.1 : 0.6); mt.color.copy(cor).multiplyScalar(on ? 1.9 : 0.28); });
-        const forca = 16 + cn.noite * 60; luzR.position.set(x - 1.6, 2.7, -1.2); luzB.position.set(x + 1.6, 2.7, -1.2); luzR.intensity = sirene && bate % 2 ? forca : 0; luzB.intensity = sirene && !(bate % 2) ? forca * 1.3 : 0;
-        farol.position.set(x, 0.95, -2.4); farol.target.position.set(x + vx * 0.5 + curva * 3, 0, -30);
+        eu.lanternas.forEach((l) => { l.material.opacity = freia ? 1 : 0.4; l.scale.setScalar((freia ? 1.2 : 0.5) * (duas ? 0.45 : 1)); });
+        flashes.forEach(({ f: s, m: mt, cor }, i) => { const on = sirene && (i ? bate === 2 || bate === 0 : bate === 1 || bate === 3); s.material.opacity = on ? 0.95 : 0; s.scale.setScalar((on ? 2.1 : 0.6) * (duas ? 0.55 : 1)); mt.color.copy(cor).multiplyScalar(on ? 1.9 : 0.28); });
+        const forca = 16 + cn.noite * 60; luzR.position.set(x - 1.6, 2.7, -1.2); luzB.position.set(x + 1.6, 2.7, -1.2); const calma = algema >= 0 ? 0.22 : 1; luzR.intensity = sirene && bate % 2 ? forca * calma : 0; luzB.intensity = sirene && !(bate % 2) ? forca * 1.3 * calma : 0; if (escuro) farol.intensity = algema >= 0 ? 46 : motos ? 260 : 520;
+        farol.position.set(x, 0.95, duas ? -0.9 : -2.4); farol.target.position.set(x + vx * 0.5 + curva * 3, 0, -30);
         sai -= dt * (vel / 30); if (vai && vel > 6 && sai <= 0) { sai = 0.045; for (const lado of [-1, 1]) { const g = nuvem.find((q) => q.t <= 0); if (g) { g.t = 0.55; g.p.visible = true; g.p.position.set(x + lado * eu.h.Lg * 0.43, 0.2, eu.h.L * 0.36); g.p.scale.setScalar(0.35); g.v.set(lado * 0.9 + (Math.random() - 0.5), 1 + Math.random(), 7 + Math.random() * 5); } } }
       }
       for (const g of nuvem) { if (g.t <= 0) continue; g.t -= dt; g.p.position.addScaledVector(g.v, dt); g.p.scale.addScalar(dt * 3); g.p.material.opacity = Math.max(0, g.t) * (cn.chuva ? 0.55 : Math.abs(x) > 5.5 || freia || Math.abs(vx) > 7 ? 0.6 : 0.08); if (g.t <= 0) g.p.visible = false; }
@@ -356,42 +412,48 @@ export function Perseguicao() {
       if (gasRef.current) gasRef.current.style.opacity = String((combate?.cego ?? 0) * 0.97);
       if (corrida) {
         const s = ((andou - LINHA) % VOLTA + VOLTA) % VOLTA; let zp = s < 40 ? -s : VOLTA - s; if (andou < LINHA) zp = LINHA - andou; portico.visible = zp < 150; portico.position.z = -zp;
-        frotaR.forEach((c, i) => { const o = rivais[i]; c.no.visible = o.z < 135 && o.z > (naCabine ? -60 : -15); c.no.position.set(o.x, 0, -o.z); c.no.rotation.y = -o.giro * 0.03 - curva * 0.03; c.casca.rotation.z = o.giro * 0.008; gira(c, vai ? o.v : 0, -o.giro * 0.03); const freando = o.tonto > 0 || o.v < o.ritmo - 6; c.lanternas.forEach((q) => { q.material.opacity = freando ? 1 : 0.35 + cn.noite * 0.4; q.scale.setScalar(freando ? 0.95 : 0.5); }); });
+        frotaR.forEach((c, i) => { const o = rivais[i]; c.no.visible = o.z < 135 && o.z > (naCabine ? -60 : -15); const etiqueta = c.no.getObjectByName('nome') as T.Sprite | undefined; if (etiqueta) etiqueta.material.opacity = Math.max(0, Math.min(1, (o.z - 6) / 5)); c.no.position.set(o.x, 0, -o.z); c.no.rotation.y = -o.giro * 0.03 - curva * 0.03; c.casca.rotation.z = duas ? Math.max(-0.66, Math.min(0.66, -o.giro * 0.085 - curva * 0.2)) : o.giro * 0.008; gira(c, vai ? o.v : 0, -o.giro * 0.03); const freando = o.tonto > 0 || o.v < o.ritmo - 6; c.lanternas.forEach((q) => { q.material.opacity = freando ? 1 : 0.35 + cn.noite * 0.4; q.scale.setScalar((freando ? 0.95 : 0.5) * (duas ? 0.45 : 1)); }); });
       }
       for (const l of frota) for (const c of l) c.no.visible = false;
       const aceso = Math.floor(t / 280) % 2 === 0;
       if (frota.length) for (const o of carros) {
         const l = frota[o.tipo]; let i = o.cor % l.length; for (let k = 0; k < l.length && l[i].no.visible; k++) i = (i + 1) % l.length; const c = l[i]; if (c.no.visible) continue; o.cor = i;
-        c.no.visible = o.z < 125; c.no.position.set(o.x, 0, -o.z); if (o.batido) o.batido += dt; c.no.rotation.y = o.batido ? -Math.sign(o.x) * Math.min(0.75, (o.batido - 1) * 1.5) : -o.giro * 0.028; c.casca.rotation.z = o.giro * 0.007; gira(c, o.v, -o.giro * 0.03);
-        const freando = o.v < o.vBase * 0.9; c.lanternas.forEach((q) => { q.material.opacity = freando ? 1 : 0.3 + cn.noite * 0.4; q.scale.setScalar(freando ? 0.95 : 0.5); });
-        piscas[o.tipo][i].forEach((s, q) => { s.visible = aceso && (o.batido > 0 || (o.pisca > 0 && (q ? 1 : -1) === Math.sign(o.alvoX - o.x || (o.abrindo ? o.x : 0)))); });
+        c.no.visible = o.z < 125; c.no.position.set(o.x, 0, -o.z); if (o.batido) o.batido += dt; c.no.rotation.y = o.batido ? -Math.sign(o.x) * Math.min(0.75, (o.batido - 1) * 1.5) : -o.giro * 0.028; c.casca.rotation.z = o.tipo > 2 ? -o.giro * 0.075 - curva * 0.1 : o.giro * 0.007; gira(c, o.v, -o.giro * 0.03);
+        const freando = o.v < o.vBase * 0.9; c.lanternas.forEach((q) => { q.material.opacity = freando ? 1 : 0.3 + cn.noite * 0.4; q.scale.setScalar((freando ? 0.95 : 0.5) * (o.tipo > 2 ? 0.4 : 1)); });
+        piscas[o.tipo]?.[i].forEach((s, q) => { s.visible = aceso && (o.batido > 0 || (o.pisca > 0 && (q ? 1 : -1) === Math.sign(o.alvoX - o.x || (o.abrindo ? o.x : 0)))); });
       }
       canteiros.forEach((k, i) => { const o = obras[i]; k.g.visible = !!o && o.z < 130; if (!o) return; k.g.position.set(o.x, 0, -o.z); k.cav.rotation.x = o.batida ? Math.max(-1.4, k.cav.rotation.x - dt * 6) : 0; if (o.batida) k.cones.forEach((c, j) => { c.rotation.x -= dt * (4 + j); c.position.y = Math.max(0, c.position.y + dt * (j % 2 ? 2 : -1)); }); });
       for (const b of bonus) { b.g.visible = b.z > -8 && b.z < 120; b.g.position.set(b.x, 1.15 + Math.sin(t / 260) * 0.1, -b.z); b.g.rotation.y = t / 500; }
       if (alvoC) {
-        const visto = f.d < 125; alvoC.no.visible = visto; alvoC.no.position.set(f.x, 0, -f.d); giraF = Math.max(0, giraF - dt); alvoC.no.rotation.y = -f.giro * 0.03 + (fimCena ? (giraF / 1.5) ** 2 * Math.PI * 2 : Math.sin(giraF * 22) * giraF * 0.5); alvoC.casca.rotation.z = f.giro * 0.009; gira(alvoC, vai ? f.v : 0, -f.giro * 0.03);
-        const fr = fimCena || f.v < m.vel - 6; alvoC.lanternas.forEach((q) => { q.material.opacity = fr ? 1 : 0.55; q.scale.setScalar(fr ? 1.15 : 0.6); });
+        const visto = f.d < 125; alvoC.no.visible = visto; alvoC.no.position.set(f.x, 0, -f.d); giraF = Math.max(0, giraF - dt); inclinaF += ((fimCena && f.v < 1 ? 0.13 : -f.giro * 0.075 + Math.sin(giraF * 19) * giraF * 0.35) - inclinaF) * Math.min(1, dt * 8);
+        alvoC.no.rotation.y = -f.giro * 0.03 + (alvoMoto ? Math.sin(giraF * 14) * giraF * 0.3 : fimCena ? (giraF / 1.5) ** 2 * Math.PI * 2 : Math.sin(giraF * 22) * giraF * 0.5); alvoC.casca.rotation.z = alvoMoto ? inclinaF : f.giro * 0.009; if (alvoC.quem) alvoC.quem.visible = algema < 0 || !gente; gira(alvoC, vai ? f.v : 0, -f.giro * 0.03);
+        const fr = fimCena || f.v < m.vel - 6; alvoC.lanternas.forEach((q) => { q.material.opacity = fr ? 1 : 0.55; q.scale.setScalar((fr ? 1.15 : 0.6) * (alvoMoto ? 0.45 : 1)); });
         seta.visible = vai && !fimCena && !acabou; const zs = Math.min(110, f.d); seta.position.set(f.x, 2.2 + zs * 0.012 + Math.sin(t / 220) * 0.1, -zs); seta.scale.setScalar(1 + zs * 0.013); seta.rotation.y = t / 600;
       } else seta.visible = false;
+      // Abordagem entre os dois veículos: quem fugia de costas, o agente atrás, o parceiro e o cão na cobertura.
+      const lugar = new T.Vector3(x + 0.1, 0, -(eu?.h.L ?? 4.8) / 2 - 2.5);
+      if (gente) { const on = algema >= 0; for (const o of [gente.agente.no, gente.parceiro.no, gente.fuga.no, gente.cao.no]) o.visible = on; if (on) { const ta = Math.min(algema, ABORDAGEM); gente.prisao.quadro(ta, dt, gente.agente, gente.fuga, lugar); gente.parceiro.pose(t / 4000, 0, 1, dt); gente.parceiro.no.position.set(lugar.x + 1.45, 0, lugar.z + 1.0); gente.parceiro.no.rotation.y = 0.75; gente.cao.no.position.set(lugar.x + 1.05, 0, lugar.z - 0.95 + (1 - Math.min(1, ta)) * 0.8); gente.cao.no.rotation.y = 2.1; gente.cao.anima(ta < 0.9 ? 1.4 : 0, dt, ta < 2 ? Math.abs(Math.sin(ta * 9)) : 0.25 + Math.sin(t / 160) * 0.12); } }
       // Câmera baixa e colada, com atraso; abre no turbo e gira na abertura e na interceptação.
-      const van = ve.id === 'van', dist = (van ? 8.2 : 7) + (retrato ? 3.2 : 0) + (turbo ? 1.2 : 0) - (freia ? 0.7 : 0);
-      if (fimCena) { const a = t / 2600; pCam.set((x + f.x) / 2 + Math.sin(a) * (retrato ? 15 : 11) - 3, 2.4, -f.d / 2 + Math.cos(a) * (retrato ? 15 : 11)); pOl.set((x + f.x) / 2, 0.9, -f.d / 2); }
+      const van = ve.id === 'van', dist = (van ? 8.2 : duas ? 5 : 7) + (retrato ? 3.2 : 0) + (turbo ? 1.2 : 0) - (freia ? 0.7 : 0);
+      if (algema >= 0) { const a = -0.75 - Math.min(1, algema / ABORDAGEM) * 1.55, R = retrato ? 4.1 : 3.5; pCam.set(lugar.x + Math.sin(a) * R, 1.6, lugar.z + 0.2 + Math.cos(a) * R); pOl.set(lugar.x + 0.1, retrato ? 1.05 : 1.02, lugar.z + 0.15); }
+      else if (fimCena) { const a = t / 2600; pCam.set((x + f.x) / 2 + Math.sin(a) * (retrato ? 15 : 11) - 3, 2.4, -f.d / 2 + Math.cos(a) * (retrato ? 15 : 11)); pOl.set((x + f.x) / 2, 0.9, -f.d / 2); }
       else if (!vai) { const k = Math.max(0, largada - 0.6) / 2.6; pCam.set(x + Math.sin(k * 2.1) * 6.4, 1.1 + (1 - k) * 1.3, Math.cos(k * 2.1) * (dist - 0.4)); pOl.set(x, 1, -8 * (1 - k)); }
-      else { pCam.set(camX, (van ? 3.2 : 2.35) + (retrato ? 1 : 0), dist); pOl.set(camX * 0.9 + vx * 0.13, van ? 1.5 : 1.25, -13); }
+      else { pCam.set(camX, (van ? 3.2 : duas ? 1.95 : 2.35) + (retrato ? 1 : 0), dist); pOl.set(camX * 0.9 + vx * 0.13, van ? 1.5 : duas ? 1.05 : 1.25, -13); }
       const q = 1 - Math.exp(-dt * (vai && !fimCena ? 7 : 3.2)); cam.lerp(pCam, q); olhar.lerp(pOl, q);
-      if (naCabine) { const alto = van ? 1.95 : 1.5; cam.set(x - 0.36 - rolagem * 0.012, alto + salto * 0.003 + Math.sin(andou * 0.9) * 0.006 * Math.min(1, vel / 20), -0.2 + (turbo ? 0.04 : freia ? -0.07 : 0)); olhar.set(cam.x + vx * 0.42 + curva * 1.5, cam.y - 2.1 - (freia ? 0.35 : 0) + (turbo ? 0.15 : 0), -20.2); }
+      if (naCabine && !cab) { const o = (eu!.quem!.geometry.userData.olhos as T.Vector3).clone(); eu!.no.updateMatrixWorld(true); eu!.casca.localToWorld(o); cam.copy(o); cam.y += 0.04 + salto * 0.002; cam.z += 0.34; olhar.set(cam.x + vx * 0.3 + curva * 1.5, cam.y - 5.8 - (freia ? 0.4 : 0), cam.z - 20); }
+      else if (naCabine) { const alto = van ? 1.95 : 1.5; cam.set(x - 0.36 - rolagem * 0.012, alto + salto * 0.003 + Math.sin(andou * 0.9) * 0.006 * Math.min(1, vel / 20), -0.2 + (turbo ? 0.04 : freia ? -0.07 : 0)); olhar.set(cam.x + vx * 0.42 + curva * 1.5, cam.y - 2.1 - (freia ? 0.35 : 0) + (turbo ? 0.15 : 0), -20.2); }
       camera.position.copy(cam);
       const treme = tremor * (naCabine ? 0.16 : 0.5) + (vai && !fimCena ? Math.max(0, vel - m.vel) * (naCabine ? 0.0005 : 0.0016) : 0); if (treme > 0) { camera.position.x += (Math.random() - 0.5) * treme; camera.position.y += (Math.random() - 0.5) * treme * 0.6; }
-      camera.lookAt(olhar); if (vai && !fimCena) camera.rotation.z += -vx * (naCabine ? 0.0022 : 0.0034) - curva * 0.012;
-      const fov = naCabine ? (retrato ? 80 : 62) + (turbo ? 7 : 0) : (retrato ? 66 : 56) + (turbo ? 14 : 0); if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3.2); camera.updateProjectionMatrix(); }
-      if (naCabine) {
-        cabine.mover({ volta: leme, vx, vel: vai ? vel : 0, topo: m.vel + 18, nitro, vida, sirene, bate, turbo, freia, x, alvo: { x: f.x, d: f.d }, corrida: corrida ? { pos: posicao(rivais, andou), ...naVolta(andou, voltas), voltas } : undefined, carros: corrida ? rivais : carros, obras, cerco, salto, rolagem, tremor, aspecto: camera.aspect, fov: camera.fov }, dt, t);
-        cabine.espelho(r, cena, mundo, x);
+      camera.lookAt(olhar); if (vai && !fimCena) camera.rotation.z += duas ? inclina * (naCabine ? 0.55 : 0.16) : -vx * (naCabine ? 0.0022 : 0.0034) - curva * 0.012;
+      const fov = algema >= 0 ? (retrato ? 58 : 44) : naCabine ? (retrato ? 80 : cab ? 62 : 74) + (turbo ? 7 : 0) : (retrato ? 66 : 56) + (turbo ? 14 : 0); if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3.2); camera.updateProjectionMatrix(); }
+      if (cab) {
+        cabine!.mover({ volta: leme, vx, vel: vai ? vel : 0, topo: m.vel + 18, nitro, vida, sirene, bate, turbo, freia, x, alvo: { x: f.x, d: f.d }, corrida: corrida ? { pos: posicao(rivais, andou), ...naVolta(andou, voltas), voltas } : undefined, carros: corrida ? rivais : carros, obras, cerco, salto, rolagem, tremor, aspecto: camera.aspect, fov: camera.fov }, dt, t);
+        cabine!.espelho(r, cena, mundo, x);
       }
       r.render(cena, camera);
-      if (naCabine) { r.autoClear = false; r.clearDepth(); r.render(cabine.cena, cabine.camera); r.autoClear = true; }
+      if (cab) { r.autoClear = false; r.clearDepth(); r.render(cabine!.cena, cabine!.camera); r.autoClear = true; }
 
-      const n = Math.ceil(largada), txt = largada > 0 ? `${n > 3 ? 3 : n}|${m.unidade}` : largada > -0.8 ? (corrida ? `Vai|${voltas} voltas` : 'Vai|Fase 1: alcance o sedã vermelho') : '';
+      const n = Math.ceil(largada), txt = largada > 0 ? `${n > 3 ? 3 : n}|${m.unidade}` : largada > -0.8 ? (corrida ? `Vai|${voltas} voltas` : `Vai|Fase 1: alcance ${alvo.nome}`) : '';
       if (largada <= 0 && largada > -1) largada -= dt;
       const av = aviso.current; if (av && av.dataset.t !== txt) { av.dataset.t = txt; const [a, b] = txt.split('|'); av.replaceChildren(); if (a) { const h = document.createElement('b'), p = document.createElement('span'); h.textContent = a; p.textContent = b; av.append(h, p); } }
       const kmh = vai ? Math.round(vel * 3.6) : 0; por('dist', `${Math.max(0, Math.round(f.d))} m`); por('tempo', relogio(tempo)); por('municao', String(combate ? Math.floor(combate.municao) : ''));
@@ -399,9 +461,10 @@ export function Perseguicao() {
       else { const { volta, parte } = naVolta(andou, voltas), pos = posicao(rivais, andou); por('pos', `${pos}º`); por('volta', `Volta ${volta} de ${voltas}`); por('melhor', melhorVolta ? cronometro(melhorVolta) : '–'); if (partes.eu) partes.eu.style.left = `${parte * 100}%`; rivais.forEach((o, i) => { const q = partes[`r${i}`]; if (q) q.style.left = `${naVolta(o.s, voltas).parte * 100}%`; });
         if (t - placar > 250) { placar = t; const linhas = [...rivais.map((o, i) => ({ nome: o.nome, s: o.s, css: EQUIPES[i].css })), { nome: 'Você', s: andou, css: '#ffc93c' }].sort((a, b) => b.s - a.s); linhas.forEach((l, i) => { const e = partes[`l${i}`]; if (!e) return; const d = (l.s - andou) / Math.max(12, vel); e.dataset.eu = String(l.nome === 'Você'); e.dataset.perto = String(Math.abs(i - linhas.findIndex((q) => q.nome === 'Você')) < 2); e.style.setProperty('--cor', l.css); const txt = `${i + 1} ${l.nome}|${l.nome === 'Você' ? '' : `${d > 0 ? '−' : '+'}${Math.abs(d).toFixed(1)}`}`; if (e.dataset.t !== txt) { e.dataset.t = txt; const [a, b] = txt.split('|'); e.children[0].textContent = a; e.children[1].textContent = b; } }); } }
       por('dano', `${Math.round(vida)}%`); por('kmh', String(kmh)); por('marcha', vai ? String(Math.min(6, 1 + Math.floor(kmh / 32))) : 'N');
-      if (partes.arco) partes.arco.style.strokeDashoffset = String(100 - Math.min(100, kmh / 2.1)); if (partes.nitro) partes.nitro.style.transform = `scaleX(${nitro})`; if (partes.vida) partes.vida.style.transform = `scaleX(${vida / 100})`;
+      if (partes.arco) partes.arco.style.strokeDashoffset = String(100 - Math.min(100, kmh / (2.1 * esc))); if (partes.nitro) partes.nitro.style.transform = `scaleX(${nitro})`; if (partes.vida) partes.vida.style.transform = `scaleX(${vida / 100})`;
       if (partes.alvo) partes.alvo.style.left = `${Math.max(3, Math.min(97, 8 + (f.d / 200) * 89))}%`; if (partes.cerco) { partes.cerco.parentElement!.dataset.on = String(cerco > 0.01 && !acabou); partes.cerco.style.transform = `scaleX(${cerco})`; }
-      if (hud.current) { hud.current.dataset.turbo = String(turbo); hud.current.dataset.cabine = String(naCabine); hud.current.dataset.pouco = String(!corrida && vida < 30); }
+      if (palcoRef.current) palcoRef.current.dataset.cena = String(algema >= 0);
+      if (hud.current) { hud.current.dataset.turbo = String(turbo); hud.current.dataset.cabine = String(cab); hud.current.dataset.pouco = String(!corrida && vida < 30); }
     };
 
     const loop = (t: number) => {
@@ -411,7 +474,7 @@ export function Perseguicao() {
       quadro = requestAnimationFrame(loop);
     };
     quadro = requestAnimationFrame(loop);
-    return () => { vivo = false; cancelAnimationFrame(quadro); semReflexo(); cabine.fechar(); mundo.fim(); palco.fechar(); motor.parar(); acao.current = { buzina: () => {}, sirene: () => {}, alternar: () => {}, foguete: () => {} }; palcoEl.removeEventListener('pointermove', mexe); palcoEl.removeEventListener('pointerdown', aperta); window.removeEventListener('pointerup', larga); palcoEl.removeEventListener('wheel', roda); palcoEl.removeEventListener('contextmenu', menu); palcoEl.removeEventListener('pointerleave', saiu); window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', soltar); document.removeEventListener('visibilitychange', oculto); };
+    return () => { vivo = false; cancelAnimationFrame(quadro); semReflexo(); cabine?.fechar(); mundo.fim(); palco.fechar(); motor.parar(); acao.current = { buzina: () => {}, sirene: () => {}, alternar: () => {}, foguete: () => {} }; palcoEl.removeEventListener('pointermove', mexe); palcoEl.removeEventListener('pointerdown', aperta); window.removeEventListener('pointerup', larga); palcoEl.removeEventListener('wheel', roda); palcoEl.removeEventListener('contextmenu', menu); palcoEl.removeEventListener('pointerleave', saiu); window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', soltar); document.removeEventListener('visibilitychange', oculto); };
     // O carro só muda no menu; `run` reinicia a pista.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fase, run]);
@@ -429,15 +492,19 @@ export function Perseguicao() {
 
   if (fase === null) return (
     <div className="pg-menu">
-      <img src={capa} alt="Viatura em perseguição noturna numa estrada molhada" />
+      <img src={motos ? capaMotos : capa} alt={motos ? 'Motos inclinadas disputam a curva no autódromo, com a arquibancada cheia' : 'Viatura em perseguição noturna numa estrada molhada'} />
       <div>
-        <h2>{corrida ? 'Corrida' : 'Perseguição'}</h2>
-        <fieldset className="pg-modo">
+        <h2>{motos ? 'Corrida de motos' : corrida ? 'Corrida de carros' : 'Perseguição'}</h2>
+        <fieldset className="pg-modo pg-voltas">
           <legend>Modo de jogo</legend>
-          {([[false, 'Perseguição', 'Três fases até prender o sedã'], [true, 'Corrida', 'Voltas contra cinco rivais']] as const).map(([v, nome, dica]) => (
-            <label key={nome} data-on={corrida === v}><input type="radio" name="modo" checked={corrida === v} onChange={() => trocarModo(v)} /><b>{nome}</b><small>{dica}</small></label>
+          {([['perseguicao', 'Perseguição', 'Três fases até algemar quem foge'], ['corrida', 'Carros', 'Na rodovia, contra cinco rivais'], ['motos', 'Motos', 'No autódromo, em três classes']] as const).map(([v, nome, dica]) => (
+            <label key={nome} data-on={modo === v}><input type="radio" name="modo" checked={modo === v} onChange={() => trocarModo(v)} /><b>{nome}</b><small>{dica}</small></label>
           ))}
         </fieldset>
+        {motos && <fieldset className="pg-carros pg-motos">
+          <legend>Escolha a classe</legend>
+          {MOTOS.map((v, i) => <label key={v.id} data-on={i === classe}><input type="radio" name="moto" checked={i === classe} onChange={() => trocarClasse(i)} /><img src={v.src} alt="" /><b>{v.nome}</b><small>{v.dica}</small></label>)}
+        </fieldset>}
         {corrida ? <>
           <p>Você larga em último. Cole atrás de um rival para pegar o vácuo e recarregar o turbo. Sem limite de tempo: vence quem cruzar a linha primeiro.</p>
           <fieldset className="pg-modo pg-voltas">
@@ -451,7 +518,7 @@ export function Perseguicao() {
         </>}
         <fieldset className="pg-modo">
           <legend>Aceleração</legend>
-          {([[false, 'Automática', 'O carro acelera sozinho, você só dirige'], [true, 'Manual', 'Seta para cima ou W acelera, para baixo ou S freia']] as const).map(([v, nome, dica]) => (
+          {([[false, 'Automática', 'Acelera sozinho, você só dirige'], [true, 'Manual', 'Seta para cima ou W acelera, para baixo ou S freia']] as const).map(([v, nome, dica]) => (
             <label key={nome} data-on={manual === v}><input type="radio" name="aceleracao" checked={manual === v} onChange={() => trocarManual.current(v)} /><b>{nome}</b><small>{dica}</small></label>
           ))}
         </fieldset>
@@ -460,7 +527,7 @@ export function Perseguicao() {
           <div><dt>Teclado</dt><dd>Setas ou A e D viram: toque para corrigir, segure para virar. {manual ? 'Seta para cima acelera, Espaço solta o turbo' : 'Espaço ou seta para cima solta o turbo'}, seta para baixo freia{corrida ? '' : ', F lança o foguete, E liga a sirene'}, C muda a visão.</dd></div>
           <div><dt>Celular</dt><dd>Deslize o polegar entre as setas da tela.</dd></div>
         </dl>
-        <fieldset className="pg-carros">
+        {!motos && <fieldset className="pg-carros pg-viaturas">
           <legend>Escolha a viatura</legend>
           {VEICULOS.map((v, i) => (
             <label key={v.id} data-on={i === carroEscolhido}>
@@ -468,12 +535,12 @@ export function Perseguicao() {
               <img src={v.src} alt="" /><b>{v.nome}</b><small>{v.dica}</small>
             </label>
           ))}
-        </fieldset>
+        </fieldset>}
       </div>
       <ol className="pg-missoes mi-list">{MISSOES.map((m, i) => (
         <li key={m.unidade}><button type="button" onClick={() => comecar(i)}>
           <img src={CENARIOS[m.cena].fundo} alt="" />
-          <span><b>{m.unidade}</b><small>{m.nome}</small></span>{corrida ? <span className="pg-stars pg-marca">{marcas[i] ? `${marcas[i]!.pos}º, ${cronometro(marcas[i]!.volta)}` : 'Não correu'}</span> : <Estrelas n={estrelas[i] ?? 0} />}
+          <span><b>{motos ? `Autódromo ${m.unidade.replace('CS ', '')}` : m.unidade}</b><small>{motos ? TEMPO[m.cena] : corrida ? m.nome : `${m.nome}. Alvo: ${alvoDa(i).nome.slice(2)}`}</small></span>{corrida ? <span className="pg-stars pg-marca">{marcas[i] ? `${marcas[i]!.pos}º, ${cronometro(marcas[i]!.volta)}` : 'Não correu'}</span> : <Estrelas n={estrelas[i] ?? 0} />}
         </button></li>
       ))}</ol>
     </div>
@@ -484,16 +551,16 @@ export function Perseguicao() {
       <canvas key={run} ref={canvas} aria-label="Pista: a viatura segue o veículo em fuga" />
       <div className="pc-gas" ref={gasRef} aria-hidden />
       <div className="pg-aviso" ref={aviso} aria-live="polite" />
-      {(!pronto || erro) && <div className="pg-carrega" role="status">{erro ? 'Este aparelho não conseguiu abrir o jogo em 3D.' : 'Preparando a viatura…'}</div>}
+      {(!pronto || erro) && <div className="pg-carrega" role="status">{erro ? 'Este aparelho não conseguiu abrir o jogo em 3D.' : motos ? 'Preparando as motos…' : 'Preparando a viatura…'}</div>}
       <div className="pc-hud" ref={hud}>
         <div className="pc-linhas" aria-hidden />
         <div className="pc-topo">
           <span className="pc-tempo">Tempo<b data-k="tempo" /></span>
           {corrida ? <>
-            <div className="pc-rota pc-pista">{EQUIPES.map((q, i) => <i key={q.nome} className="pc-rival" data-k={`r${i}`} style={{ background: q.css }} />)}<i data-k="eu"><Car size={14} aria-hidden /></i><Flag size={18} aria-hidden /><b data-k="volta" /></div>
+            <div className="pc-rota pc-pista">{EQUIPES.map((q, i) => <i key={q.nome} className="pc-rival" data-k={`r${i}`} style={{ background: q.css }} />)}<i data-k="eu">{motos ? <Bike size={15} aria-hidden /> : <Car size={14} aria-hidden />}</i><Flag size={18} aria-hidden /><b data-k="volta" /></div>
             <span className="pc-dano">Melhor volta<b data-k="melhor" /></span>
           </> : <>
-            <div className="pc-rota"><i><Siren size={14} aria-hidden /></i><i className="pc-alvo" data-k="alvo"><Car size={14} aria-hidden /></i><b data-k="dist" /></div>
+            <div className="pc-rota"><i><Siren size={14} aria-hidden /></i><i className="pc-alvo" data-k="alvo">{alvoDa(fase).tipo === 'moto' ? <Bike size={15} aria-hidden /> : <Car size={14} aria-hidden />}</i><b data-k="dist" /></div>
             <span className="pc-dano">Viatura<b data-k="dano" /><i><u data-k="vida" /></i></span>
           </>}
         </div>
@@ -515,7 +582,7 @@ export function Perseguicao() {
           {!corrida && <button type="button" ref={fogoRef} className="pg-fogo" aria-label="Lançar foguete" onPointerDown={(e) => { e.preventDefault(); acao.current.foguete(); }} onClick={(e) => { if (e.detail === 0) acao.current.foguete(); }} onContextMenu={(e) => e.preventDefault()}><Rocket size={34} /><b>3</b></button>}
           <div className="pg-mini">
             <button type="button" aria-label={manual ? 'Aceleração manual. Trocar para automática' : 'Aceleração automática. Trocar para manual'} onPointerDown={(e) => { e.preventDefault(); trocarManual.current(!manual); }} onClick={(e) => { if (e.detail === 0) trocarManual.current(!manual); }} onContextMenu={(e) => e.preventDefault()}><Gauge size={21} /><small>{manual ? 'Manual' : 'Auto'}</small></button>
-            <button type="button" aria-label={dentro ? 'Ver a viatura de fora' : 'Ver de dentro da viatura'} onPointerDown={(e) => { e.preventDefault(); trocarVisao.current(); }} onClick={(e) => { if (e.detail === 0) trocarVisao.current(); }} onContextMenu={(e) => e.preventDefault()}><Eye size={22} /><small>{dentro ? 'Dentro' : 'Fora'}</small></button>
+            <button type="button" aria-label={dentro ? 'Ver de fora' : 'Ver como quem dirige'} onPointerDown={(e) => { e.preventDefault(); trocarVisao.current(); }} onClick={(e) => { if (e.detail === 0) trocarVisao.current(); }} onContextMenu={(e) => e.preventDefault()}><Eye size={22} /><small>{dentro ? 'Dentro' : 'Fora'}</small></button>
             <button type="button" aria-label="Buzinar" onPointerDown={() => acao.current.buzina()} onContextMenu={(e) => e.preventDefault()}><Megaphone size={22} /></button>
             {!corrida && <>
             <button type="button" aria-label={`Trocar o toque da sirene. Agora: ${SIRENES[toque]}`} onPointerDown={(e) => { e.preventDefault(); trocarSirene.current(); }} onClick={(e) => { if (e.detail === 0) trocarSirene.current(); }} onContextMenu={(e) => e.preventDefault()}><Music2 size={20} /><small>{['Longa', 'Rápida', '2 tons'][toque]}</small></button>

@@ -53,6 +53,9 @@ export const TIMBRES = {
   /* ---------- Foguetes ---------- */
   foguete: ({ sopro, nota }) => { nota({ f: 150, ate: 70, dur: 0.16, vol: 0.6 }); sopro({ f: 700, ate: 3200, dur: 0.5, vol: 0.5, ataque: 0.03, q: 0.9 }); sopro({ f: 380, ate: 180, t: 0.05, dur: 0.75, vol: 0.45, ataque: 0.05, filtro: 'lowpass', eco: 0.3 }); },
   explosao: ({ sopro, nota }) => { const k = v(); nota({ f: 78 * k, ate: 30, dur: 0.9, vol: 1 }); nota({ f: 140 * k, ate: 48, dur: 0.22, vol: 0.6 }); sopro({ f: 2400, ate: 140, dur: 1.1, vol: 0.9, filtro: 'lowpass', eco: 0.6 }); sopro({ f: 3000, dur: 0.05, vol: 0.5 }); for (let n = 0; n < 7; n++) sopro({ f: 900 + Math.random() * 1500, t: 0.18 + Math.random() * 0.6, dur: 0.05, vol: 0.13, eco: 0.3 }); },
+  /** Catraca da algema: três cliques e o fecho. */
+  algema: ({ sopro, nota }) => { [0, 0.055, 0.105, 0.24, 0.29, 0.335].forEach((t, n) => { sopro({ f: 5200, t, dur: 0.018, vol: 0.5, q: 1.4 }); nota({ f: 2300 + n * 120, t, dur: 0.03, vol: 0.16 }); }); nota({ f: 1480, t: 0.36, dur: 0.16, vol: 0.2, eco: 0.3 }); sopro({ f: 2600, t: 0.36, dur: 0.05, vol: 0.55, eco: 0.25 }); },
+  latido: ({ sopro, nota }) => { [0, 0.24].forEach((t) => { const k = v(); nota({ f: 430 * k, ate: 210 * k, t, dur: 0.13, vol: 0.7, tipo: 'sawtooth', corte: 1500, ataque: 0.008, eco: 0.25 }); nota({ f: 215 * k, ate: 120 * k, t, dur: 0.13, vol: 0.5, tipo: 'square', corte: 700, ataque: 0.008 }); sopro({ f: 1100 * k, ate: 600, t, dur: 0.1, vol: 0.4, q: 1.1 }); }); },
   estouro: ({ sopro, nota }) => { nota({ f: 210, ate: 80, dur: 0.12, vol: 0.8 }); sopro({ f: 1900, dur: 0.05, vol: 0.8, eco: 0.3 }); for (let n = 0; n < 6; n++) nota({ f: 96, ate: 62, t: 0.13 + n * 0.09, dur: 0.07, vol: 0.4 - n * 0.045 }); },
   contagem: ({ barra }) => barra(LA4, 0, 0.35, 0.3, 0.15),
   largada: ({ barra }) => { barra(LA5, 0, 0.32, 0.8, 0.3); barra(RE5, 0, 0.2, 0.8, 0.3); },
