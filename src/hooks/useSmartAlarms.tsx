@@ -1,3 +1,4 @@
+import { melodia } from '@/lib/som';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { format, parseISO, differenceInMinutes, isToday, isTomorrow, addDays, startOfDay } from 'date-fns';
@@ -92,66 +93,13 @@ const categoryConfig: Record<AlarmCategory, {
 export function useSmartAlarms({ agentId, enabled = true }: UseSmartAlarmsProps) {
   const [alarms, setAlarms] = useState<UpcomingAlarm[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const audioContextRef = useRef<AudioContext | null>(null);
   const notifiedAlarmsRef = useRef<Set<string>>(new Set());
-
-  // Initialize AudioContext
-  const getAudioContext = useCallback(() => {
-    if (!audioContextRef.current) {
-      audioContextRef.current = new (window.AudioContext || (window as any).webkitAudioContext)();
-    }
-    return audioContextRef.current;
-  }, []);
 
   // Play category-specific sound
   const playCategorySound = useCallback((category: AlarmCategory) => {
     try {
-      const ctx = getAudioContext();
       const config = categoryConfig[category];
-      const now = ctx.currentTime;
-
-      // Create master gain
-      const masterGain = ctx.createGain();
-      masterGain.connect(ctx.destination);
-      masterGain.gain.setValueAtTime(0.3, now);
-
-      config.soundFrequencies.forEach((freq, index) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        
-        // Different waveforms per pattern
-        switch (config.soundPattern) {
-          case 'military':
-            osc.type = 'sawtooth';
-            break;
-          case 'celebration':
-            osc.type = 'triangle';
-            break;
-          case 'alert':
-            osc.type = 'square';
-            break;
-          case 'formal':
-            osc.type = 'sine';
-            break;
-          default:
-            osc.type = 'sine';
-        }
-        
-        osc.frequency.setValueAtTime(freq, now);
-        osc.connect(gain);
-        gain.connect(masterGain);
-
-        // Different timing patterns
-        const delay = index * 0.15;
-        const duration = config.soundPattern === 'celebration' ? 0.4 : 0.25;
-        
-        gain.gain.setValueAtTime(0, now + delay);
-        gain.gain.linearRampToValueAtTime(0.4, now + delay + 0.05);
-        gain.gain.exponentialRampToValueAtTime(0.01, now + delay + duration);
-        
-        osc.start(now + delay);
-        osc.stop(now + delay + duration + 0.1);
-      });
+      melodia(config.soundFrequencies, 0.15, config.soundPattern === 'celebration' ? 0.6 : 0.4);
 
       // Vibrate if supported
       if ('vibrate' in navigator) {
@@ -165,7 +113,7 @@ export function useSmartAlarms({ agentId, enabled = true }: UseSmartAlarmsProps)
     } catch (error) {
       console.error('Error playing alarm sound:', error);
     }
-  }, [getAudioContext]);
+  }, []);
 
   // Format time until alarm
   const formatTimeUntil = useCallback((dateTime: Date): string => {
@@ -376,14 +324,6 @@ export function useSmartAlarms({ agentId, enabled = true }: UseSmartAlarmsProps)
     return () => clearInterval(interval);
   }, [checkAlarms]);
 
-  // Cleanup audio context
-  useEffect(() => {
-    return () => {
-      if (audioContextRef.current) {
-        audioContextRef.current.close();
-      }
-    };
-  }, []);
 
   return {
     alarms,

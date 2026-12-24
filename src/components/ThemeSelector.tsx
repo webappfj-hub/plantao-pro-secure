@@ -1,3 +1,4 @@
+import { tocar } from '@/lib/som';
 import { useTheme, themes, ThemeType } from '@/contexts/ThemeContext';
 import { useSoundEffects } from '@/hooks/useSoundEffects';
 import { Check, Volume2, VolumeX, X } from 'lucide-react';
@@ -29,18 +30,7 @@ export function ThemeSelector({ onSelect, compact = false }: ThemeSelectorProps)
   const handleToggleSound = () => {
     toggleSound();
     if (!isSoundEnabled) {
-      setTimeout(() => {
-        const audio = new AudioContext();
-        const osc = audio.createOscillator();
-        const gain = audio.createGain();
-        osc.connect(gain);
-        gain.connect(audio.destination);
-        osc.frequency.value = 500;
-        gain.gain.value = 0.1;
-        osc.start();
-        gain.gain.exponentialRampToValueAtTime(0.01, audio.currentTime + 0.1);
-        osc.stop(audio.currentTime + 0.1);
-      }, 50);
+      tocar('escolher');
     }
   };
 

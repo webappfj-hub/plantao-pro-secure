@@ -1,3 +1,4 @@
+import { tocar } from '@/lib/som';
 import { useState, useEffect, useCallback } from 'react';
 import { Lock, Timer, ShieldAlert, AlertTriangle, RefreshCw } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -59,22 +60,7 @@ export function LockoutTimerDialog({
   useEffect(() => {
     if (!open || isExpired) return;
 
-    try {
-      const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
-      const osc = audioContext.createOscillator();
-      const gain = audioContext.createGain();
-      osc.connect(gain);
-      gain.connect(audioContext.destination);
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(800, audioContext.currentTime);
-      gain.gain.setValueAtTime(0, audioContext.currentTime);
-      gain.gain.linearRampToValueAtTime(0.02, audioContext.currentTime + 0.01);
-      gain.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.05);
-      osc.start(audioContext.currentTime);
-      osc.stop(audioContext.currentTime + 0.06);
-    } catch (e) {
-      // Ignore audio errors
-    }
+    tocar('tique');
   }, [timeLeft.seconds, open, isExpired]);
 
   const formatNumber = (n: number) => n.toString().padStart(2, '0');

@@ -1,3 +1,4 @@
+import { tocar } from '@/lib/som';
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -51,38 +52,22 @@ const DEFAULT_CHECKLIST = [
   { id: 'ready', label: 'Status operacional: PRONTO' },
 ];
 
-// ---------- tactical beep via WebAudio (no assets) ----------
-function beep(freq = 880, ms = 120, gain = 0.08) {
-  try {
-    const AC: typeof AudioContext = (window as any).AudioContext || (window as any).webkitAudioContext;
-    const ctx = new AC();
-    const o = ctx.createOscillator();
-    const g = ctx.createGain();
-    o.type = 'square';
-    o.frequency.value = freq;
-    g.gain.value = gain;
-    o.connect(g).connect(ctx.destination);
-    o.start();
-    setTimeout(() => { o.stop(); ctx.close(); }, ms);
-  } catch { /* silent */ }
-}
-
 // ---------- Full-screen HUD 3-2-1 ----------
 function ShiftStartHUD({ onDone, silent }: { onDone: () => void; silent: boolean }) {
   const [count, setCount] = useState(3);
 
   useEffect(() => {
-    if (!silent) beep(660, 140);
+    if (!silent) tocar('contagem');
     const id = setInterval(() => {
       setCount((c) => {
         const next = c - 1;
         if (next <= 0) {
           clearInterval(id);
-          if (!silent) beep(1200, 400, 0.12);
+          if (!silent) tocar('largada');
           setTimeout(onDone, 700);
           return 0;
         }
-        if (!silent) beep(660 + (3 - next) * 120, 140);
+        if (!silent) tocar('contagem');
         return next;
       });
     }, 1000);

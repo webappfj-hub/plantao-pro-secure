@@ -1,3 +1,4 @@
+import { tocar } from '@/lib/som';
 import { smoothScroll } from '@/lib/scroll';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { computeRoundsState } from '@/lib/roundsState';
@@ -258,49 +259,7 @@ const writeSound = (s: SoundSettings) => {
 };
 function playAlert(settings: SoundSettings) {
   if (settings.muted || settings.volume <= 0) return;
-  try {
-    const AC = (window as unknown as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext }).AudioContext
-      || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AC) return;
-    const ctx = new AC();
-    const gain = ctx.createGain();
-    const vol = Math.min(1, Math.max(0, settings.volume / 100)) * 0.35;
-    gain.gain.value = vol;
-    gain.connect(ctx.destination);
-    const now = ctx.currentTime;
-
-    const beep = (freq: number, start: number, dur: number, type: OscillatorType = 'sine') => {
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      o.type = type; o.frequency.value = freq;
-      g.gain.setValueAtTime(0, now + start);
-      g.gain.linearRampToValueAtTime(vol, now + start + 0.02);
-      g.gain.linearRampToValueAtTime(0, now + start + dur);
-      o.connect(g); g.connect(ctx.destination);
-      o.start(now + start); o.stop(now + start + dur + 0.02);
-    };
-
-    if (settings.tone === 'chime') {
-      beep(880, 0, 0.18, 'sine');
-      beep(1320, 0.16, 0.28, 'sine');
-    } else if (settings.tone === 'pulse') {
-      beep(1000, 0, 0.1, 'square');
-      beep(1000, 0.16, 0.1, 'square');
-      beep(1000, 0.32, 0.14, 'square');
-    } else {
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      o.type = 'sawtooth';
-      o.frequency.setValueAtTime(600, now);
-      o.frequency.linearRampToValueAtTime(1200, now + 0.3);
-      o.frequency.linearRampToValueAtTime(600, now + 0.6);
-      g.gain.setValueAtTime(vol, now);
-      g.gain.linearRampToValueAtTime(0, now + 0.65);
-      o.connect(g); g.connect(ctx.destination);
-      o.start(now); o.stop(now + 0.7);
-    }
-    setTimeout(() => ctx.close(), 1200);
-  } catch { /* ignore */ }
+  tocar(settings.tone === 'chime' ? 'ronda' : settings.tone === 'pulse' ? 'urgente' : 'sirene', { ganho: Math.min(1, settings.volume / 100) });
 }
 
 /* ================= color helpers ================= */

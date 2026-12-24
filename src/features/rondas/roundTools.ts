@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
+import { tocar } from '@/lib/som';
 
 const SOUND_KEY = 'plantaopro_ronda_som';
-let ctx: AudioContext | null = null;
 
 export const isRoundSoundOn = () => { try { return localStorage.getItem(SOUND_KEY) !== '0'; } catch { return true; } };
 
@@ -9,21 +9,7 @@ export const isRoundSoundOn = () => { try { return localStorage.getItem(SOUND_KE
 export function roundBeep(times = 1) {
   if (!isRoundSoundOn()) return;
   try { navigator.vibrate?.(Array.from({ length: times * 2 - 1 }, (_, i) => (i % 2 ? 120 : 220))); } catch { /* sem vibração */ }
-  try {
-    ctx ??= new AudioContext();
-    void ctx.resume();
-    for (let i = 0; i < times; i++) {
-      const t = ctx.currentTime + i * 0.32;
-      const o = ctx.createOscillator(), g = ctx.createGain();
-      o.frequency.value = 880;
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(0.35, t + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
-      o.connect(g).connect(ctx.destination);
-      o.start(t);
-      o.stop(t + 0.24);
-    }
-  } catch { /* sem áudio */ }
+  for (let i = 0; i < times; i++) window.setTimeout(() => tocar('ronda'), i * 480);
 }
 
 export function useRoundSound() {
