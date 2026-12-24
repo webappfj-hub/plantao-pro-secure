@@ -1,44 +1,46 @@
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { T } from '@/features/jogos/tres';
-import { esculpir, espelhar, espelharOssos, pele, type Corpo, type Volume } from './escultura';
+import { esculpir, espelhar, espelharOssos, pelagem, pele, type Corpo, type Volume } from './escultura';
 
 export type Especie = 'vulto' | 'rastejador' | 'bruto' | 'colosso';
 /** O que o monstro está fazendo, para a animação. */
-export interface Gesto { estado: 'caca' | 'arma' | 'golpe' | 'salto' | 'tonto' | 'some'; /** Progresso do gesto, de 0 a 1. */ k: number; vel: number; flash: number }
+export interface Gesto { estado: 'caca' | 'arma' | 'golpe' | 'salto' | 'tonto' | 'some'; /** Progresso do gesto, de 0 a 1. */ k: number; vel: number; flash: number; /** Uivo antes de investir. */ uivo?: boolean }
 export interface Monstro { g: T.Group; alto: number; anima: (q: Gesto, dt: number, t: number) => void; fechar: () => void }
 
-const OSSO = 0xcdbd98, COURO = 0x5a4640, ESCURO = 0x2f2422, CARNE = 0x7a2f28;
+const OSSO = 0xcdbd98, CARNE = 0x7a2f28, PELO = 0x4d443e, DORSO = 0x2a2523, PEITO = 0x75685c, COURO = 0x1b1716;
 const dentes = (z: number, y: number, r: number, osso: string, para: number, n = 4): Volume[] => Array.from({ length: n }, (_, i) => { const a = 0.18 + (i / (n - 1)) * 1.1; return { a: [-Math.sin(a) * r, y, z - Math.cos(a) * r] as [number, number, number], b: [-Math.sin(a) * r * 0.97, y + para * (i % 2 ? 0.055 : 0.08), z - Math.cos(a) * r * 1.04] as [number, number, number], r: 0.015, r2: 0.003, osso, k: 0.006, cor: OSSO }; });
 
-/** Bruto: tronco enorme e curvado, braços que quase tocam o chão, chifres e boca funda. */
-const BRUTO: Corpo = {
-  min: [-1.02, -0.02, -0.86], max: [1.02, 2.42, 0.62], grao: 0.027, rugas: 0.006,
+/** Lobisomem: peito largo sob a juba, cintura fina, focinho com presas, garras longas e pernas de lobo. */
+const LOBISOMEM: Corpo = {
+  min: [-1.02, -0.02, -0.92], max: [1.02, 2.44, 0.86], grao: 0.022, rugas: 0.002,
   ossos: espelharOssos({
-    quadril: { em: [0, 0.98, 0.12] }, tronco: { em: [0, 1.22, 0.08], pai: 'quadril' }, peito: { em: [0, 1.56, 0], pai: 'tronco' }, cabeca: { em: [0, 1.86, -0.3], pai: 'peito' }, queixo: { em: [0, 1.79, -0.36], pai: 'cabeca' },
-    ombroE: { em: [-0.5, 1.8, -0.02], pai: 'peito' }, cotoveloE: { em: [-0.74, 1.26, 0.06], pai: 'ombroE' }, maoE: { em: [-0.72, 0.7, -0.16], pai: 'cotoveloE' },
-    coxaE: { em: [-0.2, 0.98, 0.12], pai: 'quadril' }, joelhoE: { em: [-0.28, 0.54, -0.04], pai: 'coxaE' }, peE: { em: [-0.28, 0.12, 0.12], pai: 'joelhoE' },
+    quadril: { em: [0, 1.02, 0.14] }, tronco: { em: [0, 1.24, 0.1], pai: 'quadril' }, peito: { em: [0, 1.56, 0], pai: 'tronco' }, cabeca: { em: [0, 1.86, -0.24], pai: 'peito' }, queixo: { em: [0, 1.8, -0.36], pai: 'cabeca' }, rabo: { em: [0, 1.06, 0.26], pai: 'quadril' },
+    ombroE: { em: [-0.42, 1.76, -0.02], pai: 'peito' }, cotoveloE: { em: [-0.62, 1.28, 0.08], pai: 'ombroE' }, maoE: { em: [-0.62, 0.8, -0.14], pai: 'cotoveloE' },
+    coxaE: { em: [-0.17, 1.0, 0.14], pai: 'quadril' }, joelhoE: { em: [-0.25, 0.6, -0.08], pai: 'coxaE' }, peE: { em: [-0.25, 0.3, 0.24], pai: 'joelhoE' },
   }),
   volumes: espelhar([
-    { a: [0, 1, 0.12], b: [0, 1.25, 0.06], r: 0.2, r2: 0.21, osso: 'quadril', k: 0.12, cor: COURO }, { a: [0, 1.25, 0.05], b: [0, 1.5, 0.02], r: 0.21, r2: 0.28, osso: 'tronco', k: 0.14, cor: COURO },
-    { a: [-0.17, 1.62, -0.06], r: 0.25, osso: 'peito', k: 0.1, cor: COURO }, { a: [-0.15, 1.62, -0.25], r: 0.115, osso: 'peito', k: 0.07, cor: COURO }, { a: [0, 1.84, 0.14], r: 0.27, osso: 'peito', k: 0.16, cor: ESCURO }, { a: [-0.24, 1.88, 0.06], r: 0.16, osso: 'peito', k: 0.12, cor: ESCURO },
-    // Costelas aparentes e barriga
-    ...[0, 1, 2].map((i): Volume => ({ a: [-0.06, 1.44 - i * 0.075, -0.22 + i * 0.018], b: [-0.25, 1.4 - i * 0.075, -0.04 + i * 0.02], r: 0.026, r2: 0.018, osso: i ? 'tronco' : 'peito', k: 0.035, cor: 0x7d675a })), { a: [0, 1.24, -0.1], r: 0.1, osso: 'tronco', k: 0.1, cor: COURO, brasa: 0.25 },
-    // Braços
-    { a: [-0.5, 1.8, -0.02], r: 0.19, osso: 'ombroE', k: 0.1, cor: ESCURO }, { a: [-0.54, 1.7, -0.02], b: [-0.73, 1.28, 0.05], r: 0.13, r2: 0.095, osso: 'ombroE', k: 0.07, cor: COURO }, { a: [-0.58, 1.55, -0.07], r: 0.1, osso: 'ombroE', k: 0.07, cor: COURO },
-    { a: [-0.74, 1.25, 0.06], b: [-0.74, 1.02, -0.02], r: 0.095, r2: 0.135, osso: 'cotoveloE', k: 0.06, cor: COURO }, { a: [-0.74, 1, -0.03], b: [-0.72, 0.74, -0.15], r: 0.13, r2: 0.085, osso: 'cotoveloE', k: 0.06, cor: ESCURO }, { a: [-0.78, 1.28, 0.14], b: [-0.8, 1.38, 0.27], r: 0.045, r2: 0.006, osso: 'cotoveloE', k: 0.03, cor: OSSO },
-    { a: [-0.72, 0.68, -0.17], b: [-0.71, 0.58, -0.2], r: 0.105, r2: 0.09, osso: 'maoE', k: 0.05, cor: ESCURO },
-    ...[-0.075, -0.025, 0.025, 0.075].flatMap((q, i): Volume[] => [{ a: [-0.71 + q, 0.55, -0.22], b: [-0.71 + q * 1.35, 0.4 + Math.abs(i - 1.5) * 0.02, -0.26], r: 0.036, r2: 0.028, osso: 'maoE', k: 0.02, cor: ESCURO }, { a: [-0.71 + q * 1.35, 0.4, -0.26], b: [-0.71 + q * 1.4, 0.24 + Math.abs(i - 1.5) * 0.025, -0.33], r: 0.027, r2: 0.012, osso: 'maoE', k: 0.012, cor: OSSO }]),
-    { a: [-0.62, 0.64, -0.22], b: [-0.56, 0.5, -0.3], r: 0.038, r2: 0.008, osso: 'maoE', k: 0.02, cor: ESCURO },
-    // Pernas
-    { a: [-0.2, 0.98, 0.1], b: [-0.27, 0.6, -0.03], r: 0.175, r2: 0.105, osso: 'coxaE', k: 0.08, cor: COURO }, { a: [-0.28, 0.54, -0.05], b: [-0.28, 0.36, 0.05], r: 0.1, r2: 0.105, osso: 'joelhoE', k: 0.06, cor: COURO }, { a: [-0.28, 0.36, 0.05], b: [-0.28, 0.13, 0.11], r: 0.1, r2: 0.06, osso: 'joelhoE', k: 0.05, cor: ESCURO },
-    { a: [-0.28, 0.09, 0.12], b: [-0.29, 0.07, -0.1], r: 0.07, r2: 0.065, osso: 'peE', k: 0.05, cor: ESCURO }, ...[-0.06, 0, 0.06].map((q): Volume => ({ a: [-0.29 + q, 0.06, -0.12], b: [-0.29 + q * 1.4, 0.025, -0.26], r: 0.038, r2: 0.012, osso: 'peE', k: 0.02, cor: OSSO })),
-    // Cabeça: crânio baixo, testa pesada, focinho curto
-    { a: [0, 1.82, -0.18], b: [0, 1.9, -0.32], r: 0.14, r2: 0.13, osso: 'cabeca', k: 0.09, cor: ESCURO }, { a: [0, 1.95, -0.36], r: 0.135, osso: 'cabeca', k: 0.06, cor: COURO }, { a: [-0.05, 1.965, -0.47], b: [-0.115, 2, -0.42], r: 0.035, r2: 0.03, osso: 'cabeca', k: 0.03, cor: COURO }, { a: [-0.075, 1.87, -0.45], r: 0.05, osso: 'cabeca', k: 0.035, cor: COURO }, { a: [0, 1.87, -0.49], r: 0.05, osso: 'cabeca', k: 0.04, cor: COURO },
-    { a: [-0.062, 1.925, -0.5], r: 0.034, osso: 'cabeca', corta: true, k: 0.02 }, { a: [-0.018, 1.885, -0.545], r: 0.012, osso: 'cabeca', corta: true, k: 0.01 }, { a: [0, 1.79, -0.5], b: [0, 1.8, -0.38], r: 0.055, osso: 'cabeca', corta: true, k: 0.02 },
-    { a: [-0.085, 1.77, -0.34], b: [-0.045, 1.72, -0.48], r: 0.042, r2: 0.034, osso: 'queixo', k: 0.03, cor: COURO }, { a: [0, 1.715, -0.49], r: 0.036, osso: 'queixo', k: 0.03, cor: COURO }, { a: [0, 1.76, -0.36], r: 0.04, osso: 'queixo', k: 0.02, cor: CARNE, brasa: 1 },
-    ...dentes(-0.42, 1.84, 0.1, 'cabeca', -1), ...dentes(-0.42, 1.735, 0.085, 'queixo', 1, 3),
-    { a: [-0.1, 2.03, -0.33], b: [-0.2, 2.11, -0.31], r: 0.046, r2: 0.04, osso: 'cabeca', k: 0.02, cor: OSSO }, { a: [-0.2, 2.11, -0.31], b: [-0.28, 2.21, -0.38], r: 0.04, r2: 0.027, osso: 'cabeca', k: 0.015, cor: OSSO }, { a: [-0.28, 2.21, -0.38], b: [-0.26, 2.33, -0.5], r: 0.027, r2: 0.003, osso: 'cabeca', k: 0.012, cor: OSSO },
-    // Espinhos nas costas, com brasa na raiz
-    ...[0, 1, 2, 3].map((i): Volume => ({ a: [0, 2.02 - i * 0.2, 0.3 + (i === 0 ? -0.02 : 0) - i * 0.015], b: [0, 2.16 - i * 0.2, 0.5 - i * 0.03], r: 0.05, r2: 0.004, osso: i < 2 ? 'peito' : 'tronco', k: 0.03, cor: OSSO, brasa: 0.12 })), { a: [-0.33, 2, 0.08], b: [-0.4, 2.14, 0.16], r: 0.045, r2: 0.004, osso: 'peito', k: 0.025, cor: OSSO },
+    // Tronco: quadril estreito, costelas largas, juba nos ombros
+    { a: [0, 1.02, 0.14], b: [0, 1.26, 0.09], r: 0.155, r2: 0.145, osso: 'quadril', k: 0.1, cor: PELO, pelo: 0.75 }, { a: [0, 1.28, 0.08], b: [0, 1.46, 0.02], r: 0.15, r2: 0.22, osso: 'tronco', k: 0.12, cor: PELO, pelo: 0.6 },
+    { a: [-0.12, 1.6, -0.04], r: 0.235, osso: 'peito', k: 0.1, cor: PELO, pelo: 0.75 }, { a: [-0.115, 1.6, -0.2], r: 0.1, osso: 'peito', k: 0.06, cor: PEITO, pelo: 0.55 }, { a: [-0.05, 1.36, -0.09], r: 0.062, osso: 'tronco', k: 0.05, cor: PEITO, pelo: 0.4 }, { a: [-0.05, 1.25, -0.045], r: 0.055, osso: 'tronco', k: 0.05, cor: PEITO, pelo: 0.4 },
+    { a: [0, 1.8, 0.1], r: 0.235, osso: 'peito', k: 0.14, cor: DORSO, pelo: 1 }, { a: [-0.2, 1.82, 0.03], r: 0.15, osso: 'peito', k: 0.1, cor: DORSO, pelo: 1 }, { a: [0, 1.72, -0.2], b: [0, 1.55, -0.24], r: 0.1, r2: 0.05, osso: 'peito', k: 0.08, cor: PEITO, pelo: 1 },
+    ...[0, 1, 2, 3, 4].map((i): Volume => ({ a: [0, 2.0 - i * 0.17, 0.24 - i * 0.022], b: [0, 1.94 - i * 0.17, 0.42 - i * 0.045], r: 0.075, r2: 0.012, osso: i < 3 ? 'peito' : 'tronco', k: 0.06, cor: DORSO, pelo: 1 })), ...[0, 1, 2].map((i): Volume => ({ a: [-0.2 - i * 0.09, 1.95 - i * 0.05, 0.08], b: [-0.27 - i * 0.12, 1.99 - i * 0.1, 0.24], r: 0.06, r2: 0.01, osso: 'peito', k: 0.05, cor: DORSO, pelo: 1 })),
+    // Braços longos, com tufos no cotovelo
+    { a: [-0.42, 1.76, -0.02], r: 0.155, osso: 'ombroE', k: 0.09, cor: DORSO, pelo: 1 }, { a: [-0.45, 1.68, -0.02], b: [-0.61, 1.3, 0.07], r: 0.108, r2: 0.075, osso: 'ombroE', k: 0.06, cor: PELO, pelo: 0.7 }, { a: [-0.49, 1.55, -0.06], r: 0.078, osso: 'ombroE', k: 0.05, cor: PELO, pelo: 0.6 },
+    { a: [-0.62, 1.28, 0.08], b: [-0.63, 1.08, 0], r: 0.076, r2: 0.097, osso: 'cotoveloE', k: 0.05, cor: PELO, pelo: 0.85 }, { a: [-0.63, 1.08, 0], b: [-0.62, 0.84, -0.12], r: 0.095, r2: 0.058, osso: 'cotoveloE', k: 0.05, cor: PELO, pelo: 0.85 }, { a: [-0.63, 1.27, 0.12], b: [-0.65, 1.13, 0.25], r: 0.052, r2: 0.008, osso: 'cotoveloE', k: 0.04, cor: DORSO, pelo: 1 },
+    { a: [-0.62, 0.8, -0.14], b: [-0.62, 0.69, -0.18], r: 0.07, r2: 0.074, osso: 'maoE', k: 0.04, cor: DORSO, pelo: 0.35 },
+    ...[-0.062, -0.021, 0.021, 0.062].flatMap((q, i): Volume[] => [{ a: [-0.615 + q, 0.66, -0.2], b: [-0.615 + q * 1.4, 0.52 + Math.abs(i - 1.5) * 0.018, -0.24], r: 0.028, r2: 0.023, osso: 'maoE', k: 0.016, cor: COURO }, { a: [-0.615 + q * 1.4, 0.525 + Math.abs(i - 1.5) * 0.018, -0.24], b: [-0.615 + q * 1.55, 0.37 + Math.abs(i - 1.5) * 0.024, -0.34], r: 0.021, r2: 0.005, osso: 'maoE', k: 0.01, cor: OSSO }]), { a: [-0.545, 0.75, -0.18], b: [-0.49, 0.64, -0.26], r: 0.028, r2: 0.02, osso: 'maoE', k: 0.02, cor: COURO }, { a: [-0.49, 0.64, -0.26], b: [-0.475, 0.55, -0.33], r: 0.018, r2: 0.005, osso: 'maoE', k: 0.01, cor: OSSO },
+    // Pernas de lobo: joelho para a frente, jarrete para trás, apoio nos dedos
+    { a: [-0.17, 1, 0.13], b: [-0.245, 0.64, -0.06], r: 0.165, r2: 0.092, osso: 'coxaE', k: 0.08, cor: PELO, pelo: 0.85 }, { a: [-0.25, 0.61, -0.08], b: [-0.25, 0.46, 0.08], r: 0.088, r2: 0.078, osso: 'joelhoE', k: 0.05, cor: PELO, pelo: 0.8 }, { a: [-0.25, 0.46, 0.08], b: [-0.25, 0.31, 0.23], r: 0.076, r2: 0.048, osso: 'joelhoE', k: 0.05, cor: PELO, pelo: 0.8 }, { a: [-0.25, 0.34, 0.26], b: [-0.25, 0.27, 0.36], r: 0.04, r2: 0.008, osso: 'joelhoE', k: 0.03, cor: DORSO, pelo: 1 },
+    { a: [-0.25, 0.3, 0.24], b: [-0.25, 0.09, 0.07], r: 0.05, r2: 0.05, osso: 'peE', k: 0.04, cor: DORSO, pelo: 0.4 }, { a: [-0.25, 0.075, 0.06], b: [-0.255, 0.062, -0.09], r: 0.064, r2: 0.062, osso: 'peE', k: 0.04, cor: DORSO, pelo: 0.3 }, ...[-0.055, 0, 0.055].flatMap((q): Volume[] => [{ a: [-0.255 + q, 0.055, -0.1], b: [-0.255 + q * 1.35, 0.045, -0.19], r: 0.036, r2: 0.03, osso: 'peE', k: 0.02, cor: COURO }, { a: [-0.255 + q * 1.35, 0.05, -0.2], b: [-0.255 + q * 1.5, 0.012, -0.29], r: 0.018, r2: 0.005, osso: 'peE', k: 0.01, cor: OSSO }]),
+    // Cauda
+    { a: [0, 1.08, 0.26], b: [0, 0.92, 0.46], r: 0.055, r2: 0.082, osso: 'rabo', k: 0.05, cor: DORSO, pelo: 1 }, { a: [0, 0.92, 0.46], b: [0, 0.6, 0.6], r: 0.082, r2: 0.016, osso: 'rabo', k: 0.05, cor: DORSO, pelo: 1 },
+    // Cabeça: pescoço grosso, testa, focinho comprido, orelhas em pé
+    { a: [0, 1.8, -0.1], b: [0, 1.9, -0.26], r: 0.17, r2: 0.135, osso: 'cabeca', k: 0.08, cor: DORSO, pelo: 1 }, { a: [0, 1.955, -0.33], r: 0.128, osso: 'cabeca', k: 0.05, cor: PELO, pelo: 0.5 }, { a: [-0.095, 1.87, -0.29], b: [-0.175, 1.78, -0.2], r: 0.07, r2: 0.015, osso: 'cabeca', k: 0.05, cor: PELO, pelo: 1 },
+    { a: [0, 1.905, -0.41], b: [0, 1.862, -0.64], r: 0.082, r2: 0.052, osso: 'cabeca', k: 0.045, cor: PELO, pelo: 0.22 }, { a: [-0.028, 1.846, -0.5], b: [-0.024, 1.835, -0.655], r: 0.045, r2: 0.036, osso: 'cabeca', k: 0.03, cor: PELO, pelo: 0.15 }, { a: [0, 1.885, -0.69], r: 0.034, osso: 'cabeca', k: 0.015, cor: 0x0d0b0b }, { a: [-0.012, 1.996, -0.43], b: [-0.088, 2.012, -0.385], r: 0.03, r2: 0.024, osso: 'cabeca', k: 0.025, cor: DORSO, pelo: 0.35 },
+    ...[0, 1, 2].map((i): Volume => ({ a: [-0.012, 1.935 - i * 0.012, -0.5 - i * 0.045], b: [-0.05, 1.918 - i * 0.012, -0.485 - i * 0.045], r: 0.0135, osso: 'cabeca', k: 0.012, cor: DORSO, pelo: 0.1 })),
+    { a: [-0.078, 2.03, -0.29], b: [-0.128, 2.25, -0.26], r: 0.056, r2: 0.012, osso: 'cabeca', k: 0.025, cor: DORSO, pelo: 0.35 }, { a: [-0.09, 2.07, -0.36], b: [-0.126, 2.2, -0.315], r: 0.036, r2: 0.008, osso: 'cabeca', corta: true, k: 0.012 },
+    { a: [-0.06, 1.966, -0.462], r: 0.027, osso: 'cabeca', corta: true, k: 0.014 }, { a: [-0.02, 1.885, -0.722], r: 0.01, osso: 'cabeca', corta: true, k: 0.006 }, { a: [0, 1.785, -0.43], b: [0, 1.785, -0.7], r: 0.034, r2: 0.042, osso: 'cabeca', corta: true, k: 0.012 },
+    { a: [-0.042, 1.755, -0.38], b: [-0.018, 1.705, -0.61], r: 0.042, r2: 0.03, osso: 'queixo', k: 0.03, cor: PELO, pelo: 0.25 }, { a: [0, 1.72, -0.42], b: [0, 1.66, -0.38], r: 0.045, r2: 0.012, osso: 'queixo', k: 0.04, cor: PEITO, pelo: 0.9 }, { a: [0, 1.764, -0.4], b: [0, 1.736, -0.59], r: 0.022, r2: 0.015, osso: 'queixo', k: 0.012, cor: 0xa03a34 },
   ]),
 };
 
@@ -83,7 +85,7 @@ const GARRA: Corpo = {
 const cache = new Map<string, ReturnType<typeof esculpir>>();
 const forma = (nome: string, c: Corpo) => { let f = cache.get(nome); if (!f) cache.set(nome, f = esculpir(c)); return f; };
 /** Esculpe um por vez, com folga entre eles, para não travar a tela. */
-export const prepararMonstros = async () => { for (const [n, c] of [['caveira', CAVEIRA], ['garra', GARRA], ['rastejador', RASTEJADOR], ['bruto', BRUTO]] as const) { forma(n, c); await new Promise((r) => setTimeout(r, 30)); } };
+export const prepararMonstros = async () => { for (const [n, c] of [['caveira', CAVEIRA], ['garra', GARRA], ['rastejador', RASTEJADOR], ['lobisomem', LOBISOMEM], ['pelagem', { ...LOBISOMEM, grao: 0.042, rugas: 0 }]] as const) { forma(n, c); await new Promise((r) => setTimeout(r, 30)); } };
 
 const olhos = (pai: T.Object3D, lugares: [number, number, number, number][], cor: number) => { const m = new T.MeshBasicMaterial({ color: cor, toneMapped: false }); for (const [x, y, z, r] of lugares) for (const q of [-1, 1]) { const o = new T.Mesh(new T.SphereGeometry(r, 12, 10), m); o.position.set(q * x, y, z); pai.add(o); } return m; };
 /** Valores da pose que correm atrás do alvo: nenhum gesto começa ou termina de estalo. */
@@ -91,24 +93,32 @@ const mola = <K extends string>(nomes: readonly K[]) => { const v = Object.fromE
 const PARTES = ['arma', 'bate', 'tonto', 'voa', 'salta', 'recuo'] as const;
 const onda = (x: number) => Math.sin(x), suave = (a: number, b: number, v: number) => T.MathUtils.smoothstep(v, a, b);
 
+/** Presas em cones, nítidas de perto. `para` −1 aponta para baixo. */
+const arcada = (l: [number, number, number, number, number][], para: number) => mergeGeometries(l.flatMap(([x, y, z, alto, r]) => [-1, 1].map((q) => new T.ConeGeometry(r, alto, 8).rotateX(para < 0 ? Math.PI : 0).rotateZ(q * 0.08 * para).translate(q * x, y + (para * alto) / 2, z))));
+const presas: { cima?: T.BufferGeometry; baixo?: T.BufferGeometry } = {};
+
 const criarBruto = (colosso: boolean): Monstro => {
-  const { m: mat, un } = pele(0.42), { m, ossos: o } = forma('bruto', BRUTO).novo(mat), g = new T.Group(); g.add(m);
-  mat.color.setScalar(0.62);
-  if (colosso) { un.uCor.value.set(0.55, 0.16, 1); mat.color.set(0x77708f); m.scale.set(1.13, 1.09, 1.13); }
-  const luz = olhos(o.cabeca, [[0.062, 0.062, -0.193, 0.017]], colosso ? 0xd9a6ff : 0xffb02e), base = Object.fromEntries(Object.entries(o).map(([n, b]) => [n, b.position.clone()])); let f = Math.random() * 6, corre = 0, anda = 0, lado = 1, antes = ''; const v = mola(PARTES);
-  return { g, alto: colosso ? 2.62 : 2.44, anima(q, dt, t) {
+  const { m: mat, un } = pele(0.62), corpo = forma('lobisomem', LOBISOMEM), { m, ossos: o } = corpo.novo(mat), g = new T.Group(), fios = pelagem(un, matchMedia('(pointer: coarse)').matches ? 4 : 6), manto = forma('pelagem', { ...LOBISOMEM, grao: 0.042, rugas: 0 }).geo; g.add(m);
+  // As cascas de pelo dobram com o mesmo esqueleto
+  for (const k of fios) { const c = new T.SkinnedMesh(manto, k); c.bind(m.skeleton, m.bindMatrix); c.frustumCulled = false; c.receiveShadow = true; m.add(c); }
+  presas.cima ??= arcada([[0.034, -0.033, -0.41, 0.092, 0.015], [0.013, -0.036, -0.434, 0.036, 0.009], [0.052, -0.045, -0.35, 0.042, 0.011], [0.057, -0.045, -0.31, 0.05, 0.012], [0.06, -0.043, -0.265, 0.042, 0.012], [0.062, -0.04, -0.22, 0.036, 0.011]], -1);
+  presas.baixo ??= arcada([[0.026, -0.083, -0.255, 0.078, 0.013], [0.01, -0.08, -0.272, 0.032, 0.008], [0.034, -0.066, -0.21, 0.036, 0.01], [0.039, -0.054, -0.165, 0.04, 0.011], [0.043, -0.042, -0.12, 0.034, 0.011]], 1);
+  const marfim = new T.MeshStandardMaterial({ color: 0xe9dcbc, roughness: 0.3 }); o.cabeca.add(new T.Mesh(presas.cima, marfim)); o.queixo.add(new T.Mesh(presas.baixo, marfim));
+  un.uCor.value.set(1, 0.16, 0.05); for (const k of [mat, ...fios]) k.color.set(colosso ? 0x8d95a5 : 0xb5aaa0); if (colosso) { m.scale.setScalar(1.12); }
+  const luz = olhos(o.cabeca, [[0.06, 0.106, -0.215, 0.0165]], colosso ? 0xff3322 : 0xffc02e), base = Object.fromEntries(Object.entries(o).map(([n, b]) => [n, b.position.clone()])); let f = Math.random() * 6, corre = 0, anda = 0, uiva = 0, lado = 1, antes = ''; const v = mola(PARTES);
+  return { g, alto: colosso ? 2.62 : 2.4, anima(q, dt, t) {
     const s = t / 1000, investe = q.estado === 'salto' ? 1 : 0; corre += (investe - corre) * Math.min(1, dt * 9); anda += ((q.vel > 0.15 ? 1 : 0) - anda) * Math.min(1, dt * 7); f += q.vel * dt * (2.7 - corre * 0.7);
     const p = anda * (0.5 + corre * 0.35), ar = onda(s * 2.1) * (1 - anda * 0.6), arma = v('arma', q.estado === 'arma' ? suave(0, 0.6, q.k) : 0, 11, q.estado === 'golpe' ? 26 : 9, dt), bate = v('bate', q.estado === 'golpe' ? (q.k < 0.62 ? 1.12 : 0.35) : 0, 24, 6.5, dt), tonto = v('tonto', q.estado === 'tonto' ? 1 : 0, 12, 5, dt), recuo = v('recuo', q.flash > 0.5 ? 1 : 0, 34, 7, dt);
     if (q.estado !== antes) { if (q.estado === 'arma') lado = Math.random() < 0.5 ? -1 : 1; antes = q.estado; } const varre = lado * (arma * 0.55 - bate * 0.85);
     o.quadril.position.y = base.quadril.y - 0.05 * anda + Math.abs(onda(f)) * 0.055 * anda - corre * 0.1; o.quadril.rotation.set(-0.06 - corre * 0.4 + bate * -0.3 + recuo * 0.22, onda(f) * 0.12 * anda + varre * 0.35, onda(f) * 0.07 * anda);
     o.tronco.rotation.set(-0.04 + ar * 0.025 + arma * 0.32 - bate * 0.62 + recuo * 0.4, -onda(f) * 0.14 * anda + varre * 0.6, onda(s * 7) * 0.12 * tonto); o.peito.rotation.set(ar * 0.03 + arma * 0.12 - bate * 0.2, -onda(f) * 0.1 * anda, 0); o.peito.scale.setScalar(1 + ar * 0.014);
-    o.cabeca.rotation.set(0.12 + corre * 0.42 + arma * 0.1 + bate * 0.6 - tonto * 0.4 + recuo * 0.45 + onda(f * 2) * 0.05 * anda, onda(s * 0.9) * 0.16 * (1 - anda) + onda(s * 6) * 0.3 * tonto, onda(s * 1.3) * 0.06); o.queixo.rotation.x = -0.12 - Math.max(arma, corre, tonto * 0.4) * 0.55 - Math.max(0, onda(s * 1.7)) * 0.1;
+    o.cabeca.rotation.set(0.12 + corre * 0.42 + arma * 0.1 + bate * 0.6 - tonto * 0.4 + recuo * 0.45 + onda(f * 2) * 0.05 * anda, onda(s * 0.9) * 0.16 * (1 - anda) + onda(s * 6) * 0.3 * tonto, onda(s * 1.3) * 0.06); uiva += ((q.uivo ? 1 : 0) - uiva) * Math.min(1, dt * 9); o.cabeca.rotation.x += uiva * 0.95; o.peito.rotation.x += uiva * 0.2; o.rabo.rotation.set(0.12 + corre * 0.9 - uiva * 0.2 + ar * 0.05, onda(s * 2.3 + f) * 0.32, 0); o.queixo.rotation.x = -0.1 - Math.max(arma, corre, tonto * 0.4) * 0.55 - Math.max(0, onda(s * 1.7)) * 0.1;
     for (const l of ['E', 'D']) { const w = l === 'E' ? 1 : -1, c = onda(f) * w, mais = w === lado ? 1 : 0.42; // um braço puxa o golpe; braço contrário à perna do mesmo lado
       o[`coxa${l}`].rotation.x = 0.08 + c * p; o[`joelho${l}`].rotation.x = -0.05 - Math.max(0, -onda(f + 0.7) * w) * p * 1.5; o[`pe${l}`].rotation.x = Math.max(0, onda(f + 2.4) * w) * p * 0.5;
       o[`ombro${l}`].rotation.set(-c * p * 0.62 + arma * 2.35 * mais + bate * (1.25 * mais - 0.2) - corre * 0.25 - recuo * 0.3, 0, w * -(0.04 + arma * 0.3 * mais - bate * 0.42 * mais + ar * 0.02 + tonto * 0.15)); o[`cotovelo${l}`].rotation.x = 0.16 + Math.max(0, -c) * p * 0.5 + arma * 0.8 * mais - bate * 0.1 + corre * 0.5; o[`mao${l}`].rotation.x = arma * -0.4 + bate * 0.5;
     }
-    un.uBrasa.value = 0.5 + ar * 0.18 + arma * 1.3 + corre * 1.2; un.uFlash.value = q.flash; un.uSome.value = q.estado === 'some' ? q.k : 0; g.rotation.x = q.estado === 'some' ? q.k * 0.5 : 0; g.position.y = q.estado === 'some' ? -q.k * 0.45 : 0; if (q.estado === 'some' && q.k > 0.35) luz.color.setScalar(0);
-  }, fechar() { mat.dispose(); luz.dispose(); m.skeleton.dispose(); } };
+    un.uBrasa.value = 0; un.uFlash.value = q.flash; un.uSome.value = q.estado === 'some' ? q.k : 0; g.rotation.x = q.estado === 'some' ? q.k * 0.5 : 0; g.position.y = q.estado === 'some' ? -q.k * 0.45 : 0; marfim.visible = !(q.estado === 'some' && q.k > 0.35); if (!marfim.visible) luz.color.setScalar(0);
+  }, fechar() { mat.dispose(); fios.forEach((k) => k.dispose()); marfim.dispose(); luz.dispose(); m.skeleton.dispose(); } };
 };
 
 const criarRastejador = (): Monstro => {

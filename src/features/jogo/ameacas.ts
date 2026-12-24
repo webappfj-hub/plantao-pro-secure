@@ -5,7 +5,7 @@ import { distances, type Cell, type Level } from './maze';
 import type { Pavilhao } from './pavilhao';
 import { criarMonstro, prepararMonstros, type Especie, type Monstro } from './monstros';
 
-/** O que a noite reserva em cada nível: a fila cresce, e a cada cinco níveis fecha com um colosso. */
+/** O que a noite reserva em cada nível: a fila cresce, e a cada cinco níveis fecha com o lobisomem alfa. */
 export function eventosDaNoite(n: number): Especie[] {
   const total = Math.min(12, 3 + Math.floor(n * 0.6)), ordem: Especie[] = n < 3 ? ['rastejador', 'vulto', 'rastejador', 'bruto'] : ['rastejador', 'bruto', 'vulto', 'rastejador', 'vulto', 'bruto'];
   const fila = Array.from({ length: total }, (_, i) => ordem[(i + n) % ordem.length]); if (n % 5 === 0) fila.push('colosso'); return fila;
@@ -19,11 +19,11 @@ const GOLPES: Record<Golpe, { alcance: number; abre: number; dano: number; vulto
   extintor: { alcance: 3.2, abre: 0.84, dano: 1, vulto: 2, empurra: 2.4, tonto: 2.4 },
 };
 /** Velocidade em células por segundo, resistência, peso contra empurrão, preparo do ataque e alcance dele. */
-const FICHA: Record<Especie, { v: number; hp: number; peso: number; arma: number; perto: number; som: 'urro' | 'assombro' | 'chiado'; chega: string; cai: string }> = {
+const FICHA: Record<Especie, { v: number; hp: number; peso: number; arma: number; perto: number; som: 'uivo' | 'assombro' | 'chiado'; chega: string; cai: string }> = {
   vulto: { v: 1.45, hp: 2, peso: 1, arma: 0.6, perto: 0.85, som: 'assombro', chega: 'Um vulto atravessou a parede. Concentre a lanterna nele ou use o extintor.', cai: 'Vulto desfeito' },
   rastejador: { v: 2.15, hp: 2, peso: 1, arma: 0.5, perto: 2.1, som: 'chiado', chega: 'Rastejador no corredor. Ele agacha antes de saltar: escudo na frente!', cai: 'Rastejador abatido' },
-  bruto: { v: 1.2, hp: 4, peso: 0.4, arma: 0.85, perto: 1, som: 'urro', chega: 'Um bruto acordou. Quando ele urrar de longe, vai investir: apare com o escudo.', cai: 'Bruto derrubado' },
-  colosso: { v: 1.3, hp: 9, peso: 0.2, arma: 0.8, perto: 1.1, som: 'urro', chega: 'O colosso está no pavilhão. Apare a investida e bata enquanto ele está tonto.', cai: 'Colosso derrotado' },
+  bruto: { v: 1.2, hp: 4, peso: 0.4, arma: 0.85, perto: 1, som: 'uivo', chega: 'Um lobisomem farejou você. Quando ele uivar de longe, vai investir: apare com o escudo.', cai: 'Lobisomem derrubado' },
+  colosso: { v: 1.3, hp: 9, peso: 0.2, arma: 0.8, perto: 1.1, som: 'uivo', chega: 'O alfa da matilha está no pavilhão. Apare a investida e bata enquanto ele está tonto.', cai: 'Alfa derrotado' },
 };
 
 interface Mal { tipo: Especie; x: number; y: number; vx: number; vy: number; hp: number; max: number; estado: 'caca' | 'arma' | 'golpe' | 'salto' | 'tonto' | 'some'; /** Segundos batendo em uma porta fechada. */ porta: number; t: number; dura: number; espera: number; investe: boolean; dx: number; dy: number; acertou: boolean; olha: number; flash: number; nasce: number; sumido: number; semente: number; corpo: Monstro; g: T.Group; barra: T.Sprite; fundo: T.Sprite }
@@ -189,7 +189,7 @@ export function criarAmeacas({ cena, level, CEL, ALT, me, falar, sentir, carga, 
         const r = relativo(o.x, o.y); if (r.d < menor && o.estado !== 'some') { menor = r.d; perto = o; }
         const preso = o.estado === 'salto' || o.estado === 'golpe', alvo = preso ? -Math.atan2(o.dy, o.dx) - Math.PI / 2 : -Math.atan2(me.y - o.y, me.x - o.x) - Math.PI / 2; o.olha += Math.atan2(Math.sin(alvo - o.olha), Math.cos(alvo - o.olha)) * Math.min(1, dt * (preso ? 14 : 7));
         o.g.position.set(px(o.x), o.tipo === 'vulto' ? 0.1 + Math.sin(t / 520 + o.semente) * 0.08 : 0, px(o.y)); o.g.rotation.set(0, o.olha, 0); o.g.scale.setScalar(o.tipo === 'vulto' ? 1 : 0.4 + 0.6 * o.nasce);
-        const k = o.estado === 'some' ? Math.min(1, o.t) : 1 - o.t / o.dura; o.corpo.anima({ estado: o.porta > 0 ? 'arma' : o.estado, k: o.porta > 0 ? (o.porta / (o.tipo === 'rastejador' ? 0.75 : 1)) % 1 : k, vel: Math.hypot(o.vx, o.vy) * CEL * 0.42, flash: o.flash }, dt, t + o.semente * 700); if (o.tipo === 'vulto') o.corpo.g.visible = o.sumido < 0.92;
+        const k = o.estado === 'some' ? Math.min(1, o.t) : 1 - o.t / o.dura; o.corpo.anima({ estado: o.porta > 0 ? 'arma' : o.estado, k: o.porta > 0 ? (o.porta / (o.tipo === 'rastejador' ? 0.75 : 1)) % 1 : k, vel: Math.hypot(o.vx, o.vy) * CEL * 0.42, flash: o.flash, uivo: o.estado === 'arma' && o.investe && k < 0.72 }, dt, t + o.semente * 700); if (o.tipo === 'vulto') o.corpo.g.visible = o.sumido < 0.92;
         const v = o.estado !== 'some' && o.sumido < 0.4 && (o.hp < o.max || o.tipo === 'colosso'); o.barra.visible = o.fundo.visible = v;
         if (v) { const largo = o.tipo === 'colosso' ? 1.6 : 1, alto = Math.min(ALT - 0.12, o.corpo.alto); o.fundo.position.set(0, alto, 0); o.fundo.scale.x = 0.62 * largo; const lado = new T.Vector3(-Math.sin(me.a), 0, Math.cos(me.a)).applyAxisAngle(new T.Vector3(0, 1, 0), -o.g.rotation.y).multiplyScalar(-0.29 * largo); o.barra.position.set(lado.x, alto, lado.z); o.barra.scale.x = 0.58 * largo * Math.max(0.02, o.hp / o.max); }
       }

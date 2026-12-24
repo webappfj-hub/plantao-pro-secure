@@ -1,3 +1,4 @@
+import { DO_AUTOR, outdoor, QUANTOS } from './cartazes';
 import asfaltoImg from '@/assets/jogos3d/asfalto.webp';
 import terraImg from '@/assets/jogos3d/terra.webp';
 import gramaImg from '@/assets/jogos3d/grama.webp';
@@ -130,12 +131,16 @@ export function montarMundo(cena: T.Scene, r: T.WebGLRenderer, L: Local) {
   };
   if (L.lados === 'cidade') predios(true); if (L.lados === 'vila' || (L.lados === 'muro' && L.chao === 'asfalto')) predios(false);
   if (L.lados === 'muro') { const t = tex(paredeImg, TRECHO / 4, 1), m = new T.Mesh(new T.PlaneGeometry(TRECHO, 4.2, 60, 1), new T.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 1.5, roughness: 0.9 })); m.rotation.y = Math.PI / 2; m.position.set(-L.meia - 3.6, 2.1, -TRECHO / 2); bloco.add(m); espalha(new T.CylinderGeometry(0.16, 0.16, 4.02, 7).rotateX(Math.PI / 2), metal, seg(30).map((z) => [-L.meia - 3.6, 4.35, z])); }
+  // Outdoors na beira da estrada e assinatura do desenvolvedor.
+  const placas: { x: number; z: number }[] = [];
+  { const cid = L.lados === 'cidade', la = cid ? 3.4 : 6.6, al = cid ? 1.9 : 3.3, n0 = Math.floor(rnd() * QUANTOS);
+    [[-1, 0.22, n0], [1, 0.52, DO_AUTOR], [-1, 0.82, n0 + 2]].forEach(([s, k, n]) => { const z = -TRECHO * k, muro = L.lados === 'muro' && s < 0, o = outdoor(n, muro ? 5.6 : la, muro ? 2.8 : al, muro ? 3.7 : cid ? 5.6 : 7.6, escuro), x = s * (L.meia + (muro ? 3.5 : cid ? 1.9 : s > 0 ? 9 : 6.2)); o.position.set(x, 0, z); o.rotation.y = muro ? Math.PI / 2 : -s * 0.3; bloco.add(o); if (!cid && !muro) placas.push({ x, z }); }); }
   // Vegetação em cartões cruzados.
   const mata = L.lados === 'mata' ? 3.1 : L.lados === 'cidade' ? 0.22 : 1.3;
   ([[palmeiraImg, 7.5, 0.55, 34], [arvoreImg, 7.4, 0.78, 44], [moitaImg, 1.5, 1.25, 60]] as const).forEach(([src, alt, prop, qtd], tipo) => {
     const mat = new T.MeshLambertMaterial({ map: tex(src), alphaTest: 0.45, side: T.DoubleSide }); mat.color.set(1, 0.92, 0.68).multiplyScalar(1.4 + cn.claro * 1.1 + (escuro ? 1 : 0.6));
     const itens: [number, number, number, number, number][] = [];
-    for (let i = 0; i < qtd * mata; i++) { const s = rnd() < 0.5 ? -1 : 1; if (L.lados === 'muro' && s < 0) continue; const longe = L.lados === 'cidade' ? 1.9 : L.lados === 'mata' ? (tipo === 2 ? 1.4 : 3) : 13, x = s * (L.meia + longe + (L.rodovia ? 1.5 : 0) + rnd() ** 1.6 * (L.lados === 'cidade' ? 0.4 : 36)), e = 0.62 + rnd() * 0.8, ry = rnd() * 3, z = -rnd() * TRECHO; for (const q of [0, 1.57]) itens.push([x, (alt * e) / 2 - 0.08 + altura(x, z), z, ry + q, e]); }
+    for (let i = 0; i < qtd * mata; i++) { const s = rnd() < 0.5 ? -1 : 1; if (L.lados === 'muro' && s < 0) continue; const longe = L.lados === 'cidade' ? 1.9 : L.lados === 'mata' ? (tipo === 2 ? 1.4 : 3) : 13, x = s * (L.meia + longe + (L.rodovia ? 1.5 : 0) + rnd() ** 1.6 * (L.lados === 'cidade' ? 0.4 : 36)), e = 0.62 + rnd() * 0.8, ry = rnd() * 3, z = -rnd() * TRECHO; if (tipo < 2 && placas.some((o) => z > o.z - 3 && z < o.z + 26 && Math.abs(x) < Math.abs(o.x) + 5 && x * o.x > 0)) continue; for (const q of [0, 1.57]) itens.push([x, (alt * e) / 2 - 0.08 + altura(x, z), z, ry + q, e]); }
     espalha(new T.PlaneGeometry(alt * prop, alt), mat, itens);
     // Cada árvore com seu tom: mata de verdade não é uma cor só.
     const im = bloco.children[bloco.children.length - 1] as T.InstancedMesh, tom = new T.Color(); if (im?.isInstancedMesh && itens.length) for (let i = 0; i < itens.length; i += 2) { const v = 0.55 + rnd() * 0.5; tom.setRGB(v * (0.92 + rnd() * 0.3), v, v * (0.75 + rnd() * 0.25)); im.setColorAt(i, tom); if (i + 1 < itens.length) im.setColorAt(i + 1, tom); }

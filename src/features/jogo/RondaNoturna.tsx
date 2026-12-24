@@ -3,6 +3,7 @@ import { ArrowLeft, BatteryFull, Binoculars, ChevronDown, ChevronLeft, ChevronRi
 import { Dialog, DialogClose, DialogDescription, DialogPortal, DialogTitle } from '@/components/ui/dialog';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { FullscreenButton } from '@/components/FullscreenButton';
+import { anuncio, estencil, QUANTOS } from '@/features/jogos/cartazes';
 import paredeImg from '@/assets/jogos3d/parede.webp';
 import portaImg from '@/assets/jogos3d/porta.webp';
 import pisoImg from '@/assets/jogos3d/piso.webp';
@@ -95,6 +96,15 @@ function Board({ level, paused, onHud, onEnd }: { level: Level; paused: boolean;
     const ferro = new T.MeshStandardMaterial({ color: 0x39414d, roughness: 0.5, metalness: 0.6 });
     const pt = tex(portaImg), portaMat = new T.MeshStandardMaterial({ map: pt, bumpMap: pt, bumpScale: 4, roughness: 0.6, metalness: 0.2, color: 0x7f8b9e });
     instancias(new T.BoxGeometry(0.24, 0.09, 1.3), new T.MeshStandardMaterial({ color: 0xb9c0c9, roughness: 0.4, emissive: 0x20262f }), tubos, ALT - 0.05);
+
+    // Cartazes com foto e a assinatura do desenvolvedor pelas paredes dos corredores.
+    { const lugares: { x: number; z: number; ry: number }[][] = Array.from({ length: QUANTOS + 1 }, () => []), ocupada = (x: number, y: number) => [...level.posts, level.exit].some((q) => q.x === x && q.y === y) || level.portas.some((q) => Math.abs(q.x - x) + Math.abs(q.y - y) < 1) || level.salas.some((s) => x >= s.x && x < s.x + 3 && y >= s.y && y < s.y + 3);
+      let n = Math.floor(sorte(3, 5, 1) * QUANTOS), autor = 0;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if (wall[y][x] || ocupada(x, y)) continue; const lados = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const).filter(([a, b]) => wall[y + b]?.[x + a] !== false); if (!lados.length || sorte(x, y, 21) > 0.3) continue;
+        const [a, b] = lados[Math.floor(sorte(x, y, 22) * lados.length)], pinta = autor++ % 4 === 0; lugares[pinta ? QUANTOS : n++ % QUANTOS].push({ x: px(x + 0.5 + a * 0.5) - a * 0.02, z: px(y + 0.5 + b * 0.5) - b * 0.02, ry: Math.atan2(-a, -b) }); }
+      const papel = new T.PlaneGeometry(0.78, 1.1), moldura = new T.BoxGeometry(0.84, 1.16, 0.03);
+      lugares.forEach((l, i) => { if (!l.length) return; if (i === QUANTOS) { instancias(new T.PlaneGeometry(1.5, 0.586), new T.MeshStandardMaterial({ map: estencil(), transparent: true, depthWrite: false, roughness: 0.9 }), l, 1.72); return; } instancias(moldura, ferro, l, 1.62); instancias(papel, new T.MeshStandardMaterial({ map: anuncio(i, 512, 722), roughness: 0.55 }), l.map((p) => ({ ...p, x: p.x + Math.sin(p.ry) * 0.018, z: p.z + Math.cos(p.ry) * 0.018 })), 1.62); });
+    }
 
     const pav = criarPavilhao({ cena, level, CEL, ALT, ferro });
 
@@ -445,9 +455,9 @@ export default function RondaNoturna({ open, onOpenChange, status, onWin }: { op
                 <p>A luz caiu e algo anda pelo pavilhão. Confira os postos, enfrente o que aparecer e chegue à saída.</p>
                 <ul>
                   <li><MapPin size={18} aria-hidden />Passe por cada posto amarelo. Do nível 5 em diante, siga a ordem dos números. A saída abre no fim.</li>
-                  <li><Shield size={18} aria-hidden />Brutos investem e rastejadores saltam. O escudo de frente apara e deixa o monstro tonto.</li>
+                  <li><Shield size={18} aria-hidden />Lobisomens uivam e investem, rastejadores saltam. O escudo de frente apara e deixa o monstro tonto.</li>
                   <li><Flashlight size={18} aria-hidden />Vultos somem na névoa: concentre o foco da lanterna neles ou use o extintor.</li>
-                  <li><Flame size={18} aria-hidden />Derrube um atrás do outro para ganhar mais carga. A cada cinco níveis surge um colosso.</li>
+                  <li><Flame size={18} aria-hidden />Derrube um atrás do outro para ganhar mais carga. A cada cinco níveis surge o lobisomem alfa.</li>
                   <li><BatteryFull size={18} aria-hidden />A pilha verde recarrega a lanterna e o extintor.</li>
                   <li><DoorOpen size={18} aria-hidden />Abra as portas, entre nas salas e reviste os armários: há pilhas, curativos, pó e câmeras. Porta fechada atrasa os monstros.</li>
                 </ul>
