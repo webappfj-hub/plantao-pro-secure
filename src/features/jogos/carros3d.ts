@@ -101,12 +101,28 @@ const FICHAS: Record<Modelo, Ficha> = {
   caminhao: { L: 6.9, W: 1.06, A: 3.12, raio: 0.45, eixos: [-2.35, 1.75], soleira: 0.42, cinta: [[-3.45, 1.4], [-1.5, 1.42]], cab: [-3.42, -3.14, -1.5, -1.56], cw: [1.04, 0.93], portas: [-2.0], colunas: [], pintada: true, cor: 0xeceef0, reta: 2, alto: 2.5 },
 };
 
-/** Pinturas oficiais: faixa, letreiro da lateral e da tampa. */
-const ARTE: Partial<Record<Modelo, { lado: (c: CanvasRenderingContext2D) => void; fita: [number, number, number, number]; tras: (c: CanvasRenderingContext2D) => void; ondeTras: [number, number, number] }>> = {
-  caminhonete: { fita: [-2.0, 2.45, 0.44, 1.0], ondeTras: [0.72, 0.78, 1.0], lado(c) { c.fillStyle = '#f3f5f7'; for (const x of [566, 626]) { c.beginPath(); c.moveTo(x, 256); c.lineTo(x + 40, 256); c.lineTo(x + 92, 0); c.lineTo(x + 52, 0); c.fill(); } c.fillStyle = '#d9b24a'; c.fillRect(206, 170, 346, 9); c.fillStyle = '#f3f5f7'; c.font = '800 58px Archivo, Arial, sans-serif'; c.fillText('SOCIOEDUCATIVO', 206, 132, 346); }, tras(c) { c.fillStyle = '#f3f5f7'; c.font = '800 88px Archivo, Arial, sans-serif'; c.textAlign = 'center'; c.fillText('SOCIOEDUCATIVO', 512, 160, 900); } },
-  suv: { fita: [-2.0, 2.1, 0.5, 1.1], ondeTras: [0.6, 0.62, 0.78], lado(c) { c.fillStyle = '#c9a24a'; c.fillRect(0, 50, 1024, 34); c.fillStyle = '#f3f5f7'; c.font = '800 72px Archivo, Arial, sans-serif'; c.fillText('SOCIOEDUCATIVO', 268, 178, 460); }, tras(c) { c.fillStyle = '#d9b24a'; c.font = '800 96px Archivo, Arial, sans-serif'; c.textAlign = 'center'; c.fillText('SOCIOEDUCATIVO', 512, 165, 900); } },
-  van: { fita: [-2.3, 2.85, 0.62, 1.22], ondeTras: [0.8, 0.98, 1.2], lado(c) { c.fillStyle = '#17325f'; c.fillRect(0, 60, 1024, 96); c.fillStyle = '#d9b24a'; c.fillRect(0, 164, 1024, 14); c.fillStyle = '#fff'; c.font = '800 74px Archivo, Arial, sans-serif'; c.fillText('SOCIOEDUCATIVO ACRE', 170, 135, 700); }, tras(c) { c.fillStyle = '#17325f'; c.font = '800 92px Archivo, Arial, sans-serif'; c.textAlign = 'center'; c.fillText('SOCIOEDUCATIVO', 512, 160, 900); } },
+/** Pincel em metros: as letras nunca esticam e cada lado do carro tem o próprio desenho. */
+interface Pincel { /** Letreiro centrado em (meio, y); diminui por igual até caber na largura. */ texto(t: string, meio: number, y: number, largura: number, alto: number, cor: string): void; /** Faixa de `a` até `b`; `inclina` puxa o topo para a frente do carro. */ faixa(a: number, b: number, y0: number, y1: number, cor: string, inclina?: number): void }
+/** Pinturas oficiais. `area` e `areaTras` são a parte da lataria coberta: [início, fim, embaixo, em cima]. */
+const ARTE: Partial<Record<Modelo, { area: [number, number, number, number]; lado: (p: Pincel) => void; areaTras: [number, number, number, number]; tras: (p: Pincel) => void }>> = {
+  // O nome fica sempre entre as caixas de roda, abaixo das maçanetas.
+  caminhonete: { area: [-1.2, 1.2, 0.5, 1.0], areaTras: [-0.7, 0.7, 0.75, 0.94], lado(p) { p.texto('SOCIOEDUCATIVO', -0.27, 0.84, 1.44, 0.19, '#f3f5f7'); p.faixa(-0.99, 0.45, 0.7, 0.722, '#d9b24a'); p.faixa(0.62, 0.74, 0.52, 0.95, '#f3f5f7', 0.12); p.faixa(0.8, 0.92, 0.52, 0.95, '#f3f5f7', 0.12); }, tras(p) { p.texto('SOCIOEDUCATIVO', 0, 0.845, 1.16, 0.17, '#f3f5f7'); } },
+  suv: { area: [-1.9, 2.05, 0.55, 1.0], areaTras: [-0.7, 0.7, 0.65, 0.83], lado(p) { p.faixa(-1.86, 2.02, 0.925, 0.965, '#c9a24a'); p.texto('SOCIOEDUCATIVO', -0.01, 0.755, 1.6, 0.21, '#f3f5f7'); }, tras(p) { p.texto('SOCIOEDUCATIVO', 0, 0.74, 1.12, 0.165, '#d9b24a'); } },
+  van: { area: [-2.35, 2.75, 0.8, 1.2], areaTras: [-0.76, 0.76, 1.03, 1.24], lado(p) { p.faixa(-2.33, 2.73, 0.9, 1.15, '#17325f'); p.faixa(-2.33, 2.73, 0.86, 0.885, '#d9b24a'); p.texto('SOCIOEDUCATIVO ACRE', 0.2, 1.025, 2.7, 0.2, '#ffffff'); }, tras(p) { p.texto('SOCIOEDUCATIVO', 0, 1.13, 1.3, 0.18, '#17325f'); } },
 };
+/** Folha de adesivos: lado esquerdo, lado direito e traseira, um terço cada. */
+const FOLHA = [2048, 768] as const;
+function pintaArte(c: CanvasRenderingContext2D, arte: NonNullable<(typeof ARTE)[Modelo]>) {
+  const [w, H] = FOLHA, h = H / 3;
+  [[arte.area, arte.lado, 1], [arte.area, arte.lado, -1], [arte.areaTras, arte.tras, 1]].forEach((q, n) => {
+    const [a0, a1, y0, y1] = q[0] as [number, number, number, number], s = q[2] as number, kx = w / (a1 - a0), ky = h / (y1 - y0), X = (m: number) => (s > 0 ? m - a0 : a1 - m) * kx, Y = (m: number) => (y1 - m) * ky;
+    c.save(); c.translate(0, n * h); c.beginPath(); c.rect(0, 0, w, h); c.clip();
+    (q[1] as (p: Pincel) => void)({
+      texto(t, meio, y, largura, alto, cor) { c.save(); c.translate(X(meio), Y(y)); c.scale(kx / 1000, ky / 1000); c.fillStyle = cor; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; const fonte = (px: number) => { c.font = `800 ${px}px Archivo, Arial, sans-serif`; }; let px = alto * 1000; fonte(px); px *= Math.min(1, (largura * 1000) / c.measureText(t).width); fonte(px); const m = c.measureText(t); c.fillText(t, 0, (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2); c.restore(); },
+      faixa(a, b, b0, b1, cor, inclina = 0) { c.fillStyle = cor; c.beginPath(); c.moveTo(X(a), Y(b0)); c.lineTo(X(b), Y(b0)); c.lineTo(X(b - inclina), Y(b1)); c.lineTo(X(a - inclina), Y(b1)); c.fill(); },
+    }); c.restore();
+  });
+}
 
 const PRETO = 0x101215, FOSCO = 0x1c1f23, CROMO = 0xb9bfc5;
 function construir(nome: Modelo) {
@@ -182,6 +198,7 @@ function construir(nome: Modelo) {
   }
 
   /* O que é só de cada um */
+  for (const e of f.eixos) if (!cam || e < 0) peca.push(tinge(new T.CylinderGeometry(arcoR + 0.012, arcoR + 0.012, (f.W - 0.27) * 2, 18, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).translate(0, f.raio, e), 0x08090a));
   peca.push(tinge(new T.BoxGeometry(f.W * 1.45, 0.34, (cam ? 6.6 : f.L - 0.5)).translate(0, f.soleira + 0.2, cam ? 0 : 0), 0x070809));
   if (nome === 'caminhonete') { const z0 = br + 0.04, z1 = h - 0.1; peca.push(caixa(f.W * 1.78, 0.03, z1 - z0, 0, cinta(1.8) + 0.055, (z0 + z1) / 2, 0x15171a, 0.012, 0), tubo([[-0.7, 1.12, 1.18], [-0.62, 1.56, 1.1], [0, 1.6, 1.08], [0.62, 1.56, 1.1], [0.7, 1.12, 1.18]], 0.033, 0x0e1013)); for (const s of L2) peca.push(tubo([[s * 0.62, 1.54, 1.1], [s * 0.74, 1.3, 1.6], [s * 0.78, 1.17, 1.95]], 0.028, 0x0e1013)); for (let i = 0; i < 4; i++) peca.push(caixa(f.W * 1.7, 0.012, 0.03, 0, cinta(1.8) + 0.076, z0 + 0.25 + i * 0.35, 0x24272b, 0.005)); }
   if (nome === 'suv') for (const s of L2) peca.push(tubo([[s * 0.6, H - 0.04, -0.2], [s * 0.62, H + 0.045, 0], [s * 0.62, H + 0.045, 1.6], [s * 0.6, H - 0.03, 1.8]], 0.018, 0x9aa1a8));
@@ -199,9 +216,10 @@ function construir(nome: Modelo) {
   }
   const arte = ARTE[nome]; let adesivos: T.BufferGeometry | null = null;
   if (arte) {
-    const [z0, z1, y0, y1] = arte.fita, [xt, yt0, yt1] = arte.ondeTras, com = (g: T.BufferGeometry, vira: boolean, v0: number, v1: number) => { const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, vira ? 1 - uv.getX(i) : uv.getX(i), v0 + (v1 - v0) * uv.getY(i)); g.deleteAttribute('color'); return g; };
-    // Lateral esquerda (x negativo) lê da frente para trás; a direita, de trás para a frente.
-    adesivos = mergeGeometries([com(remendo(corpo, lado(corpo, -1, z0, z1), faixaY(y0, y1), 40, 5, 0.008, 0xffffff), false, 0.5, 1), com(remendo(corpo, lado(corpo, 1, z0, z1), faixaY(y0, y1), 40, 5, 0.008, 0xffffff), true, 0.5, 1), com(remendo(corpo, frente(corpo, -xt, xt, true), faixaY(yt0, yt1), 14, 3, 0.0045, 0xffffff), false, 0, 0.5)]);
+    const [z0, z1, y0, y1] = arte.area, [xa, xb, yt0, yt1] = arte.areaTras, com = (g: T.BufferGeometry, vira: boolean, n: number) => { const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, vira ? 1 - uv.getX(i) : uv.getX(i), 1 - (n + 1 - uv.getY(i)) / 3); g.deleteAttribute('color'); return g; };
+    // Em metros também na traseira: a peça anda em x por igual, sem apertar as letras das pontas.
+    const Wt = corpo.W((yt0 + yt1) / 2);
+    adesivos = mergeGeometries([com(remendo(corpo, lado(corpo, -1, z0, z1), faixaY(y0, y1), 40, 5, 0.008, 0xffffff), false, 0), com(remendo(corpo, lado(corpo, 1, z0, z1), faixaY(y0, y1), 40, 5, 0.008, 0xffffff), true, 1), com(remendo(corpo, frente(corpo, xa / Wt, xb / Wt, true), faixaY(yt0, yt1), 24, 3, 0.0045, 0xffffff), false, 2)]);
   }
   return { f, tinta: junta(tinta), vidro: junta(vidro), peca: junta(peca), luz: junta(luz), bau, adesivos, rodas: [roda(f.raio, cam).rotateY(Math.PI), roda(f.raio, cam)], yPlaca: nome === 'van' ? 0.62 : nome === 'suv' ? 0.92 : nome === 'caminhonete' ? 0.66 : nome === 'sedan' ? 0.62 : 0.66 };
 }
@@ -217,7 +235,7 @@ export async function carregarCarro(nome: Modelo, cores: (Cor | null)[] = [null]
   const pinturas = cores.map((c) => lataria(c && nome !== 'caminhao' ? new T.Color(...c).multiplyScalar(0.8) : f.cor)), baus = nome === 'caminhao' ? cores.map((c) => new T.MeshStandardMaterial({ color: c ? new T.Color(...c).multiplyScalar(0.85) : 0xd9a01e, vertexColors: true, roughness: 0.55, metalness: 0.1 })) : [];
   const mVidro = new T.MeshPhysicalMaterial({ color: 0x0b1016, roughness: 0.12, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 0.55 }), mPeca = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.46, metalness: 0.25 }), mLuz = new T.MeshStandardMaterial({ color: 0x555555, vertexColors: true, roughness: 0.25 }), mRoda = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.35 });
   mLuz.onBeforeCompile = new Proxy(T.Material.prototype.onBeforeCompile, { apply(alvo, eu, a) { Reflect.apply(alvo, eu, a); a[0].fragmentShader = a[0].fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor * .85;'); } });
-  const arte = ARTE[nome], mAdesivo = arte && new T.MeshStandardMaterial({ map: pintar(1024, 512, (c) => { c.save(); arte.lado(c); c.restore(); c.translate(0, 256); c.beginPath(); c.rect(0, 0, 1024, 256); c.clip(); arte.tras(c); }), transparent: true, roughness: 0.45, polygonOffset: true, polygonOffsetFactor: -1 }); if (mAdesivo?.map) mAdesivo.map.anisotropy = 8;
+  const arte = ARTE[nome], mAdesivo = arte && new T.MeshStandardMaterial({ map: pintar(...FOLHA, (c) => pintaArte(c, arte)), transparent: true, roughness: 0.45, polygonOffset: true, polygonOffsetFactor: -1 }); if (mAdesivo?.map) mAdesivo.map.anisotropy = 8;
   const brilho = pintar(64, 64, (c) => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.3, 'rgba(255,255,255,.4)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
   const sombra = pintar(64, 128, (c) => { const g = c.createRadialGradient(32, 32, 3, 32, 32, 32); g.addColorStop(0, 'rgba(0,0,0,.95)'); g.addColorStop(0.6, 'rgba(0,0,0,.75)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.scale(1, 2); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
   const chao = new T.MeshBasicMaterial({ map: sombra, transparent: true, depthWrite: false }), gChao = new T.PlaneGeometry(h.Lg * 1.36, h.L * 1.16).rotateX(-Math.PI / 2);
