@@ -41,7 +41,7 @@ Deseja que eu adicione mais alguma regra específica sobre as funcionalidades de
 
 This project was built with [Lovable](https://lovable.dev).
 
-**Live app**: https://csplantaopro.lovable.app
+**Live app**: https://acplantao.online
 
 ## Build with Lovable
 

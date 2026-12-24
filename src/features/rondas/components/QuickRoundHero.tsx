@@ -61,7 +61,7 @@ export function QuickRoundHero({ team, unitName, names, phase, now, triggerMs, p
         <img src={ronda} alt="" className="gr-photo" />
         <MaqueteRonda
           vivo={running} rotulo={running ? `${names[cur]} em ronda, faltam ${fmtClock(left)}` : `Começa em ${fmtClock(left)}`}
-          inicio={Math.round(minuteOfDay(triggerMs))} duracao={totalMs / 60_000} nomes={names} ativo={hover} agora={Math.floor(minuteOfDay(now) * 4) / 4} unidade={unitName} aoPassar={setHover}
+          inicio={Math.round(minuteOfDay(triggerMs))} duracao={totalMs / 60_000} nomes={names} ativo={hover} agora={Math.floor(minuteOfDay(now) * 60) / 60} unidade={unitName} aoPassar={setHover}
           reserva={(
         <RoundRing radar start={minuteOfDay(triggerMs)} duration={totalMs / 60_000} now={minuteOfDay(now)} count={n} progress={running ? elapsed / perAgentMs : 0} active={hover >= 0 ? hover : cur} onHover={setHover} label={running ? `${names[cur]} em ronda, faltam ${fmtClock(left)}` : `Começa em ${fmtClock(left)}`}>
           <b className="gr-big">{fmtClock(left)}</b>

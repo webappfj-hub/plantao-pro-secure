@@ -1,7 +1,8 @@
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronRight } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { ChevronRight, GripVertical, Minus, X } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAgentProfile } from '@/hooks/useAgentProfile';
 import { useServerTime } from '@/hooks/useServerTime';
@@ -21,22 +22,28 @@ const clock = (ms: number) => {
 };
 
 interface View {
+  /** Muda quando outro agente assume: o que foi fechado volta a aparecer. */
+  id: string;
   tone: 'live' | 'scheduled';
   label: string;
   agent: string;
-  window: string;
   timer: string;
-  extra?: string;
+  legenda: string;
+  proximo?: string;
+  /** Quanto do turno do agente já passou, de 0 a 1. */
+  parte?: number;
 }
 
+const POS = 'plantaopro_widget_ronda_pos', MINI = 'plantaopro_widget_ronda_mini', FECHADO = 'plantaopro_widget_ronda_fechado';
+const lerPos = (): { x: number; y: number } | null => { try { const v = JSON.parse(localStorage.getItem(POS) ?? ''); return typeof v?.x === 'number' && typeof v?.y === 'number' ? v : null; } catch { return null; } };
+const guardar = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* vale até fechar */ } };
+
 /**
- * Aviso discreto na home quando há ronda programada ou em andamento na equipe
- * de plantão — agente atual, horário e tempo dele, sincronizado com o Gestor
- * de Rondas (mesmos dados: turno estruturado no banco ou rodízio do Modo
- * Rápido salvo neste aparelho). Troca sozinho quando muda o agente. Some
- * quando não há nada programado.
+ * Widget da ronda: quem está nela, quanto falta e quem assume depois. Usa os mesmos
+ * dados do Gestor (turno no banco ou rodízio salvo neste aparelho). Arrasta, minimiza
+ * e fecha; fechado, volta quando o próximo agente assume.
  */
-export function HomeRoundAlert({ className }: { className?: string }) {
+export function HomeRoundAlert() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { agent } = useAgentProfile();
@@ -82,82 +89,92 @@ export function HomeRoundAlert({ className }: { className?: string }) {
   const quick = quickRoundStatus(readQuickSession(unitId, team), now) ?? quickRoundStatus(readQuickSession(unitId, prevTeam), now);
 
   if (active) {
-    const end = new Date(active.scheduled_end).getTime();
+    const ini = new Date(active.scheduled_start).getTime(), end = new Date(active.scheduled_end).getTime();
+    const depois = slots.filter((s) => s.id !== active.id && s.status === 'pending' && new Date(s.scheduled_start).getTime() >= end - 60_000).sort((a, b) => a.scheduled_start.localeCompare(b.scheduled_start))[0];
     view = {
-      tone: 'live', label: 'Em ronda',
-      agent: active.agent?.name ?? 'Agente',
-      window: `${hm(new Date(active.scheduled_start).getTime())}–${hm(end)}`,
-      timer: end > now ? `restam ${clock(end - now)}` : `+${clock(now - end)}`,
-      extra: active.sector?.name ?? undefined,
+      id: active.id, tone: 'live', label: active.sector?.name ? `Na ronda, ${active.sector.name}` : 'Na ronda agora', agent: active.agent?.name ?? 'Agente',
+      timer: end > now ? clock(end - now) : `+${clock(now - end)}`, legenda: end > now ? 'para a rendição' : 'de atraso',
+      proximo: depois ? `${depois.agent?.name ?? 'A definir'}, às ${hm(new Date(depois.scheduled_start).getTime())}` : undefined, parte: (now - ini) / Math.max(1, end - ini),
     };
   } else if (quick?.kind === 'running') {
     view = {
-      tone: 'live', label: 'Em ronda',
-      agent: quick.agent,
-      window: `${hm(quick.sliceStart)}–${hm(quick.sliceEnd)}`,
-      timer: `restam ${clock(quick.msLeft)}`,
-      extra: `${quick.index + 1}/${quick.count}${quick.next ? ` · próximo ${quick.next}` : ''}`,
+      id: `${quick.sliceStart}`, tone: 'live', label: `Na ronda, ${quick.index + 1} de ${quick.count}`, agent: quick.agent, timer: clock(quick.msLeft), legenda: quick.next ? 'para a rendição' : 'para encerrar',
+      proximo: quick.next ? `${quick.next}, às ${hm(quick.sliceEnd)}` : undefined, parte: (now - quick.sliceStart) / (quick.sliceEnd - quick.sliceStart),
     };
   } else if (quick?.kind === 'waiting') {
-    view = {
-      tone: 'scheduled', label: 'Ronda programada',
-      agent: quick.first,
-      window: `início ${hm(quick.startsAt)}`,
-      timer: `em ${clock(quick.msToStart)}`,
-      extra: `${quick.count} agente${quick.count !== 1 ? 's' : ''}`,
-    };
+    view = { id: `w${quick.startsAt}`, tone: 'scheduled', label: `Ronda programada, ${hm(quick.startsAt)}`, agent: quick.first, timer: clock(quick.msToStart), legenda: 'para começar' };
   } else {
     const next = slots.find((s) => s.status === 'pending' && new Date(s.scheduled_start).getTime() > now);
     if (next) {
       const start = new Date(next.scheduled_start).getTime();
-      view = {
-        tone: 'scheduled', label: 'Próxima ronda',
-        agent: next.agent?.name ?? 'A definir',
-        window: `${hm(start)}–${hm(new Date(next.scheduled_end).getTime())}`,
-        timer: `em ${clock(start - now)}`,
-        extra: next.sector?.name ?? undefined,
-      };
+      view = { id: `p${next.id}`, tone: 'scheduled', label: `Próxima ronda, ${hm(start)}`, agent: next.agent?.name ?? 'A definir', timer: clock(start - now), legenda: 'para começar' };
     } else if (shift) {
-      // Turno ativo, mas sem quartos programados (ou todos já cumpridos).
-      const end = new Date(shift.end_at).getTime();
-      view = {
-        tone: 'live', label: 'Turno em andamento',
-        agent: `Equipe ${shift.team}`,
-        window: `${hm(new Date(shift.start_at).getTime())}–${hm(end)}`,
-        timer: end > now ? `termina em ${clock(end - now)}` : 'em encerramento',
-      };
+      const end = new Date(shift.end_at).getTime(); // sem quartos programados, ou todos já cumpridos
+      view = { id: shift.id, tone: 'live', label: 'Turno em andamento', agent: `Equipe ${shift.team}`, timer: end > now ? clock(end - now) : '00:00', legenda: 'para terminar' };
     }
   }
 
-  if (!view) return null;
-  const live = view.tone === 'live';
+  const [mini, setMini] = useState(() => (ls(MINI) ?? (window.innerWidth < 900 ? '1' : '0')) === '1') // no celular, começa pequeno para não cobrir a matrícula;
+  const [fechado, setFechado] = useState(() => ls(FECHADO));
+  const [pos, setPos] = useState(lerPos);
+  const caixa = useRef<HTMLElement>(null);
+  const pega = useRef<{ x: number; y: number; px: number; py: number; andou: boolean } | null>(null);
+  const [solto, setSolto] = useState(false);
+  /** Sempre inteiro na tela, abaixo do topo. */
+  const dentro = (x: number, y: number) => {
+    const b = caixa.current?.getBoundingClientRect(), w = b?.width ?? 300, h = b?.height ?? 60;
+    return { x: Math.max(8, Math.min(window.innerWidth - w - 8, x)), y: Math.max(8, Math.min(window.innerHeight - h - 8, y)) };
+  };
+  useEffect(() => {
+    const cabe = () => setPos((p) => { if (!p) return p; const n = dentro(p.x, p.y); return n.x === p.x && n.y === p.y ? p : n; });
+    cabe(); window.addEventListener('resize', cabe);
+    return () => window.removeEventListener('resize', cabe);
+  }, [mini, view?.id]);
 
-  return (
-    <button
-      type="button"
-      onClick={() => navigate('/rondas')}
-      aria-label={`${view.label}: ${view.agent}, ${view.window}, ${view.timer}. Abrir Gestor de Rondas`}
-      className={cn(
-        'group flex w-full items-center gap-3 rounded-lg border px-3 py-2.5 text-left text-sm shadow-sm transition-colors animate-fade-in',
-        live ? 'border-emerald-500/30 bg-emerald-500/[0.07] hover:bg-emerald-500/[0.12]' : 'border-amber-500/30 bg-amber-500/[0.07] hover:bg-amber-500/[0.12]',
-        className,
-      )}
-    >
-      <span className="relative flex h-2 w-2 shrink-0" aria-hidden>
-        <span className={cn('absolute inline-flex h-full w-full rounded-full opacity-70 motion-safe:animate-ping', live ? 'bg-emerald-400' : 'bg-amber-400')} />
-        <span className={cn('relative inline-flex h-2 w-2 rounded-full', live ? 'bg-emerald-500' : 'bg-amber-500')} />
-      </span>
-      <span className={cn('shrink-0 text-[11px] font-bold uppercase tracking-[0.14em]', live ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400')}>
-        {view.label}
-      </span>
-      {/* key no agente: a troca de agente aparece com transição e é anunciada */}
-      <span key={view.agent} className="min-w-0 truncate font-semibold text-foreground animate-fade-in" aria-live="polite">{view.agent}</span>
-      <span className="hidden shrink-0 font-mono tabular-nums text-muted-foreground sm:inline">{view.window}</span>
-      <span className="shrink-0 font-mono tabular-nums text-foreground">{view.timer}</span>
-      {view.extra && <span className="hidden min-w-0 truncate text-muted-foreground md:inline">· {view.extra}</span>}
-      <span className="ml-auto hidden shrink-0 items-center gap-0.5 text-xs font-medium text-muted-foreground group-hover:text-foreground sm:inline-flex">
-        Gestor de Rondas <ChevronRight className="h-3.5 w-3.5" aria-hidden />
-      </span>
-    </button>
+  if (!view || fechado === view.id) return null;
+  const v = view;
+  const mover = (x: number, y: number, salva = false) => { const n = dentro(x, y); setPos(n); if (salva) guardar(POS, JSON.stringify(n)); };
+  const trocaMini = (m: boolean) => { setMini(m); guardar(MINI, m ? '1' : '0'); };
+  const segura = {
+    onPointerDown: (e: ReactPointerEvent) => {
+      if (e.button !== 0 || !caixa.current || (e.target as HTMLElement).closest('.rw-x')) return;
+      const b = caixa.current.getBoundingClientRect(); pega.current = { x: e.clientX, y: e.clientY, px: b.left, py: b.top, andou: false };
+    },
+    onPointerMove: (e: ReactPointerEvent) => {
+      const p = pega.current; if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y;
+      if (!p.andou && Math.hypot(dx, dy) < 6) return;
+      if (!p.andou) { p.andou = true; setSolto(true); try { caixa.current?.setPointerCapture(e.pointerId); } catch { /* ponteiro já solto */ } }
+      mover(p.px + dx, p.py + dy);
+    },
+    onPointerUp: (e: ReactPointerEvent) => { const p = pega.current; if (p?.andou) { mover(p.px + e.clientX - p.x, p.py + e.clientY - p.y, true); setSolto(false); window.setTimeout(() => { pega.current = null; }, 0); } else pega.current = null; },
+    onPointerCancel: () => { pega.current = null; setSolto(false); },
+    // Arrastar termina em clique no navegador: esse clique não abre nada.
+    onClickCapture: (e: ReactMouseEvent) => { if (pega.current?.andou) { e.stopPropagation(); e.preventDefault(); } },
+  };
+  const teclas = (e: ReactKeyboardEvent) => {
+    const d = { ArrowLeft: [-24, 0], ArrowRight: [24, 0], ArrowUp: [0, -24], ArrowDown: [0, 24] }[e.key]; if (!d || !caixa.current) return;
+    e.preventDefault(); const b = caixa.current.getBoundingClientRect(); mover(b.left + d[0], b.top + d[1], true);
+  };
+  const fechar = () => { setFechado(v.id); guardar(FECHADO, v.id); };
+
+  return createPortal(
+    <aside ref={caixa} className="rw" data-tone={v.tone} data-mini={mini} data-solto={solto} aria-label="Ronda em andamento" style={pos ? { left: pos.x, top: pos.y, right: 'auto', bottom: 'auto' } : undefined} {...segura}>
+      {mini ? (
+        <button type="button" className="rw-pill" aria-label={`${v.label}: ${v.agent}, ${v.timer} ${v.legenda}. Expandir`} onClick={() => trocaMini(false)}><i aria-hidden /><b>{v.agent}</b><span>{v.timer}</span></button>
+      ) : <>
+        <header>
+          <button type="button" className="rw-alca" aria-label="Mover o widget. Use as setas do teclado." onKeyDown={teclas}><GripVertical size={17} aria-hidden /></button>
+          <span><i aria-hidden />{v.label}</span>
+          <button type="button" className="rw-x" aria-label="Minimizar" title="Minimizar" onClick={() => trocaMini(true)}><Minus size={18} aria-hidden /></button>
+          <button type="button" className="rw-x" aria-label="Fechar até o próximo agente assumir" title="Fechar até a próxima troca" onClick={fechar}><X size={18} aria-hidden /></button>
+        </header>
+        <button type="button" className="rw-corpo" aria-label={`${v.agent}, ${v.timer} ${v.legenda}. ${v.proximo ? `Próximo: ${v.proximo}. ` : ''}Abrir o Gestor de rondas`} onClick={() => navigate('/rondas')}>
+          <b key={v.agent}>{v.agent}</b>
+          <span className="rw-tempo"><strong>{v.timer}</strong>{v.legenda}</span>
+          {v.parte !== undefined && <u aria-hidden><s style={{ transform: `scaleX(${Math.max(0, Math.min(1, v.parte))})` }} /></u>}
+          <span className="rw-prox"><span>{v.proximo ? <>Próximo: <em>{v.proximo}</em></> : v.tone === 'live' ? 'Último da escala' : 'Primeiro da escala'}</span><ChevronRight size={18} aria-hidden /></span>
+        </button>
+      </>}
+    </aside>, document.body,
   );
 }

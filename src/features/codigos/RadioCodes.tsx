@@ -85,7 +85,7 @@ export function RadioCodes() {
           reserva={<div className="rc-semradio"><b>{estado.codigo}</b><p>{active.meaning}</p></div>}
         />
         <button type="button" className="rc-virar" onClick={() => peca.current?.virar()}><RotateCw size={18} aria-hidden />Virar</button>
-        <p className="rc-dica">Segure o botão lateral para falar, gire o canal no topo e arraste para virar o rádio.</p>
+        <p className="rc-dica">Segure o botão lateral para falar. Gire o topo para trocar de canal.</p>
       </div>
 
       <div className="rc-lado">

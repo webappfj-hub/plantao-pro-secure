@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, BatteryFull, Binoculars, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Flag, Flashlight, Gavel, Grid3x3, Hand, Lock, MapPin, Pause, Play, RadioTower, RotateCcw, Star, Volume2, VolumeX } from 'lucide-react';
+import { ArrowLeft, BatteryFull, Binoculars, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Flashlight, Gavel, Grid3x3, Hand, Lock, MapPin, Pause, Play, RadioTower, RotateCcw, FireExtinguisher, Heart, Shield, Skull, Star, UserRoundCheck, Volume2, VolumeX } from 'lucide-react';
 import { Dialog, DialogClose, DialogDescription, DialogPortal, DialogTitle } from '@/components/ui/dialog';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { FullscreenButton } from '@/components/FullscreenButton';
@@ -15,10 +15,12 @@ import { criarCorrida } from '@/features/jogos/corrida';
 import { isMuted, play, setMuted } from '@/features/jogos/sfx';
 import capa from '@/assets/midias/ronda-noturna.webp';
 import { LEVELS, TILES_PER_SECOND, buildLevel, distances, readStars, saveStars, starsFor, type Level } from './maze';
+import { criarAmeacas, criarMaos, type Placar } from './ameacas';
 import './jogo.css';
 
 type Screen = 'menu' | 'play' | 'pause' | 'won' | 'lost';
-interface Hud { left: number; done: number }
+interface Hud { left: number; done: number; vida: number; abates: number }
+interface Resumo extends Placar { motivo: 'saida' | 'carga' | 'folego' }
 const KEYS: Record<string, [number, number]> = { arrowup: [0, -1], w: [0, -1], arrowdown: [0, 1], s: [0, 1], arrowleft: [-1, 0], a: [-1, 0], arrowright: [1, 0], d: [1, 0] };
 
 function Stars({ n, size = 18 }: { n: number; size?: number }) {
@@ -29,19 +31,22 @@ const FERRAMENTAS = [
   { id: 'lanterna', nome: 'Lanterna', Icon: Flashlight, img: maoImg, usar: 'Mudar o foco' },
   { id: 'radio', nome: 'Rádio', Icon: RadioTower, img: maoRadio, usar: 'Chamar a central' },
   { id: 'visao', nome: 'Visão noturna', Icon: Binoculars, img: maoBino, usar: 'Baixar o binóculo' },
-  { id: 'tonfa', nome: 'Tonfa', Icon: Gavel, img: maoTonfa, usar: 'Testar a porta' },
+  { id: 'tonfa', nome: 'Tonfa', Icon: Gavel, img: maoTonfa, usar: 'Golpear' },
+  { id: 'escudo', nome: 'Escudo', Icon: Shield, img: null, usar: 'Investir' },
+  { id: 'extintor', nome: 'Extintor', Icon: FireExtinguisher, img: null, usar: 'Disparar' },
 ] as const;
 type Ferramenta = (typeof FERRAMENTAS)[number]['id'];
 
 const CEL = 2.3, ALT = 2.75, OLHO = 1.62; // metros
 
 /** Uma partida: o pavilhão em 3D, só com a luz da lanterna e das emergências. */
-function Board({ level, paused, onHud, onEnd }: { level: Level; paused: boolean; onHud: (h: Hud) => void; onEnd: (won: boolean, left: number) => void }) {
+function Board({ level, paused, onHud, onEnd }: { level: Level; paused: boolean; onHud: (h: Hud) => void; onEnd: (won: boolean, left: number, r: Resumo) => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const mapa = useRef<HTMLCanvasElement>(null);
   const mao = useRef<HTMLImageElement>(null);
   const cenaRef = useRef<HTMLDivElement>(null);
   const msg = useRef<HTMLParagraphElement>(null);
+  const seta = useRef<HTMLDivElement>(null), alvoRef = useRef<HTMLDivElement>(null), poRef = useRef<HTMLElement>(null);
   const [ferr, setFerr] = useState<Ferramenta>('lanterna');
   const acao = useRef<{ trocar: (f: Ferramenta) => void; usar: () => void }>({ trocar: () => {}, usar: () => {} });
   const usarNome = FERRAMENTAS.find((f) => f.id === ferr)!.usar;
@@ -82,10 +87,10 @@ function Board({ level, paused, onHud, onEnd }: { level: Level; paused: boolean;
 
     // Portas de alojamento, luminárias apagadas e canos, distribuídos sempre do mesmo jeito em cada nível.
     const sorte = (x: number, y: number, k: number) => { const v = Math.sin(x * 127.1 + y * 311.7 + k * 74.7 + level.n) * 43758.5453; return v - Math.floor(v); };
-    const portas: { x: number; z: number; ry: number; cx: number; cy: number }[] = [], tubos: { x: number; z: number; ry: number }[] = [];
+    const portas: { x: number; z: number; ry: number; cx: number; cy: number; ix: number; iy: number }[] = [], tubos: { x: number; z: number; ry: number }[] = [];
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       if (wall[y][x]) continue;
-      [[0, -1, 0], [1, 0, -Math.PI / 2], [0, 1, Math.PI], [-1, 0, Math.PI / 2]].forEach(([dx, dy, ry], k) => { if (wall[y + dy]?.[x + dx] && sorte(x, y, k) < 0.3) portas.push({ x: px(x + 0.5 + dx * 0.5) - dx * 0.03, z: px(y + 0.5 + dy * 0.5) - dy * 0.03, ry, cx: x + 0.5 + dx * 0.5, cy: y + 0.5 + dy * 0.5 }); });
+      [[0, -1, 0], [1, 0, -Math.PI / 2], [0, 1, Math.PI], [-1, 0, Math.PI / 2]].forEach(([dx, dy, ry], k) => { if (wall[y + dy]?.[x + dx] && sorte(x, y, k) < 0.3) portas.push({ x: px(x + 0.5 + dx * 0.5) - dx * 0.03, z: px(y + 0.5 + dy * 0.5) - dy * 0.03, ry, cx: x + 0.5 + dx * 0.5, cy: y + 0.5 + dy * 0.5, ix: x, iy: y }); });
       if (sorte(x, y, 9) < 0.34) tubos.push({ x: px(x + 0.5), z: px(y + 0.5), ry: wall[y][x - 1] === false || wall[y][x + 1] === false ? Math.PI / 2 : 0 });
     }
     const instancias = (geo: T.BufferGeometry, mat: T.Material, itens: { x: number; z: number; ry: number }[], y: number, sombra = false) => { if (!itens.length) return; const m = new T.InstancedMesh(geo, mat, itens.length); itens.forEach((p, i) => { o3.position.set(p.x, y, p.z); o3.rotation.set(0, p.ry, 0); o3.updateMatrix(); m.setMatrixAt(i, o3.matrix); }); m.receiveShadow = true; m.castShadow = sombra; cena.add(m); };
@@ -130,8 +135,15 @@ function Board({ level, paused, onHud, onEnd }: { level: Level; paused: boolean;
 
     const som = criarCorrida();
     // Ferramentas: guarda uma, saca outra, e cada uma tem o próprio gesto.
-    const f = { atual: 'lanterna' as Ferramenta, prox: null as Ferramenta | null, alto: 0, uso: 0, foco: 0, focoA: 0, nv: 0, rota: 0, espera: 0, chamada: 0, aviso: 0 };
+    const f = { atual: 'lanterna' as Ferramenta, prox: null as Ferramenta | null, alto: 0, uso: 0, foco: 0, focoA: 0, nv: 0, rota: 0, espera: 0, chamada: 0, aviso: 0, po: 6, jato: 0 };
     const falar = (t: string, s = 4) => { if (msg.current) { msg.current.textContent = t; msg.current.dataset.on = 'true'; } f.aviso = s; };
+    const ameacas = criarAmeacas({
+      cena, level, CEL, ALT, me, portas, falar,
+      sentir: (q) => { tranco = q === 'dor' ? 2.6 : 1.3; navigator.vibrate?.(q === 'dor' ? [60, 40, 60] : 30); play(q === 'dor' ? 'dor' : q === 'bloqueio' ? 'bloqueio' : 'pancada'); hudAt = 0; if (q === 'dor' && cenaRef.current) { cenaRef.current.dataset.dor = 'false'; void cenaRef.current.offsetWidth; cenaRef.current.dataset.dor = 'true'; } },
+      carga: (k) => { left = Math.max(1, Math.min(level.battery, left + level.battery * k)); hudAt = 0; },
+      defende: () => f.atual === 'escudo' && !f.prox && f.alto > 0.7,
+    });
+    const maos = criarMaos();
     const rumo: { x: number; y: number }[] = [];
     const tracar = (alvo: { x: number; y: number }) => {
       rumo.length = 0; const d = distances(wall, alvo); let c = { x: Math.floor(me.x), y: Math.floor(me.y) };
@@ -146,24 +158,30 @@ function Board({ level, paused, onHud, onEnd }: { level: Level; paused: boolean;
         if (f.espera > 0) { falar(`Canal ocupado, aguarde ${Math.ceil(f.espera)} s`, 2); return; }
         f.uso = 2.4; f.espera = 14; som.radio(); falar('Central, aqui é a ronda. Solicito orientação.', 2.4); f.chamada = 1.6;
       } else if (f.atual === 'tonfa') { f.uso = 0.55; som.golpe(); }
+      else if (f.atual === 'escudo') { f.uso = 0.6; som.golpe(); }
+      else if (f.atual === 'extintor') {
+        if (f.po < 1) { play('no'); falar('Extintor vazio: a pilha verde também recarrega o pó', 2.5); return; }
+        f.po--; f.uso = 0.75; f.jato = 0; play('jato');
+      }
       else trocar('lanterna');
     };
     acao.current = { trocar, usar };
     const held = new Set<string>();
     let drag: { x: number; y: number; dx: number; dy: number } | null = null;
-    let left = level.battery, last = performance.now(), hudAt = 0, mapAt = 0, frame = 0, over = false, pe = 0;
+    let left = level.battery, last = performance.now(), hudAt = 0, mapAt = 0, frame = 0, over = false, pe = 0, toque = 0;
 
-    const down = (e: KeyboardEvent) => { const k = e.key.toLowerCase(); if (KEYS[k]) { held.add(k); e.preventDefault(); return; } if (e.repeat) return; if (k >= '1' && k <= '4') trocar(FERRAMENTAS[+k - 1].id); else if (k === ' ' || k === 'f' || k === 'e') { e.preventDefault(); usar(); } };
+    const down = (e: KeyboardEvent) => { const k = e.key.toLowerCase(); if (KEYS[k]) { held.add(k); e.preventDefault(); return; } if (e.repeat) return; if (k >= '1' && k <= '6') trocar(FERRAMENTAS[+k - 1].id); else if (k === ' ' || k === 'f' || k === 'e') { e.preventDefault(); usar(); } };
     const up = (e: KeyboardEvent) => held.delete(e.key.toLowerCase());
     const blur = () => { held.clear(); drag = null; };
-    const pd = (e: PointerEvent) => { cv.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, dx: 0, dy: 0 }; };
+    const pd = (e: PointerEvent) => { cv.setPointerCapture(e.pointerId); toque = e.timeStamp; drag = { x: e.clientX, y: e.clientY, dx: 0, dy: 0 }; };
     const pm = (e: PointerEvent) => {
       if (!drag) return;
       drag.dx = e.clientX - drag.x; drag.dy = e.clientY - drag.y;
       const m = Math.hypot(drag.dx, drag.dy);
       if (m > 54) { drag.x += (drag.dx / m) * (m - 54); drag.y += (drag.dy / m) * (m - 54); }
     };
-    const pu = () => { drag = null; };
+    // Toque curto, sem arrastar, usa a ferramenta.
+    const pu = (e: PointerEvent) => { if (drag && e.type === 'pointerup' && Math.hypot(drag.dx, drag.dy) < 8 && e.timeStamp - toque < 260) usar(); drag = null; };
     window.addEventListener('keydown', down); window.addEventListener('keyup', up); window.addEventListener('blur', blur);
     cv.addEventListener('pointerdown', pd); cv.addEventListener('pointermove', pm); cv.addEventListener('pointerup', pu); cv.addEventListener('pointercancel', pu);
 
@@ -186,6 +204,8 @@ function Board({ level, paused, onHud, onEnd }: { level: Level; paused: boolean;
         const p = Math.floor(me.anda / 1.25); if (p !== pe) { pe = p; som.passo(p % 2 === 0); }
       }
       som.vento(0.9);
+      ameacas.passo(dt); if (f.atual === 'lanterna' && f.foco && !f.prox) ameacas.queimar(dt);
+      if (ameacas.placar.vida <= 0) { over = true; cb.current.onEnd(false, left, { ...ameacas.placar, motivo: 'folego' }); play('lose'); return; }
       left -= dt * (f.nv > 0.5 ? 1.4 : 1);
       f.espera = Math.max(0, f.espera - dt); f.rota = Math.max(0, f.rota - dt);
       if (f.chamada > 0) { f.chamada -= dt; if (f.chamada <= 0) {
@@ -197,19 +217,19 @@ function Board({ level, paused, onHud, onEnd }: { level: Level; paused: boolean;
       const nextPost = done.indexOf(false);
       level.posts.forEach((c, i) => {
         if (done[i] || !at(c) || (level.ordered && i !== nextPost)) return;
-        done[i] = true; hudAt = 0; play('target');
+        done[i] = true; ameacas.placar.vida = Math.min(5, ameacas.placar.vida + 1); hudAt = 0; play('target');
         const t = totens[i].tela.material as T.MeshBasicMaterial; t.map?.dispose(); t.map = visor('OK', '#41e08a');
         if (done.every(Boolean)) { const q = placa.material as T.MeshBasicMaterial; q.map?.dispose(); q.map = letreiro('SAÍDA', '#168a4d'); luzSaida.color.set(0x4dff9e); som.radio(); }
       });
-      level.packs.forEach((c, i) => { if (!packs[i] && at(c)) { packs[i] = true; pilhas[i].visible = false; left = Math.min(level.battery, left + level.battery * 0.22); hudAt = 0; play('flip'); } });
-      if (done.every(Boolean) && at(level.exit)) { over = true; cb.current.onEnd(true, left); play('win'); }
-      else if (left <= 0) { over = true; cb.current.onEnd(false, 0); play('lose'); }
+      level.packs.forEach((c, i) => { if (!packs[i] && at(c)) { packs[i] = true; f.po = Math.min(6, f.po + 3); pilhas[i].visible = false; left = Math.min(level.battery, left + level.battery * 0.22); hudAt = 0; play('flip'); } });
+      if (done.every(Boolean) && at(level.exit)) { over = true; cb.current.onEnd(true, left, { ...ameacas.placar, motivo: 'saida' }); play('win'); }
+      else if (left <= 0) { over = true; cb.current.onEnd(false, 0, { ...ameacas.placar, motivo: 'carga' }); play('lose'); }
     };
 
     const usoAntes = { v: 0 };
     /** Pose da mão na tela: guarda, saca, balança com o passo e faz o gesto de uso. */
     const maoPose = (dt: number, passo: number, forca: number) => {
-      if (f.prox) { f.alto -= dt * 5.5; if (f.alto <= 0) { f.alto = 0; f.atual = f.prox; f.prox = null; const d = FERRAMENTAS.find((q) => q.id === f.atual)!; if (mao.current) { mao.current.src = d.img; mao.current.dataset.f = f.atual; } } }
+      if (f.prox) { f.alto -= dt * 5.5; if (f.alto <= 0) { f.alto = 0; f.atual = f.prox; f.prox = null; const d = FERRAMENTAS.find((q) => q.id === f.atual)!; if (mao.current && d.img) { mao.current.src = d.img; mao.current.dataset.f = f.atual; } } }
       else f.alto = Math.min(1, f.alto + dt * 3.6);
       f.uso = Math.max(0, f.uso - dt);
       const e = 1 - (1 - f.alto) ** 3, u = f.uso;
@@ -219,9 +239,13 @@ function Board({ level, paused, onHud, onEnd }: { level: Level; paused: boolean;
       if (f.atual === 'radio') { const v = Math.min(1, Math.max(0, Math.min((2.4 - u) * 4, u * 4))) * (u > 0 ? 1 : 0); y += 16 - v * 24; x += v * 16; r += -4 + v * 9; k = 1 + v * 0.12; }
       if (f.atual === 'tonfa') { const p = u > 0 ? 1 - u / 0.55 : 0, arma = p < 0.35 ? p / 0.35 : 0, bate = p >= 0.35 ? Math.max(0, 1 - (p - 0.35) / 0.65) : 0; r += arma * 20 - bate * 38; x += arma * 9 - bate * 26; y += 6 + arma * 4 - bate * 14; k = 1 + bate * 0.12; }
       if (f.atual === 'visao') { const s = Math.max(0, (f.alto - 0.45) / 0.55); k = 1 + s * s * 1.5; y -= s * s * 18; }
-      if (mao.current) { mao.current.style.transform = `translate(${x.toFixed(2)}%, ${y.toFixed(2)}%) rotate(${r.toFixed(2)}deg) scale(${k.toFixed(3)})`; mao.current.style.opacity = f.atual === 'visao' ? String(Math.max(0, 1 - Math.max(0, f.alto - 0.75) * 4)) : '1'; }
-      // Instante do impacto da tonfa: procura a porta à frente.
-      if (f.atual === 'tonfa' && usoAntes.v > 0.33 && u <= 0.33 && u > 0) {
+      if (mao.current) { mao.current.style.transform = `translate(${x.toFixed(2)}%, ${y.toFixed(2)}%) rotate(${r.toFixed(2)}deg) scale(${k.toFixed(3)})`; mao.current.style.opacity = f.atual === 'escudo' || f.atual === 'extintor' ? '0' : f.atual === 'visao' ? String(Math.max(0, 1 - Math.max(0, f.alto - 0.75) * 4)) : '1'; }
+      const tresD = f.atual === 'escudo' || f.atual === 'extintor' ? f.atual : null;
+      maoVista = maos.pose(tresD, f.alto, u > 0 ? 1 - u / (tresD === 'escudo' ? 0.6 : 0.75) : 0, passo * forca, me.va, camera.aspect);
+      if (f.atual === 'escudo' && usoAntes.v > 0.42 && u <= 0.42 && u > 0) ameacas.golpear('escudo');
+      if (f.atual === 'extintor' && u > 0) { const ox = Math.cos(me.a), oz = Math.sin(me.a); ameacas.jato(camera.position.x + ox * 0.95 - oz * 0.05, camera.position.y - 0.25, camera.position.z + oz * 0.95 + ox * 0.05); if (usoAntes.v > 0.55 && u <= 0.55) ameacas.golpear('extintor'); }
+      // Instante do impacto da tonfa: primeiro quem ataca, depois a porta à frente.
+      if (f.atual === 'tonfa' && usoAntes.v > 0.33 && u <= 0.33 && u > 0 && !ameacas.golpear('tonfa')) {
         const alvo = portas.map((p) => { const ax = p.cx - me.x, ay = p.cy - me.y, d = Math.hypot(ax, ay); return { p, d, c: (ax * Math.cos(me.a) + ay * Math.sin(me.a)) / Math.max(d, 0.01) }; }).filter((q) => q.d < 0.95 && q.c > 0.55).sort((a, b) => a.d - b.d)[0];
         if (alvo) {
           som.metal(); navigator.vibrate?.(35); tranco = 1;
@@ -232,7 +256,7 @@ function Board({ level, paused, onHud, onEnd }: { level: Level; paused: boolean;
       }
       usoAntes.v = u;
     };
-    let tranco = 0;
+    let tranco = 0, maoVista = false;
     const draw = (t: number, dt: number) => {
       const passo = Math.sin((me.anda / 1.25) * Math.PI), forca = Math.min(1, Math.abs(me.v) / 2.4), dx = Math.cos(me.a), dz = Math.sin(me.a);
       const retrato = camera.aspect < 1, fov = retrato ? 74 : 62;
@@ -245,10 +269,15 @@ function Board({ level, paused, onHud, onEnd }: { level: Level; paused: boolean;
       abertura += (livreM - abertura) * Math.min(1, dt * 6);
       const junto = Math.max(0.05, Math.min(1, (abertura / 5) ** 1.6)); ambiente.intensity = 0.75 + (1 - Math.min(1, abertura / 4)) * 1.5 * Math.min(1, 0.3 + carga);
       lanterna.intensity = 84 * junto * Math.max(0.45, Math.min(1, 0.5 + carga)) * falha * (over && left <= 0 ? 0 : 1);
-      const lado = 0.05 + 0.13 * Math.min(1, abertura / 4); lanterna.position.set(camera.position.x - dz * lado - dx * 0.25, OLHO - lado, camera.position.z + dx * lado - dz * 0.25);
+      const desvio = 0.05 + 0.13 * Math.min(1, abertura / 4); lanterna.position.set(camera.position.x - dz * desvio - dx * 0.25, OLHO - desvio, camera.position.z + dx * desvio - dz * 0.25);
       mira.lerp(new T.Vector3(dx, 0, dz), 1 - Math.exp(-dt * 11)); if (mira.lengthSq() < 0.01) mira.set(dx, 0, dz);
-      lanterna.target.position.set(lanterna.position.x + mira.x * 6 + dz * lado, OLHO - 0.4 + passo * 0.09 * forca, lanterna.position.z + mira.z * 6 - dx * lado);
-      maoPose(dt, passo, forca); tranco = Math.max(0, tranco - dt * 7); camera.rotation.x += tranco * 0.012;
+      lanterna.target.position.set(lanterna.position.x + mira.x * 6 + dz * desvio, OLHO - 0.4 + passo * 0.09 * forca, lanterna.position.z + mira.z * 6 - dx * desvio);
+      maoPose(dt, passo, forca); tranco = Math.max(0, tranco - dt * 7); camera.rotation.x += tranco * 0.012; camera.rotation.z += tranco > 1.4 ? Math.sin(t / 22) * 0.02 : 0;
+      ameacas.desenhar(pausedRef.current ? 0 : dt, t);
+      const lado = ameacas.aviso(), ri = ameacas.rumoInterno();
+      if (seta.current) { seta.current.style.opacity = lado === null ? '0' : '1'; if (lado !== null) seta.current.style.transform = `rotate(${lado}rad)`; }
+      if (alvoRef.current) { alvoRef.current.dataset.on = String(!!ri); if (ri) { (alvoRef.current.firstElementChild as HTMLElement).style.transform = `rotate(${ri.lado}rad)`; const tx = `${ameacas.interno?.estado === 'conduz' ? 'Conduza ao alojamento' : 'Interno em fuga'}, ${Math.max(1, Math.round(ri.d * CEL))} m`, sp = alvoRef.current.lastElementChild!; if (sp.textContent !== tx) sp.textContent = tx; } }
+      if (poRef.current && poRef.current.textContent !== String(f.po)) poRef.current.textContent = String(f.po);
       f.focoA += (f.foco - f.focoA) * Math.min(1, dt * 7); lanterna.angle = 0.68 - f.focoA * 0.4; lanterna.intensity *= (f.atual === 'lanterna' ? 0.8 + f.focoA * 1.5 : 0.62);
       const nvAlvo = f.atual === 'visao' && f.alto > 0.8 && !f.prox ? 1 : 0; f.nv += (nvAlvo - f.nv) * Math.min(1, dt * (nvAlvo ? 7 : 14));
       if (f.nv > 0.01) { ambiente.intensity += f.nv * 5.2; lanterna.intensity *= 1 - f.nv * 0.93; }
@@ -261,6 +290,7 @@ function Board({ level, paused, onHud, onEnd }: { level: Level; paused: boolean;
       pilhas.forEach((g, i) => { g.rotation.y = t / 600; g.position.y = 0.95 + Math.sin(t / 420 + i) * 0.05; });
       po.position.set(camera.position.x, Math.sin(t / 3000) * 0.1, camera.position.z); po.rotation.y = t / 26000;
       r.render(cena, camera);
+      if (maoVista) { r.autoClear = false; r.clearDepth(); r.render(maos.cena, maos.camera); r.autoClear = true; }
       const mc = mapa.current, ctx = mc?.getContext('2d');
       if (mc && ctx && t - mapAt > 90) {
         mapAt = t; const m = Math.floor(Math.min(320 / w, 280 / h)); if (mc.width !== w * m) { mc.width = w * m; mc.height = h * m; }
@@ -270,6 +300,10 @@ function Board({ level, paused, onHud, onEnd }: { level: Level; paused: boolean;
         level.posts.forEach((c, i) => { ctx.fillStyle = done[i] ? '#2fbf73' : !level.ordered || i === prox ? '#ffc24a' : '#8b7a52'; ctx.beginPath(); ctx.arc((c.x + 0.5) * m, (c.y + 0.5) * m, m * 0.5, 0, 7); ctx.fill(); });
         level.packs.forEach((c, i) => { if (packs[i]) return; ctx.fillStyle = '#35d07f'; ctx.fillRect((c.x + 0.33) * m, (c.y + 0.15) * m, m * 0.34, m * 0.7); });
         ctx.fillStyle = done.every(Boolean) ? '#2fbf73' : '#d4574e'; ctx.fillRect(level.exit.x * m, level.exit.y * m, m, m);
+        const cs = ameacas.alojamento; ctx.fillStyle = '#4f9dff'; ctx.fillRect(cs.x * m, cs.y * m, m, m);
+        const bola = (x: number, y: number, cor: string, k: number) => { ctx.fillStyle = cor; ctx.beginPath(); ctx.arc(x * m, y * m, m * k, 0, 7); ctx.fill(); };
+        ameacas.males.forEach((o) => { if (f.nv > 0.5 || Math.hypot(o.x - me.x, o.y - me.y) < 5) bola(o.x, o.y, o.tipo === 'vulto' ? '#8fe6ff' : '#ff6a2b', 0.48); });
+        const it = ameacas.interno; if (it) { bola(it.x, it.y, '#fff', 0.72); bola(it.x, it.y, '#e0232e', 0.52); }
         ctx.save(); ctx.translate(me.x * m, me.y * m); ctx.rotate(me.a); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(m * 0.95, 0); ctx.lineTo(-m * 0.6, -m * 0.62); ctx.lineTo(-m * 0.3, 0); ctx.lineTo(-m * 0.6, m * 0.62); ctx.fill(); ctx.restore();
       }
     };
@@ -279,12 +313,12 @@ function Board({ level, paused, onHud, onEnd }: { level: Level; paused: boolean;
       last = t;
       if (!pausedRef.current && !over) step(dt);
       draw(t, dt);
-      if (t - hudAt > 180) { hudAt = t; cb.current.onHud({ left: Math.max(0, left), done: done.filter(Boolean).length }); }
+      if (t - hudAt > 180) { hudAt = t; cb.current.onHud({ left: Math.max(0, left), done: done.filter(Boolean).length, vida: Math.max(0, ameacas.placar.vida), abates: ameacas.placar.abates }); }
       frame = requestAnimationFrame(loop);
     };
     frame = requestAnimationFrame(loop);
     return () => {
-      cancelAnimationFrame(frame); palco.fechar(); som.parar(); acao.current = { trocar: () => {}, usar: () => {} };
+      cancelAnimationFrame(frame); ameacas.fechar(); maos.fechar(); palco.fechar(); som.parar(); acao.current = { trocar: () => {}, usar: () => {} };
       window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', blur);
       cv.removeEventListener('pointerdown', pd); cv.removeEventListener('pointermove', pm); cv.removeEventListener('pointerup', pu); cv.removeEventListener('pointercancel', pu);
     };
@@ -296,9 +330,12 @@ function Board({ level, paused, onHud, onEnd }: { level: Level; paused: boolean;
       <div className="jg-nv" aria-hidden />
       <img ref={mao} src={maoImg} alt="" className="jg-mao" data-f="lanterna" />
       <canvas ref={mapa} className="jg-mapa" aria-hidden />
+      <div className="jg-dor" aria-hidden />
+      <div ref={seta} className="jg-seta" aria-hidden><i /></div>
+      <div ref={alvoRef} className="jg-alvo" data-on="false" aria-hidden><i><ChevronUp size={22} strokeWidth={3} /></i><span /></div>
       <p className="jg-msg" ref={msg} role="status" data-on="false" />
       <div className="jg-ferr" role="toolbar" aria-label="Ferramentas da ronda">
-        {FERRAMENTAS.map((f, i) => <button key={f.id} type="button" aria-pressed={ferr === f.id} aria-label={f.nome} title={`${f.nome} (${i + 1})`} onPointerDown={(e) => { e.preventDefault(); acao.current.trocar(f.id); }} onClick={(e) => { if (e.detail === 0) acao.current.trocar(f.id); }}><f.Icon size={21} aria-hidden /><small>{f.nome}</small></button>)}
+        {FERRAMENTAS.map((f, i) => <button key={f.id} type="button" aria-pressed={ferr === f.id} aria-label={f.nome} title={`${f.nome} (${i + 1})`} onPointerDown={(e) => { e.preventDefault(); acao.current.trocar(f.id); }} onClick={(e) => { if (e.detail === 0) acao.current.trocar(f.id); }}><f.Icon size={21} aria-hidden /><small>{f.nome}</small>{f.id === 'extintor' && <em ref={poRef}>6</em>}</button>)}
         <button type="button" className="jg-usar" onPointerDown={(e) => { e.preventDefault(); acao.current.usar(); }} onClick={(e) => { if (e.detail === 0) acao.current.usar(); }}><Hand size={20} aria-hidden />{usarNome}</button>
       </div>
       {erro && <p className="jg-erro" role="alert">Este aparelho não conseguiu abrir o jogo em 3D.</p>}
@@ -341,15 +378,18 @@ export default function RondaNoturna({ open, onOpenChange, status, onWin }: { op
   const [mudo, setMudo] = useState(isMuted);
   const [run, setRun] = useState(0);
   const [stars, setStars] = useState<number[]>(readStars);
-  const [hud, setHud] = useState<Hud>({ left: 0, done: 0 });
+  const [hud, setHud] = useState<Hud>({ left: 0, done: 0, vida: 5, abates: 0 });
+  const [resumo, setResumo] = useState<Resumo | null>(null);
   const [aspect, setAspect] = useState(stageAspect);
   const level = useMemo(() => buildLevel(n, aspect), [n, aspect]);
   const unlocked = Math.min(LEVELS, stars.filter((s) => s > 0).length + 1);
   const total = stars.reduce((a, b) => a + b, 0);
-  const start = (k: number) => { const a = stageAspect(); setAspect(a); setN(k); setRun((r) => r + 1); setHud({ left: buildLevel(k, a).battery, done: 0 }); setScreen('play'); };
-  const end = useCallback((won: boolean, left: number) => {
-    if (won) { setStars(saveStars(level.n, starsFor(left, level.battery))); onWin?.(starsFor(left, level.battery)); }
-    setHud((h) => ({ ...h, left }));
+  const start = (k: number) => { const a = stageAspect(); setAspect(a); setN(k); setRun((r) => r + 1); setHud({ left: buildLevel(k, a).battery, done: 0, vida: 5, abates: 0 }); setScreen('play'); };
+  const end = useCallback((won: boolean, left: number, q: Resumo) => {
+    // Interno que saiu custa uma estrela.
+    const nota = Math.max(1, starsFor(left, level.battery) - q.fugiram);
+    if (won) { setStars(saveStars(level.n, nota)); onWin?.(nota); }
+    setResumo(q); setHud((h) => ({ ...h, left, vida: Math.max(0, q.vida), abates: q.abates }));
     setScreen(won ? 'won' : 'lost');
   }, [level]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!open) setScreen('menu'); }, [open]);
@@ -372,6 +412,8 @@ export default function RondaNoturna({ open, onOpenChange, status, onWin }: { op
             {screen !== 'menu' && <>
               <span className="jg-lv">Nível {n}</span>
               <span><MapPin size={17} aria-hidden />{hud.done} de {level.posts.length}</span>
+              <span className="jg-vida" role="img" aria-label={`Fôlego ${hud.vida} de 5`}>{[1, 2, 3, 4, 5].map((i) => <Heart key={i} size={17} data-on={i <= hud.vida} fill="currentColor" aria-hidden />)}</span>
+              <span className="jg-abates"><Skull size={17} aria-hidden />{hud.abates}</span>
               <span className="jg-bat" data-low={pct < 25}><BatteryFull size={18} aria-hidden /><i><u style={{ width: `${pct}%` }} /></i>{pct}%</span>
             </>}
             {status && <span className="jg-round" role="status">{status}</span>}
@@ -387,14 +429,15 @@ export default function RondaNoturna({ open, onOpenChange, status, onWin }: { op
               <img src={capa} alt="" />
               <div>
                 <h2>Patrulha Noturna</h2>
-                <p>A luz caiu. Confira todos os postos e chegue à saída antes de a lanterna apagar.</p>
+                <p>A luz caiu e algo anda pelo pavilhão. Confira os postos, impeça as fugas e chegue à saída.</p>
                 <ul>
-                  <li><MapPin size={18} aria-hidden />Passe por cada posto amarelo. Do nível 5 em diante, siga a ordem dos números.</li>
-                  <li><BatteryFull size={18} aria-hidden />A pilha verde recarrega a lanterna.</li>
-                  <li><Gavel size={18} aria-hidden />Portas com luz âmbar pedem o teste com a tonfa: cada uma devolve 10% de carga. Perdido? Chame a central pelo rádio.</li>
-                  <li><Flag size={18} aria-hidden />A saída abre quando todos os postos estiverem conferidos.</li>
+                  <li><MapPin size={18} aria-hidden />Passe por cada posto amarelo. Do nível 5 em diante, siga a ordem dos números. A saída abre no fim.</li>
+                  <li><Gavel size={18} aria-hidden />Criaturas: tonfa, escudo ou extintor. Com o escudo na mão, ataques pela frente são barrados.</li>
+                  <li><Flashlight size={18} aria-hidden />Vultos: concentre o foco da lanterna neles ou use o extintor.</li>
+                  <li><UserRoundCheck size={18} aria-hidden />Interno em fuga, de vermelho: alcance e siga junto até o alojamento. Com ele não se usa força.</li>
+                  <li><BatteryFull size={18} aria-hidden />A pilha verde recarrega a lanterna e o extintor. Portas com luz âmbar pedem o teste com a tonfa.</li>
                 </ul>
-                <p className="jg-how">Setas para andar e virar, 1 a 4 para trocar de ferramenta e espaço para usar. No celular, use o direcional e os botões na tela.</p>
+                <p className="jg-how">Setas para andar e virar, 1 a 6 para trocar de ferramenta e espaço ou um clique para usar. No celular, use o direcional e os botões na tela.</p>
                 <button type="button" className="gr-btn" onClick={() => start(unlocked)}><Play size={19} fill="currentColor" aria-hidden />{total ? `Continuar no nível ${unlocked}` : 'Começar'}</button>
               </div>
               <section aria-label="Níveis">
@@ -411,9 +454,10 @@ export default function RondaNoturna({ open, onOpenChange, status, onWin }: { op
               {screen !== 'play' && (
                 <div className="jg-over" role="alertdialog" aria-label="Fim de partida ou pausa">
                   <div>
-                    {screen === 'won' && <Stars n={starsFor(hud.left, level.battery)} size={44} />}
-                    <h2>{screen === 'won' ? (n === LEVELS ? 'Ronda completa' : 'Posto a posto, tudo conferido') : screen === 'lost' ? 'A lanterna apagou' : 'Jogo pausado'}</h2>
+                    {screen === 'won' && <Stars n={Math.max(1, starsFor(hud.left, level.battery) - (resumo?.fugiram ?? 0))} size={44} />}
+                    <h2>{screen === 'won' ? (n === LEVELS ? 'Ronda completa' : 'Posto a posto, tudo conferido') : screen === 'lost' ? (resumo?.motivo === 'folego' ? 'Você ficou sem fôlego' : 'A lanterna apagou') : 'Jogo pausado'}</h2>
                     <p>{screen === 'won' ? `Sobrou ${pct}% de carga.` : screen === 'lost' ? `Você conferiu ${hud.done} de ${level.posts.length} postos.` : `Nível ${n}, ${pct}% de carga.`}</p>
+                    {screen !== 'pause' && resumo && <ul className="jg-resumo"><li><Skull size={18} aria-hidden /><b>{resumo.abates}</b>ameaças vencidas</li><li><UserRoundCheck size={18} aria-hidden /><b>{resumo.conduzidos} de {resumo.fugas}</b>internos reconduzidos</li></ul>}
                     {screen === 'pause' && <button type="button" autoFocus className="gr-btn" onClick={() => setScreen('play')}><Play size={18} fill="currentColor" aria-hidden />Voltar ao jogo</button>}
                     {screen === 'won' && n < LEVELS && <button type="button" autoFocus className="gr-btn" onClick={() => start(n + 1)}>Ir para o nível {n + 1}</button>}
                     <button type="button" className={screen === 'lost' ? 'gr-btn' : 'gr-btn-line'} onClick={() => start(n)}><RotateCcw size={18} aria-hidden />Repetir o nível</button>

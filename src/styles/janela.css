@@ -1,0 +1,69 @@
+/*
+ * Página inicial em uma janela: cada item do menu abre a sua área, do tamanho da tela,
+ * com um rodapé fino. Em janelas muito baixas a área rola por dentro.
+ */
+.ph .ph-nav button[aria-current='page'] { font-weight: 680; } .ph .ph-nav button[aria-current='page']::after { transform: none; }
+.ph[data-area] .ph-consult { padding-top: calc(var(--app-header-height) + 14px); }
+.ph-dock button[aria-current='page'] { color: hsl(var(--act)); }
+.ph-sobreqr { position: relative; } .ph-sobreqr summary { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; cursor: pointer; list-style: none; } .ph-sobreqr summary::-webkit-details-marker { display: none; }
+.ph-sobreqr .ph-qr { position: absolute; z-index: 30; left: 0; bottom: calc(100% + 10px); width: min(400px, 86vw); margin: 0; background: hsl(var(--card)); color: hsl(var(--foreground)); box-shadow: 0 18px 44px hsl(var(--uh) 70% 4% / .55); }
+
+@media not all and (min-width: 1081px) and (min-height: 540px) { .ph[data-area='inicio'] .ph-head-unit { display: none; } }
+@media (min-width: 1081px) and (min-height: 540px) {
+  .ph[data-area] { display: flex; flex-direction: column; height: 100dvh; padding-bottom: 0; overflow: clip; }
+  .ph[data-area] > .ph-start, .ph[data-area] > .ph-consult { flex: 1; min-height: 0; }
+  .ph[data-area] .ph-end { position: relative; z-index: 5; flex: none; padding: 0; overflow: visible; }
+  .ph[data-area] .ph-foot { flex-wrap: nowrap; gap: 4px 24px; padding-block: 0; min-height: 36px; font-size: .875rem; white-space: nowrap; } .ph[data-area] .ph-foot button { padding: 4px 0; } .ph[data-area] .ph-legal { margin-left: auto; overflow: hidden; text-overflow: ellipsis; font-size: .8125rem; }
+
+  /* Equipes: a unidade fica no topo, como nas outras áreas, e o menu não muda de lugar */
+  .ph[data-area] .ph-start .ph-top { display: contents; } .ph[data-area] .ph-start .ph-top .un-btn { display: none; } .ph[data-area] .ph-start > .ph-wrap { position: relative; } .ph[data-area] .ph-top .lo-pill { position: absolute; top: 4px; right: 210px; }
+  .ph[data-area] .ph-start { padding: calc(var(--app-header-height) + 12px) 0 12px; }
+  .ph[data-area] .ph-start > .ph-wrap { display: flex; flex-direction: column; height: 100%; min-height: 0; overflow: hidden auto; scrollbar-width: none; }
+  .ph[data-area] .ph-start > .ph-wrap > * { flex: none; } .ph[data-area] .ph-start > .ph-wrap > .tc { flex: 1 0 auto; display: flex; flex-direction: column; }
+  .ph[data-area] .ph-teams { flex: 1 0 clamp(160px, 26dvh, 220px); height: auto; }
+  .ph[data-area] .ph-tile .ob-slot { margin-bottom: 0; }
+
+  /* Escala, códigos e unidades */
+  .ph[data-area] .ph-consult { display: block; padding-bottom: 12px; } .ph[data-area] .ph-consult > .ph-wrap { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+  .ph[data-area] #ph-panel { flex: 1; min-height: 0; }
+  .ph[data-area] .ph-scale { height: 100%; } .ph[data-area] .ph-scale > section { min-height: 0; align-self: stretch; }
+  .ph[data-area] .ph-scale > section:first-of-type { overflow: hidden auto; scrollbar-width: thin; }
+  .ph[data-area] .ph-month { overflow: hidden; } .ph[data-area] .ph-month .fl { min-height: 0; } .ph[data-area] .ph-day { min-height: 0; } .ph[data-area] .ph-cal { grid-auto-rows: minmax(0, 1fr); min-height: 0; }
+  .ph[data-area='unidades'] #ph-panel { display: flex; flex-direction: column; } .ph[data-area] .ph-units { flex: 1; min-height: 0; margin-top: 0; align-items: center; } .ph[data-area] .ph-units > * { max-height: 100%; min-height: 0; } .ph[data-area] .ph-units > div:last-child { overflow: hidden auto; scrollbar-width: thin; }
+  .ph[data-area] .ph-map { width: min(100%, calc((100dvh - 200px) * 1.39)); justify-self: center; } .ph[data-area] .ph-unitpic { aspect-ratio: auto; height: clamp(150px, 38dvh, 420px); margin-bottom: 12px; } .ph[data-area] .ph-unitlist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; margin-top: 6px; } .ph[data-area] .ph-unitlist li:only-child { grid-column: 1 / -1; }
+}
+/* O menu do topo já troca de área; as abas ficam só onde ele não aparece. */
+@media (min-width: 1201px) { .ph[data-area] .ph-tabbar { display: none; } }
+
+/* Janela de notebook: tudo um pouco mais junto */
+@media (min-width: 1081px) and (min-height: 540px) and (max-height: 800px) {
+  .ph[data-area] .ph-start h1 { font-size: clamp(2.5rem, 8dvh, 3.75rem); }
+  .ph[data-area] .sr { margin: 8px 0 8px; } .ph[data-area] .tc-days { margin-bottom: 8px; }
+  .ph[data-area] .ph-quick { margin-top: 10px; gap: 10px; } .ph[data-area] .ph-box { padding: 10px 16px; }
+  .ph[data-area] .ph-start .ph-tile:not(.ph-tile-main) { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; align-items: center; gap: 0 12px; min-height: 92px; padding: 8px 14px; text-align: left; }
+  .ph[data-area] .ph-tile .ob-slot { grid-row: 1 / 3; width: 50px; height: 50px; } .ph[data-area] .ph-tile .ob { zoom: .72; } .ph[data-area] .ph-tile b { align-self: end; min-height: 0; font-size: 1rem; line-height: 1.2; } .ph[data-area] .ph-tile small { align-self: start; font-size: .8125rem; line-height: 1.25; }
+  .ph[data-area] .ph-team[data-duty='true'] > .tc-name em { position: absolute; right: 16px; bottom: 0; margin: 0; }
+  .ph[data-area] .ph-scale > section:first-of-type { padding: 14px 18px; } .ph[data-area] .ph-lead1 { padding-top: 10px; } .ph[data-area] .ph-next { margin: 10px 0; } .ph[data-area] .ph-next li { padding: 4px; }
+  .ph[data-area] .ph-scale .ph-lead1 ~ .ph-note { display: none; } .ph[data-area] .ww { margin-top: 12px; padding-top: 10px; } .ph[data-area] .ww label { margin-bottom: 5px; } .ph[data-area] .ww .ph-field { height: 44px; } .ph[data-area] .ww-chips { margin: 8px 0; }
+  .ph[data-area] .ph-monthbar { margin-bottom: 8px; } .ph[data-area] .ph-month { padding-top: 12px; }
+}
+.ph-sobreqr .ph-qr figcaption { white-space: normal; } .light-theme .ph[data-area] .ph-foot { color: hsl(var(--foreground)); }
+
+/* Widget da ronda: solto sobre a página, arrasta, minimiza e fecha */
+.rw { position: fixed; z-index: 60; right: 18px; bottom: 54px; width: 292px; border-radius: 12px; overflow: hidden; background: #F4EFE2; color: #14222A; font-family: 'Archivo', system-ui, sans-serif; box-shadow: 0 16px 36px -10px hsl(var(--uh) 70% 4% / .7), 0 0 0 1px rgb(0 0 0 / .12); touch-action: none; user-select: none; animation: rw-in .35s var(--firme); transition: box-shadow .2s; }
+@keyframes rw-in { from { opacity: 0; transform: translateY(14px); } }
+.rw[data-solto='true'] { cursor: grabbing; box-shadow: 0 30px 54px -12px hsl(var(--uh) 70% 4% / .8), 0 0 0 2px hsl(var(--act)); }
+.rw header { display: flex; align-items: center; height: 38px; padding-right: 3px; background: #14222A; color: #F4EFE2; cursor: grab; } .rw[data-solto='true'] header { cursor: grabbing; }
+.rw header > span { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .875rem; font-weight: 600; }
+.rw i { flex: none; width: 9px; height: 9px; border-radius: 50%; background: #35C27C; } .rw[data-tone='live'] i { animation: rw-vivo 1.8s ease-out infinite; } .rw[data-tone='scheduled'] i { background: hsl(var(--act)); } @keyframes rw-vivo { from { box-shadow: 0 0 0 0 rgb(53 194 124 / .7); } 70%, to { box-shadow: 0 0 0 8px transparent; } }
+.rw-alca { display: grid; place-items: center; width: 30px; height: 100%; cursor: inherit; opacity: .6; } .rw-x { display: grid; place-items: center; width: 34px; height: 32px; border-radius: 7px; } @media (hover: hover) { .rw-x:hover { background: rgb(255 255 255 / .16); } }
+.rw-corpo { display: grid; width: 100%; padding: 11px 14px 10px; text-align: left; } @media (hover: hover) { .rw-corpo:hover { background: #fffaf0; } .rw-corpo:hover .rw-prox svg { transform: translateX(3px); } }
+.rw-corpo > b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.375rem; line-height: 1.15; font-weight: 760; font-stretch: 108%; letter-spacing: -.02em; animation: rw-in .35s var(--firme); }
+.rw-tempo { display: flex; align-items: baseline; gap: 8px; margin-top: 2px; font-size: .9375rem; } .rw-tempo strong { font-size: 1.75rem; line-height: 1.15; font-weight: 740; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.rw u { display: block; height: 5px; margin: 6px 0 9px; border-radius: 3px; overflow: hidden; background: rgb(20 34 42 / .16); } .rw s { display: block; height: 100%; background: #1E8E5A; transform-origin: 0 50%; transition: transform 1s linear; }
+.rw-prox { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .9375rem; } .rw-prox > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .rw-prox em { font-style: normal; font-weight: 680; } .rw-prox svg { flex: none; transition: transform .2s var(--firme); }
+.rw[data-mini='true'] { width: auto; max-width: min(300px, 80vw); border-radius: 10px; } .rw .rw-pill { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 15px; cursor: grab; } .rw-pill b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; } .rw-pill span { font-weight: 700; font-variant-numeric: tabular-nums; }
+.rw button:focus-visible { outline: 3px solid hsl(var(--act)); outline-offset: -3px; }
+@media (max-width: 900px) { .rw { right: 10px; bottom: calc(92px + env(safe-area-inset-bottom)); width: min(292px, calc(100vw - 20px)); } }
+@media (prefers-reduced-motion: reduce) { .rw, .rw * { animation: none !important; transition: none !important; } }
+.light-theme .ph[data-area] .ph-foot [role='note'] > * { color: hsl(var(--foreground)); }
