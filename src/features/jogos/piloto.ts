@@ -7,7 +7,7 @@ import { T, molde, type Pessoa } from './tres';
 /** Onde o corpo encosta na moto, do lado direito: banco, punho e pedal. `tronco` é a inclinação para a frente. */
 export interface Postura { banco: [number, number, number]; mao: [number, number, number]; pe: [number, number, number]; tronco: number }
 export interface Quem { corpo: 'agente' | 'moletom' | 'camisa'; cores?: Record<string, number>; capacete?: number; /** Altura em relação ao adulto. */ altura?: number }
-const URL = { agente: agenteUrl, moletom: fugaUrl, camisa: fuga2Url };
+const CORPOS = { agente: agenteUrl, moletom: fugaUrl, camisa: fuga2Url };
 const moldes = new Map<string, ReturnType<typeof molde>>();
 const base = (u: string) => { let m = moldes.get(u); if (!m) { m = molde(u); moldes.set(u, m); m.catch(() => moldes.delete(u)); } return m; };
 
@@ -63,7 +63,7 @@ function fundir(p: Pessoa, k: Quem, giraCapacete = 0) {
 }
 /** Pessoa já sentada na moto. `cel` maior que zero usa a malha leve. */
 export async function montado(k: Quem, po: Postura, cel = 0) {
-  const p = (await base(URL[k.corpo])).novo(), e = k.altura ?? 1; p.no.scale.setScalar(e); p.pose(0, 0, 1, 0); p.no.updateMatrixWorld(true);
+  const p = (await base(CORPOS[k.corpo])).novo(), e = k.altura ?? 1; p.no.scale.setScalar(e); p.pose(0, 0, 1, 0); p.no.updateMatrixWorld(true);
   const q = p.osso('Hips')!.getWorldPosition(new T.Vector3()); p.no.position.set(po.banco[0] - q.x, po.banco[1] + 0.085 * e - q.y, po.banco[2] - q.z);
   p.girar('Hips', -po.tronco * 0.4); p.girar('Spine', -po.tronco * 0.45); p.girar('Spine1', -po.tronco * 0.45); p.girar('Neck', po.tronco * 0.7); p.girar('Head', po.tronco * 0.45); p.no.updateMatrixWorld(true);
   for (const [s, n] of [[-1, 'Left'], [1, 'Right']] as const) {
@@ -78,6 +78,6 @@ export async function montado(k: Quem, po: Postura, cel = 0) {
 }
 /** Gente parada na beira, olhando a pista. */
 export async function emPe(k: Quem, cel = 0.026) {
-  const p = (await base(URL[k.corpo])).novo(); p.no.scale.setScalar(k.altura ?? 1); p.pose(0.4, 0, 1, 0); p.no.updateMatrixWorld(true); return aliviar(fundir(p, k), cel);
+  const p = (await base(CORPOS[k.corpo])).novo(); p.no.scale.setScalar(k.altura ?? 1); p.pose(0.4, 0, 1, 0); p.no.updateMatrixWorld(true); return aliviar(fundir(p, k), cel);
 }
 const cv2 = new T.Vector3();
