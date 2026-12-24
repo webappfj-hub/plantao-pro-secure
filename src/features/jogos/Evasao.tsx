@@ -14,11 +14,11 @@ import { play } from './sfx';
 
 /** Evasão: corrida a pé, em terceira pessoa, até alcançar quem fugiu. Sem arma e sem agressão: termina em recondução. */
 const MISSOES: { unidade: string; nome: string; cena: CenarioId; fugas: number; gap: number; vFuga: number; espaco: number; tempo: number }[] = [
-  { unidade: 'CS Feijó', nome: 'Fundos da unidade, à noite', cena: 'noite', fugas: 1, gap: 15, vFuga: 4.75, espaco: 12, tempo: 60 },
-  { unidade: 'CS Brasiléia', nome: 'Pasto e estrada de terra', cena: 'dia', fugas: 2, gap: 15, vFuga: 4.8, espaco: 11, tempo: 100 },
-  { unidade: 'CS Purus', nome: 'Trilha na mata, ao amanhecer', cena: 'amanhecer', fugas: 2, gap: 16, vFuga: 4.85, espaco: 10, tempo: 100 },
-  { unidade: 'CS Juruá', nome: 'Vila na beira do rio', cena: 'rio', fugas: 3, gap: 15, vFuga: 4.9, espaco: 9.5, tempo: 140 },
-  { unidade: 'CS Acre', nome: 'Ruas de Rio Branco', cena: 'cidade', fugas: 3, gap: 16, vFuga: 5, espaco: 9, tempo: 145 },
+  { unidade: 'CS Feijó', nome: 'Fundos da unidade, à noite', cena: 'noite', fugas: 1, gap: 15, vFuga: 4.75, espaco: 12, tempo: 150 },
+  { unidade: 'CS Brasiléia', nome: 'Pasto e estrada de terra', cena: 'dia', fugas: 2, gap: 15, vFuga: 4.8, espaco: 11, tempo: 250 },
+  { unidade: 'CS Purus', nome: 'Trilha na mata, ao amanhecer', cena: 'amanhecer', fugas: 2, gap: 16, vFuga: 4.85, espaco: 10, tempo: 250 },
+  { unidade: 'CS Juruá', nome: 'Vila na beira do rio', cena: 'rio', fugas: 3, gap: 15, vFuga: 4.9, espaco: 9.5, tempo: 350 },
+  { unidade: 'CS Acre', nome: 'Ruas de Rio Branco', cena: 'cidade', fugas: 3, gap: 16, vFuga: 5, espaco: 9, tempo: 360 },
 ];
 /** Lugares de cada missão. A partida começa num deles, sorteado, e cada evadido foge por um diferente. */
 const L = (cena: CenarioId, chao: Local['chao'], lados: Local['lados'], meia = 2.9): Local => ({ cena, chao, lados, meia });
