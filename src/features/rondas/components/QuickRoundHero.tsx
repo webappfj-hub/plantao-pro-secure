@@ -6,6 +6,7 @@ import { fmtClockTime, fmtDuration } from '../quickSession';
 import { minuteOfDay, roundBeep } from '../roundTools';
 import { RoundLogbook } from './RoundLogbook';
 import { RoundRing } from './RoundRing';
+import { LinhaRonda } from '@/features/objetos3d/LinhaRonda';
 import { MaqueteRonda } from '@/features/objetos3d/MaqueteRonda';
 
 const Jogos = lazy(() => import('@/features/jogos/Jogos').then((m) => ({ default: m.Jogos })));
@@ -71,6 +72,7 @@ export function QuickRoundHero({ team, unitName, names, phase, now, triggerMs, p
         >
           <p className="mq-conta"><b className="gr-big">{fmtClock(left)}</b><span>{running ? (last ? 'para encerrar' : 'para a rendição') : 'para assumir'}</span></p>
         </MaqueteRonda>
+        <LinhaRonda nomes={names} inicio={minuteOfDay(triggerMs)} duracao={totalMs / 60_000} feito={elapsed / totalMs} andando={running} falta={running ? `Fim em ${fmtClock(totalMs - elapsed)}` : `${fmtDuration(perAgentMs)} para cada`} ativo={hover} aoPassar={setHover} />
         <div className="gr-live-now">
           <p className="gr-live-k">{running ? 'Na ronda agora' : 'Ronda programada'}</p>
           <p className="gr-live-name" key={cur}>{running ? names[cur] : `Começa às ${hm(triggerMs)}`}</p>
