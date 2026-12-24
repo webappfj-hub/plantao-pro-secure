@@ -601,12 +601,14 @@ export function QuickRoundsMode({ unitId, unitName, team, onSessionActiveChange,
         </dl>
         {sameStartEnd && <p className="gr-warn">Início e fim iguais: a ronda vai durar 24 horas.</p>}
         <div className="gr-check-tools">
-          <button type="button" className="gr-tool" onClick={handleScheduleClick}><CalendarClock size={19} aria-hidden />Programar para {startTime}</button>
           {tools}
           <button type="button" className="gr-tool" onClick={() => setGame(true)}><Gamepad2 size={19} aria-hidden />Jogos do plantão</button>
           <button type="button" className="gr-tool" onClick={() => setHistoryOpen(true)}><History size={19} aria-hidden />Últimas rondas</button>
         </div>
-        <button type="button" className="gr-btn gr-go" data-ready={activeNames.length > 0} onClick={() => startSession('now')}><Play size={19} fill="currentColor" aria-hidden />Iniciar ronda</button>
+        <div className="gr-partida">
+          <button type="button" className="gr-btn gr-prog" data-ready={activeNames.length > 0} onClick={handleScheduleClick}><CalendarClock size={22} aria-hidden /><span>Programar<small>Começa às {startTime}</small></span></button>
+          <button type="button" className="gr-btn gr-go" data-ready={activeNames.length > 0} onClick={() => startSession('now')}><Play size={19} fill="currentColor" aria-hidden />Iniciar ronda</button>
+        </div>
       </section>
 
       <AlertDialog open={confirmScheduleOpen} onOpenChange={setConfirmScheduleOpen}>

@@ -13,6 +13,10 @@ import { type Alvo, alvo, bloco, calmo, chega, corDoTema, criarMesa, limpar, mal
 const DIA = 1440, PASSO = 15;
 const TOPO = 0.42; // altura da pista das horas
 const R0 = 4.25, R1 = 5.35, RM = (R0 + R1) / 2;
+/** Rua de contorno: quem espera fica por fora, quem chegou fica por dentro. */
+const FORA = 3.84, DENTRO = 3.62, RUA = 0.31;
+/** Ponto da rua no ângulo dado (0 no fundo, sentido horário, π no portão). */
+const naRua = (a: number, raio: number, y = RUA) => new T.Vector3(Math.sin(a) * raio, y, -Math.cos(a) * raio);
 const volta = (m: number) => ((m % DIA) + DIA) % DIA;
 /** Posição no mostrador: 0h no fundo, 6h à direita, 12h na frente. */
 const em = (min: number, raio: number, y = TOPO) => { const a = (min / DIA) * Math.PI * 2; return new T.Vector3(Math.sin(a) * raio, y, -Math.cos(a) * raio); };
@@ -169,23 +173,38 @@ export async function montarMaquete(cv: HTMLCanvasElement, avisos: () => AvisosM
 
   const placa = (texto: string, n: string) => {
     const w = 680, h = 116, t = pintar(w, h, (c) => { c.font = '700 54px Archivo, sans-serif'; let s = texto; while (c.measureText(s).width > w - 150 && s.length > 3) s = `${s.slice(0, -2).trimEnd()}…`; const lw = Math.min(w, c.measureText(s).width + 138), x = (w - lw) / 2; c.fillStyle = 'rgba(12,18,24,.92)'; c.beginPath(); c.roundRect(x, 6, lw, h - 12, 22); c.fill(); c.fillStyle = `#${ambar.getHexString()}`; c.beginPath(); c.roundRect(x + 12, 18, 80, h - 36, 14); c.fill(); c.fillStyle = '#10171d'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(n, x + 52, h / 2 + 3); c.textAlign = 'left'; c.fillStyle = '#fff'; c.fillText(s, x + 108, h / 2 + 3); });
-    const s = new T.Sprite(new T.SpriteMaterial({ map: t, transparent: true, depthTest: false })); s.scale.set(2.9, 0.495, 1); s.position.y = 2.1; s.renderOrder = 5; return s;
+    const s = new T.Sprite(new T.SpriteMaterial({ map: t, transparent: true, depthTest: false })); s.scale.set(2.9, 0.495, 1); s.position.y = 1.95; s.renderOrder = 5; return s;
   };
-  const pedestal = () => malha(new T.CylinderGeometry(0.27, 0.31, 0.1, 32), plastico(0x1b242c, 0.4, { clearcoat: 0.6 }), 0, 0.05, 0);
-  interface Boneco { g: T.Group; p: Pessoa; nome: T.Sprite; i: number; alvoMin: number; min: number; queda: number; solto: boolean }
+  const pedestal = () => malha(new T.CylinderGeometry(0.2, 0.23, 0.06, 32), plastico(0x1b242c, 0.4, { clearcoat: 0.6 }), 0, 0.03, 0);
+  interface Boneco { g: T.Group; p: Pessoa; nome: T.Sprite; i: number; ang: number; raio: number; queda: number; solto: boolean }
   let bonecos: Boneco[] = [];
-  const corpo = () => { const p = figuras.novo(); p.no.scale.setScalar(0.98); p.no.position.y = 0.1; return p; };
+  const corpo = () => { const p = figuras.novo(); p.no.scale.setScalar(0.9); p.no.position.y = 0.06; return p; };
   const caminhante = { g: new T.Group(), p: corpo(), nome: null as T.Sprite | null, texto: '', ciclo: 0, anda: 0 };
   caminhante.g.add(caminhante.p.no, pedestal()); pecas.add(caminhante.g);
   const lanterna = new T.SpotLight(0xfff4d8, 0, 5, 0.42, 0.6, 1.2); lanterna.position.set(0.12, 1.25, -0.1); lanterna.target.position.set(0.1, 0, -2.2); caminhante.g.add(lanterna, lanterna.target);
+
+  // Postos ao redor da unidade: um por agente, a partir do portão. Cada um anda do seu posto até o do próximo.
+  const total = () => Math.max(1, e.nomes.length), posto = (k: number) => Math.PI + (k / total()) * Math.PI * 2;
+  const naVolta = (r: T.Raycaster) => { const a = angulo(r); return a === null ? null : volta(a - DIA / 2) / DIA; }; // 0 a 1, a partir do portão
+  const trilho = (cor: T.Color, op: number, y: number) => { const m = new T.Mesh(new T.RingGeometry(3.88, 3.95, 240, 1, -Math.PI / 2, -Math.PI * 2).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: cor, transparent: true, opacity: op, side: T.DoubleSide, depthWrite: false })); m.position.y = y; m.userData.fantasma = true; pecas.add(m); return m; };
+  trilho(new T.Color(0xffffff), 0.22, 0.318); const feito = trilho(ambar, 1, 0.322);
+  const postos = new T.Group(); pecas.add(postos);
+  let pausa = 0; // passagem de serviço: quem chega para, quem recebe sai
+
   alvo(caminhante.g, { cursor: 'grab', arrasta: (x) => {
+    if (e.vivo) return; const v = naVolta(x.raio); if (v === null) return; tocando = false;
+    hora = volta(e.inicio + Math.min(v * e.duracao, e.duracao - 0.01)); diz();
+  } });
+  // Ponteiro da hora mostrada, sobre os turnos
+  const mao = new T.Group(); mao.add(malha(new T.BoxGeometry(0.07, 0.07, 1.25), plastico(0xffffff, 0.3, { clearcoat: 1 }), 0, 0, 0), malha(new T.CylinderGeometry(0.13, 0.13, 0.1, 24), plastico(0xffffff, 0.3, { clearcoat: 1 }), 0, 0.02, -0.62)); pecas.add(mao);
+  alvo(mao, { cursor: 'grab', arrasta: (x) => {
     if (e.vivo) return; const a = angulo(x.raio); if (a === null) return; tocando = false;
-    const d = volta(a - e.inicio); hora = volta(e.inicio + (d <= e.duracao ? d : d - e.duracao < DIA - d ? e.duracao - 1 : 0)); diz();
+    const d = volta(a - e.inicio); hora = volta(e.inicio + (d <= e.duracao ? Math.min(d, e.duracao - 0.01) : d - e.duracao < DIA - d ? e.duracao - 0.01 : 0)); diz();
   } });
 
   let dito = '';
   const diz = () => { const i = quem(hora), k = `${Math.floor(hora / 5)}-${i}-${tocando}`; if (k !== dito) { dito = k; avisos().aoHora?.(hora, i, tocando); } };
-  const agora = () => { const i = quem(hora), texto = e.nomes[i] ?? ''; if (texto === caminhante.texto) return; caminhante.texto = texto; if (caminhante.nome) { caminhante.g.remove(caminhante.nome); limpar(caminhante.nome); caminhante.nome = null; } if (texto) { caminhante.nome = placa(texto, String(i + 1)); caminhante.nome.position.y = 2.16; caminhante.g.add(caminhante.nome); } };
+  const agora = () => { const i = quem(hora), texto = e.nomes[i] ?? ''; if (texto === caminhante.texto) return; caminhante.texto = texto; if (caminhante.nome) { caminhante.g.remove(caminhante.nome); limpar(caminhante.nome); caminhante.nome = null; } if (texto) { caminhante.nome = placa(texto, String(i + 1)); caminhante.nome.position.y = 2.05; caminhante.g.add(caminhante.nome); } };
 
   let chave = '', chaveNomes = '', nomeUnidade = '';
   const montar = () => {
@@ -197,10 +216,12 @@ export async function montarMaquete(cv: HTMLCanvasElement, avisos: () => AvisosM
       for (let i = 0; i < n; i++) {
         const mat = new T.MeshPhysicalMaterial({ color: vazio ? new T.Color(0x9aa5ad) : ambar.clone().multiplyScalar(i % 2 ? 0.62 : 1), roughness: 0.32, metalness: 0.15, clearcoat: 0.8, clearcoatRoughness: 0.2, transparent: true, opacity: 0.93 });
         const m = malha(anel(i * parte + vao, (i + 1) * parte - vao, R0 + 0.62, R1 + 0.1, 0.09), mat, 0, 0.36, 0); turnos.add(m); fatias.push({ m, mat });
-        const idx = i, leva = (): Alvo | undefined => vazio || e.vivo ? undefined : bonecos[idx]?.g.userData.alvo;
-        // Puxar a fatia leva o agente dela
-        alvo(m, { cursor: 'grab', pega: (t) => leva()?.pega?.(t), arrasta: (t) => leva()?.arrasta?.(t), solta: (t) => leva()?.solta?.(t), toque: (t) => { if (e.vivo) return; const a = angulo(t.raio); if (a !== null) { hora = a; tocando = false; diz(); } }, passa: (d) => { if (!vazio) avisos().aoPassar?.(d ? idx : -1); } });
+        const idx = i, noTurno = (t: Toque) => { const a = angulo(t.raio); if (a === null) return idx; const d = volta(a - e.inicio); return d < e.duracao ? Math.min(n - 1, Math.floor(d / parte)) : d - e.duracao < DIA - d ? n - 1 : 0; };
+        // Puxar a fatia leva o agente dela para outro posto
+        alvo(m, { cursor: 'grab', pega: () => { const b = bonecos[idx]; if (b && !e.vivo) { b.solto = true; tocando = false; } }, arrasta: (t) => { const b = bonecos[idx]; if (b?.solto) b.ang = posto(noTurno(t)); }, solta: (t) => { const b = bonecos[idx]; if (!b?.solto) return; b.solto = false; if (t.andou < 7) return; const para = noTurno(t); if (para !== idx) avisos().aoTrocar?.(idx, para); }, toque: (t) => { if (e.vivo) return; const a = angulo(t.raio); if (a !== null) { hora = a; tocando = false; diz(); } }, passa: (d) => { if (!vazio) avisos().aoPassar?.(d ? idx : -1); } });
       }
+      postos.children.slice().forEach((c) => { postos.remove(c); limpar(c); });
+      for (let i = 0; i < n; i++) { const d = malha(new T.CylinderGeometry(0.3, 0.3, 0.012, 40), new T.MeshStandardMaterial({ color: 0xf4efe2, roughness: 0.6 })); d.position.copy(naRua(posto(i), (FORA + DENTRO) / 2, 0.312)); d.castShadow = false; postos.add(d); }
       const ini = em(e.inicio, 5.42, 0.36), fim = em(e.inicio + e.duracao, 5.42, 0.36); mIni.g.position.copy(ini); mFim.g.position.copy(fim);
     }
     turnos.rotation.y = -(e.inicio / DIA) * Math.PI * 2;
@@ -211,17 +232,16 @@ export async function montarMaquete(cv: HTMLCanvasElement, avisos: () => AvisosM
       bonecos.forEach((b) => { pecas.remove(b.g); limpar(b.nome); }); 
       const livres = bonecos.map((b) => b.p);
       bonecos = e.nomes.slice(0, 12).map((nome, i) => {
-        const p = livres.pop() ?? corpo(), g = new T.Group(), s = placa(nome, String(i + 1)); if (e.nomes.length > 6) s.scale.multiplyScalar(0.8); g.add(p.no, pedestal(), s); pecas.add(g);
-        const de = antigos.indexOf(nome), alvoMin = (i + 0.5) * parte;
-        const b: Boneco = { g, p, nome: s, i, alvoMin, min: de >= 0 ? (de + 0.5) * (e.duracao / antigos.length) : alvoMin, queda: de >= 0 || parado ? 0 : 1.6, solto: false };
-        alvo(g, { cursor: 'grab', passa: (d) => avisos().aoPassar?.(d ? i : -1), pega: () => { b.solto = true; tocando = false; },
-          arrasta: (x) => { if (e.vivo) return; const a = angulo(x.raio); if (a === null) return; const d = volta(a - e.inicio); b.min = d <= e.duracao ? d : d - e.duracao < DIA - d ? e.duracao : 0; },
-          solta: (x) => { b.solto = false; if (e.vivo || x.andou < 7) return; const para = Math.min(n - 1, Math.floor(b.min / (e.duracao / n))); if (para !== i) avisos().aoTrocar?.(i, para); } });
+        const p = livres.pop() ?? corpo(), g = new T.Group(), s = placa(nome, String(i + 1)); if (e.nomes.length > 6) s.scale.multiplyScalar(0.76); g.add(p.no, pedestal(), s); pecas.add(g);
+        const de = antigos.indexOf(nome);
+        const b: Boneco = { g, p, nome: s, i, ang: posto(de >= 0 ? de : i), raio: FORA, queda: de >= 0 || parado ? 0 : 1.6, solto: false };
+        alvo(g, { cursor: 'grab', passa: (d) => avisos().aoPassar?.(d ? i : -1), pega: () => { if (e.vivo) return; b.solto = true; tocando = false; },
+          arrasta: (x) => { if (!b.solto) return; const v = naVolta(x.raio); if (v !== null) b.ang = Math.PI + v * Math.PI * 2; },
+          solta: (x) => { if (!b.solto) return; b.solto = false; if (x.andou < 7) return; const para = Math.round(((b.ang - Math.PI) / (Math.PI * 2)) * n) % n; if (para !== i) avisos().aoTrocar?.(i, para); } });
         return b;
       });
       caminhante.texto = '\u0000'; // redesenha a placa
     }
-    bonecos.forEach((b) => { b.alvoMin = (b.i + 0.5) * parte; });
     if (e.unidade !== nomeUnidade) { nomeUnidade = e.unidade; const m = letra.material as T.MeshStandardMaterial; m.map?.dispose(); m.map = pintar(768, 128, (c) => { let f = 92; do { c.font = `800 ${f}px Archivo, sans-serif`; f -= 4; } while (c.measureText(e.unidade).width > 720 && f > 30); c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(e.unidade, 384, 70); }); m.emissiveMap = m.map; m.needsUpdate = true; }
   };
 
@@ -246,23 +266,35 @@ export async function montarMaquete(cv: HTMLCanvasElement, avisos: () => AvisosM
 
   mesa.passos.push((dt, t) => {
     let vivo = clima(dt);
-    if (e.vivo) hora = e.agora;
+    if (e.vivo) hora = Math.abs(hora - e.agora) > 1 ? e.agora : chega(hora, e.agora, 3, dt);
+    else if (pausa > 0 && tocando) { pausa -= dt; vivo = true; }
     else if (tocando) {
-      const d = volta(hora - e.inicio) + (e.duracao / 16) * dt; // a ronda inteira em 16 s
-      if (d >= e.duracao) { tocando = false; hora = e.inicio; } else hora = volta(e.inicio + d);
+      const n = total(), d = volta(hora - e.inicio), f = d + (e.duracao / 15) * dt, vez = Math.floor((d / e.duracao) * n + 1e-6); // a volta inteira em 15 s
+      if (f >= e.duracao) { tocando = false; hora = e.inicio; }
+      else if (Math.floor((f / e.duracao) * n) > vez) { hora = volta(e.inicio + ((vez + 1) / n) * e.duracao + 1e-4); pausa = 0.7; } // rendeu: o próximo assume
+      else hora = volta(e.inicio + f);
       diz(); vivo = true;
     }
     agora();
     // Quem está andando
-    const c = caminhante, na = quem(hora), antes = c.g.position.clone(); c.g.position.copy(em(hora, RM - 0.02, 0.44)); const andou = antes.distanceTo(c.g.position);
-    c.anda = chega(c.anda, andou > 0.0004 ? 1 : 0, 9, dt); c.ciclo += Math.min(andou, 0.2) * 1.15; c.g.rotation.y = -(hora / DIA) * Math.PI * 2 - Math.PI / 2; c.p.pose(c.ciclo, c.anda, 1 - c.anda, dt);
+    const c = caminhante, na = quem(hora), n = total(), feitoAte = Math.min(1, volta(hora - e.inicio) / e.duracao), trecho = na < 0 ? 0 : feitoAte * n - na;
+    const ang = Math.PI + feitoAte * Math.PI * 2, antes = c.g.position.clone(); c.g.position.copy(naRua(ang, FORA + (DENTRO - FORA) * trecho)); const andou = antes.distanceTo(c.g.position);
+    // Na hora real o avanço por quadro é minúsculo: a passada continua, no ritmo de quem faz a ronda.
+    const passeia = e.vivo && na >= 0 && !parado;
+    c.anda = chega(c.anda, passeia || andou > 0.0004 ? 1 : 0, 9, dt); c.ciclo += passeia ? dt * 1.1 : Math.min(andou, 0.2) * 1.25; c.g.rotation.y = -ang - Math.PI / 2; c.p.pose(c.ciclo, c.anda, 1 - c.anda, dt);
+    feito.visible = na >= 0; feito.geometry.setDrawRange(0, Math.round(feitoAte * 240) * 6);
+    mao.visible = !e.vivo; mao.position.copy(em(hora, RM + 0.05, 0.56)); mao.rotation.y = -(hora / DIA) * Math.PI * 2;
     c.g.visible = !e.vivo || na >= 0;
     // Quem espera a vez
     bonecos.forEach((b) => {
-      if (!b.solto) { const q = b.alvoMin; if (Math.abs(b.min - q) > 0.3) { b.min = chega(b.min, q, 7, dt); vivo = true; } }
+      // Antes da vez espera no seu posto; depois fica no posto em que rendeu o colega.
+      const foi = na >= 0 && b.i < na, q = posto(foi ? b.i + 1 : b.i), rq = foi ? DENTRO : FORA;
+      if (b.i === na) { b.ang = ang; b.raio = FORA + (DENTRO - FORA) * trecho; }
+      else if (!b.solto && (Math.abs(b.ang - q) > 0.002 || Math.abs(b.raio - rq) > 0.002)) { b.ang = chega(b.ang, q, 7, dt); b.raio = chega(b.raio, rq, 7, dt); vivo = true; }
+      b.nome.visible = !foi || b.i === e.ativo;
       if (b.queda > 0.002) { b.queda = chega(b.queda, 0, 9, dt); vivo = true; }
       const alto = b.solto ? 0.35 : b.i === e.ativo ? 0.14 : 0; b.g.userData.y = chega(b.g.userData.y ?? 0, alto, 12, dt); if (Math.abs(b.g.userData.y - alto) > 0.003) vivo = true;
-      const m = e.inicio + b.min; b.g.position.copy(em(m, b.solto ? RM : R1 + 0.02, 0.45 + b.g.userData.y + b.queda)); b.g.rotation.y = Math.PI - (m / DIA) * Math.PI * 2;
+      b.g.position.copy(naRua(b.ang, b.raio, RUA + b.g.userData.y + b.queda)); b.g.rotation.y = Math.PI - b.ang;
       b.g.visible = b.solto || b.i !== na; b.p.pose(0, 0, 1, parado ? 0 : dt * 0.8);
     });
     fatias.forEach((f, i) => { const on = e.nomes.length > 0 && (i === e.ativo || i === na); f.mat.emissive.copy(ambar); f.mat.emissiveIntensity = chega(f.mat.emissiveIntensity, on ? 0.55 : 0.04, 9, dt); f.m.position.y = chega(f.m.position.y, i === e.ativo ? 0.42 : 0.36, 10, dt); });
@@ -275,7 +307,7 @@ export async function montarMaquete(cv: HTMLCanvasElement, avisos: () => AvisosM
       const org = new T.Vector3(x.g.position.x, 1.45, x.g.position.z), d = org.distanceTo(x.foco); x.cone.lookAt(x.foco.clone().setY(0.3)); x.cone.scale.set(d * 0.34, d * 0.34, d); x.cone.visible = x.ligado && dia < 0.8; (x.cone.material as T.MeshBasicMaterial).opacity = 0.34 * (1 - dia);
     });
     // Viatura
-    vel = chega(vel, sirene ? 0.5 : 0.12, 2, dt); if (!parado) arco += vel * dt; vtr.no.position.set(Math.sin(arco) * 3.55, 0.01, Math.cos(arco) * 3.55); vtr.no.rotation.y = arco - Math.PI / 2; vtr.rodas.forEach((r) => { r.w.rotation.x -= (vel * dt * 3.55) / (vtr.h.raio * esc); });
+    vel = chega(vel, sirene ? 0.5 : 0.12, 2, dt); if (!parado) arco += vel * dt; vtr.no.position.set(Math.sin(arco) * 3.33, 0.01, Math.cos(arco) * 3.33); vtr.no.rotation.y = arco - Math.PI / 2; vtr.rodas.forEach((r) => { r.w.rotation.x -= (vel * dt * 3.33) / (vtr.h.raio * esc); });
     giroflex.forEach((q, i) => { const on = sirene && Math.floor(t * 7) % 2 === i ? 1 : 0; q.l.intensity = on * 9; (q.s.material as T.SpriteMaterial).opacity = on; });
     abre = chega(abre, aberto ? 1 : 0, 4, dt); portao.position.x = abre * 1.15; portao.position.z = L - abre * 0.09;
     return vivo || !parado;
@@ -286,7 +318,7 @@ export async function montarMaquete(cv: HTMLCanvasElement, avisos: () => AvisosM
   await mesa.r.compileAsync(cena, mesa.camera);
   return {
     atualizar(novo: EstadoMaquete) { const mudou = novo.inicio !== e.inicio || novo.duracao !== e.duracao; e = novo; if (mudou && !tocando) hora = e.inicio; montar(); diz(); mesa.acorda(700); },
-    simular(liga: boolean) { tocando = liga; if (liga) hora = e.inicio; diz(); mesa.acorda(700); },
+    simular(liga: boolean) { tocando = liga; pausa = 0; if (liga) hora = e.inicio; diz(); mesa.acorda(700); },
     vista(cima: boolean) { mesa.giro.vaz = 0; mesa.giro.vel = cima ? 1.35 : 0.86; mesa.acorda(900); },
     fechar: mesa.fechar,
   };

@@ -16,6 +16,8 @@ export function MaqueteRonda({ rotulo, reserva, children, aoHorario, aoTrocar, a
   const [cima, setCima] = useState(false);
   const estado = useRef<EstadoMaquete>(e); estado.current = e;
   const avisos = useRef<AvisosMaquete>({}); avisos.current = { aoHorario, aoTrocar, aoPassar, aoHora: (min, i, tocando) => setTela({ min, i, tocando }) };
+  const quem = e.nomes[tela.i], prox = e.nomes[tela.i + 1];
+  const trajeto = !quem ? 'Puxe o agente pela rua' : prox ? `${quem} anda até ${prox}` : e.nomes.length > 1 ? `${quem} fecha a volta` : `${quem} dá a volta`;
   const nomes = e.nomes.join('\u0001');
   useEffect(() => { peca.current?.atualizar(estado.current); }, [e.inicio, e.duracao, nomes, e.ativo, e.agora, e.unidade, e.vivo]);
 
@@ -27,7 +29,7 @@ export function MaqueteRonda({ rotulo, reserva, children, aoHorario, aoTrocar, a
     >
       <div className="mq-topo">
         {aoHorario && <>
-          <p className="mq-hora"><b>{hm(tela.min)}</b><span>{e.nomes[tela.i] ? `${e.nomes[tela.i]} na ronda` : 'Puxe o agente pelo relógio'}</span></p>
+          <p className="mq-hora"><b>{hm(tela.min)}</b><span>{trajeto}</span></p>
           <button type="button" className="mq-tocar" aria-pressed={tela.tocando} onClick={() => peca.current?.simular(!tela.tocando)}>{tela.tocando ? <Pause size={17} fill="currentColor" aria-hidden /> : <Play size={17} fill="currentColor" aria-hidden />}{tela.tocando ? 'Parar' : 'Simular'}</button>
         </>}
         <button type="button" className="mq-vista" aria-label={cima ? 'Ver a maquete de lado' : 'Ver a maquete de cima'} title={cima ? 'Ver de lado' : 'Ver de cima'} onClick={() => { peca.current?.vista(!cima); setCima(!cima); }}>{cima ? <Compass size={20} aria-hidden /> : <Scan size={20} aria-hidden />}</button>

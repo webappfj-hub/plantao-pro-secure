@@ -298,3 +298,12 @@
   .gr-times input { padding: 0 4px; letter-spacing: -.01em; }
   .gr-times input::-webkit-datetime-edit-ampm-field { font-size: .8em; }
 }
+
+/* Programar e iniciar: as duas partidas da ronda, com o mesmo peso */
+.gr-partida { display: grid; gap: 10px; margin-top: 12px; }
+.gr .gr-prog { justify-content: flex-start; min-height: 60px; padding: 8px 14px; background: #F4EFE2; color: #14222A; text-align: left; }
+.gr-prog svg { flex: none; } .gr .gr-prog > span { color: inherit; font-size: 1.1875rem; line-height: 1.15; } .gr .gr-prog small { display: block; color: inherit; white-space: nowrap; margin-top: 2px; font-size: .875rem; font-weight: 520; font-variant-numeric: tabular-nums; }
+.gr-prog[data-ready='false'] { opacity: .55; }
+@media (hover: hover) { .gr .gr-prog:hover { background: #fff; } }
+.light-theme .gr .gr-prog { background: hsl(var(--foreground)); color: hsl(var(--background)); } @media (hover: hover) { .light-theme .gr .gr-prog:hover { background: hsl(var(--foreground) / .88); } }
+@media (max-width: 760px) { .gr .gr-partida { grid-column: 1 / -1; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; } .gr .gr-prog { min-height: 56px; padding: 6px 12px; gap: 8px; } .gr-prog span, .gr .gr-partida .gr-go { font-size: 1.0625rem; } .gr-prog small { font-size: .75rem; } .gr .gr-partida .gr-go { grid-column: auto; padding: 0 8px; } }
