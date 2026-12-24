@@ -1,16 +1,13 @@
-import fugaUrl from '@/assets/jogos3d/fuga.glb?url';
-import fuga2Url from '@/assets/jogos3d/fuga2.glb?url';
-import { T, molde, pintar, type Pessoa } from '@/features/jogos/tres';
-import { AGENTES, criarAgente, fecharCintura } from '@/features/jogos/personagens';
+import { T, pintar, type Pessoa } from '@/features/jogos/tres';
+import { AGENTES, criarAgente } from '@/features/jogos/personagens';
 import { play } from '@/features/jogos/sfx';
 import { distances, type Cell, type Level } from './maze';
+import { criarMonstro, prepararMonstros, type Especie, type Monstro } from './monstros';
 
-/** O que a noite reserva em cada nível. */
-export type Evento = 'vulto' | 'criatura' | 'fuga';
-export function eventosDaNoite(n: number): Evento[] {
-  const vultos = Math.min(5, 1 + Math.floor(n / 3)), criaturas = Math.min(5, 1 + Math.floor(n / 4)), fugas = Math.min(3, 1 + Math.floor(n / 7)), fila: Evento[] = [];
-  for (let i = 0; i < Math.max(vultos, criaturas, fugas); i++) { if (i < vultos) fila.push('vulto'); if (i < fugas) fila.push('fuga'); if (i < criaturas) fila.push('criatura'); }
-  return fila;
+/** O que a noite reserva em cada nível: a fila cresce, e a cada cinco níveis fecha com um colosso. */
+export function eventosDaNoite(n: number): Especie[] {
+  const total = Math.min(12, 3 + Math.floor(n * 0.6)), ordem: Especie[] = n < 3 ? ['rastejador', 'vulto', 'rastejador', 'bruto'] : ['rastejador', 'bruto', 'vulto', 'rastejador', 'vulto', 'bruto'];
+  const fila = Array.from({ length: total }, (_, i) => ordem[(i + n) % ordem.length]); if (n % 5 === 0) fila.push('colosso'); return fila;
 }
 
 export type Golpe = 'tonfa' | 'escudo' | 'extintor';
@@ -20,16 +17,20 @@ const GOLPES: Record<Golpe, { alcance: number; abre: number; dano: number; vulto
   escudo: { alcance: 1.35, abre: 0.35, dano: 1, vulto: 0.5, empurra: 7.5, tonto: 1.3 },
   extintor: { alcance: 3.2, abre: 0.84, dano: 1, vulto: 2, empurra: 2.4, tonto: 2.4 },
 };
+/** Velocidade em células por segundo, resistência, peso contra empurrão, preparo do ataque e alcance dele. */
+const FICHA: Record<Especie, { v: number; hp: number; peso: number; arma: number; perto: number; som: 'urro' | 'assombro' | 'chiado'; chega: string; cai: string }> = {
+  vulto: { v: 1.45, hp: 2, peso: 1, arma: 0.6, perto: 0.85, som: 'assombro', chega: 'Um vulto atravessou a parede. Concentre a lanterna nele ou use o extintor.', cai: 'Vulto desfeito' },
+  rastejador: { v: 2.15, hp: 2, peso: 1, arma: 0.5, perto: 2.1, som: 'chiado', chega: 'Rastejador no corredor. Ele agacha antes de saltar: escudo na frente!', cai: 'Rastejador abatido' },
+  bruto: { v: 1.2, hp: 4, peso: 0.4, arma: 0.85, perto: 1, som: 'urro', chega: 'Um bruto acordou. Quando ele urrar de longe, vai investir: apare com o escudo.', cai: 'Bruto derrubado' },
+  colosso: { v: 1.3, hp: 9, peso: 0.2, arma: 0.8, perto: 1.1, som: 'urro', chega: 'O colosso está no pavilhão. Apare a investida e bata enquanto ele está tonto.', cai: 'Colosso derrotado' },
+};
 
-interface Mal { tipo: 'vulto' | 'criatura'; x: number; y: number; vx: number; vy: number; hp: number; max: number; estado: 'caca' | 'arma' | 'tonto' | 'some'; t: number; espera: number; olha: number; flash: number; ciclo: number; nasce: number; g: T.Group; barra: T.Sprite; fundo: T.Sprite; pinta: (dt: number, tempo: number) => void; morre: (k: number) => void; alto: number }
-interface Interno { x: number; y: number; estado: 'corre' | 'conduz' | 'entra'; impulso: number; olha: number; ciclo: number; t: number; g: T.Group; p: Pessoa | null }
-export interface Placar { vida: number; abates: number; conduzidos: number; fugiram: number; fugas: number }
+interface Mal { tipo: Especie; x: number; y: number; vx: number; vy: number; hp: number; max: number; estado: 'caca' | 'arma' | 'salto' | 'tonto' | 'some'; t: number; dura: number; espera: number; investe: boolean; dx: number; dy: number; acertou: boolean; olha: number; flash: number; nasce: number; sumido: number; semente: number; corpo: Monstro; g: T.Group; barra: T.Sprite; fundo: T.Sprite }
+export interface Placar { vida: number; abates: number; sequencia: number }
 
 interface Contexto {
   cena: T.Scene; level: Level; CEL: number; ALT: number;
   me: { x: number; y: number; a: number };
-  /** Portas do pavilhão, com a célula do corredor à frente de cada uma. */
-  portas: { x: number; z: number; ry: number; ix: number; iy: number }[];
   falar: (t: string, s?: number) => void;
   /** Batida, dor e bloqueio mexem na tela e no som. */
   sentir: (q: 'dor' | 'bloqueio' | 'acerto') => void;
@@ -37,26 +38,13 @@ interface Contexto {
   defende: () => boolean;
 }
 
-export function criarAmeacas({ cena, level, CEL, ALT, me, portas, falar, sentir, carga, defende }: Contexto) {
+export function criarAmeacas({ cena, level, CEL, ALT, me, falar, sentir, carga, defende }: Contexto) {
   const { wall, w, h } = level, px = (c: number) => c * CEL;
   const solido = (x: number, y: number) => wall[Math.floor(y)]?.[Math.floor(x)] !== false;
-  const placar: Placar = { vida: 5, abates: 0, conduzidos: 0, fugiram: 0, fugas: 0 };
-  const fila = eventosDaNoite(level.n), folga = Math.min(15, (level.battery * 0.62) / fila.length);
-  let relogio = 0, proximo = 6, ativo = true, dor = 0;
-  const males: Mal[] = [], moldes: { fuga?: { novo: () => Pessoa }; interno?: { novo: () => Pessoa } } = {};
-  let interno: Interno | null = null;
-
-  /* ---------- Alojamento: de onde o interno sai e para onde volta ---------- */
-  const daSaida = distances(wall, level.exit);
-  const porta = [...portas].filter((p) => Math.hypot(p.ix - level.exit.x, p.iy - level.exit.y) > 3).sort((a, b) => daSaida[b.iy][b.ix] - daSaida[a.iy][a.ix])[0] ?? portas[0];
-  const casa: Cell = porta ? { x: porta.ix, y: porta.iy } : level.start, daCasa = distances(wall, casa);
-  const luzCasa = new T.PointLight(0x5aa9ff, 1.3, 5, 1.7);
-  if (porta) {
-    const nx = Math.sin(porta.ry), nz = Math.cos(porta.ry);
-    const t = pintar(640, 128, (c) => { c.fillStyle = '#1b4f8f'; c.fillRect(0, 0, 640, 128); c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '800 78px Archivo, Arial, sans-serif'; c.fillText('ALOJAMENTO', 320, 68, 600); });
-    const s = new T.Mesh(new T.PlaneGeometry(1.2, 0.24), new T.MeshBasicMaterial({ map: t, toneMapped: false })); s.position.set(porta.x + nx * 0.08, 2.5, porta.z + nz * 0.08); s.rotation.y = porta.ry; cena.add(s);
-    luzCasa.position.set(porta.x + nx * 0.7, 2.2, porta.z + nz * 0.7); cena.add(luzCasa);
-  }
+  const placar: Placar = { vida: 5, abates: 0, sequencia: 0 };
+  const fila = eventosDaNoite(level.n), folga = Math.min(11, (level.battery * 0.6) / fila.length), juntos = level.n < 4 ? 2 : level.n < 12 ? 3 : 4;
+  let relogio = 0, proximo = 5, ativo = true, dor = 0, combo = 0, ateCombo = 0, prontos = false, tremeu = 0;
+  const males: Mal[] = [];
 
   /* ---------- Partículas: faíscas, cinza e pó do extintor ---------- */
   const N = 260, pos = new Float32Array(N * 3).fill(-50), cor = new Float32Array(N * 3), vel = new Float32Array(N * 3), vida = new Float32Array(N), base = new Float32Array(N * 3); let cursor = 0;
@@ -71,7 +59,9 @@ export function criarAmeacas({ cena, level, CEL, ALT, me, portas, falar, sentir,
       base[j] = c.r; base[j + 1] = c.g; base[j + 2] = c.b;
     }
   };
-  const CIANO = new T.Color(0x7fe0ff), BRASA = new T.Color(0xff5a1c), CLARO = new T.Color(0x8d97a3), VERDE = new T.Color(0x4dffa0);
+  const CIANO = new T.Color(0x7fe0ff), BRASA = new T.Color(0xff5a1c), CLARO = new T.Color(0x8d97a3), SANGUE = new T.Color(0xc21f16), ROXO = new T.Color(0xa25cff);
+
+  const COR: Record<Especie, T.Color> = { vulto: CIANO, rastejador: SANGUE, bruto: BRASA, colosso: ROXO };
 
   // Uma luz só, que acompanha a ameaça mais próxima: criar luzes no meio do jogo trava a cena.
   const luzMal = new T.PointLight(0x7fe0ff, 0, 6, 1.6); cena.add(luzMal);
@@ -81,185 +71,127 @@ export function criarAmeacas({ cena, level, CEL, ALT, me, portas, falar, sentir,
     f.scale.set(0.62, 0.075, 1); b.center.set(0, 0.5); b.scale.set(0.58, 0.045, 1); f.renderOrder = 4; b.renderOrder = 5; return { f, b };
   };
 
-  /* ---------- Vulto: véu translúcido, atravessa paredes ---------- */
-  const veu = (() => {
-    const p: T.Vector2[] = []; for (let i = 0; i <= 26; i++) { const k = i / 26; p.push(k < 0.28 ? new T.Vector2(Math.sin((k / 0.28) * Math.PI * 0.5) * 0.24, 1.86 - (1 - Math.cos((k / 0.28) * Math.PI * 0.5)) * 0.27) : new T.Vector2(0.24 + Math.sin(((k - 0.28) / 0.72) * 1.35) * 0.2, 1.59 - ((k - 0.28) / 0.72) * 1.42)); }
-    return new T.LatheGeometry(p, 40);
-  })();
-  const braco = new T.CylinderGeometry(0.035, 0.085, 0.62, 10, 6).rotateX(-Math.PI / 2).translate(0, 0, -0.31);
-  const novoVulto = () => {
-    const g = new T.Group(), un = { t: { value: Math.random() * 9 }, some: { value: 1 }, dano: { value: 0 } };
-    const m = new T.ShaderMaterial({
-      uniforms: un, transparent: true, depthWrite: false, side: T.DoubleSide,
-      vertexShader: 'uniform float t; varying vec3 vN; varying vec3 vV; varying vec3 vP; void main(){ vec3 p = position; float baixo = smoothstep(1.5, .15, p.y); float a = atan(p.z, p.x); p.xz *= 1. + baixo * (.16 * sin(a * 5. + t * 2.4) + .07 * sin(a * 11. - t * 3.7)); p.y += baixo * .12 * sin(a * 7. + t * 3.); p.x += baixo * .13 * sin(t * 1.7 + p.y * 3.); vP = p; vec4 mv = modelViewMatrix * vec4(p, 1.); vN = normalMatrix * normal; vV = -mv.xyz; gl_Position = projectionMatrix * mv; }',
-      fragmentShader: 'uniform float t; uniform float some; uniform float dano; varying vec3 vN; varying vec3 vV; varying vec3 vP; float h(vec3 p){ return fract(sin(dot(floor(p * 26.), vec3(12.9, 78.2, 37.7))) * 43758.5); } void main(){ float f = pow(1. - abs(dot(normalize(vN), normalize(vV))), 1.7); float fio = .5 + .5 * sin(vP.y * 13. - t * 2.6 + sin(vP.x * 9.) * 1.6); float n = h(vP); if (n < some) discard; float beira = smoothstep(.16, 0., n - some) * step(.01, some); vec3 c = mix(vec3(.10, .26, .36), vec3(.72, .95, 1.), f) + fio * .05; c = mix(c, vec3(1., .72, .3), clamp(dano + beira, 0., 1.)); float a = (.2 + f * .72) * smoothstep(.1, .75, vP.y) + dano * .3; gl_FragColor = vec4(c * 1.25, clamp(a, 0., 1.)); }',
-    });
-    g.add(new T.Mesh(veu, m));
-    for (const q of [-1, 1]) { const b = new T.Mesh(braco, m); b.position.set(q * 0.27, 1.32, -0.05); b.rotation.set(0.12, q * -0.16, 0); g.add(b); }
-    const preto = new T.MeshBasicMaterial({ color: 0x02060a, transparent: true }), brasa = new T.MeshBasicMaterial({ color: 0xff3b28, toneMapped: false, transparent: true });
-    for (const q of [-1, 1]) { const o = new T.Mesh(new T.SphereGeometry(0.052, 14, 12), preto), i = new T.Mesh(new T.SphereGeometry(0.017, 10, 8), brasa); o.scale.set(0.9, 1.35, 0.5); o.position.set(q * 0.085, 1.68, -0.2); i.position.set(q * 0.083, 1.675, -0.228); g.add(o, i); }
-    const boca = new T.Mesh(new T.SphereGeometry(0.06, 14, 12), preto); boca.scale.set(0.75, 1.7, 0.4); boca.position.set(0, 1.5, -0.225); g.add(boca);
-    return { g, alto: 2.1, pinta: (o: Mal, dt: number) => { un.t.value += dt * (o.estado === 'tonto' ? 0.4 : 1); un.dano.value = o.flash; if (o.estado !== 'some') un.some.value = Math.max(0, un.some.value - dt * 1.1); boca.scale.y = o.estado === 'arma' ? 2.6 : 1.7 + Math.sin(un.t.value * 2) * 0.2; }, morre: (k: number) => { un.some.value = k; preto.opacity = brasa.opacity = 1 - k; } };
-  };
-
-  /* ---------- Criatura: corpo articulado, chifres, garras e olhos em brasa ---------- */
-  const chifre = (() => { const c = new T.CatmullRomCurve3([new T.Vector3(0, 0, 0), new T.Vector3(0.06, 0.08, 0.01), new T.Vector3(0.09, 0.19, -0.02), new T.Vector3(0.06, 0.29, -0.07)]); const g = new T.TubeGeometry(c, 14, 0.032, 9), p = g.attributes.position; for (let i = 0; i <= 14; i++) { const o = c.getPointAt(i / 14), k = 1 - (i / 14) * 0.93; for (let j = 0; j <= 9; j++) { const n = i * 10 + j; p.setXYZ(n, o.x + (p.getX(n) - o.x) * k, o.y + (p.getY(n) - o.y) * k, o.z + (p.getZ(n) - o.z) * k); } } g.computeVertexNormals(); return g; })();
-  const novaCriatura = () => {
-    const g = new T.Group(), p = moldes.fuga!.novo(); p.no.scale.set(1.16, 1.12, 1.16); g.add(p.no);
-    const couro = new T.MeshStandardMaterial({ color: 0x2a1f1d, roughness: 0.42, metalness: 0.15, emissive: 0x7a1405, emissiveIntensity: 0.12, transparent: true }), osso = new T.MeshStandardMaterial({ color: 0xb9a98a, roughness: 0.5 }), olho = new T.MeshBasicMaterial({ color: 0xffa21f, toneMapped: false });
-    p.no.traverse((o) => { const m = o as T.SkinnedMesh; if (m.isMesh) m.material = couro; });
-    p.pose(0, 0, 1, 0); g.updateMatrixWorld(true);
-    const prende = (nome: string, feitas: (c: T.Vector3) => T.Object3D[]) => { const b = p.osso(nome); if (!b) return; const c = b.getWorldPosition(new T.Vector3()); feitas(c).forEach((o) => { g.add(o); o.updateMatrixWorld(true); b.attach(o); }); };
-    prende('Head', (c) => [-1, 1].flatMap((q) => {
-      const i = new T.Mesh(chifre, osso), e = new T.Mesh(new T.SphereGeometry(0.021, 12, 10), olho); i.position.set(c.x + q * 0.06, c.y + 0.17, c.z - 0.01); if (q < 0) i.scale.x = -1; e.scale.set(1.5, 0.75, 0.8); e.position.set(c.x + q * 0.04, c.y + 0.1, c.z - 0.125); e.rotation.z = q * 0.35; return [i, e];
-    }));
-    for (const n of ['LeftHand', 'RightHand']) prende(n, (c) => { const antes = p.osso(n.replace('Hand', 'ForeArm'))!.getWorldPosition(new T.Vector3()), d = c.clone().sub(antes).normalize(); return [-1, 0, 1].map((k) => { const u = new T.Mesh(new T.ConeGeometry(0.016, 0.17, 8).translate(0, 0.085, 0), osso); u.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), d); u.position.copy(c).addScaledVector(d, 0.09).add(new T.Vector3(0, 0, k * 0.032)); return u; }); });
-    const cabeca = p.osso('Head'), maos = [p.osso('LeftHand'), p.osso('RightHand')];
-    let anda = 0;
-    return { g, alto: 2.25, pinta: (o: Mal, dt: number) => {
-      const move = Math.hypot(o.vx, o.vy); anda += ((o.estado === 'caca' ? 1 : 0) - anda) * Math.min(1, dt * 9); o.ciclo += move * dt * CEL * 0.42; p.pose(o.ciclo, anda, 1 - anda, dt);
-      cabeca?.scale.setScalar(1.22); maos.forEach((m) => m?.scale.setScalar(1.5)); p.girar('Spine1', -0.24);
-      if (o.estado === 'arma') { const k = Math.min(1, (0.55 - o.t) / 0.4); p.girar('LeftArm', 2 * k); p.girar('RightArm', 2 * k); }
-      couro.emissiveIntensity = 0.12 + o.flash * 2.4 + (o.estado === 'arma' ? 0.35 : 0); g.rotation.z = o.estado === 'tonto' ? Math.sin(o.t * 16) * 0.07 : 0;
-    }, morre: (k: number) => { couro.opacity = 1 - k * k; g.rotation.x = k * 1.35; g.position.y = -k * 0.35; couro.emissiveIntensity = (1 - k) * 1.6; } };
-  };
-
-  /* ---------- Colegas de serviço e interno ---------- */
+  /* ---------- Colega de serviço, à espera na saída ---------- */
   let vivo = true; const colegas: Pessoa[] = [];
-  const posta = (p: Pessoa, c: Cell, lado: number) => {
-    const muro = [[0, -1], [1, 0], [0, 1], [-1, 0]].filter(([dx, dy]) => wall[c.y + dy]?.[c.x + dx]), m = muro[lado % Math.max(1, muro.length)] ?? [0, 0], livre = [[0, -1], [1, 0], [0, 1], [-1, 0]].find(([dx, dy]) => wall[c.y + dy]?.[c.x + dx] === false) ?? [0, 1];
+  const posta = (p: Pessoa, c: Cell) => {
+    const lados = [[0, -1], [1, 0], [0, 1], [-1, 0]], muro = lados.filter(([dx, dy]) => wall[c.y + dy]?.[c.x + dx]), m = muro[1 % Math.max(1, muro.length)] ?? [0, 0], livre = lados.find(([dx, dy]) => wall[c.y + dy]?.[c.x + dx] === false) ?? [0, 1];
     p.no.position.set(px(c.x + 0.5 + m[0] * 0.3), 0, px(c.y + 0.5 + m[1] * 0.3)); p.no.rotation.y = -Math.atan2(livre[1], livre[0]) - Math.PI / 2; cena.add(p.no); colegas.push(p);
   };
-  void molde(fugaUrl).then((m) => { if (vivo) moldes.fuga = m; }).catch(() => {});
-  // Agasalho vermelho, como o do interno; polo azul e calça cáqui, como a farda do agente.
-  void molde(fuga2Url, { camisa: 0xc01822, calca: 0xa8121c, tenis: 0x17181b, cabelo: 0x1e1410 }).then((m) => { if (vivo) moldes.interno = m; }).catch(() => {});
-  void criarAgente(AGENTES[1]).then((p) => { if (vivo) posta(p, casa, 1); }).catch(() => {});
-  void criarAgente(AGENTES[2]).then((p) => { if (vivo) posta(p, level.exit, 1); }).catch(() => {});
+  void criarAgente(AGENTES[1]).then((p) => { if (vivo) posta(p, level.exit); }).catch(() => {});
+  void prepararMonstros().then(() => { prontos = true; });
 
   /* ---------- Movimento ---------- */
-  const anda = (o: { x: number; y: number }, dx: number, dy: number, raio = 0.2) => {
-    const livre = (x: number, y: number) => !solido(x - raio, y - raio) && !solido(x + raio, y - raio) && !solido(x - raio, y + raio) && !solido(x + raio, y + raio);
-    if (livre(o.x + dx, o.y)) o.x += dx; if (livre(o.x, o.y + dy)) o.y += dy;
-  };
+  const cabe = (x: number, y: number, raio: number) => !solido(x - raio, y - raio) && !solido(x + raio, y - raio) && !solido(x - raio, y + raio) && !solido(x + raio, y + raio);
+  /** Anda sem atravessar parede. Devolve verdadeiro se bateu em uma. */
+  const anda = (o: { x: number; y: number }, dx: number, dy: number, raio = 0.2) => { let bateu = false; if (cabe(o.x + dx, o.y, raio)) o.x += dx; else bateu = Math.abs(dx) > Math.abs(dy); if (cabe(o.x, o.y + dy, raio)) o.y += dy; else bateu = bateu || Math.abs(dy) > Math.abs(dx); return bateu; };
   /** Próximo ponto descendo o mapa de distâncias: sempre pelo meio do corredor. */
   const guia = (o: { x: number; y: number }, d: number[][]) => {
-    const cx = Math.floor(o.x), cy = Math.floor(o.y), aqui = d[cy]?.[cx] ?? -1; if (aqui <= 0) return { x: cx + 0.5, y: cy + 0.5, d: aqui };
+    const cx = Math.floor(o.x), cy = Math.floor(o.y), aqui = d[cy]?.[cx] ?? -1; if (aqui <= 0) return { x: cx + 0.5, y: cy + 0.5 };
     const n = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([a, b]) => d[cy + b]?.[cx + a] === aqui - 1) ?? [0, 0];
     const fora = n[0] ? Math.abs(o.y - cy - 0.5) : Math.abs(o.x - cx - 0.5); // alinha antes de dobrar a esquina
-    return fora > 0.22 ? { x: cx + 0.5, y: cy + 0.5, d: aqui } : { x: cx + n[0] + 0.5, y: cy + n[1] + 0.5, d: aqui };
+    return fora > 0.22 ? { x: cx + 0.5, y: cy + 0.5 } : { x: cx + n[0] + 0.5, y: cy + n[1] + 0.5 };
   };
   const enxerga = (x: number, y: number) => { const d = Math.hypot(x - me.x, y - me.y); for (let k = 0.2; k < d; k += 0.2) if (solido(me.x + ((x - me.x) * k) / d, me.y + ((y - me.y) * k) / d)) return false; return true; };
   const relativo = (x: number, y: number) => { const ax = x - me.x, ay = y - me.y, d = Math.hypot(ax, ay) || 0.001; return { d, c: (ax * Math.cos(me.a) + ay * Math.sin(me.a)) / d, lado: Math.atan2(ay, ax) - me.a, ux: ax / d, uy: ay / d }; };
   let ateMim = distances(wall, level.start), refaz = 0;
 
-  const nascer = (tipo: 'vulto' | 'criatura') => {
-    if (tipo === 'criatura' && !moldes.fuga) return false;
+  const nascer = (tipo: Especie) => {
+    if (!prontos) return false;
     const op: Cell[] = []; for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const d = ateMim[y][x]; if (d >= 5 && d <= 10 && !enxerga(x + 0.5, y + 0.5)) op.push({ x, y }); }
     const c = op[Math.floor(Math.random() * op.length)]; if (!c) return false;
-    const corpo = tipo === 'vulto' ? novoVulto() : novaCriatura(), { f, b } = barras(), max = tipo === 'vulto' ? 2 : level.n > 9 ? 4 : 3; corpo.g.add(f, b); cena.add(corpo.g);
-    const o: Mal = { tipo, x: c.x + 0.5, y: c.y + 0.5, vx: 0, vy: 0, hp: max, max, estado: 'caca', t: 0, espera: 0.6, olha: 0, flash: 0, ciclo: Math.random(), nasce: 0, g: corpo.g, barra: b, fundo: f, alto: corpo.alto, pinta: (dt) => corpo.pinta(o, dt), morre: corpo.morre };
-    males.push(o); play(tipo === 'vulto' ? 'assombro' : 'urro');
-    falar(tipo === 'vulto' ? 'Um vulto atravessou a parede. Concentre a lanterna nele ou use o extintor.' : 'Tem uma criatura no corredor. Tonfa ou escudo!', 3.6); return true;
-  };
-  const fugir = () => {
-    if (!moldes.interno) return false;
-    const p = fecharCintura(moldes.interno.novo(), 0xc01822), g = new T.Group(); g.add(p.no); cena.add(g);
-    interno = { x: casa.x + 0.5, y: casa.y + 0.5, estado: 'corre', impulso: 0, olha: 0, ciclo: 0, t: 0, g, p }; placar.fugas++; play('siren');
-    falar('Fuga no alojamento! Alcance o interno e conduza de volta, sem usar força.', 5); return true;
+    const F = FICHA[tipo], corpo = criarMonstro(tipo), g = new T.Group(), { f, b } = barras(), max = F.hp + (level.n > 12 && tipo !== 'vulto' ? 1 : 0); g.add(corpo.g, f, b); cena.add(g);
+    males.push({ tipo, x: c.x + 0.5, y: c.y + 0.5, vx: 0, vy: 0, hp: max, max, estado: 'caca', t: 0, dura: 1, espera: 0.8, investe: false, dx: 0, dy: 0, acertou: false, olha: 0, flash: 0, nasce: 0, sumido: 0, semente: Math.random() * 9, corpo, g, barra: b, fundo: f });
+    play(F.som); falar(F.chega, 3.8); return true;
   };
   const fere = (o: Mal, dano: number, ux: number, uy: number, empurra: number, tonto: number) => {
-    if (o.estado === 'some') return; o.hp -= dano; o.flash = 1; o.vx = ux * empurra; o.vy = uy * empurra;
-    const vulto = o.tipo === 'vulto'; solta(px(o.x), 1.4, px(o.y), vulto ? CIANO : BRASA, 14, 1.7);
-    if (o.hp > 0.01) { o.estado = 'tonto'; o.t = tonto; return; }
-    o.estado = 'some'; o.t = 0; placar.abates++; carga(0.06); solta(px(o.x), 1.2, px(o.y), vulto ? CIANO : BRASA, 46, 2.6); play(vulto ? 'sumiu' : 'tombo'); falar(vulto ? 'Vulto desfeito, carga +6%' : 'Criatura derrubada, carga +6%', 2);
+    if (o.estado === 'some') return; const F = FICHA[o.tipo], cor = COR[o.tipo]; o.hp -= dano; o.flash = 1; o.vx = ux * empurra * F.peso; o.vy = uy * empurra * F.peso;
+    solta(px(o.x), o.tipo === 'rastejador' ? 0.7 : 1.4, px(o.y), cor, 16, 1.8);
+    if (o.hp > 0.01) { if (o.estado !== 'tonto' || tonto > o.t) { o.estado = 'tonto'; o.t = o.dura = tonto; } return; }
+    o.estado = 'some'; o.t = 0; placar.abates++; combo = ateCombo > 0 ? combo + 1 : 1; ateCombo = 9; placar.sequencia = Math.max(placar.sequencia, combo);
+    const ganho = (o.tipo === 'colosso' ? 0.2 : 0.06) + 0.03 * Math.min(3, combo - 1); carga(ganho); solta(px(o.x), 1.1, px(o.y), cor, 60, 2.8); play(o.tipo === 'vulto' ? 'sumiu' : 'tombo');
+    falar(`${F.cai}, carga +${Math.round(ganho * 100)}%${combo > 1 ? `. Sequência de ${combo}` : ''}`, 2.2);
   };
-  const remove = (g: T.Object3D) => { cena.remove(g); g.traverse((o) => { const m = o as T.Mesh; if (m.isMesh || (o as T.Sprite).isSprite) for (const k of ([] as T.Material[]).concat(m.material ?? [])) if (!(o as T.SkinnedMesh).isSkinnedMesh || k.name === '') k.dispose(); }); };
+  /** Pancada do monstro no agente: o escudo de frente segura e deixa o bicho tonto. */
+  const atinge = (o: Mal, r: ReturnType<typeof relativo>) => {
+    if (defende() && r.c > 0.3) { sentir('bloqueio'); fere(o, o.investe ? 1 : 0, r.ux, r.uy, 6, o.investe ? 2.2 : 1.3); falar(o.investe ? 'Investida aparada! Bata agora' : 'Escudo segurou', 1.6); return; }
+    if (dor > 0) return; dor = 0.95; placar.vida--; combo = 0; sentir('dor');
+    if (o.tipo !== 'vulto') anda(me, -r.ux * (o.investe ? 0.5 : 0.22), -r.uy * (o.investe ? 0.5 : 0.22), 0.25);
+    if (placar.vida === 2) falar('Fôlego baixo: cada posto conferido recupera um.', 3);
+  };
+  const arma = (o: Mal, dura: number, investe: boolean, r: ReturnType<typeof relativo>) => { o.estado = 'arma'; o.t = o.dura = dura; o.investe = investe; o.dx = -r.ux; o.dy = -r.uy; o.acertou = false; if (investe) play(FICHA[o.tipo].som); };
+  const remove = (o: Mal) => { cena.remove(o.g); o.corpo.fechar(); o.barra.material.dispose(); o.fundo.material.dispose(); };
 
   return {
     placar,
-    alojamento: casa,
     get males() { return males.filter((o) => o.estado !== 'some'); },
-    get interno() { return interno?.estado === 'entra' ? null : interno; },
     /** Instante do golpe. Devolve verdadeiro se acertou algo. */
     golpear(qual: Golpe) {
       const G = GOLPES[qual]; let pegou = false;
-      for (const o of males) { if (o.estado === 'some') continue; const r = relativo(o.x, o.y); if (r.d > G.alcance || (r.c < G.abre && r.d > 0.45) || (o.tipo === 'criatura' && !enxerga(o.x, o.y))) continue; pegou = true; fere(o, o.tipo === 'vulto' ? G.vulto : G.dano, r.ux, r.uy, G.empurra, G.tonto); }
-      if (pegou) sentir('acerto');
-      else if (interno && qual !== 'extintor') { const r = relativo(interno.x, interno.y); if (r.d < 1.5 && r.c > 0.4) { falar('Com interno não se usa força: chegue perto e conduza.', 3); return true; } }
-      return pegou;
+      for (const o of males) { if (o.estado === 'some' || o.sumido > 0.5) continue; const r = relativo(o.x, o.y); if (r.d > G.alcance || (r.c < G.abre && r.d > 0.45) || (o.tipo !== 'vulto' && !enxerga(o.x, o.y))) continue; pegou = true; const grande = o.tipo === 'colosso' && o.estado !== 'tonto'; fere(o, (o.tipo === 'vulto' ? G.vulto : G.dano) * (grande ? 0.5 : 1), r.ux, r.uy, G.empurra, G.tonto * (grande ? 0.3 : 1)); }
+      if (pegou) sentir('acerto'); return pegou;
     },
     jato(x: number, y: number, z: number) { solta(x, y, z, CLARO, 5, 5.2, new T.Vector3(Math.cos(me.a), 0.02, Math.sin(me.a))); },
-    /** Lanterna concentrada queima os vultos. */
-    queimar(dt: number) { for (const o of males) { if (o.tipo !== 'vulto' || o.estado === 'some') continue; const r = relativo(o.x, o.y); if (r.d > 5.5 || r.c < 0.95 || !enxerga(o.x, o.y)) continue; o.vx *= 0.2; o.vy *= 0.2; const antes = o.hp; o.hp -= dt * 0.95; o.flash = Math.max(o.flash, 0.55); if (Math.random() < dt * 22) solta(px(o.x), 1.5, px(o.y), CIANO, 2, 1); if (antes > 0 && o.hp <= 0) fere(o, 0, r.ux, r.uy, 1, 0); } },
+    /** Lanterna concentrada queima os vultos e revela os que se esconderam. */
+    queimar(dt: number) { for (const o of males) { if (o.tipo !== 'vulto' || o.estado === 'some') continue; const r = relativo(o.x, o.y); if (r.d > 5.5 || r.c < 0.95 || !enxerga(o.x, o.y)) continue; o.vx *= 0.2; o.vy *= 0.2; o.sumido = Math.max(0, o.sumido - dt * 3); const antes = o.hp; o.hp -= dt * 0.95; o.flash = Math.max(o.flash, 0.55); if (Math.random() < dt * 22) solta(px(o.x), 1.5, px(o.y), CIANO, 2, 1); if (antes > 0 && o.hp <= 0) fere(o, 0, r.ux, r.uy, 1, 0); } },
+    /** Quanto a presença deles mexe com a lanterna, de 0 a 1. */
+    get medo() { let m = 0; for (const o of males) if (o.estado !== 'some') m = Math.max(m, (o.tipo === 'vulto' ? 1 : o.tipo === 'colosso' ? 0.9 : 0.4) * Math.max(0, 1 - relativo(o.x, o.y).d / 4)); return m; },
+    /** Passada pesada que treme a câmera. */
+    tremor() { const v = tremeu; tremeu = 0; return v; },
     passo(dt: number) {
-      if (!ativo) return; relogio += dt; dor = Math.max(0, dor - dt);
+      if (!ativo) return; relogio += dt; dor = Math.max(0, dor - dt); ateCombo = Math.max(0, ateCombo - dt);
       refaz -= dt; if (refaz <= 0) { refaz = 0.3; const c = { x: Math.floor(me.x), y: Math.floor(me.y) }; if (!solido(me.x, me.y)) ateMim = distances(wall, c); }
-      if (fila.length && relogio > proximo) {
-        const ev = fila[0], cheio = males.length >= 3 || (level.n < 6 && (interno !== null || (ev === 'fuga' && males.length > 0))) || (ev === 'fuga' && interno !== null);
-        if (!cheio && (ev === 'fuga' ? fugir() : nascer(ev))) { fila.shift(); proximo = relogio + folga; }
-      }
+      if (fila.length && relogio > proximo && males.length < juntos && !(fila[0] === 'colosso' && males.length) && nascer(fila[0])) { fila.shift(); proximo = relogio + folga; }
       for (let i = males.length - 1; i >= 0; i--) {
-        const o = males[i]; o.t = o.estado === 'some' ? o.t + dt * 1.25 : Math.max(0, o.t - dt); o.espera -= dt; o.flash = Math.max(0, o.flash - dt * 3.2); o.nasce = Math.min(1, o.nasce + dt * 1.4);
-        if (o.estado === 'some') { if (o.t >= 1) { remove(o.g); males.splice(i, 1); } continue; }
-        const r = relativo(o.x, o.y), quer = o.tipo === 'vulto' ? 1.1 + level.n * 0.025 : 1.45 + level.n * 0.03; let ax = 0, ay = 0;
-        if (o.estado === 'tonto') { if (o.t <= 0) o.estado = 'caca'; }
+        const o = males[i], F = FICHA[o.tipo]; o.t = o.estado === 'some' ? o.t + dt * 0.95 : Math.max(0, o.t - dt); o.espera -= dt; o.flash = Math.max(0, o.flash - dt * 3.2); o.nasce = Math.min(1, o.nasce + dt * 1.4);
+        if (o.estado === 'some') { if (o.t >= 1) { remove(o); males.splice(i, 1); } continue; }
+        const r = relativo(o.x, o.y), quer = F.v + level.n * 0.02, ve = o.tipo === 'vulto' || enxerga(o.x, o.y), grande = o.tipo === 'bruto' || o.tipo === 'colosso'; let ax = 0, ay = 0, pega = 7;
+        if (o.estado === 'tonto') { pega = 4; if (o.t <= 0) { o.estado = 'caca'; o.espera = Math.max(o.espera, 0.4); } }
         else if (o.estado === 'arma') {
-          if (o.t <= 0) {
-            o.estado = 'caca'; o.espera = 1.5;
-            if (r.d < 1.05) {
-              if (defende() && r.c > 0.3) { sentir('bloqueio'); fere(o, 0, r.ux, r.uy, 5.5, 1.3); falar('Escudo segurou', 1.4); }
-              else if (dor <= 0) { dor = 0.9; placar.vida--; sentir('dor'); if (placar.vida === 2) falar('Fôlego baixo: cada posto conferido recupera um.', 3); }
-            }
+          if (o.t <= 0) { if (o.investe) { o.estado = 'salto'; o.t = o.dura = grande ? 1.5 : 0.42; } else { o.estado = 'caca'; o.espera = o.tipo === 'colosso' ? 0.9 : 1.5; if (r.d < F.perto + 0.2) atinge(o, r); if (grande) { tremeu = 1; solta(px(o.x + o.dx * 0.5), 0.1, px(o.y + o.dy * 0.5), CLARO, 18, 1.6); } } }
+          else if (o.investe && o.t > 0.16) { o.dx = -r.ux; o.dy = -r.uy; } // mira até pouco antes de partir
+        } else if (o.estado === 'salto') {
+          const v = grande ? 4.6 : 5.6; ax = o.dx * v; ay = o.dy * v; pega = 12;
+          if (!o.acertou && r.d < (grande ? 0.75 : 0.6)) { o.acertou = true; atinge(o, r); if (grande && (o.estado as string) === 'salto') o.t = Math.min(o.t, 0.15); }
+          if ((o.estado as string) === 'salto' && o.t <= 0) { o.estado = 'caca'; o.investe = false; o.espera = grande ? 1.6 : 1.1; }
+        } else {
+          if (o.tipo === 'vulto') o.sumido += (((relogio * 0.24 + o.semente) % 1 > 0.7 && r.d > 1.5 ? 1 : 0) - o.sumido) * Math.min(1, dt * 3.5);
+          if (o.espera <= 0 && o.sumido < 0.1 && ve) {
+            if (o.tipo === 'rastejador' && r.d < F.perto) arma(o, F.arma, true, r);
+            else if (grande && r.d > 1.9 && r.d < 5.5 && Math.random() < dt * (o.tipo === 'colosso' ? 1.5 : 0.8)) arma(o, 0.95, true, r);
+            else if (o.tipo !== 'rastejador' && r.d < F.perto) arma(o, F.arma, false, r);
           }
-        } else if (r.d < 0.8 && o.espera <= 0) { o.estado = 'arma'; o.t = 0.55; }
-        else if (r.d > 0.55) {
-          let tx = me.x, ty = me.y; if (o.tipo === 'criatura' && !(r.d < 1.6 && enxerga(o.x, o.y))) { const g = guia(o, ateMim); tx = g.x; ty = g.y; }
-          const d = Math.hypot(tx - o.x, ty - o.y) || 1; ax = ((tx - o.x) / d) * quer; ay = ((ty - o.y) / d) * quer;
+          if (o.estado === 'caca' && r.d > 0.55) {
+            let tx = me.x, ty = me.y; if (o.tipo !== 'vulto' && !(r.d < 1.8 && ve)) { const g = guia(o, ateMim); tx = g.x; ty = g.y; }
+            if (o.tipo === 'vulto') { // some na névoa e reaparece pelo lado
+              const giro = o.sumido * 1.5 * (o.semente > 4.5 ? 1 : -1); tx = me.x + Math.cos(Math.atan2(r.uy, r.ux) + giro) * 0.4 * r.d * o.sumido; ty = me.y + Math.sin(Math.atan2(r.uy, r.ux) + giro) * 0.4 * r.d * o.sumido;
+            }
+            const d = Math.hypot(tx - o.x, ty - o.y) || 1, recua = o.tipo === 'rastejador' && o.espera > 0.2 && r.d < 1.5 ? -0.7 : 1, v = quer * recua * (1 + o.sumido * 0.7); ax = ((tx - o.x) / d) * v; ay = ((ty - o.y) / d) * v;
+          }
         }
-        const k = Math.min(1, dt * (o.estado === 'tonto' ? 4 : 7)); o.vx += (ax - o.vx) * k; o.vy += (ay - o.vy) * k;
-        if (o.tipo === 'vulto') { o.x = Math.max(0.6, Math.min(w - 0.6, o.x + o.vx * dt)); o.y = Math.max(0.6, Math.min(h - 0.6, o.y + o.vy * dt)); } else anda(o, o.vx * dt, o.vy * dt);
-      }
-      const q = interno;
-      if (q) {
-        const r = relativo(q.x, q.y); q.t += dt;
-        if (q.estado === 'entra') { if (q.t > 0.9) { remove(q.g); interno = null; } }
-        else {
-          // Chegou perto, conduz. Se ficar para trás, ele volta a correr.
-          if (r.d < (q.estado === 'conduz' ? 1.7 : 0.95) && enxerga(q.x, q.y)) { if (q.estado === 'corre') { q.estado = 'conduz'; play('place'); falar('Interno alcançado. Siga junto até o alojamento.', 3.4); } q.impulso = 1.1; }
-          else { q.impulso -= dt; if (q.estado === 'conduz' && q.impulso <= 0) { q.estado = 'corre'; play('no'); falar('Ele escapou da condução. Alcance de novo!', 2.6); } }
-          const volta = q.estado === 'conduz', g = guia(q, volta ? daCasa : daSaida), d = Math.hypot(g.x - q.x, g.y - q.y), v = volta ? 2.35 : 1.35 + level.n * 0.03;
-          if (g.d <= 0 && d < 0.25) {
-            q.t = 0;
-            if (volta) { q.estado = 'entra'; placar.conduzidos++; carga(0.15); play('target'); solta(px(q.x), 1.1, px(q.y), VERDE, 30, 1.8); falar('Interno de volta ao alojamento, carga +15%', 3.2); }
-            else { q.estado = 'entra'; placar.fugiram++; carga(-0.12); play('lose'); falar('O interno saiu pela porta. A central assumiu a busca: carga −12%', 4); }
-          } else { q.olha = Math.atan2(g.y - q.y, g.x - q.x); anda(q, (Math.min(v * dt, d) * (g.x - q.x)) / (d || 1), (Math.min(v * dt, d) * (g.y - q.y)) / (d || 1), 0.18); q.ciclo += v * dt * CEL * (volta ? 0.3 : 0.36); }
-        }
+        const k = Math.min(1, dt * pega); o.vx += (ax - o.vx) * k; o.vy += (ay - o.vy) * k;
+        if (o.tipo === 'vulto') { o.x = Math.max(0.6, Math.min(w - 0.6, o.x + o.vx * dt)); o.y = Math.max(0.6, Math.min(h - 0.6, o.y + o.vy * dt)); }
+        else if (anda(o, o.vx * dt, o.vy * dt, grande ? 0.26 : 0.2) && o.estado === 'salto' && grande) { tremeu = 1.6; play('pancada'); solta(px(o.x), 1.2, px(o.y), CLARO, 30, 2.2); o.estado = 'tonto'; o.t = o.dura = 1.9; o.vx = -o.dx; o.vy = -o.dy; if (r.d < 4) falar('Ele bateu na parede. Aproveite!', 1.8); }
       }
     },
     desenhar(dt: number, t: number) {
       let perto: Mal | null = null, menor = 9;
       for (const o of males) {
         const r = relativo(o.x, o.y); if (r.d < menor && o.estado !== 'some') { menor = r.d; perto = o; }
-        const alvo = -Math.atan2(me.y - o.y, me.x - o.x) - Math.PI / 2; o.olha += Math.atan2(Math.sin(alvo - o.olha), Math.cos(alvo - o.olha)) * Math.min(1, dt * 7);
-        o.g.position.set(px(o.x), o.tipo === 'vulto' ? 0.12 + Math.sin(t / 520 + o.ciclo * 9) * 0.09 : 0, px(o.y)); o.g.rotation.set(0, o.olha, 0); if (o.tipo === 'criatura') o.g.scale.setScalar(0.4 + 0.6 * o.nasce);
-        if (o.estado === 'arma') o.g.translateZ(o.t < 0.14 ? -0.28 : 0.12);
-        o.pinta(dt, t); if (o.estado === 'some') o.morre(Math.min(1, o.t));
-        const ve = o.estado !== 'some' && o.hp < o.max; o.barra.visible = o.fundo.visible = ve;
-        if (ve) { o.fundo.position.set(0, o.alto, 0); const lado = new T.Vector3(-Math.sin(me.a), 0, Math.cos(me.a)).applyAxisAngle(new T.Vector3(0, 1, 0), -o.g.rotation.y).multiplyScalar(-0.29); o.barra.position.set(lado.x, o.alto, lado.z); o.barra.scale.x = 0.58 * Math.max(0.02, o.hp / o.max); }
+        const preso = o.estado === 'salto', alvo = preso ? -Math.atan2(o.dy, o.dx) - Math.PI / 2 : -Math.atan2(me.y - o.y, me.x - o.x) - Math.PI / 2; o.olha += Math.atan2(Math.sin(alvo - o.olha), Math.cos(alvo - o.olha)) * Math.min(1, dt * (preso ? 14 : 7));
+        o.g.position.set(px(o.x), o.tipo === 'vulto' ? 0.1 + Math.sin(t / 520 + o.semente) * 0.08 : 0, px(o.y)); o.g.rotation.set(0, o.olha, 0); o.g.scale.setScalar(o.tipo === 'vulto' ? 1 : 0.4 + 0.6 * o.nasce);
+        const k = o.estado === 'some' ? Math.min(1, o.t) : 1 - o.t / o.dura; o.corpo.anima({ estado: o.estado, k, vel: Math.hypot(o.vx, o.vy) * CEL * 0.42, flash: o.flash }, dt, t + o.semente * 700); if (o.tipo === 'vulto') o.corpo.g.visible = o.sumido < 0.92;
+        const v = o.estado !== 'some' && o.sumido < 0.4 && (o.hp < o.max || o.tipo === 'colosso'); o.barra.visible = o.fundo.visible = v;
+        if (v) { const largo = o.tipo === 'colosso' ? 1.6 : 1, alto = Math.min(ALT - 0.12, o.corpo.alto); o.fundo.position.set(0, alto, 0); o.fundo.scale.x = 0.62 * largo; const lado = new T.Vector3(-Math.sin(me.a), 0, Math.cos(me.a)).applyAxisAngle(new T.Vector3(0, 1, 0), -o.g.rotation.y).multiplyScalar(-0.29 * largo); o.barra.position.set(lado.x, alto, lado.z); o.barra.scale.x = 0.58 * largo * Math.max(0.02, o.hp / o.max); }
       }
-      if (perto) { luzMal.position.set(px(perto.x), 1.5, px(perto.y)); luzMal.color.copy(perto.tipo === 'vulto' ? CIANO : BRASA); }
-      luzMal.intensity += ((perto ? 2 + Math.sin(t / 90) * 0.5 : 0) - luzMal.intensity) * Math.min(1, dt * 5);
-      const q = interno;
-      if (q?.p) { q.g.position.set(px(q.x), 0, px(q.y)); const al = -q.olha - Math.PI / 2; q.g.rotation.y += Math.atan2(Math.sin(al - q.g.rotation.y), Math.cos(al - q.g.rotation.y)) * Math.min(1, dt * 9); q.p.pose(q.ciclo, q.estado === 'entra' ? 0 : 1, q.estado === 'entra' ? 1 : 0, dt); if (q.estado === 'entra') q.g.scale.setScalar(Math.max(0.01, 1 - q.t)); }
-      luzCasa.intensity = q?.estado === 'conduz' || q?.estado === 'corre' ? 2.6 + Math.sin(t / 170) * 1.4 : 1.1;
+      if (perto) { luzMal.position.set(px(perto.x), perto.tipo === 'rastejador' ? 0.8 : 1.5, px(perto.y)); luzMal.color.copy(COR[perto.tipo]); }
+      luzMal.intensity += ((perto ? ((perto.estado === 'arma' || perto.estado === 'salto' ? 2.6 : 1.5) + Math.sin(t / 90) * 0.4) * Math.min(1, 0.35 + menor * 0.35) : 0) - luzMal.intensity) * Math.min(1, dt * 5);
       colegas.forEach((p) => p.pose(0, 0, 1, dt));
       for (let i = 0; i < N; i++) { if (vida[i] <= 0) continue; const j = i * 3; vida[i] -= dt; if (vida[i] <= 0) { pos[j + 1] = -50; continue; } const a = Math.exp(-dt * 2.6); vel[j] *= a; vel[j + 1] = vel[j + 1] * a - dt * 0.5; vel[j + 2] *= a; for (let k = 0; k < 3; k++) { pos[j + k] += vel[j + k] * dt; cor[j + k] = base[j + k] * Math.min(1, vida[i] * 1.8); } if (pos[j + 1] > ALT) pos[j + 1] = ALT; }
       gp.attributes.position.needsUpdate = gp.attributes.color.needsUpdate = true;
     },
     /** Maior perigo fora da vista, para a seta na borda da tela. */
     aviso() { const o = males.filter((v) => v.estado !== 'some').map((v) => ({ v, r: relativo(v.x, v.y) })).filter((v) => v.r.d < 4.5 && v.r.c < 0.72).sort((a, b) => a.r.d - b.r.d)[0]; return o ? o.r.lado : null; },
-    rumoInterno() { return interno && interno.estado !== 'entra' ? relativo(interno.x, interno.y) : null; },
-    fechar() { vivo = ativo = false; },
+    fechar() { vivo = ativo = false; males.forEach((o) => o.corpo.fechar()); },
   };
 }
 
