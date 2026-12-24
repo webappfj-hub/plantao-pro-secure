@@ -9,9 +9,13 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { MapPin, Loader2, Users, Building2, ChevronRight, Shield, Sword, Target, Phone, Mail, MapPinned, Search, X } from 'lucide-react';
-import { PanelHeroHUD, HUDIcon3D } from '@/components/panel/PanelHeroHUD';
-import hudPageBg from '@/assets/midias/unit-cs-acre.webp';
+import { MapPin, Loader2, Users, Building2, ChevronRight, Phone, Mail, MapPinned, Search, X } from 'lucide-react';
+import { PanelHero } from '@/components/panel/PanelHero';
+import { TeamPatch } from '@/components/landing/TeamPatch';
+import { TEAM_NAME } from '@/components/landing/schedule';
+import { TEAM_KEYS, type TeamKey } from '@/lib/teamColors';
+import { formatUnitName } from '@/lib/unitNames';
+import { unitFromName, useUnit } from '@/lib/unitTheme';
 
 
 interface Unit {
@@ -34,17 +38,13 @@ interface UnitStats {
   delta: number;
 }
 
-const teamConfigs = {
-  ALFA: { icon: Shield, color: 'text-emerald-400', bgColor: 'bg-emerald-500/20' },
-  BRAVO: { icon: Sword, color: 'text-orange-400', bgColor: 'bg-orange-500/20' },
-  CHARLIE: { icon: Target, color: 'text-blue-400', bgColor: 'bg-blue-500/20' },
-  DELTA: { icon: Users, color: 'text-amber-300', bgColor: 'bg-amber-400/20' },
-};
+const countOf = (s: UnitStats | undefined, t: TeamKey) => s?.[t.toLowerCase() as 'alfa' | 'bravo' | 'charlie' | 'delta'] ?? 0;
 
 export default function Units() {
   const { user, isLoading, masterSession, isAdmin } = useAuth();
   const { agent, isLoading: isLoadingAgent } = useAgentProfile();
   const navigate = useNavigate();
+  const theme = useUnit();
   const [units, setUnits] = useState<Unit[]>([]);
   const [unitStats, setUnitStats] = useState<Record<string, UnitStats>>({});
   const [loading, setLoading] = useState(true);
@@ -205,11 +205,7 @@ export default function Units() {
   }, [units, unitStats, searchTerm, cityFilter, statusFilter]);
 
   // Group filtered units by municipality
-  const groupedUnits = filteredUnits.reduce((acc, unit) => {
-    if (!acc[unit.municipality]) acc[unit.municipality] = [];
-    acc[unit.municipality].push(unit);
-    return acc;
-  }, {} as Record<string, Unit[]>);
+  const shownUnits = [...filteredUnits].sort((a, b) => formatUnitName(a.name).localeCompare(formatUnitName(b.name), 'pt-BR'));
 
   const hasActiveFilters = !!searchTerm || cityFilter !== 'all' || statusFilter !== 'all';
   const clearFilters = () => {
@@ -235,27 +231,17 @@ export default function Units() {
     const stats = unitStats[myUnit.id] || { total: 0, alfa: 0, bravo: 0, charlie: 0, delta: 0 };
 
     return (
-      <div className="min-h-screen flex bg-slate-900">
+      <div className="gs gs-page">
         <Sidebar />
         <div className="flex-1 flex flex-col">
           <main className="flex-1 p-6 overflow-auto">
             <div className="max-w-4xl mx-auto space-y-6 animate-fade-in">
-              {/* Page Header */}
-              <div className="flex items-center gap-3">
-                <Building2 className="h-8 w-8 text-primary" />
-                <div>
-                  <h1 className="font-tactical text-xl font-bold tracking-[0.14em] text-white">Minha Unidade</h1>
-                  <p className="text-slate-400">{myUnit.name}</p>
-                </div>
-              </div>
+              <PanelHero photo={(unitFromName(myUnit.name) ?? theme).photo} title={formatUnitName(myUnit.name)} subtitle={`Sua unidade, em ${myUnit.municipality}`} />
 
               {/* Unit Details Card */}
               <Card className="bg-slate-800/50 border-slate-700">
                 <CardHeader>
-                  <CardTitle className="flex items-center gap-2 text-primary">
-                    <Building2 className="h-5 w-5" />
-                    {myUnit.name}
-                  </CardTitle>
+                  <CardTitle>Endereço e contato</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   {/* Location */}
@@ -305,39 +291,12 @@ export default function Units() {
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                    {(['ALFA', 'BRAVO', 'CHARLIE', 'DELTA'] as const).map((team) => {
-                      const config = teamConfigs[team];
-                      const count = team === 'ALFA' ? stats.alfa : 
-                                   team === 'BRAVO' ? stats.bravo : 
-                                   team === 'CHARLIE' ? stats.charlie : stats.delta;
-                      const isMyTeam = agent?.team === team;
-                      
-                      return (
-                        <div 
-                          key={team} 
-                          className={`flex flex-col items-center p-4 rounded-xl ${config.bgColor} ${isMyTeam ? 'ring-2 ring-primary' : ''}`}
-                        >
-                          <config.icon className={`h-8 w-8 ${config.color}`} />
-                          <span className={`text-lg font-bold mt-2 ${config.color}`}>{team}</span>
-                          <span className="text-2xl font-bold text-white mt-1">{count}</span>
-                          <span className="text-xs text-slate-400">agentes</span>
-                          {isMyTeam && (
-                            <Badge className="mt-2 bg-primary text-black text-xs">
-                              Sua Equipe
-                            </Badge>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
+                  <ul className="gs-teams">
+                    {TEAM_KEYS.map((t) => <li key={t} data-me={agent?.team === t || undefined}><TeamPatch team={t} size={44} /><span><b>{countOf(stats as UnitStats, t)}</b>{TEAM_NAME[t]}{agent?.team === t && <small>Sua equipe</small>}</span></li>)}
+                  </ul>
                 </CardContent>
               </Card>
 
-              {/* Developer Credit */}
-              <p className="text-center text-xs text-muted-foreground">
-                Desenvolvido por <span className="text-primary font-medium">CS FEIJÓ</span>
-              </p>
             </div>
           </main>
         </div>
@@ -347,27 +306,16 @@ export default function Units() {
 
   // Admin/Master view - show all units
   return (
-    <div className="min-h-screen flex bg-slate-900 hud-scope hud-page-bg" style={{ ['--hud-bg-url' as any]: `url(${hudPageBg})` }}>
+    <div className="gs gs-page">
       <Sidebar />
       <div className="flex-1 flex flex-col">
         <main className="flex-1 p-3 md:p-6 overflow-auto">
           <div className="max-w-7xl mx-auto space-y-4 md:space-y-6 animate-fade-in">
-            <PanelHeroHUD
-              variant="units"
-              icon="building"
-              eyebrow="Rede Socioeducativa"
-              title="Unidades Socioeducativas"
-              subtitle="Selecione uma unidade para acessar equipes, agentes e operações."
-              right={
-                <span className="hud-chip">
-                  <Building2 className="h-3.5 w-3.5" /> {units.length} unidades
-                </span>
-              }
-            />
+            <PanelHero photo={theme.photo} title="Unidades" subtitle="Abra uma unidade para ver as equipes, os agentes e o histórico." />
 
             {/* Barra de busca + filtros — sticky em mobile para ficar sempre acessível */}
-            <div className="sticky top-0 z-20 -mx-3 md:mx-0 px-3 md:px-0 py-2 md:py-0 bg-slate-900/85 md:bg-transparent backdrop-blur md:backdrop-blur-0 border-b md:border-b-0 border-slate-800/60">
-              <div className="hud-card p-3 flex flex-col md:flex-row md:items-center gap-2 md:gap-3">
+            <div>
+              <div className="gs-bar flex flex-col md:flex-row md:items-center gap-2 md:gap-3">
                 <div className="relative flex-1 min-w-0">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
                   <Input
@@ -446,102 +394,24 @@ export default function Units() {
               </div>
             ) : (
               <div className="space-y-6 md:space-y-8">
-                {Object.entries(groupedUnits).map(([municipality, municipalityUnits]) => (
-                  <div key={municipality}>
-                    <div className="flex items-center gap-2 mb-3 md:mb-4">
-                      <MapPin className="h-4 w-4 md:h-5 md:w-5 text-primary" />
-                      <h2 className="text-base md:text-lg font-semibold text-white truncate">{municipality}</h2>
-                      <Badge variant="secondary" className="ml-1 text-[10px]">
-                        {municipalityUnits.length} {municipalityUnits.length === 1 ? 'unidade' : 'unidades'}
-                      </Badge>
-                    </div>
-
-                    <div className="mi-list grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4">
-                      {municipalityUnits.map((unit) => {
-                        const stats = unitStats[unit.id] || { total: 0, alfa: 0, bravo: 0, charlie: 0, delta: 0 };
-
+                    <div className="mi-list gs-units">
+                      {shownUnits.map((unit) => {
+                        const stats = unitStats[unit.id];
+                        const total = stats?.total ?? 0;
+                        const photo = unitFromName(unit.name)?.photo;
                         return (
-                          <Card
-                            key={unit.id}
-                            className="hud-card cursor-pointer group border-0 active:scale-[0.98] transition-transform"
-                            onClick={() => navigate(`/unit/${unit.id}`)}
-                          >
-                            <div className="hud-scan" />
-                            <CardHeader className="pb-2 md:pb-3 p-3 md:p-4">
-                              <div className="flex items-start justify-between gap-2">
-                                <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                                  <HUDIcon3D name="building" className="!w-10 !h-10 md:!w-11 md:!h-11 shrink-0" />
-                                  <div className="min-w-0 flex-1">
-                                    <CardTitle className="hud-display text-sm md:text-base text-white leading-tight line-clamp-2 break-words">
-                                      {unit.name}
-                                    </CardTitle>
-                                    <p className="text-[10px] text-slate-400 truncate mt-0.5">
-                                      {unit.municipality}
-                                    </p>
-                                  </div>
-                                </div>
-                                <ChevronRight className="h-4 w-4 md:h-5 md:w-5 text-[rgb(201,168,76)]/60 group-hover:text-[rgb(240,215,140)] transition-colors shrink-0 mt-1" />
-                              </div>
-                            </CardHeader>
-                            <CardContent className="space-y-2.5 p-3 md:p-4 pt-0">
-                              {/* Total Agents */}
-                              <div className="flex items-center justify-between p-2 bg-slate-900/50 rounded-lg">
-                                <div className="flex items-center gap-2 min-w-0">
-                                  <Users className="h-4 w-4 text-slate-400 shrink-0" />
-                                  <span className="text-xs md:text-sm text-slate-300 truncate">Agentes ativos</span>
-                                </div>
-                                <Badge className={`shrink-0 ${stats.total > 0 ? 'bg-primary/20 text-primary' : 'bg-slate-700/50 text-slate-400'}`}>
-                                  {stats.total}
-                                </Badge>
-                              </div>
-
-                              {/* Team Stats */}
-                              <div className="grid grid-cols-4 gap-1.5 md:gap-2">
-                                {(['ALFA', 'BRAVO', 'CHARLIE', 'DELTA'] as const).map((team) => {
-                                  const config = teamConfigs[team];
-                                  const count = team === 'ALFA' ? stats.alfa :
-                                               team === 'BRAVO' ? stats.bravo :
-                                               team === 'CHARLIE' ? stats.charlie : stats.delta;
-                                  return (
-                                    <div
-                                      key={team}
-                                      className={`flex flex-col items-center justify-center p-1.5 rounded-lg ${config.bgColor}`}
-                                    >
-                                      <config.icon className={`h-3.5 w-3.5 md:h-4 md:w-4 ${config.color}`} />
-                                      <span className="text-[9px] md:text-[10px] text-slate-300 mt-0.5 tracking-wider">{team[0]}</span>
-                                      <span className={`text-sm md:text-base font-bold tabular-nums ${config.color}`}>{count}</span>
-                                    </div>
-                                  );
-                                })}
-                              </div>
-
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="w-full h-9 text-xs md:text-sm text-primary hover:text-primary hover:bg-primary/10"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  navigate(`/unit/${unit.id}`);
-                                }}
-                              >
-                                Ver painel da unidade
-                                <ChevronRight className="h-4 w-4 ml-1" />
-                              </Button>
-                            </CardContent>
-                          </Card>
+                          <button key={unit.id} type="button" className="gs-unit" onClick={() => navigate(`/unit/${unit.id}`)}>
+                            <span className="gs-unit-top">{photo && <img src={photo} alt="" loading="lazy" />}<b>{formatUnitName(unit.name)}<small>{unit.municipality}</small></b></span>
+                            <span className="gs-unit-n">{total === 0 ? 'Nenhum agente ativo' : total === 1 ? '1 agente ativo' : `${total} agentes ativos`}<ChevronRight size={20} aria-hidden /></span>
+                            <span className="gs-unit-t">{TEAM_KEYS.map((t) => <span key={t} data-none={!countOf(stats, t) || undefined}><TeamPatch team={t} size={24} /><b>{countOf(stats, t)}</b><span className="sr-only"> na equipe {TEAM_NAME[t]}</span></span>)}</span>
+                          </button>
                         );
                       })}
                     </div>
-                  </div>
-                ))}
               </div>
             )}
 
 
-            {/* Developer Credit */}
-            <p className="text-center text-xs text-muted-foreground">
-              Desenvolvido por <span className="text-primary font-medium">CS FEIJÓ</span>
-            </p>
           </div>
         </main>
       </div>

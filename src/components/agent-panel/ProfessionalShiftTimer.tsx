@@ -2,25 +2,23 @@ import { useEffect, useState, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { areNativeNotificationsAllowed } from '@/lib/reminderSettings';
 import { Card, CardContent } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Progress } from '@/components/ui/progress';
 import { Switch } from '@/components/ui/switch';
-import { 
-  Clock, Timer, Play, Loader2, AlertCircle, 
-  Bell, BellOff, Calendar, ArrowRight, Zap, Shield, AlertTriangle
-} from 'lucide-react';
+import { AlertTriangle, Bell, BellOff, Calendar, Clock, Loader2, Play } from 'lucide-react';
 import { 
   format, differenceInHours, differenceInMinutes, differenceInSeconds, 
-  addHours, isWithinInterval, parseISO, subDays, differenceInDays, isSameDay, addDays
+  parseISO, subDays, isSameDay, addDays
 } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { toast } from 'sonner';
 import { usePushNotifications } from '@/hooks/usePushNotifications';
+import { ShiftRuler } from '@/components/landing/ShiftRuler';
+import { TEAM_COLORS, type TeamKey } from '@/lib/teamColors';
 import { getShiftBounds, isShiftActive } from '@/lib/shiftTime';
 
 interface ProfessionalShiftTimerProps {
   agentId: string;
   compact?: boolean;
+  team?: string | null;
 }
 
 interface Shift {
@@ -33,7 +31,8 @@ interface Shift {
   is_vacation: boolean;
 }
 
-export function ProfessionalShiftTimer({ agentId, compact = false }: ProfessionalShiftTimerProps) {
+export function ProfessionalShiftTimer({ agentId, compact = false, team: teamName }: ProfessionalShiftTimerProps) {
+  const team = ((teamName ?? '').toUpperCase() in TEAM_COLORS ? teamName!.toUpperCase() : 'ALFA') as TeamKey;
   const [currentShift, setCurrentShift] = useState<Shift | null>(null);
   const [nextShift, setNextShift] = useState<Shift | null>(null);
   const [timeRemaining, setTimeRemaining] = useState({ hours: 0, minutes: 0, seconds: 0 });
@@ -78,7 +77,7 @@ export function ProfessionalShiftTimer({ agentId, compact = false }: Professiona
         if (!isShiftActive(currentShift)) {
           setIsOnDuty(false);
           toast.success('Plantão encerrado', {
-            description: 'Sua jornada foi finalizada. Bom descanso!',
+            description: 'Bom descanso.',
             duration: 8000,
           });
           try {
@@ -108,7 +107,7 @@ export function ProfessionalShiftTimer({ agentId, compact = false }: Professiona
     const shownReminder = localStorage.getItem(`shift_reminder_shown_${agentId}`);
     
     if (minutesUntilShift > 0 && minutesUntilShift <= 60 && shownReminder !== shiftKey) {
-      const message = `Seu plantão começa em ${minutesUntilShift} minuto${minutesUntilShift > 1 ? 's' : ''}!`;
+      const message = `Seu plantão começa em ${minutesUntilShift} minuto${minutesUntilShift > 1 ? 's' : ''}.`;
       
       toast.info(message, {
         duration: 10000,
@@ -116,7 +115,7 @@ export function ProfessionalShiftTimer({ agentId, compact = false }: Professiona
       });
       
       if (pushEnabled && areNativeNotificationsAllowed() && Notification.permission === 'granted') {
-        new Notification('🚨 Plantão Próximo!', {
+        new Notification('Plantão próximo', {
           body: message,
           icon: '/icon-192.png',
           tag: 'shift-reminder',
@@ -136,7 +135,7 @@ export function ProfessionalShiftTimer({ agentId, compact = false }: Professiona
     localStorage.setItem(`shift_reminder_enabled_${agentId}`, String(newValue));
     
     if (newValue) {
-      toast.success('Lembrete de plantão ativado!');
+      toast.success('Lembrete de plantão ativado.');
     } else {
       toast.info('Lembrete desativado.');
     }
@@ -311,241 +310,51 @@ export function ProfessionalShiftTimer({ agentId, compact = false }: Professiona
     );
   }
 
-  // FULL VERSION - Timer completo e sofisticado
-  return (
-    <Card className="card-night-amber bg-gradient-to-br from-[hsl(222,60%,3%)] via-[hsl(222,55%,5%)] to-[hsl(38,40%,8%)] border-3 border-primary/50 overflow-hidden transition-all duration-300 hover:border-primary/70 group">
-      <CardContent className="p-0">
-        {isOnDuty && currentShift ? (
-          <div className="space-y-0">
-            {/* Header com status */}
-            <div className="bg-gradient-to-r from-emerald-600/40 via-emerald-500/20 to-transparent p-5 border-b-3 border-emerald-500/40">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-4">
-                  <div className="relative p-2 rounded-xl bg-emerald-500/30 shadow-lg shadow-emerald-500/30">
-                    <Shield className="h-8 w-8 text-emerald-400 drop-shadow-lg" />
-                    <span className="absolute -top-1 -right-1 h-4 w-4 bg-emerald-400 rounded-full animate-pulse shadow-lg shadow-emerald-400/50" />
-                  </div>
-                  <span className="text-base font-black text-emerald-400 uppercase tracking-wider">Em Serviço</span>
-                </div>
-                <Badge className="bg-gradient-to-r from-emerald-500/30 to-emerald-600/20 text-emerald-400 border-2 border-emerald-500/50 text-sm px-4 py-1.5 font-bold shadow-lg shadow-emerald-500/20">
-                  24H
-                </Badge>
-              </div>
-            </div>
-
-            {/* Data do plantão atual */}
-            <div className="px-4 py-3 bg-slate-800/50 border-b border-slate-700/40">
-              <div className="flex items-center justify-center gap-2 text-slate-300">
-                <Calendar className="h-4 w-4 text-primary" />
-                <span className="text-sm font-semibold">
-                  {format(parseISO(currentShift.shift_date), "EEEE, dd 'de' MMMM 'de' yyyy", { locale: ptBR })}
-                </span>
-              </div>
-            </div>
-
-            {/* Relógio atual */}
-            <div className="px-5 py-4 bg-gradient-to-b from-slate-900/90 to-slate-900/50">
-              <div className="text-center">
-                <p className="text-xs text-slate-400 uppercase tracking-[0.25em] mb-2 font-semibold">Horário Atual</p>
-                <p className="text-4xl font-mono font-black text-white tracking-wider drop-shadow-lg">
-                  {format(currentTime, 'HH:mm:ss')}
-                </p>
-              </div>
-            </div>
-
-            {/* Timer principal - Tempo decorrido */}
-            <div className="p-6 space-y-5">
-              <div className="text-center">
-                <p className="text-sm text-primary uppercase tracking-[0.25em] font-bold mb-4">
-                  Tempo em Serviço
-                </p>
-                <div className="flex items-center justify-center gap-3">
-                  <div className="bg-gradient-to-b from-primary/30 to-primary/15 rounded-2xl px-5 py-3 border-3 border-primary/50 shadow-xl shadow-primary/30">
-                    <span className="font-mono text-4xl md:text-5xl font-black text-primary drop-shadow-lg">{formatUnit(timeElapsed.hours)}</span>
-                  </div>
-                  <span className="text-3xl font-black text-primary animate-pulse">:</span>
-                  <div className="bg-gradient-to-b from-primary/30 to-primary/15 rounded-2xl px-5 py-3 border-3 border-primary/50 shadow-xl shadow-primary/30">
-                    <span className="font-mono text-4xl md:text-5xl font-black text-primary drop-shadow-lg">{formatUnit(timeElapsed.minutes)}</span>
-                  </div>
-                  <span className="text-3xl font-black text-primary animate-pulse">:</span>
-                  <div className="bg-gradient-to-b from-primary/30 to-primary/15 rounded-2xl px-5 py-3 border-3 border-primary/50 shadow-xl shadow-primary/30">
-                    <span className="font-mono text-4xl md:text-5xl font-black text-primary drop-shadow-lg">{formatUnit(timeElapsed.seconds)}</span>
-                  </div>
-                </div>
-                <div className="flex justify-center gap-12 mt-3 text-sm text-slate-400 uppercase font-bold tracking-wider">
-                  <span>hrs</span>
-                  <span>min</span>
-                  <span>seg</span>
-                </div>
-              </div>
-
-              {/* Progress bar elegante */}
-              <div className="relative">
-                <div className="h-4 bg-slate-800/80 rounded-full overflow-hidden border-3 border-slate-700/60">
-                  <div 
-                    className="h-full bg-gradient-to-r from-amber-500 via-amber-400 to-emerald-500 transition-[width] duration-300 rounded-full shadow-lg shadow-amber-500/30"
-                    style={{ width: `${progress}%` }}
-                  />
-                </div>
-                <div className="flex items-center justify-between mt-3 text-sm">
-                  <span className="text-slate-400 font-semibold">{currentShift.start_time}</span>
-                  <span className="text-primary font-black text-lg">{progress.toFixed(0)}%</span>
-                  <span className="text-slate-400 font-semibold">{currentShift.start_time}</span>
-                </div>
-              </div>
-
-              {/* Tempo restante */}
-              <div className="bg-gradient-to-br from-slate-800/80 to-emerald-900/20 rounded-2xl p-5 border-3 border-emerald-500/30 shadow-xl shadow-emerald-500/10">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-4">
-                    <div className="p-2 rounded-xl bg-emerald-500/20">
-                      <Timer className="h-7 w-7 text-emerald-400 drop-shadow-lg" />
-                    </div>
-                    <span className="text-base text-slate-300 uppercase font-bold tracking-wide">Restante</span>
-                  </div>
-                  <span className="font-mono text-2xl font-black text-emerald-400 drop-shadow-lg">
-                    {formatUnit(timeRemaining.hours)}:{formatUnit(timeRemaining.minutes)}:{formatUnit(timeRemaining.seconds)}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Próximo plantão */}
-            {nextShift && (
-              <div className="px-3 py-2 bg-slate-800/30 border-t border-slate-700/30">
-                <div className="flex items-center justify-between text-xs">
-                  <div className="flex items-center gap-1.5 text-slate-500">
-                    <ArrowRight className="h-3 w-3" />
-                    <span>Próximo</span>
-                  </div>
-                  <span className="text-slate-300 font-medium">
-                    {format(parseISO(nextShift.shift_date), "EEE dd/MM", { locale: ptBR })} • {nextShift.start_time}
-                  </span>
-                </div>
-              </div>
-            )}
-          </div>
-        ) : (
-          <div className="p-4 space-y-3">
-            {nextShift ? (
-              <CountdownToShift shift={nextShift} currentTime={currentTime} />
-            ) : (
-              <div className="flex flex-col items-center gap-2 text-slate-500 py-6">
-                <AlertCircle className="h-8 w-8 text-slate-600" />
-                <p className="text-sm font-medium">Nenhum plantão agendado</p>
-                <p className="text-[10px] text-center max-w-[200px]">
-                  Configure sua escala na aba "Plantões"
-                </p>
-              </div>
-            )}
-            
-            {/* Toggle de lembrete */}
-            {nextShift && (
-              <div className="flex items-center justify-between p-2.5 bg-slate-800/40 rounded-lg border border-slate-700/40">
-                <div className="flex items-center gap-2">
-                  {reminderEnabled ? (
-                    <Bell className="h-4 w-4 text-primary" />
-                  ) : (
-                    <BellOff className="h-4 w-4 text-slate-500" />
-                  )}
-                  <span className="text-xs text-slate-300">Lembrete 1h antes</span>
-                </div>
-                <Switch
-                  checked={reminderEnabled}
-                  onCheckedChange={toggleReminder}
-                  className="scale-75"
-                />
-              </div>
-            )}
-
-            {/* Lista de próximos plantões */}
-            {upcomingShifts.length > 1 && (
-              <div className="space-y-1.5">
-                <p className="text-[10px] text-slate-500 uppercase tracking-wider px-1">Próximos</p>
-                {upcomingShifts.slice(1, 3).map((shift) => (
-                  <div key={shift.id} className="flex items-center justify-between p-2 bg-slate-800/30 rounded-lg">
-                    <span className="text-xs text-slate-400 capitalize">
-                      {format(parseISO(shift.shift_date), "EEE, dd/MM", { locale: ptBR })}
-                    </span>
-                    <Badge variant="outline" className="text-[10px] px-1.5 py-0 text-slate-400 border-slate-600">
-                      {shift.start_time}
-                    </Badge>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
-// Countdown para próximo plantão
-function CountdownToShift({ shift, currentTime }: { shift: Shift; currentTime: Date }) {
-  const [countdown, setCountdown] = useState({ days: 0, hours: 0, minutes: 0, seconds: 0 });
-
-  useEffect(() => {
-    const updateCountdown = () => {
-      const now = currentTime;
-      const shiftDate = parseISO(shift.shift_date);
-      const [startHour, startMin] = shift.start_time.split(':').map(Number);
-      const shiftStart = new Date(shiftDate);
-      shiftStart.setHours(startHour, startMin, 0);
-
-      if (now >= shiftStart) {
-        setCountdown({ days: 0, hours: 0, minutes: 0, seconds: 0 });
-        return;
-      }
-
-      const days = differenceInDays(shiftStart, now);
-      const hours = differenceInHours(shiftStart, now) % 24;
-      const minutes = differenceInMinutes(shiftStart, now) % 60;
-      const seconds = differenceInSeconds(shiftStart, now) % 60;
-
-      setCountdown({ days, hours, minutes, seconds });
-    };
-
-    updateCountdown();
-  }, [shift, currentTime]);
-
-  const formatUnit = (value: number) => value.toString().padStart(2, '0');
+  const next = upcomingShifts.length ? upcomingShifts : nextShift ? [nextShift] : [];
+  const dayOf = (shift: Shift) => format(parseISO(shift.shift_date), "EEEE, d 'de' MMMM", { locale: ptBR }).replace('-feira', '');
+  const soon = next[0] && !isOnDuty ? getShiftBounds(next[0]).start.getTime() - currentTime.getTime() : 0;
+  const bounds = currentShift && getShiftBounds(currentShift);
 
   return (
-    <div className="space-y-3">
-      {/* Header */}
-      <div className="flex items-center justify-center gap-2">
-        <Clock className="h-4 w-4 text-primary" />
-        <span className="text-[10px] text-primary font-bold uppercase tracking-wider">Próximo Plantão</span>
-      </div>
+    <section className="dt" aria-label="Plantão">
+      {isOnDuty && currentShift && bounds ? (
+        <>
+          <p className="dt-k">Você está de plantão desde {dayOf(currentShift)}, {currentShift.start_time.slice(0, 5)}</p>
+          <p className="dt-big" role="timer" aria-live="off"><b>{timeRemaining.hours}</b>h<b>{formatUnit(timeRemaining.minutes)}</b>min<b>{formatUnit(timeRemaining.seconds)}</b>s<em>para a rendição</em></p>
+          <ShiftRuler
+            team={team} msToChange={bounds.end.getTime() - currentTime.getTime()}
+            start={bounds.start.getHours() * 60 + bounds.start.getMinutes()} length={differenceInMinutes(bounds.end, bounds.start)}
+          />
+          <p className="dt-done">Cumpridas {timeElapsed.hours}h{formatUnit(timeElapsed.minutes)} de {Math.round(differenceInMinutes(bounds.end, bounds.start) / 60)}h, {progress.toFixed(0)}%.</p>
+        </>
+      ) : next[0] ? (
+        <>
+          <p className="dt-k">Seu próximo plantão</p>
+          <p className="dt-date">{dayOf(next[0])}, às {next[0].start_time.slice(0, 5)}</p>
+          <p className="dt-big" role="timer" aria-live="off">
+            {soon >= 86_400_000 && <><b>{Math.floor(soon / 86_400_000)}</b>{soon < 172_800_000 ? 'dia' : 'dias'}</>}
+            <b>{Math.max(0, Math.floor(soon / 3_600_000) % 24)}</b>h<b>{formatUnit(Math.max(0, Math.floor(soon / 60_000) % 60))}</b>min<em>para assumir</em>
+          </p>
+        </>
+      ) : (
+        <>
+          <p className="dt-date">Nenhum plantão marcado</p>
+          <p className="dt-k">Abra “Lista e edição” para montar a sua escala.</p>
+        </>
+      )}
 
-      {/* Data */}
-      <div className="text-center">
-        <p className="text-sm font-semibold text-slate-200 capitalize">
-          {format(parseISO(shift.shift_date), "EEEE, dd 'de' MMMM", { locale: ptBR })}
-        </p>
-        <p className="text-[10px] text-slate-500 mt-0.5">Início às {shift.start_time}</p>
-      </div>
-      
-      {/* Countdown compacto */}
-      <div className="grid grid-cols-4 gap-1.5">
-        <div className="bg-slate-800/60 rounded-lg p-2 text-center border border-slate-700/40">
-          <span className="font-mono text-xl font-bold text-primary block">{formatUnit(countdown.days)}</span>
-          <span className="text-[8px] text-slate-500 uppercase">dias</span>
-        </div>
-        <div className="bg-slate-800/60 rounded-lg p-2 text-center border border-slate-700/40">
-          <span className="font-mono text-xl font-bold text-primary block">{formatUnit(countdown.hours)}</span>
-          <span className="text-[8px] text-slate-500 uppercase">hrs</span>
-        </div>
-        <div className="bg-slate-800/60 rounded-lg p-2 text-center border border-slate-700/40">
-          <span className="font-mono text-xl font-bold text-primary block">{formatUnit(countdown.minutes)}</span>
-          <span className="text-[8px] text-slate-500 uppercase">min</span>
-        </div>
-        <div className="bg-slate-800/60 rounded-lg p-2 text-center border border-slate-700/40">
-          <span className="font-mono text-xl font-bold text-primary block animate-pulse">{formatUnit(countdown.seconds)}</span>
-          <span className="text-[8px] text-slate-500 uppercase">seg</span>
-        </div>
-      </div>
-    </div>
+      {next.length > 0 && (
+        <ol className="dt-next" aria-label="Próximos plantões">
+          {next.slice(isOnDuty ? 0 : 1, 5).map((shift) => <li key={shift.id}><span>{format(parseISO(shift.shift_date), 'EEE', { locale: ptBR })}</span><b>{format(parseISO(shift.shift_date), 'd')}</b><span>{format(parseISO(shift.shift_date), 'MMM', { locale: ptBR })}</span></li>)}
+        </ol>
+      )}
+      {next[0] && (
+        <label className="dt-bell">
+          {reminderEnabled ? <Bell size={19} aria-hidden /> : <BellOff size={19} aria-hidden />}
+          <span>Avisar 1 hora antes de assumir</span>
+          <Switch checked={reminderEnabled} onCheckedChange={toggleReminder} />
+        </label>
+      )}
+    </section>
   );
 }

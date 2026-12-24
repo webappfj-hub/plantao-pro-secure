@@ -4,15 +4,15 @@ import { ChevronRight, Gamepad2 } from 'lucide-react';
 
 const KEY = 'plantaopro_jogo_recolhido';
 /** Telas em que o convite atrapalharia: o próprio jogo, o gestor (que já tem o botão), os códigos (cobria a lista) e a administração. */
-const HIDDEN = ['/jogo', '/rondas', '/codigos', '/master', '/admin'];
+const HIDDEN = ['/jogo', '/rondas', '/codigos', '/master', '/admin', '/agents', '/overtime', '/units', '/unit/', '/settings', '/dashboard'];
 
 /** Convite discreto para o jogo: flutua na borda, abre por alguns segundos e se recolhe sozinho. */
 export function GameWidget() {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const navigate = useNavigate();
   const [tucked, setTucked] = useState(() => { try { return localStorage.getItem(KEY) === '1'; } catch { return false; } });
   const [open, setOpen] = useState(false);
-  const hidden = HIDDEN.some((p) => pathname.startsWith(p));
+  const hidden = HIDDEN.some((p) => pathname.startsWith(p)) || search.includes('tab=chat'); // no chat cobria o botão de enviar
   useEffect(() => {
     if (tucked || hidden) return;
     const a = window.setTimeout(() => setOpen(true), 6000), b = window.setTimeout(() => setOpen(false), 11000);

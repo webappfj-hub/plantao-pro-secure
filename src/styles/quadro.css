@@ -28,7 +28,7 @@
 /* Régua do plantão */
 .sr { position: relative; height: 58px; margin: 12px 0 14px; --pin: calc(var(--p) * 100%); }
 .sr-track { position: absolute; inset: 0 0 20px; border-radius: 8px; background: hsl(var(--uh) calc(60% * var(--us)) 24% / .9); }
-.sr-night { position: absolute; top: 0; bottom: 0; left: calc(11 / 24 * 100%); right: calc(1 / 24 * 100%); background: hsl(var(--uh) calc(70% * var(--us)) 7% / .75); }
+.sr-night { position: absolute; top: 0; bottom: 0; background: hsl(var(--uh) calc(70% * var(--us)) 7% / .75); }
 .sr-done { position: absolute; inset: 0; border-radius: 8px; background: var(--t); opacity: .42; clip-path: inset(0 calc(100% - var(--live) * 100%) 0 0); }
 .sr-track u { position: absolute; bottom: 0; width: 1px; height: 8px; background: rgb(255 255 255 / .38); text-decoration: none; }
 .sr-track u[data-main] { height: 15px; background: rgb(255 255 255 / .7); }

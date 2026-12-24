@@ -10,6 +10,7 @@ import "./styles/panel.css";
 import "./styles/microinteracoes.css";
 import "./styles/movimento.css";
 import "./styles/quadro.css";
+import "./styles/gestao.css";
 import { pushConsoleError, pushDiagEvent } from "@/lib/diagLog";
 import { syncServerTime } from "@/hooks/useServerTime";
 import { reloadOnceForChunkError } from "@/lib/chunkError";

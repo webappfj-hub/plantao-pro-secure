@@ -16,7 +16,7 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { useActivityLog } from '@/hooks/useActivityLog';
 import { Building2, Pencil, Loader2, User, Shield, MapPin, Phone, Mail, RefreshCw, Users } from 'lucide-react';
-import { Icon3DAction } from '@/components/ui/Icon3D';
+import { Pencil as EditIcon } from 'lucide-react';
 import icon3dTypography from '@/assets/icon-3d-typography.png';
 
 interface Unit {
@@ -165,7 +165,7 @@ export function UnitsManagementCard() {
                       onClick={() => handleEdit(unit)}
                       className="shrink-0"
                     >
-                      <Icon3DAction name="edit" alt="Editar unidade" />
+                      <EditIcon className="h-4 w-4" aria-label="Editar unidade" />
                     </Button>
                   </div>
                 ))}

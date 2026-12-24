@@ -13,24 +13,20 @@ import { AnnouncementsCard } from '@/components/dashboard/AnnouncementsCard';
 import { TeamShiftsPanel } from '@/components/dashboard/TeamShiftsPanel';
 const OvertimeChart = lazy(() => import('@/components/dashboard/OvertimeChart').then(m => ({ default: m.OvertimeChart })));
 import { ShiftConflictsBanner } from '@/components/dashboard/ShiftConflictsBanner';
-import hudPageBg from '@/assets/midias/unit-cs-acre.webp';
-const hudBgStyle = { ['--hud-bg-url' as any]: `url(${hudPageBg})` };
-import { Icon3D, type Icon3DName } from '@/components/ui/Icon3D';
 
 import { useShiftConflictDetection } from '@/hooks/useShiftConflictDetection';
-import { ThemedPanelBackground } from '@/components/ThemedPanelBackground';
-import { CopyrightFooter } from '@/components/CopyrightFooter';
-import { Users, Clock, Calendar, Building2, Loader2, ArrowLeft, LayoutDashboard, Settings, MessageSquare, FileText, Home, LogOut } from 'lucide-react';
-import { PanelNav } from '@/components/ui/panel-nav';
-import { Badge } from '@/components/ui/badge';
+import { StaffBoardLive } from '@/components/manage/StaffBoardLive';
+import { LogOut } from 'lucide-react';
+import { useConfirm } from '@/components/ui/confirm-provider';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
 export default function Dashboard() {
   const { user, isLoading, isAdmin, masterSession, signOut, setMasterSession } = useAuth();
   const navigate = useNavigate();
 
+  const confirm = useConfirm();
   const handleExit = async () => {
+    if (!await confirm({ title: 'Sair do PlantãoPro?', description: 'Sua sessão será encerrada neste aparelho.', confirmText: 'Sair', destructive: true })) return;
     if (masterSession) {
       setMasterSession(null);
       localStorage.removeItem('master_token');
@@ -73,7 +69,7 @@ export default function Dashboard() {
 
   if (isLoading) {
     return (
-      <div className="min-h-dvh flex hud-scope hud-page-bg" style={hudBgStyle}>
+      <div className="gs gs-page">
         <Sidebar />
         <main className="flex-1 p-4 md:p-6 overflow-auto">
           <div className="max-w-7xl mx-auto">
@@ -90,32 +86,17 @@ export default function Dashboard() {
   }
 
   return (
-    <ThemedPanelBackground team={null} showTeamImage={false}>
-      <div className="min-h-dvh flex hud-scope hud-page-bg" style={hudBgStyle}>
+    <>
+      <div className="gs gs-page">
         <Sidebar />
         <div className="flex-1 flex flex-col">
           {/* Header is rendered by AppShell layout */}
           <main className="flex-1 p-3 md:p-4 overflow-auto">
-            <div className="max-w-7xl mx-auto space-y-4 animate-fade-in tactical-strip hover-lift rounded-2xl p-1">
-              {/* Page Header */}
-              <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <PanelNav onLogout={handleExit} />
-                <div>
-                  <h1 className="font-tactical text-base md:text-lg font-bold tracking-[0.14em] flex items-center gap-2">
-                    <LayoutDashboard className="h-5 w-5 text-primary" />
-                    Painel Administrativo
-                  </h1>
-                  <p className="text-xs text-muted-foreground">
-                    Visão geral e gestão do sistema
-                  </p>
-                </div>
-              </div>
-                
-                <Badge variant="outline" className="w-fit bg-primary/10 text-primary border-primary/30">
-                  {masterSession ? 'Acesso Master' : 'Administrador'}
-                </Badge>
-              </div>
+            <div className="max-w-7xl mx-auto space-y-4 animate-fade-in">
+              <header className="gs-head">
+                <div><h1>Painel geral</h1><p>Efetivo, pendências, horas e avisos em uma tela.</p></div>
+                <Button variant="outline" onClick={() => void handleExit()}><LogOut className="h-4 w-4 mr-2" aria-hidden />Sair</Button>
+              </header>
 
               {/* Shift Conflicts Banner */}
               {conflicts.length > 0 && (
@@ -127,29 +108,7 @@ export default function Dashboard() {
                 />
               )}
 
-              {/* Quick Access Cards */}
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-2 md:gap-2">
-                {([
-                  { icon3d: 'building' as Icon3DName, text: 'Unidades',        color: 'text-blue-400',   bg: 'from-blue-500/20 to-blue-600/10',   route: '/units' },
-                  { icon3d: 'team'     as Icon3DName, text: 'Agentes',         color: 'text-green-400',  bg: 'from-green-500/20 to-green-600/10', route: '/agents' },
-                  { icon3d: 'clock'    as Icon3DName, text: 'Banco de Horas',  color: 'text-amber-400',  bg: 'from-amber-500/20 to-amber-600/10', route: '/overtime' },
-                  { icon3d: 'shield'   as Icon3DName, text: 'Configurações',   color: 'text-primary', bg: 'from-primary/20 to-primary/10', route: '/settings' },
-                ]).map((feature, i) => (
-                  <div
-                    key={i}
-                    onClick={() => navigate(feature.route)}
-                    className={`relative flex items-center gap-2.5 md:gap-2 px-3 py-3 md:p-2.5 min-h-[62px] sm:min-h-[66px] md:min-h-[58px] bg-gradient-to-br ${feature.bg} rounded-lg border border-slate-700/50 hover:border-slate-600 transition-colors cursor-pointer group`}
-                  >
-                    <div className={`p-2 md:p-1.5 rounded bg-slate-800/50 ${feature.color} group-hover:scale-110 transition-transform shrink-0`}>
-                      <Icon3D name={feature.icon3d} size={22} />
-                    </div>
-                    <span className="text-[13px] md:text-xs font-bold md:font-medium tracking-tight md:tracking-normal text-slate-200 md:text-slate-300 leading-tight truncate">
-                      {feature.text}
-                    </span>
-                  </div>
-                ))}
-              </div>
-
+              <StaffBoardLive />
 
               {/* Main Content Grid */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -180,12 +139,10 @@ export default function Dashboard() {
                 <OvertimeChart />
               </Suspense>
 
-              {/* Footer Copyright */}
-              <CopyrightFooter className="border-t border-border/30 mt-4" />
             </div>
           </main>
         </div>
       </div>
-    </ThemedPanelBackground>
+    </>
   );
 }

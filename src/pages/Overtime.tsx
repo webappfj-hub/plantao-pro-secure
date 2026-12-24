@@ -194,7 +194,7 @@ export default function Overtime() {
   if (!user && !masterSession) return null;
 
   return (
-    <div className="min-h-screen flex">
+    <div className="gs gs-page">
       <Sidebar />
       <div className="flex-1 flex flex-col">
         <main className="flex-1 p-6 overflow-auto">
@@ -206,7 +206,6 @@ export default function Overtime() {
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div>
                 <h1 className="font-tactical text-xl font-bold tracking-[0.14em] flex items-center gap-2">
-                  <Clock className="h-6 w-6 text-primary" />
                   Banco de Horas
                 </h1>
                 <p className="text-muted-foreground">

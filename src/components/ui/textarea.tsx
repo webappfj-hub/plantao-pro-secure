@@ -11,7 +11,7 @@ const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(({ classNa
         // Base styles - professional tactical look matching Input
         "flex min-h-[100px] w-full",
         "rounded-lg border-2 border-slate-600/50",
-        "bg-slate-800/90 backdrop-blur-sm",
+        "bg-slate-800/90",
         "px-4 py-3 text-sm font-medium text-slate-100",
         // Placeholder styling
         "placeholder:text-slate-400",

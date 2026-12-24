@@ -5,6 +5,11 @@ import { ptBR } from 'date-fns/locale';
 import { Calendar, Clock, Zap, AlertTriangle, Palmtree, Wallet, TrendingUp, ChevronLeft, ChevronRight, Megaphone, Bell, AlertCircle, Sun, Moon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
+/** Texto corrido: sem símbolos decorativos e com vírgula no lugar do ponto do meio. */
+const plain = (s: string) => s.replace(/[\p{Extended_Pictographic}\uFE0F]/gu, '').replace(/\s*•\s*/g, ', ').replace(/\s+/g, ' ').trim();
+/** Os títulos vêm em caixa alta: viram frase. */
+const sentence = (s: string) => { const t = plain(s).toLocaleLowerCase('pt-BR').replace(/\bbh\b/g, 'BH'); return t.charAt(0).toLocaleUpperCase('pt-BR') + t.slice(1); };
+
 interface NextShiftCountdownProps {
   agentId: string;
   agentName?: string;
@@ -59,7 +64,6 @@ export function NextShiftCountdown({ agentId, agentName, agentUnitId, agentTeam,
   const [bhBalance, setBhBalance] = useState<number>(0);
   const [bhValue, setBhValue] = useState<number>(0);
   const [isLoading, setIsLoading] = useState(true);
-  const [activeIndex, setActiveIndex] = useState(0);
   
   // Get first name for display
   const firstName = agentName?.split(' ')[0] || '';
@@ -445,7 +449,7 @@ export function NextShiftCountdown({ agentId, agentName, agentUnitId, agentTeam,
         priority: 20,
         icon: <TrendingUp className="h-5 w-5 text-white" />,
         title: 'BANCO DE HORAS',
-        value: `${isPositive ? '+' : ''}${bhBalance.toFixed(1)}h`,
+        value: `${isPositive ? '+' : ''}${bhBalance.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}h`,
         subtitle: isPositive ? 'horas acumuladas' : 'horas devidas',
         colorClass: isPositive ? 'text-blue-400' : 'text-red-400',
         bgClass: isPositive ? 'bg-gradient-to-br from-blue-500 to-indigo-600' : 'bg-gradient-to-br from-red-500 to-rose-600',
@@ -464,7 +468,7 @@ export function NextShiftCountdown({ agentId, agentName, agentUnitId, agentTeam,
         priority: 21,
         icon: <Wallet className="h-5 w-5 text-white" />,
         title: 'VALOR BH',
-        value: `R$ ${Math.abs(bhValue).toFixed(2)}`,
+        value: Math.abs(bhValue).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }),
         subtitle: isPositive ? 'a receber' : 'a compensar',
         colorClass: isPositive ? 'text-emerald-400' : 'text-orange-400',
         bgClass: isPositive ? 'bg-gradient-to-br from-emerald-500 to-teal-600' : 'bg-gradient-to-br from-orange-500 to-amber-600',
@@ -532,132 +536,23 @@ export function NextShiftCountdown({ agentId, agentName, agentUnitId, agentTeam,
     return cards.sort((a, b) => a.priority - b.priority);
   }, [nextShift, upcomingShifts, previousShift, todayLeave, bhBalance, bhValue, announcements]);
 
-  // Auto-rotate cards
-  useEffect(() => {
-    if (infoCards.length <= 1) return;
-    
-    const interval = setInterval(() => {
-      setActiveIndex((prev) => (prev + 1) % infoCards.length);
-    }, 5000);
-
-    return () => clearInterval(interval);
-  }, [infoCards.length]);
-
-  if (isLoading || infoCards.length === 0) {
+  // O próximo plantão e o descanso já aparecem no cronômetro, logo acima.
+  const cards = infoCards.filter((c) => c.id !== 'shift' && c.id !== 'rest' && c.id !== 'no-data');
+  if (isLoading || cards.length === 0) {
     return null;
   }
 
-  const activeCard = infoCards[activeIndex];
-  const showNavigation = infoCards.length > 1;
-
-  const goToPrev = () => {
-    setActiveIndex((prev) => (prev - 1 + infoCards.length) % infoCards.length);
-  };
-
-  const goToNext = () => {
-    setActiveIndex((prev) => (prev + 1) % infoCards.length);
-  };
-
   return (
-    <div
-      className={cn(
-        "relative overflow-hidden rounded-xl border-2 p-2.5 transition-all duration-500",
-        activeCard.borderClass,
-        className
-      )}
-    >
-      {/* Animated background */}
-      {activeCard.animate && (
-        <div className="absolute inset-0 bg-gradient-to-r from-white/5 via-transparent to-white/5 animate-pulse" />
-      )}
-      
-      {/* Floating name badge - Professional style */}
-      {firstName && (
-        <div className="absolute top-1 right-2 z-10">
-          <span className="text-[9px] font-bold tracking-widest text-primary/80 uppercase bg-gradient-to-r from-primary/10 via-primary/5 to-transparent px-2 py-0.5 rounded-full border border-primary/20">
-            {firstName}
-          </span>
-        </div>
-      )}
-
-      <div className="relative flex items-center gap-2.5">
-        {/* Navigation Left */}
-        {showNavigation && (
-          <button
-            onClick={goToPrev}
-            className="flex-shrink-0 p-1 rounded-md bg-gradient-to-br from-slate-700/80 to-slate-800/80 hover:from-slate-600/80 hover:to-slate-700/80 border border-slate-600/50 shadow-md transition-all duration-200 hover:scale-110 active:scale-95"
-          >
-            <ChevronLeft className="h-3.5 w-3.5 text-primary" />
-          </button>
-        )}
-
-        {/* Icon with animation */}
-        <div
-          className={cn(
-            "flex-shrink-0 w-9 h-9 rounded-lg flex items-center justify-center shadow-lg transition-all duration-500 border border-white/20",
-            activeCard.bgClass
-          )}
-        >
-          {activeCard.icon}
-        </div>
-
-        {/* Content */}
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2">
-            <span
-              className={cn(
-                "text-[10px] font-bold uppercase tracking-wider transition-colors duration-500 leading-tight truncate",
-                activeCard.colorClass
-              )}
-            >
-              {activeCard.title}
-            </span>
-          </div>
-
-          <div className="flex items-baseline gap-2 mt-0.5">
-            <span
-              className={cn(
-                "text-lg font-black tabular-nums transition-colors duration-500 leading-none",
-                activeCard.colorClass.replace('-400', '-300')
-              )}
-            >
-              {activeCard.value}
-            </span>
-          </div>
-
-          <p className="text-[10px] text-slate-500 mt-0.5 truncate capitalize leading-tight">
-            {activeCard.subtitle}
-          </p>
-        </div>
-
-        {/* Dots indicator - Professional style */}
-        {showNavigation && (
-          <div className="flex-shrink-0 flex flex-col items-center gap-1 p-1 rounded-md bg-slate-800/50 border border-slate-700/50">
-            {infoCards.map((card, idx) => (
-              <button
-                key={card.id}
-                onClick={() => setActiveIndex(idx)}
-                className={cn(
-                  "w-1.5 h-1.5 rounded-full transition-all duration-300 shadow-sm",
-                  idx === activeIndex 
-                    ? "bg-gradient-to-br from-primary to-orange-500 scale-125 shadow-primary/50" 
-                    : "bg-slate-600 hover:bg-slate-500"
-                )}
-              />
-            ))}
-          </div>
-        )}
-
-        {/* Navigation Right */}
-        {showNavigation && (
-          <button
-            onClick={goToNext}
-            className="flex-shrink-0 p-1 rounded-md bg-gradient-to-br from-slate-700/80 to-slate-800/80 hover:from-slate-600/80 hover:to-slate-700/80 border border-slate-600/50 shadow-md transition-all duration-200 hover:scale-110 active:scale-95"
-          >
-            <ChevronRight className="h-3.5 w-3.5 text-primary" />
-          </button>
-        )}
-      </div>
-    </div>
+    <section className={cn('jr', className)} aria-label="Sua jornada">
+      <h2>Sua jornada</h2>
+      <ul>
+        {cards.map((card) => (
+          <li key={card.id} data-type={card.type}>
+            <span className="jr-ico" aria-hidden>{card.icon}</span>
+            <div><b>{plain(card.value)}</b><span>{sentence(card.title)}</span>{card.subtitle && <small>{plain(card.subtitle)}</small>}</div>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

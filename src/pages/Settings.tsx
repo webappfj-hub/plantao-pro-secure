@@ -80,7 +80,7 @@ export default function Settings() {
   const isPrivileged = userRole === 'master' || userRole === 'admin' || !!masterSession;
 
   return (
-    <div className="min-h-dvh flex">
+    <div className="gs gs-page">
       <Sidebar />
       <div className="flex-1 flex flex-col">
         <main className="flex-1 p-4 sm:p-6 overflow-auto">
@@ -100,7 +100,6 @@ export default function Settings() {
             {/* Header */}
             <header className="border-b border-border/40 pb-3">
               <h1 className="font-tactical text-lg font-bold tracking-[0.14em] flex items-center gap-2 text-foreground">
-                <IconSettings className="h-5 w-5 text-primary" />
                 Configurações
               </h1>
               <p className="text-xs text-muted-foreground mt-1">
@@ -120,7 +119,7 @@ export default function Settings() {
                 <div className="flex items-center justify-between gap-3 text-xs">
                   <span className="text-muted-foreground">Tema atual</span>
                   <span className="font-medium text-primary tabular-nums">
-                    {themeConfig.emoji} {themeConfig.name}
+                    {themeConfig.name}
                   </span>
                 </div>
                 <p className="text-[11px] text-muted-foreground/70 mt-2 leading-snug">
@@ -180,16 +179,6 @@ export default function Settings() {
                 </p>
               </CardContent>
             </Card>
-
-            {/* Rodapé */}
-            <footer className="text-center pt-3 border-t border-border/30">
-              <p className="text-[11px] text-muted-foreground">
-                Desenvolvido por <span className="text-primary font-semibold">CS FEIJÓ</span>
-              </p>
-              <p className="text-[10px] text-muted-foreground/60 mt-0.5">
-                Feijó, Acre · © {new Date().getFullYear()} PlantãoPro
-              </p>
-            </footer>
           </div>
         </main>
       </div>

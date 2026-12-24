@@ -16,7 +16,6 @@ import {
   UserCheck,
   AlertCircle
 } from 'lucide-react';
-import { Icon3D } from '@/components/ui/Icon3D';
 import { format, addDays, startOfWeek, isSameDay, isToday, isTomorrow } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { TeamEmblem } from '@/components/TeamEmblem';
@@ -174,9 +173,6 @@ export const TeamShiftsPanel = forwardRef<HTMLDivElement>(function TeamShiftsPan
       <CardHeader className="pb-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <div className="p-2 rounded-lg bg-primary/10">
-              <Icon3D name="calendar" size={22} />
-            </div>
             <div>
               <CardTitle className="text-lg">Escalas da Equipe</CardTitle>
               <p className="text-xs text-muted-foreground">

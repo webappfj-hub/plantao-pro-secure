@@ -1,9 +1,5 @@
-import { smoothScroll } from '@/lib/scroll';
 import { useEffect, useState, lazy, Suspense } from 'react';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
-import hudPageBg from '@/assets/midias/unit-cs-acre.webp';
-import { Icon3D, Icon3DAction, type Icon3DName } from '@/components/ui/Icon3D';
-const hudBgStyle = { ['--hud-bg-url' as any]: `url(${hudPageBg})` };
 
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
@@ -55,7 +51,7 @@ import {
   Shield, Users, Loader2, Activity, LogOut, Calendar, MapPin, Search, 
   ArrowRightLeft, Pencil, KeyRound, Check, Clock, Ban, UserPlus, 
   FileText, Send, CreditCard, Eye, Lock, Unlock, RefreshCw, 
-  Trash2, MessageSquare, DollarSign, History, UserX, Building2, Wallet
+  Trash2, MessageSquare, DollarSign, History, UserX, Building2, Wallet, LayoutDashboard
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -79,16 +75,13 @@ const CadastrosAprovacoesPanel = lazy(() => import('@/components/admin/Cadastros
 
 const AccessAuditPanel = lazy(() => import('@/components/admin/AccessAuditPanel').then(m => ({ default: m.AccessAuditPanel })));
 const AgentsConnectionMonitor = lazy(() => import('@/components/admin/AgentsConnectionMonitor').then(m => ({ default: m.AgentsConnectionMonitor })));
-import { CopyrightFooter } from '@/components/CopyrightFooter';
 import { formatCPF, validateCPF } from '@/lib/validators';
-import { cn } from '@/lib/utils';
 import { getMasterToken, setMasterToken } from '@/lib/masterSession';
 import { adminClient } from '@/lib/adminClient';
 import { Bell } from 'lucide-react';
-import iseAcreBadgeUrl from '@/assets/logo-ise-socioeducativo.webp';
-const iseAcreBadge = iseAcreBadgeUrl;
-const iseAcreBadgeWebp = iseAcreBadgeUrl;
-import { PanelNav } from '@/components/ui/panel-nav';
+import { ManageShell, type ManageGroup } from '@/components/manage/ManageShell';
+import { MasterHome } from '@/components/manage/MasterHome';
+import { useConfirm } from '@/components/ui/confirm-provider';
 import { MasterDiagnostics } from '@/components/master/MasterDiagnostics';
 import { formatUnitName } from '@/lib/unitNames';
 
@@ -173,7 +166,7 @@ export default function Master() {
   const [hasLoadedData, setHasLoadedData] = useState(false);
   const [unitsError, setUnitsError] = useState<string | null>(null);
   const [agentSearchTerm, setAgentSearchTerm] = useState('');
-  const [activeTab, setActiveTab] = useState('overview');
+  const [activeTab, setActiveTab] = useState('inicio');
   const [userSearch, setUserSearch] = useState('');
   const [userRoleFilter, setUserRoleFilter] = useState<'all' | 'master' | 'admin' | 'user'>('all');
   const [syncingUsers, setSyncingUsers] = useState(false);
@@ -466,6 +459,10 @@ export default function Master() {
   };
 
   const [loggingOut, setLoggingOut] = useState(false);
+  const confirm = useConfirm();
+  const askLogout = async () => {
+    if (await confirm({ title: 'Sair do painel master?', description: 'Sua sessão será encerrada neste aparelho.', confirmText: 'Sair', destructive: true })) await handleLogout();
+  };
   const handleLogout = async () => {
     if (loggingOut) return;
     setLoggingOut(true);
@@ -627,7 +624,7 @@ export default function Master() {
 
   if (isLoading || (loadingData && !hasLoadedData)) {
     return (
-      <div className="min-h-dvh p-4 md:p-6 hud-scope hud-page-bg" style={hudBgStyle}>
+      <div className="gs min-h-dvh p-4 md:p-6">
         <div className="max-w-7xl mx-auto">
           <PanelSkeleton rows={6} />
         </div>
@@ -637,166 +634,52 @@ export default function Master() {
 
   if (!masterSession) return null;
 
+
+  const groups: ManageGroup[] = [
+    { tabs: [{ value: 'inicio', label: 'Início', hint: 'O que espera decisão e o efetivo de cada unidade', icon: LayoutDashboard }] },
+    { label: 'Pessoas', tabs: [
+      { value: 'approvals', label: 'Cadastros', hint: 'Aprove ou recuse quem pediu acesso', icon: UserPlus, count: stats.pendingApprovals },
+      { value: 'agents', label: 'Agentes', hint: 'Dados, equipe, senha e mensagens', icon: Users },
+      { value: 'access-control', label: 'Bloqueios', hint: 'Libere, congele ou bloqueie o acesso de um agente', icon: Lock },
+      { value: 'users', label: 'Usuários', hint: 'Contas de acesso e função de cada uma', icon: Shield },
+    ] },
+    { label: 'Serviço', tabs: [
+      { value: 'overview', label: 'Unidades', hint: 'Direção, contato e agentes por unidade', icon: Building2 },
+      { value: 'swaps', label: 'Permutas', hint: 'Trocas de plantão entre agentes', icon: ArrowRightLeft },
+      { value: 'transfers', label: 'Transferências', hint: 'Mudanças de unidade e equipe', icon: MapPin, count: stats.pendingTransfers },
+      { value: 'announcements', label: 'Comunicados', hint: 'Avisos para todos, uma unidade ou uma equipe', icon: MessageSquare },
+    ] },
+    { label: 'Contas e segurança', tabs: [
+      { value: 'password-requests', label: 'Senhas', hint: 'Pedidos de troca de senha', icon: KeyRound },
+      { value: 'credentials', label: 'Credenciais', hint: 'Consulta de credenciais dos agentes', icon: FileText },
+      { value: 'licenses', label: 'Licenças', hint: 'Validade e financeiro', icon: CreditCard, count: stats.expiredLicenses },
+      { value: 'logs', label: 'Acessos', hint: 'Entradas e saídas registradas', icon: History },
+      { value: 'audit', label: 'Auditoria', hint: 'Conexões em uso e histórico de acesso', icon: Eye },
+    ] },
+  ];
+
   return (
-    <Suspense fallback={<PanelSkeleton rows={5} />}>
-    <div className="min-h-dvh p-3 md:p-5 hud-scope hud-page-bg" style={hudBgStyle}>
-      <div className="max-w-7xl mx-auto space-y-3 animate-fade-in tactical-strip hover-lift rounded-2xl p-1">
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="relative flex-shrink-0 aspect-square h-10 w-10 flex items-center justify-center">
-              <picture>
-                <source type="image/webp" srcSet={iseAcreBadgeWebp} />
-                <img
-                  src={iseAcreBadge}
-                  alt="Instituto Socioeducativo do Acre"
-                  width={80}
-                  height={80}
-                  loading="eager"
-                  decoding="async"
-                  className="max-h-full max-w-full h-full w-full object-contain drop-shadow-[0_2px_8px_rgba(0,0,0,0.5)]"
-                />
-              </picture>
-            </div>
-            <div>
-              <h1 className="font-tactical text-base sm:text-lg font-bold tracking-[0.18em] text-gradient leading-tight">PAINEL MASTER</h1>
-              <p className="text-[11px] sm:text-xs text-muted-foreground leading-tight mt-0.5">
-                Controle Administrativo Total • <span className="text-primary font-mono font-medium">{masterSession}</span>
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <Button 
-              variant="outline" 
-              size="icon"
-              onClick={() => {
-                setLoadingData(true);
-                fetchData();
-              }}
-              disabled={loadingData}
-              className="h-8 w-8 border-primary/30 hover:border-primary/60 hover:bg-primary/10 transition-all"
-              title="Atualizar dados"
-            >
-              <RefreshCw className={cn("h-4 w-4", loadingData && "animate-spin")} />
-            </Button>
-            <MasterDiagnostics />
-            <PanelNav onLogout={handleLogout} />
-          </div>
-        </div>
-
-        {/* System Stats — cada card abre a aba correspondente (HUD) */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 md:gap-2.5">
-          {([
-            { key: 'users',      label: 'Usuários',        value: stats.totalUsers,      icon3d: 'team'     as Icon3DName, tint: 'primary',   tab: 'users' },
-            { key: 'agents',     label: 'Agentes',         value: stats.totalAgents,     icon3d: 'team'     as Icon3DName, tint: 'emerald',   tab: 'agents' },
-            { key: 'active',     label: 'Ativos',          value: stats.activeAgents,    icon3d: 'shield'   as Icon3DName, tint: 'green',     tab: 'agents' },
-            { key: 'expired',    label: 'Expirados',       value: stats.expiredLicenses, icon3d: 'clock'    as Icon3DName, tint: 'red',       tab: 'licenses' },
-            { key: 'units',      label: 'Unidades',        value: stats.totalUnits,      icon3d: 'building' as Icon3DName, tint: 'blue',      tab: 'overview' },
-            { key: 'transfers',  label: 'Transferências',  value: stats.pendingTransfers,icon3d: 'calendar' as Icon3DName, tint: 'yellow',    tab: 'transfers' },
-          ] as const).map(({ key, label, value, icon3d, tint, tab }) => {
-
-            const tintMap: Record<string, string> = {
-              primary: 'bg-primary/10 text-primary',
-              emerald: 'bg-emerald-500/10 text-emerald-500',
-              green:   'bg-green-500/10 text-green-500',
-              red:     'bg-red-500/10 text-red-500',
-              blue:    'bg-blue-500/10 text-blue-500',
-              yellow:  'bg-yellow-500/10 text-yellow-500',
-            };
-            return (
-              <Card
-                key={key}
-                onClick={() => {
-                  setActiveTab(tab);
-                  requestAnimationFrame(() => {
-                    document.querySelector('[role="tablist"]')?.scrollIntoView({ behavior: smoothScroll(), block: 'start' });
-                  });
-                }}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    setActiveTab(tab);
-                  }
-                }}
-                className={cn(
-                  'glass glass-border cursor-pointer transition-all hover-lift',
-                  'hover:border-primary/60 hover:shadow-[0_0_0_1px_hsl(var(--primary)/0.35)]',
-                  'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary',
-                  activeTab === tab && 'border-primary/70 shadow-[0_0_0_1px_hsl(var(--primary)/0.5)]'
-                )}
-                aria-label={`Abrir ${label}`}
-              >
-                <CardContent className="p-2 md:p-2.5 min-h-[52px] md:min-h-[56px] flex items-center">
-                  <div className="flex items-center gap-2 w-full">
-                    <div className={cn('p-1.5 rounded-md shrink-0', tintMap[tint])}>
-                      <Icon3D name={icon3d} size={18} />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-[10px] font-medium uppercase tracking-[0.08em] text-muted-foreground truncate leading-tight">{label}</p>
-                      <p className="text-base md:text-lg font-mono font-bold leading-tight tabular-nums">{value}</p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
-
-
-        {/* Tabs */}
+    <>
+    <ManageShell
+      role="Master" who={masterSession} groups={groups} active={activeTab} onChange={setActiveTab}
+      onLogout={() => void askLogout()} leaving={loggingOut}
+      onRefresh={() => { setLoadingData(true); void fetchData(); }} refreshing={loadingData}
+      tools={<MasterDiagnostics />}
+    >
+      <Suspense fallback={<PanelSkeleton rows={5} />}>
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="grid w-full grid-cols-6 sm:[grid-template-columns:repeat(13,minmax(0,1fr))] h-auto p-1 gap-0.5 bg-slate-900/60 border border-slate-800/80 [&>button]:h-8 [&>button]:px-1.5 [&>button]:text-[11px] [&>button]:font-medium [&>button]:tracking-[0.06em] [&>button]:uppercase">
-            <TabsTrigger value="approvals" className="relative">
-              <Icon3D name="shield" size={14} className="sm:hidden" />
-              <span className="hidden sm:inline">Cadastros</span>
-              {stats.pendingApprovals > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 h-3.5 min-w-3.5 px-0.5 rounded-full bg-primary text-[9px] font-mono text-white flex items-center justify-center animate-pulse">
-                  {stats.pendingApprovals}
-                </span>
-              )}
-            </TabsTrigger>
-            <TabsTrigger value="overview" className="gap-1">
-              <Icon3D name="building" size={12} className="hidden sm:inline-flex" />
-              Unidades
-            </TabsTrigger>
-            <TabsTrigger value="access-control" className="relative">
-              Acesso
-              {agents.filter(a => !a.is_active || (a as any).is_frozen).length > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 h-3.5 w-3.5 rounded-full bg-primary text-[9px] text-white flex items-center justify-center">
-                  !
-                </span>
-              )}
-            </TabsTrigger>
-            <TabsTrigger value="agents" className="gap-1">
-              <Icon3D name="team" size={12} className="hidden sm:inline-flex" />
-              Agentes
-            </TabsTrigger>
-            <TabsTrigger value="credentials">Credenciais</TabsTrigger>
-            <TabsTrigger value="password-requests">Senhas</TabsTrigger>
-            <TabsTrigger value="licenses" className="relative gap-1">
-              <Icon3D name="clock" size={12} className="hidden sm:inline-flex" />
-              Licenças
-              {stats.expiredLicenses > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 h-3.5 min-w-3.5 px-0.5 rounded-full bg-red-500 text-[9px] font-mono text-white flex items-center justify-center animate-pulse">
-                  {stats.expiredLicenses}
-                </span>
-              )}
-            </TabsTrigger>
-            <TabsTrigger value="announcements" className="gap-1">
-              <MessageSquare className="h-3 w-3 hidden sm:inline-flex" />
-              Comunic.
-            </TabsTrigger>
-            <TabsTrigger value="swaps">Permutas</TabsTrigger>
-            <TabsTrigger value="logs">Logs</TabsTrigger>
-            <TabsTrigger value="transfers">Transfer.</TabsTrigger>
-            <TabsTrigger value="users">Usuários</TabsTrigger>
-            <TabsTrigger value="audit" className="gap-1 relative">
-              <Icon3D name="shield" size={12} className="hidden sm:inline-flex" />
-              Auditoria
-            </TabsTrigger>
-          </TabsList>
+          <TabsContent value="inicio" className="mt-0">
+            {unitsError && <p className="mg-alert" role="alert">{unitsError} <button type="button" onClick={() => void fetchData()}>Tentar novamente</button></p>}
+            <MasterHome
+              loading={!hasLoadedData} users={stats.totalUsers} units={units} agents={agents} logs={accessLogs} onOpen={setActiveTab}
+              onOpenAgent={(id) => { const a = agents.find((x) => x.id === id); if (a) { setSelectedAgent(a); setDetailsOpen(true); } }}
+              queue={[
+                { tab: 'approvals', count: stats.pendingApprovals, one: 'cadastro para aprovar', many: 'cadastros para aprovar', note: 'O agente só aparece na escala depois da aprovação' },
+                { tab: 'transfers', count: stats.pendingTransfers, one: 'transferência pedida', many: 'transferências pedidas', note: 'Mudança de unidade ou equipe' },
+                { tab: 'licenses', count: stats.expiredLicenses, one: 'licença vencida', many: 'licenças vencidas', note: 'Renove para manter o acesso' },
+              ]}
+            />
+          </TabsContent>
 
           {/* Cadastros & Aprovações — painel unificado (pendentes + recentes) */}
           <TabsContent value="approvals" className="space-y-3 mt-3">
@@ -883,7 +766,7 @@ export default function Master() {
               <Dialog open={newAgentOpen} onOpenChange={setNewAgentOpen}>
                 <DialogTrigger asChild>
                   <Button className="bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-500 hover:to-emerald-500 gap-2">
-                    <Icon3D name="team" size={18} />
+                    <UserPlus className="h-4 w-4" aria-hidden />
                     Novo Agente
                   </Button>
                 </DialogTrigger>
@@ -998,7 +881,6 @@ export default function Master() {
             <Card className="glass glass-border shadow-card">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
-                  <Icon3D name="team" size={22} />
                   Agentes Cadastrados ({filteredAgents.length})
                 </CardTitle>
                 <CardDescription>
@@ -1072,7 +954,7 @@ export default function Master() {
                                 className="text-blue-500 hover:text-blue-400 hover:bg-blue-500/10"
                                 title="Enviar Mensagem"
                               >
-                                <Icon3DAction name="message" alt="Enviar mensagem" />
+                                <MessageSquare className="h-4 w-4" aria-hidden />
                               </Button>
                               {/* Ativar/Desativar centralizado na aba "Acesso" (AgentAccessControl),
                                   que grava access_logs e envia notificações. Este toggle foi removido
@@ -1087,7 +969,7 @@ export default function Master() {
                                 className="text-primary hover:text-primary hover:bg-primary/10"
                                 title="Editar"
                               >
-                                <Icon3DAction name="edit" alt="Editar" />
+                                <Pencil className="h-4 w-4" aria-hidden />
                               </Button>
                               {/* Reset de senha unificado no AgentPasswordManager (adminClient.resetPassword).
                                   O AdminResetPasswordDialog foi removido do projeto. */}
@@ -1128,7 +1010,6 @@ export default function Master() {
             <Card className="glass glass-border shadow-card">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
-                  <Icon3D name="clock" size={22} />
                   Logs de Acesso
                 </CardTitle>
                 <CardDescription>
@@ -1182,7 +1063,6 @@ export default function Master() {
             <Card className="glass glass-border shadow-card">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
-                  <Icon3D name="shield" size={22} />
                   Gerenciar Usuários
                 </CardTitle>
                 <CardDescription>
@@ -1317,7 +1197,7 @@ export default function Master() {
                                   }
                                 }}
                               >
-                                <Icon3DAction name="logout" alt="Forçar logout" />
+                                <LogOut className="h-4 w-4" aria-hidden />
                               </Button>
                               <DeleteUserDialog 
                                 userId={u.id} 
@@ -1363,15 +1243,6 @@ export default function Master() {
 
           {/* Comunicações Internas Tab */}
           <TabsContent value="announcements" className="space-y-3 mt-3">
-            <div className="rounded-lg border border-primary/30 bg-gradient-to-br from-primary/10 to-orange-600/5 p-4">
-              <div className="flex items-center gap-3">
-                <MessageSquare className="h-5 w-5 text-primary" />
-                <div>
-                  <h3 className="text-sm font-bold text-white">Central de Comunicações Internas</h3>
-                  <p className="text-xs text-slate-400">Envie avisos, comunicados e alertas para todos os agentes, uma unidade ou uma equipe específica.</p>
-                </div>
-              </div>
-            </div>
             <SectionBoundary label="Comunicações Internas" fallback={<PanelSkeleton rows={3} />}>
               <AnnouncementsManager />
             </SectionBoundary>
@@ -1383,15 +1254,10 @@ export default function Master() {
           </TabsContent>
         </Tabs>
 
-        {/* Developer Credit */}
-        <div className="text-center pt-4 border-t border-border/30">
-          <p className="text-xs text-muted-foreground">
-            Desenvolvido por <span className="text-primary font-semibold">FRANC D'NIS</span>
-          </p>
-          <p className="text-[10px] text-muted-foreground/60 mt-0.5">Feijó, Acre • © {new Date().getFullYear()} PlantãoPro</p>
-        </div>
-      </div>
+      </Suspense>
+    </ManageShell>
 
+    <Suspense fallback={null}>
       {/* Edit Agent Dialog */}
       <EditAgentDialog
         agent={editingAgent}
@@ -1505,9 +1371,7 @@ export default function Master() {
         </DialogContent>
       </Dialog>
 
-      {/* Footer Copyright */}
-      <CopyrightFooter className="border-t border-border/30 mt-6" />
-    </div>
     </Suspense>
+    </>
   );
 }

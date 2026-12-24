@@ -1,9 +1,6 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Progress } from '@/components/ui/progress';
-import { BarChart3, Users, Building2, Calendar, Clock, TrendingUp, AlertTriangle, CheckCircle2 } from 'lucide-react';
 
 interface SystemStats {
   totalAgents: number;
@@ -113,106 +110,23 @@ export function SystemOverviewCard() {
     ? Math.round((stats.activeAgents / stats.totalAgents) * 100) 
     : 0;
 
+  const pending: [number, string, string][] = [
+    [stats.pendingLeaves, 'folga para aprovar', 'folgas para aprovar'],
+    [stats.pendingTransfers, 'transferência para decidir', 'transferências para decidir'],
+    [stats.expiredLicenses, 'licença vencida', 'licenças vencidas'],
+  ];
+  const waiting = pending.filter(([n]) => n > 0);
+
   return (
-    <Card className="glass glass-border shadow-card">
-      <CardHeader className="pb-3">
-        <CardTitle className="flex items-center gap-2 text-base">
-          <BarChart3 className="h-5 w-5 text-primary" />
-          Visão Geral do Sistema
-        </CardTitle>
-        <CardDescription className="text-xs">
-          Estatísticas e métricas gerais
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {/* Agents Overview */}
-        <div className="space-y-2">
-          <div className="flex items-center justify-between text-sm">
-            <span className="flex items-center gap-2">
-              <Users className="h-4 w-4 text-blue-400" />
-              Agentes Ativos
-            </span>
-            <span className="font-medium">{stats.activeAgents}/{stats.totalAgents}</span>
-          </div>
-          <Progress value={agentActivePercentage} className="h-2" />
-        </div>
-
-        {/* Quick Stats Grid */}
-        <div className="grid grid-cols-2 gap-3">
-          <div className="p-3 rounded-lg bg-gradient-to-br from-blue-500/20 to-blue-600/10 border border-blue-500/30">
-            <div className="flex items-center gap-2 text-blue-400">
-              <Building2 className="h-4 w-4" />
-              <span className="text-xs">Unidades</span>
-            </div>
-            <p className="text-xl font-bold mt-1">{stats.totalUnits}</p>
-          </div>
-
-          <div className="p-3 rounded-lg bg-gradient-to-br from-green-500/20 to-green-600/10 border border-green-500/30">
-            <div className="flex items-center gap-2 text-green-400">
-              <Calendar className="h-4 w-4" />
-              <span className="text-xs">Plantões Hoje</span>
-            </div>
-            <p className="text-xl font-bold mt-1">{stats.todayShifts}</p>
-          </div>
-
-          <div className="p-3 rounded-lg bg-gradient-to-br from-amber-500/20 to-amber-600/10 border border-amber-500/30">
-            <div className="flex items-center gap-2 text-amber-400">
-              <Clock className="h-4 w-4" />
-              <span className="text-xs">Banco de Horas</span>
-            </div>
-            <p className="text-xl font-bold mt-1">
-              {stats.totalOvertimeHours > 0 ? '+' : ''}{stats.totalOvertimeHours.toFixed(0)}h
-            </p>
-          </div>
-
-          <div className="p-3 rounded-lg bg-gradient-to-br from-primary/20 to-primary/10 border border-primary/30">
-            <div className="flex items-center gap-2 text-primary">
-              <TrendingUp className="h-4 w-4" />
-              <span className="text-xs">Taxa Ativa</span>
-            </div>
-            <p className="text-xl font-bold mt-1">{agentActivePercentage}%</p>
-          </div>
-        </div>
-
-        {/* Pending Items */}
-        <div className="space-y-2 pt-2 border-t border-border/50">
-          <p className="text-xs text-muted-foreground font-medium">Pendências</p>
-          
-          <div className="flex items-center justify-between py-2">
-            <span className="text-sm flex items-center gap-2">
-              <Clock className="h-4 w-4 text-amber-400" />
-              Folgas Pendentes
-            </span>
-            <Badge variant={stats.pendingLeaves > 0 ? "destructive" : "secondary"}>
-              {stats.pendingLeaves}
-            </Badge>
-          </div>
-
-          <div className="flex items-center justify-between py-2">
-            <span className="text-sm flex items-center gap-2">
-              <Users className="h-4 w-4 text-cyan-400" />
-              Transferências Pendentes
-            </span>
-            <Badge variant={stats.pendingTransfers > 0 ? "destructive" : "secondary"}>
-              {stats.pendingTransfers}
-            </Badge>
-          </div>
-
-          <div className="flex items-center justify-between py-2">
-            <span className="text-sm flex items-center gap-2">
-              {stats.expiredLicenses > 0 ? (
-                <AlertTriangle className="h-4 w-4 text-red-400" />
-              ) : (
-                <CheckCircle2 className="h-4 w-4 text-green-400" />
-              )}
-              Licenças Expiradas
-            </span>
-            <Badge variant={stats.expiredLicenses > 0 ? "destructive" : "secondary"}>
-              {stats.expiredLicenses}
-            </Badge>
-          </div>
-        </div>
-      </CardContent>
-    </Card>
+    <section className="so" aria-label="Resumo do sistema">
+      <h2>{waiting.length ? 'Espera uma decisão' : 'Nada espera uma decisão'}</h2>
+      {waiting.length > 0 && <ul>{waiting.map(([n, one, many]) => <li key={one}><b>{n}</b>{n === 1 ? one : many}</li>)}</ul>}
+      <dl>
+        <div><dt>Agentes ativos</dt><dd>{stats.activeAgents} de {stats.totalAgents}</dd><i aria-hidden><i style={{ transform: `scaleX(${agentActivePercentage / 100})` }} /></i></div>
+        <div><dt>Plantões hoje</dt><dd>{stats.todayShifts}</dd></div>
+        <div><dt>Saldo de horas da equipe toda</dt><dd>{stats.totalOvertimeHours > 0 ? '+' : ''}{stats.totalOvertimeHours.toFixed(0)}h</dd></div>
+        <div><dt>Unidades</dt><dd>{stats.totalUnits}</dd></div>
+      </dl>
+    </section>
   );
 }

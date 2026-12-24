@@ -3,8 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { useBackNavigation } from '@/hooks/useBackNavigation';
-import { Sidebar } from '@/components/layout/Sidebar';
-import { ThemedPanelBackground } from '@/components/ThemedPanelBackground';
+import { ManageShell, type ManageGroup } from '@/components/manage/ManageShell';
+import { StaffBoardLive } from '@/components/manage/StaffBoardLive';
 import { PanelSkeleton } from '@/components/ui/panel-skeleton';
 import { SectionBoundary } from '@/components/ui/section-boundary';
 import { lazyRetry } from '@/lib/lazyRetry';
@@ -25,36 +25,14 @@ const AdvertisementsManager = lazyRetry(() => import('@/components/admin/Adverti
 const DynamicScreensManager = lazyRetry(() => import('@/components/admin/DynamicScreensManager').then(m => ({ default: m.DynamicScreensManager })));
 const AccessAuditPanel = lazyRetry(() => import('@/components/admin/AccessAuditPanel').then(m => ({ default: m.AccessAuditPanel })));
 const ScheduledRoundsManager = lazyRetry(() => import('@/components/admin/ScheduledRoundsManager').then(m => ({ default: m.ScheduledRoundsManager })));
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { ThemeSelector } from '@/components/ThemeSelector';
 import { useTheme } from '@/contexts/ThemeContext';
 import { toast } from '@/hooks/use-toast';
 import { setMasterToken } from '@/lib/masterSession';
-import { 
-  Loader2, 
-  LogOut, 
-  Shield, 
-  Users, 
-  Building2, 
-  Clock, 
-  Bell,
-  BarChart3,
-  Home,
-  CheckCircle2,
-  XCircle,
-  Megaphone,
-  Monitor,
-  LayoutDashboard,
-  Settings2,
-  Palette,
-  Sparkles,
-  CalendarClock,
-  ScrollText
-} from 'lucide-react';
+import { Bell, Building2, CalendarClock, Check, Clock, LayoutDashboard, Loader2, Megaphone, Minus, Monitor, Palette, ScrollText, Users } from 'lucide-react';
 
 interface AdminPermissions {
   can_manage_agents: boolean;
@@ -68,6 +46,19 @@ interface AdminPermissions {
   can_manage_announcements: boolean;
   can_approve_transfers: boolean;
 }
+
+const PERMISSIONS: [keyof AdminPermissions, string][] = [
+  ['can_manage_agents', 'Cadastrar e editar agentes'],
+  ['can_delete_agents', 'Excluir agentes'],
+  ['can_approve_transfers', 'Aprovar transferências'],
+  ['can_manage_units', 'Editar unidades'],
+  ['can_manage_announcements', 'Publicar avisos'],
+  ['can_manage_ads', 'Gerenciar propagandas'],
+  ['can_manage_screens', 'Gerenciar telas dinâmicas'],
+  ['can_view_analytics', 'Ver estatísticas'],
+  ['can_manage_licenses', 'Controlar licenças'],
+  ['can_manage_roles', 'Alterar funções de usuário'],
+];
 
 export default function Admin() {
   const { user, isLoading, signOut, userRole, masterSession, setMasterSession } = useAuth();
@@ -252,96 +243,28 @@ export default function Admin() {
     return null;
   }
 
-  const permissionLabels: Record<string, { label: string; icon: React.ReactNode }> = {
-    can_manage_agents: { label: 'Agentes', icon: <Users className="h-3 w-3" /> },
-    can_manage_units: { label: 'Unidades', icon: <Building2 className="h-3 w-3" /> },
-    can_manage_licenses: { label: 'Licenças', icon: <Shield className="h-3 w-3" /> },
-    can_manage_screens: { label: 'Telas', icon: <Monitor className="h-3 w-3" /> },
-    can_manage_ads: { label: 'Anúncios', icon: <Megaphone className="h-3 w-3" /> },
-    can_view_analytics: { label: 'Analytics', icon: <BarChart3 className="h-3 w-3" /> },
-    can_manage_roles: { label: 'Roles', icon: <Settings2 className="h-3 w-3" /> },
-    can_delete_agents: { label: 'Excluir', icon: <XCircle className="h-3 w-3" /> },
-    can_manage_announcements: { label: 'Avisos', icon: <Bell className="h-3 w-3" /> },
-    can_approve_transfers: { label: 'Transf.', icon: <CheckCircle2 className="h-3 w-3" /> },
-  };
+  const can = (key: keyof AdminPermissions) => !!permissions?.[key];
+  const groups: ManageGroup[] = [
+    { tabs: [{ value: 'overview', label: 'Início', hint: 'Efetivo, pendências e atividade recente', icon: LayoutDashboard }] },
+    { label: 'Pessoas e unidades', tabs: [
+      ...(can('can_manage_agents') ? [{ value: 'agents', label: 'Agentes', hint: 'Cadastro, equipe e transferência', icon: Users }] : []),
+      ...(can('can_manage_units') ? [{ value: 'units', label: 'Unidades', hint: 'Nomes, direção e contato', icon: Building2 }] : []),
+    ] },
+    { label: 'Serviço', tabs: [
+      { value: 'bh', label: 'Banco de horas', hint: 'Valor da hora, limite e bloqueio por unidade', icon: Clock },
+      { value: 'rondas', label: 'Rondas', hint: 'Rondas programadas', icon: CalendarClock },
+      ...(can('can_manage_announcements') ? [{ value: 'announcements', label: 'Avisos', hint: 'Mensagens que os agentes veem no painel', icon: Bell }] : []),
+    ] },
+    { label: 'Sistema', tabs: [
+      ...(can('can_manage_ads') ? [{ value: 'ads', label: 'Propagandas', hint: 'Anúncios exibidos no aplicativo', icon: Megaphone }] : []),
+      ...(can('can_manage_screens') ? [{ value: 'screens', label: 'Telas', hint: 'Telas dinâmicas', icon: Monitor }] : []),
+      { value: 'logs', label: 'Acessos', hint: 'Entradas e saídas registradas', icon: ScrollText },
+      { value: 'appearance', label: 'Aparência', hint: 'Tema aplicado a todos os usuários', icon: Palette },
+    ] },
+  ].filter((g) => g.tabs.length);
 
   return (
-    <ThemedPanelBackground team={null}>
-      <div className="flex h-screen overflow-hidden">
-        <Sidebar />
-        
-        <div className="flex-1 flex flex-col overflow-hidden">
-          
-          <main className="flex-1 overflow-y-auto">
-            <div className="p-4 md:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto tactical-strip hover-lift rounded-2xl">
-              {/* Header Section */}
-              <div className="flex flex-col gap-4">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                  <div className="flex items-center gap-3">
-                    <div className="p-3 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl shadow-lg shadow-blue-500/20">
-                      <Shield className="h-6 w-6 text-white" />
-                    </div>
-                    <div>
-                      <h1 className="font-tactical text-lg md:text-xl font-bold tracking-[0.14em] text-white">Painel Administrativo</h1>
-                      <p className="text-xs md:text-sm text-muted-foreground">
-                        {hasMasterAccess ? `Sessão Master: ${masterSession}` : 'Gestão operacional do sistema'}
-                      </p>
-                    </div>
-                    <Badge className="hidden sm:flex bg-blue-500/20 text-blue-400 border-blue-500/40">
-                      {hasMasterAccess ? 'MASTER' : 'ADMIN'}
-                    </Badge>
-                  </div>
-                  
-                  <div className="flex items-center gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => navigate('/?home=1')}
-                      className="border-slate-600 hover:bg-slate-700"
-                    >
-                      <Home className="h-4 w-4 mr-2" />
-                      Início
-                    </Button>
-                    <Button
-                      variant="destructive"
-                      size="sm"
-                      onClick={handleExit}
-                    >
-                      <LogOut className="h-4 w-4 mr-2" />
-                      Sair
-                    </Button>
-                  </div>
-                </div>
-
-                {/* Permissions - Compact Horizontal */}
-                <div className="bg-slate-800/30 border border-slate-700/50 rounded-lg p-3">
-                  <div className="flex items-center gap-2 mb-2">
-                    <Settings2 className="h-4 w-4 text-blue-400" />
-                    <span className="text-sm font-medium text-slate-300">Permissões</span>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {permissions && Object.entries(permissions).map(([key, value]) => {
-                      const perm = permissionLabels[key];
-                      if (!perm) return null;
-                      return (
-                        <Badge
-                          key={key}
-                          variant="outline"
-                          className={`text-xs py-0.5 px-2 ${
-                            value 
-                              ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400' 
-                              : 'bg-slate-700/30 border-slate-600/50 text-slate-500'
-                          }`}
-                        >
-                          <span className="mr-1">{perm.icon}</span>
-                          {perm.label}
-                        </Badge>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-
+    <ManageShell role="Administração" who={hasMasterAccess ? masterSession! : 'Administrador'} groups={groups} active={activeTab} onChange={(v) => (v === 'agents' ? navigate('/agents') : setActiveTab(v))} onLogout={() => void handleExit()}>
               {/* Conflicts Banner */}
               {hasConflicts && conflicts.length > 0 && (
                 <ShiftConflictsBanner 
@@ -352,113 +275,25 @@ export default function Admin() {
                 />
               )}
 
-              {/* Main Tabs - Clean Design */}
-              <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-                <ScrollArea className="w-full">
-                  <TabsList className="inline-flex h-auto w-auto p-1 bg-slate-800/80 border border-slate-700/50 rounded-lg">
-                    <TabsTrigger 
-                      value="overview" 
-                      className="px-4 py-2 data-[state=active]:bg-blue-600 data-[state=active]:text-white rounded-md whitespace-nowrap"
-                    >
-                      <LayoutDashboard className="h-4 w-4 mr-2" />
-                      Visão Geral
-                    </TabsTrigger>
-                    
-                    {permissions?.can_manage_units && (
-                      <TabsTrigger 
-                        value="units" 
-                        className="px-4 py-2 data-[state=active]:bg-blue-600 data-[state=active]:text-white rounded-md whitespace-nowrap"
-                      >
-                        <Building2 className="h-4 w-4 mr-2" />
-                        Unidades
-                      </TabsTrigger>
-                    )}
-                    
-                    {permissions?.can_manage_agents && (
-                      <TabsTrigger 
-                        value="agents" 
-                        className="px-4 py-2 data-[state=active]:bg-blue-600 data-[state=active]:text-white rounded-md whitespace-nowrap"
-                      >
-                        <Users className="h-4 w-4 mr-2" />
-                        Agentes
-                      </TabsTrigger>
-                    )}
-                    
-                    <TabsTrigger 
-                      value="bh" 
-                      className="px-4 py-2 data-[state=active]:bg-blue-600 data-[state=active]:text-white rounded-md whitespace-nowrap"
-                    >
-                      <Clock className="h-4 w-4 mr-2" />
-                      Banco de Horas
-                    </TabsTrigger>
-                    
-                    {permissions?.can_manage_announcements && (
-                      <TabsTrigger 
-                        value="announcements" 
-                        className="px-4 py-2 data-[state=active]:bg-primary data-[state=active]:text-white rounded-md whitespace-nowrap"
-                      >
-                        <Bell className="h-4 w-4 mr-2" />
-                        Avisos
-                      </TabsTrigger>
-                    )}
-                    
-                    {permissions?.can_manage_ads && (
-                      <TabsTrigger 
-                        value="ads" 
-                        className="px-4 py-2 data-[state=active]:bg-purple-600 data-[state=active]:text-white rounded-md whitespace-nowrap"
-                      >
-                        <Megaphone className="h-4 w-4 mr-2" />
-                        Propagandas
-                      </TabsTrigger>
-                    )}
-                    
-                    {permissions?.can_manage_screens && (
-                      <TabsTrigger 
-                        value="screens" 
-                        className="px-4 py-2 data-[state=active]:bg-cyan-600 data-[state=active]:text-white rounded-md whitespace-nowrap"
-                      >
-                        <Monitor className="h-4 w-4 mr-2" />
-                        Telas Dinâmicas
-                      </TabsTrigger>
-                    )}
-
-                    <TabsTrigger
-                      value="rondas"
-                      className="px-4 py-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground rounded-md whitespace-nowrap"
-                    >
-                      <CalendarClock className="h-4 w-4 mr-2" />
-                      Rondas
-                    </TabsTrigger>
-
-                    <TabsTrigger
-                      value="logs"
-                      className="px-4 py-2 data-[state=active]:bg-red-600 data-[state=active]:text-white rounded-md whitespace-nowrap"
-                    >
-                      <ScrollText className="h-4 w-4 mr-2" />
-                      Logs de acesso
-                    </TabsTrigger>
-
-                    <TabsTrigger
-                      value="appearance"
-                      className="px-4 py-2 data-[state=active]:bg-pink-600 data-[state=active]:text-white rounded-md whitespace-nowrap"
-                    >
-                      <Palette className="h-4 w-4 mr-2" />
-                      Aparência
-                    </TabsTrigger>
-                  </TabsList>
-                  <ScrollBar orientation="horizontal" />
-                </ScrollArea>
-
-                {/* Tab Contents */}
+              <Tabs value={activeTab} onValueChange={setActiveTab}>
                 <TabsContent value="overview" className="space-y-4 mt-4">
                   <SectionBoundary label="painel-admin" fallback={<PanelSkeleton />}>
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <div className="gs-two">
                       <SystemOverviewCard />
                       <ActivityLogsCard />
                     </div>
-                    <RegistrationsToggleCard />
-                    <RoundsAccessToggleCard />
+                    <StaffBoardLive />
+                    <div className="gs-two" data-even>
+                      <RegistrationsToggleCard />
+                      <RoundsAccessToggleCard />
+                    </div>
                     <TeamShiftsPanel />
+                    {permissions && (
+                      <section className="mg-perm" aria-label="Suas permissões">
+                        <h2>O que esta conta pode fazer</h2>
+                        <ul>{PERMISSIONS.map(([key, label]) => <li key={key} data-on={permissions[key]}>{permissions[key] ? <Check size={17} aria-hidden /> : <Minus size={17} aria-hidden />}<span>{label}{!permissions[key] && <span className="sr-only"> (sem permissão)</span>}</span></li>)}</ul>
+                      </section>
+                    )}
                   </SectionBoundary>
                 </TabsContent>
 
@@ -467,31 +302,6 @@ export default function Admin() {
                     <SectionBoundary label="painel-admin" fallback={<PanelSkeleton />}>
                       <UnitsManagementCard />
                     </SectionBoundary>
-                  </TabsContent>
-                )}
-
-                {permissions?.can_manage_agents && (
-                  <TabsContent value="agents" className="mt-4">
-                    <Card className="bg-slate-800/50 border-slate-700">
-                      <CardHeader>
-                        <CardTitle className="flex items-center gap-2">
-                          <Users className="h-5 w-5 text-blue-400" />
-                          Gestão de Agentes
-                        </CardTitle>
-                        <CardDescription>
-                          Visualize e gerencie os agentes do sistema
-                        </CardDescription>
-                      </CardHeader>
-                      <CardContent>
-                        <Button 
-                          onClick={() => navigate('/agents')}
-                          className="bg-blue-600 hover:bg-blue-700"
-                        >
-                          <Users className="h-4 w-4 mr-2" />
-                          Acessar Lista de Agentes
-                        </Button>
-                      </CardContent>
-                    </Card>
                   </TabsContent>
                 )}
 
@@ -539,14 +349,13 @@ export default function Admin() {
                 </TabsContent>
 
                 <TabsContent value="appearance" className="mt-4">
-                  <Card className="bg-slate-800/50 border-slate-700">
+                  <Card>
                     <CardHeader>
-                      <CardTitle className="flex items-center gap-2">
-                        <Sparkles className="h-5 w-5 text-pink-400" />
-                        Tema Visual do Sistema
+                      <CardTitle>
+                        Tema visual do sistema
                       </CardTitle>
                       <CardDescription>
-                        Defina o tema visual aplicado a todos os usuários. Esta configuração é exclusiva do administrador.
+                        Vale para todos os usuários. Só a administração pode trocar.
                       </CardDescription>
                     </CardHeader>
                     <CardContent>
@@ -555,10 +364,6 @@ export default function Admin() {
                   </Card>
                 </TabsContent>
               </Tabs>
-            </div>
-          </main>
-        </div>
-      </div>
-    </ThemedPanelBackground>
+    </ManageShell>
   );
 }
