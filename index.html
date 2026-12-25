@@ -48,22 +48,45 @@
     <link rel="canonical" href="https://acplantao.online/" />
 
 
+    <!-- iPhone com o app na tela inicial: a página vai por trás do relógio, mas o sistema informa a
+         altura sem essa parte e sobra uma faixa vazia embaixo. Aqui a altura real vira --tela. -->
+    <script>
+      (function () {
+        if (navigator.standalone !== true) return;
+        var raiz = document.documentElement;
+        function topo() {
+          var d = document.createElement('div');
+          d.style.cssText = 'position:absolute;visibility:hidden;width:0;height:env(safe-area-inset-top,0px)';
+          raiz.appendChild(d); var h = d.getBoundingClientRect().height; d.remove(); return h;
+        }
+        function medir() {
+          var emPe = innerWidth < innerHeight, lados = [screen.width, screen.height];
+          var real = emPe ? Math.max.apply(0, lados) : Math.min.apply(0, lados), falta = real - innerHeight, t = topo();
+          // Só corrige quando falta exatamente a parte do relógio; teclado aberto e iPad dividido ficam como estão.
+          if (t > 0 && falta > 0 && falta <= t + 2) raiz.style.setProperty('--tela', real + 'px');
+          else if (falta <= 0 || falta > 120) raiz.style.removeProperty('--tela');
+        }
+        medir();
+        addEventListener('resize', medir); addEventListener('pageshow', medir);
+        addEventListener('orientationchange', function () { setTimeout(medir, 350); });
+      })();
+    </script>
     <style>
       /* Fundo de boot */
       html, body, #root {
         background-color: #0B0D11;
       }
       /* Espera antes do React: o escudo apagado, a abertura o monta em seguida. */
-      #boot-brand { position: fixed; inset: 0; z-index: 99; display: grid; place-content: center; justify-items: center; background: #070A11; pointer-events: none; }
+      #boot-brand { position: fixed; inset: 0 0 calc(100dvh - var(--tela, 100dvh)); z-index: 99; display: grid; place-content: center; justify-items: center; background: #070A11; pointer-events: none; }
       #boot-brand svg { height: 150px; margin-bottom: 90px; opacity: .22; }
       #root:not(:empty) ~ #boot-brand { display: none; }
 
       /* Trava a altura no mobile para evitar redimensionamento quando a barra de endereço aparece/some */
       @media (max-width: 767px) {
         html, body {
-          height: 100dvh;
-          min-height: 100dvh;
-          max-height: 100dvh;
+          height: var(--tela, 100dvh);
+          min-height: var(--tela, 100dvh);
+          max-height: var(--tela, 100dvh);
           overflow: hidden;
           overscroll-behavior: none;
           position: fixed;
@@ -72,8 +95,8 @@
           touch-action: pan-y pinch-zoom;
         }
         #root {
-          height: 100dvh;
-          max-height: 100dvh;
+          height: var(--tela, 100dvh);
+          max-height: var(--tela, 100dvh);
           overflow: hidden;
         }
       }

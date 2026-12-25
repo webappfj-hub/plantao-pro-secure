@@ -1,5 +1,5 @@
 /* Área do agente: menu fixo, barra fina e uma área por vez, do tamanho da janela. */
-.pn { display: grid; grid-template-columns: 232px minmax(0, 1fr); height: 100dvh; overflow: hidden; background: hsl(var(--background)); color: hsl(var(--foreground)); line-height: 1.5; }
+.pn { display: grid; grid-template-columns: 232px minmax(0, 1fr); height: var(--tela,100dvh); overflow: hidden; background: hsl(var(--background)); color: hsl(var(--foreground)); line-height: 1.5; }
 .pn-side { display: flex; flex-direction: column; min-height: 0; padding: calc(12px + env(safe-area-inset-top)) 12px 12px; background: hsl(var(--uh) calc(64% * var(--us)) 24%); color: #fff; }
 .light-theme .pn-side { background: hsl(var(--uh) calc(62% * var(--us)) 30%); }
 .pn-brand { display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 8px; border-radius: 8px; }

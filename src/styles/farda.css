@@ -106,7 +106,7 @@
 }
 
 /* Área restrita */
-.fd-lock-page { position: relative; min-height: 100dvh; display: grid; align-items: end; overflow: hidden; background: hsl(var(--uh) calc(61% * var(--us)) 12%); color: #F3F0E9; padding: clamp(24px, 6vw, 72px); }
+.fd-lock-page { position: relative; min-height: var(--tela,100dvh); display: grid; align-items: end; overflow: hidden; background: hsl(var(--uh) calc(61% * var(--us)) 12%); color: #F3F0E9; padding: clamp(24px, 6vw, 72px); }
 .fd-lock-page > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .fd-lock-page::after { content: ''; position: absolute; inset: 0; background: linear-gradient(0deg, hsl(var(--uh) calc(61% * var(--us)) 12% / .95) 12%, hsl(var(--uh) calc(61% * var(--us)) 12% / .1) 75%); }
 .fd-lock-page > div { position: relative; z-index: 1; max-width: 520px; }
@@ -117,7 +117,7 @@
 .fd-lock-page .fd-line { min-height: 52px; padding: 0 20px; color: #fff; border-color: rgb(255 255 255 / .5); }
 
 /* Sobre */
-.ab { height: 100dvh; overflow-y: auto; background: hsl(var(--background)); color: hsl(var(--foreground)); line-height: 1.55; }
+.ab { height: var(--tela,100dvh); overflow-y: auto; background: hsl(var(--background)); color: hsl(var(--foreground)); line-height: 1.55; }
 .ab-top { position: relative; isolation: isolate; min-height: min(62dvh, 560px); display: flex; flex-direction: column; justify-content: space-between; padding: calc(14px + env(safe-area-inset-top)) max(clamp(20px, 4vw, 56px), calc((100vw - 1168px) / 2 )) clamp(24px, 4vw, 44px); color: #fff; background: hsl(var(--uh) calc(59% * var(--us)) 20%); overflow: hidden; }
 .ab-top > img { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 42%; animation: fd-settle 1.4s cubic-bezier(.2,.8,.2,1); }
 .ab-top::before { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(0deg, hsl(var(--uh) calc(61% * var(--us)) 12% / .94) 6%, hsl(var(--uh) calc(61% * var(--us)) 12% / .05) 62%, hsl(var(--uh) calc(61% * var(--us)) 12% / .4)); }

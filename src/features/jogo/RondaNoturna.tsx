@@ -389,7 +389,8 @@ function Pad() {
 function stageAspect() {
   const touch = window.matchMedia?.('(pointer: coarse), (max-width: 760px)').matches;
   const pad = touch && window.innerHeight > 520 ? 118 : 0;
-  return window.innerWidth / Math.max(200, window.innerHeight - 58 - pad);
+  const alto = parseFloat(document.documentElement.style.getPropertyValue('--tela')) || window.innerHeight;
+  return window.innerWidth / Math.max(200, alto - 58 - pad);
 }
 
 /** Janela do jogo. `status` mostra o andamento da ronda real por cima da partida. */

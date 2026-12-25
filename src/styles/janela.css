@@ -10,7 +10,7 @@
 
 @media not all and (min-width: 1081px) and (min-height: 540px) { .ph[data-area='inicio'] .ph-head-unit { display: none; } }
 @media (min-width: 1081px) and (min-height: 540px) {
-  .ph[data-area] { display: flex; flex-direction: column; height: 100dvh; padding-bottom: 0; overflow: clip; }
+  .ph[data-area] { display: flex; flex-direction: column; height: var(--tela,100dvh); padding-bottom: 0; overflow: clip; }
   .ph[data-area] > .ph-start, .ph[data-area] > .ph-consult { flex: 1; min-height: 0; }
   .ph[data-area] .ph-end { position: relative; z-index: 5; flex: none; padding: 0; overflow: visible; }
   .ph[data-area] .ph-foot { flex-wrap: nowrap; gap: 4px 24px; padding-block: 0; min-height: 36px; font-size: .875rem; white-space: nowrap; } .ph[data-area] .ph-foot button { padding: 4px 0; } .ph[data-area] .ph-legal { margin-left: auto; overflow: hidden; text-overflow: ellipsis; font-size: .8125rem; }
@@ -30,7 +30,7 @@
   .ph[data-area] .ph-scale > section:first-of-type { overflow: hidden auto; scrollbar-width: thin; }
   .ph[data-area] .ph-month { overflow: hidden; } .ph[data-area] .ph-day { min-height: 0; } .ph[data-area] .ph-cal { grid-auto-rows: minmax(0, 1fr); min-height: 0; }
   .ph[data-area='unidades'] #ph-panel { display: flex; flex-direction: column; } .ph[data-area] .ph-units { flex: 1; min-height: 0; margin-top: 0; align-items: center; } .ph[data-area] .ph-units > * { max-height: 100%; min-height: 0; } .ph[data-area] .ph-units > div:last-child { overflow: hidden auto; scrollbar-width: thin; }
-  .ph[data-area] .ph-map { width: min(100%, calc((100dvh - 200px) * 1.39)); justify-self: center; } .ph[data-area] .ph-unitpic { aspect-ratio: auto; height: clamp(150px, 38dvh, 420px); margin-bottom: 12px; } .ph[data-area] .ph-unitlist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; margin-top: 6px; } .ph[data-area] .ph-unitlist li:only-child { grid-column: 1 / -1; }
+  .ph[data-area] .ph-map { width: min(100%, calc((var(--tela,100dvh) - 200px) * 1.39)); justify-self: center; } .ph[data-area] .ph-unitpic { aspect-ratio: auto; height: clamp(150px, 38dvh, 420px); margin-bottom: 12px; } .ph[data-area] .ph-unitlist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; margin-top: 6px; } .ph[data-area] .ph-unitlist li:only-child { grid-column: 1 / -1; }
 }
 /* O menu do topo já troca de área; as abas ficam só onde ele não aparece. */
 @media (min-width: 1201px) { .ph[data-area] .ph-tabbar { display: none; } }

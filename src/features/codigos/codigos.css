@@ -1,7 +1,7 @@
 /* Rádio de treino: aparelho em 3D à esquerda, conversa e códigos à direita. */
 .rc { display: grid; grid-template-columns: minmax(300px, 420px) minmax(0, 1fr); gap: 14px; align-items: start; color: hsl(var(--foreground)); }
 .rc-radio { position: sticky; top: calc(var(--app-header-height, 0px) + 8px); border-radius: 12px; overflow: hidden; background: radial-gradient(90% 60% at 50% 42%, hsl(var(--uh) calc(48% * var(--us)) 34%), hsl(var(--uh) calc(60% * var(--us)) 11%)); color: #fff; }
-.rc-o3 { height: clamp(460px, calc(100dvh - 170px), 640px); }
+.rc-o3 { height: clamp(460px, calc(var(--tela,100dvh) - 170px), 640px); }
 .rc-virar { position: absolute; top: 12px; right: 12px; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 9px; background: rgb(8 14 19 / .7); color: #fff; font-weight: 600; }
 .rc-dica { margin: 0; padding: 10px 16px 14px; line-height: 1.4; color: #e2e9ee; background: rgb(8 14 19 / .5); }
 .rc-semradio { display: grid; place-content: center; min-height: 260px; text-align: center; } .rc-semradio b { font-size: 4.5rem; line-height: 1; }
@@ -28,7 +28,7 @@
 .rc-groups section button[aria-pressed='true'] { background: var(--ac); color: #10171d; }
 .rc-empty, .rc-note { color: hsl(var(--muted-foreground)); }
 .rc-note { margin: 14px 0 0; font-size: .9375rem; line-height: 1.4; }
-.rc-page { min-height: 100dvh; background: hsl(var(--background)); color: hsl(var(--foreground)); padding: 14px clamp(12px, 3vw, 32px) 90px; }
+.rc-page { min-height: var(--tela,100dvh); background: hsl(var(--background)); color: hsl(var(--foreground)); padding: 14px clamp(12px, 3vw, 32px) 90px; }
 .rc-page > div { max-width: 1180px; margin: 0 auto; }
 .rc-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
 .rc-head h1 { margin: 0; flex: 1; font-size: 1.5rem; }
@@ -50,7 +50,7 @@
   .rc-radio { position: relative; top: auto; display: flex; flex-direction: column; } .rc .rc-o3 { flex: 1; height: auto; min-height: 0; } .rc-dica { padding: 8px 14px 10px; font-size: .9375rem; }
   .rc-visor { display: flex; flex-direction: column; padding: 18px 20px; } .rc-visor .rc-acoes { margin-top: auto; padding-top: 14px; } .rc-cod { flex-wrap: wrap; gap: 4px 16px; } .rc-acoes button { padding: 0 14px; }
   .rc-groups { grid-template-columns: minmax(0, 1fr); gap: 12px; } .rc .rc-groups h3 { margin-bottom: 5px; font-size: .9375rem; } .rc-groups section > div { grid-template-columns: repeat(6, 1fr); gap: 5px; } .rc-groups section button { min-height: 44px; font-size: 1.0625rem; letter-spacing: 0; } .rc-bar { margin-bottom: 12px; } .rc-main .rc-note { margin-top: 12px; font-size: .875rem; }
-  .rc-page { display: flex; height: 100dvh; min-height: 0; padding-bottom: 14px; } .rc-page > div { display: flex; flex-direction: column; width: 100%; max-width: 1400px; min-height: 0; } .rc-page .rc { flex: 1; }
+  .rc-page { display: flex; height: var(--tela,100dvh); min-height: 0; padding-bottom: 14px; } .rc-page > div { display: flex; flex-direction: column; width: 100%; max-width: 1400px; min-height: 0; } .rc-page .rc { flex: 1; }
 }
 
 /* Compactação: aparelho menor, conversa enxuta e botões alinhados. */
