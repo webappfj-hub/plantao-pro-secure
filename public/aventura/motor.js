@@ -130,6 +130,13 @@ export function animaDragao(b, dt, e) {
     return [c * dx + n * dy - dx + rec * 60 * k, -n * dx + c * dy - dy + resp * 4 * baixo + alto * baixo * 0.3];
   });
 }
+export const criaRainha = (m) => new Boneco('rainha', m, { alt: 5.6, topo: 130, cx: 740 });
+/** Vilã final: capa e cajado balançam, asas batem (bate 0..1), braço do cajado reage ao ataque (at). */
+export function animaRainha(b, dt, e) {
+  b.fase += dt * (1.9 + (e.bate || 0) * 5); const f = b.fase, k = 0.12 + (e.bate || 0) * 0.34, a = b.asaE, d = b.asaD, r = a.b[0], q = d.b[0];
+  a.M = gira(r[0], r[1], sin(f) * k); d.M = gira(q[0], q[1], -sin(f) * k); b.tudo.M = gira(740, 420, sin(f * 0.5) * 0.02 + (e.at || 0) * 0.1);
+  b.grava((p, x, y) => { if (p.id !== 'tudo') { const t = abs(x - (p.id === 'asaE' ? r[0] : q[0])) / 620; return [0, sin(f - 0.8 - t * 1.4) * k * 110 * t * t]; } const X = x - 370, Y = y - 140, h = Math.max(0, (Y - 370) / 380), g = Math.max(0, (X - 470) / 200) * suave(200, 340, Y); return [sin(f + h * 3) * 24 * h * h + sin(f * 1.3 + Y * 0.01) * 16 * g, sin(f * 1.4 + X * 0.02) * 7 * h - (e.at || 0) * 38 * suave(200, 40, X) * suave(300, 100, Y) + cos(f + X * 0.02) * 8 * g]; });
+}
 /** Peça única que balança: feiticeira, corvo, boneco de palha e estátua. */
 export function animaSolto(b, tipo, dt, e = {}) {
   b.fase += dt * (tipo === 'corvo' ? 11 : 2.2); const f = b.fase, D = b.d;

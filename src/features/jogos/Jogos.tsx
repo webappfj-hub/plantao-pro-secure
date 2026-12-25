@@ -30,7 +30,7 @@ const GAMES = [
   { id: 'perseguicao', art: artPerseguicao, name: 'Perseguição', text: 'Corrida de viatura. Ligue a sirene para abrir o trânsito e cerque o carro em fuga.' },
   { id: 'evasao', art: artEvasao, name: 'Evasão', text: 'A pé: pule, deslize, chame apoio e alcance quem fugiu.' },
   { id: 'patrulha', art: artPatrulha, name: 'Patrulha Noturna', text: 'Em primeira pessoa, com seis ferramentas, contra o que anda no escuro.' },
-  { id: 'aventura', art: artAventura, name: 'Os Heróis da Aventura', text: 'Sophia, Enzo e Isabela em nove fases contra a Feiticeira e o dragão.' },
+  { id: 'aventura', art: artAventura, name: 'Os Heróis da Aventura', text: 'Sophia, Enzo e Isabela em dez fases, em trio ou sozinho, contra o dragão e a Imperatriz.' },
   { id: 'vassoura', art: artVassoura, name: 'Lá vem a vassoura', text: 'Fuja da vassourada' },
   { id: 'bolo', art: artBolo, name: 'O bolo é meu!', text: 'Tome o bolo e coma' },
   { id: 'damas', art: artDamas, name: 'Damas', text: 'Contra o computador' },
