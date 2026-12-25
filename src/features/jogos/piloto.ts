@@ -6,7 +6,7 @@ import { maoFechada } from './luva';
 import { T, molde, pintar, type Pessoa } from './tres';
 
 /** Onde o corpo encosta na moto, do lado direito: banco, punho e pedal. `tronco` é a inclinação para a frente. */
-export interface Postura { banco: [number, number, number]; mao: [number, number, number]; pe: [number, number, number]; tronco: number }
+export interface Postura { banco: [number, number, number]; mao: [number, number, number]; pe: [number, number, number]; tronco: number; /** Punho esquerdo, quando o guidão do modelo está virado (x positivo). */ maoE?: [number, number, number] }
 export interface Quem { corpo: 'agente' | 'moletom' | 'camisa'; cores?: Record<string, number>; capacete?: number; /** Cor do desenho do capacete. */ risco?: number; /** Altura em relação ao adulto. */ altura?: number; /** Macacão de couro de corrida, na cor da equipe, com nome e número nas costas. */ macacao?: number; nome?: string; numero?: string }
 const CORPOS = { agente: agenteUrl, moletom: fugaUrl, camisa: fuga2Url };
 const moldes = new Map<string, ReturnType<typeof molde>>();
@@ -77,7 +77,7 @@ export function aliviar(g: T.BufferGeometry, cel: number, cores = true) {
   const s = new T.BufferGeometry(); s.setAttribute('position', new T.Float32BufferAttribute(P, 3)); s.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); s.setAttribute('color', new T.Float32BufferAttribute(C, 3)); s.setIndex(ix); return s;
 }
 /** Funde a pessoa, na pose em que está, numa malha só: uma chamada de desenho em vez de oito. */
-function fundir(p: Pessoa, k: Quem, guidao?: V3) {
+function fundir(p: Pessoa, k: Quem, guidao?: V3, esquerda = guidao) {
   const e = k.altura ?? 1;
   p.no.updateMatrixWorld(true); const roupa = k.macacao !== undefined ? couro(p) : null, l: T.BufferGeometry[] = [], v = new T.Vector3(), w = new T.Vector3(), c = new T.Color(), cv = new T.Color();
   p.no.traverse((o) => {
@@ -95,25 +95,27 @@ function fundir(p: Pessoa, k: Quem, guidao?: V3) {
     const g = new T.SphereGeometry(1, 18, 14), m = new T.Matrix4().makeBasis(new T.Vector3(1, 0, 0), roupa.eixo, roupa.costas), c2 = roupa.H.clone().lerp(roupa.N, 0.9).addScaledVector(roupa.costas, 0.085); g.scale(0.068, 0.125, 0.05).applyMatrix4(m).translate(c2.x, c2.y, c2.z); g.deleteAttribute('uv'); const n = g.attributes.position.count, C = new Float32Array(n * 3); for (let i = 0; i < n; i++) C.set([1, 1, 0], i * 3); g.setAttribute('color', new T.BufferAttribute(C, 3)); l.push(g);
   }
   if (guidao) for (const s of [-1, 1]) { // Punho fechado no guidão, com o pulso virado para o antebraço
-    const g = maoFechada(), q = g.attributes.position, n = q.count, C = g.attributes.color, m = p.osso(s < 0 ? 'LeftHand' : 'RightHand')!.getWorldPosition(new T.Vector3()), alvo = new T.Vector3(s * (guidao[0] - 0.055), guidao[1], guidao[2] + 0.012), d = m.sub(alvo), giro = Math.atan2(-d.y, d.z) - 0.64, abre = Math.atan2(d.x, Math.max(0.05, d.z)) * 0.6;
+    const g = maoFechada(), q = g.attributes.position, n = q.count, C = g.attributes.color, m = p.osso(s < 0 ? 'LeftHand' : 'RightHand')!.getWorldPosition(new T.Vector3()), ld = s < 0 ? esquerda! : guidao, alvo = new T.Vector3(s * (ld[0] - 0.055), ld[1], ld[2] + 0.012), d = m.sub(alvo), giro = Math.atan2(-d.y, d.z) - 0.64, abre = Math.atan2(d.x, Math.max(0.05, d.z)) * 0.6;
     g.scale(s * 0.92 * e, 0.92 * e, 0.92 * e); if (s < 0) { const ix = g.index!; for (let i = 0; i < ix.count; i += 3) { const a = ix.getX(i); ix.setX(i, ix.getX(i + 1)); ix.setX(i + 1, a); } const no = g.attributes.normal; for (let i = 0; i < n; i++) no.setX(i, -no.getX(i)); }
     g.rotateX(giro).rotateY(abre).translate(alvo.x, alvo.y, alvo.z); for (let i = 0; i < n; i++) if (roupa) C.setXYZ(i, 0, Math.min(1, C.getX(i) * 26), 0); for (const a of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(a)) g.deleteAttribute(a); l.push(g);
   }
   return mergeGeometries(l);
 }
 /** Pessoa já sentada na moto. `cel` maior que zero usa a malha leve. */
-export async function montado(k: Quem, po: Postura, cel = 0) {
+export async function montado(k: Quem, po: Postura, cel = 0, chute = false) {
   const p = (await base(CORPOS[k.corpo])).novo(), e = k.altura ?? 1; p.no.scale.setScalar(e); p.pose(0, 0, 1, 0); p.no.updateMatrixWorld(true);
   const q = p.osso('Hips')!.getWorldPosition(new T.Vector3()); p.no.position.set(po.banco[0] - q.x, po.banco[1] + 0.085 * e - q.y, po.banco[2] - q.z);
   p.girar('Hips', -po.tronco * 0.4); p.girar('Spine', -po.tronco * 0.45); p.girar('Spine1', -po.tronco * 0.45); p.girar('Neck', po.tronco * 0.7); p.girar('Head', po.tronco * 0.45); p.no.updateMatrixWorld(true);
   for (const [s, n] of [[-1, 'Left'], [1, 'Right']] as const) {
-    dobrar(p, `${n}UpLeg`, `${n}Leg`, `${n}Foot`, new T.Vector3(s * (po.pe[0] + 0.02), po.pe[1] + 0.1, po.pe[2] + 0.07), new T.Vector3(s * 0.32, 0.25, -1));
-    p.mirar(`${n}Foot`, `${n}ToeBase`, new T.Vector3(s * (po.pe[0] + 0.03), po.pe[1] + 0.02, po.pe[2] - 0.09));
-    dobrar(p, `${n}Arm`, `${n}ForeArm`, `${n}Hand`, new T.Vector3(s * (po.mao[0] - 0.035), po.mao[1] + 0.045, po.mao[2] + 0.085), new T.Vector3(s * 0.8, -0.65, 0.35));
+    // Empurrão: a perna direita estica para o lado, com a sola na frente.
+    if (chute && s > 0) { dobrar(p, `${n}UpLeg`, `${n}Leg`, `${n}Foot`, new T.Vector3(0.95, po.banco[1] - 0.12, po.banco[2] - 0.18), new T.Vector3(0.3, 0.6, -1)); p.mirar(`${n}Foot`, `${n}ToeBase`, new T.Vector3(1.0, po.banco[1] + 0.05, po.banco[2] - 0.2)); }
+    else { dobrar(p, `${n}UpLeg`, `${n}Leg`, `${n}Foot`, new T.Vector3(s * (po.pe[0] + 0.02), po.pe[1] + 0.1, po.pe[2] + 0.07), new T.Vector3(s * 0.32, 0.25, -1));
+    p.mirar(`${n}Foot`, `${n}ToeBase`, new T.Vector3(s * (po.pe[0] + 0.03), po.pe[1] + 0.02, po.pe[2] - 0.09)); }
+    const mao = (s < 0 && po.maoE) || po.mao; dobrar(p, `${n}Arm`, `${n}ForeArm`, `${n}Hand`, new T.Vector3(s * (mao[0] - 0.035), mao[1] + 0.045, mao[2] + 0.085), new T.Vector3(s * 0.8, -0.65, 0.35));
   }
-  const todo = fundir(p, k, po.mao), cab = p.osso('Head')!.getWorldPosition(new T.Vector3()), olhos = p.osso('Head')!.getWorldPosition(new T.Vector3()).add(new T.Vector3(0, 0.075, -0.05)), g = cel ? aliviar(todo, cel, k.macacao === undefined) : todo; g.userData.olhos = olhos;
-  // Índices que servem à visão de quem pilota vêm primeiro: braços e mãos à frente do rosto.
-  const pos = g.attributes.position, ix = Array.from(g.index!.array), frente: number[] = [], resto: number[] = []; for (let i = 0; i < ix.length; i += 3) { const t = ix.slice(i, i + 3); (t.every((q) => pos.getZ(q) < olhos.z + 0.1 && pos.getY(q) < olhos.y - 0.2 && pos.getY(q) > po.mao[1] - 0.16) ? frente : resto).push(...t); }
+  const todo = fundir(p, k, po.mao, po.maoE), cab = p.osso('Head')!.getWorldPosition(new T.Vector3()), olhos = p.osso('Head')!.getWorldPosition(new T.Vector3()).add(new T.Vector3(0, 0.075, -0.05)), g = cel ? aliviar(todo, cel, k.macacao === undefined) : todo; g.userData.olhos = olhos;
+  // Na visão de quem pilota os braços são outros (veja `bracos.ts`); daqui só aparece a perna que empurra.
+  const pos = g.attributes.position, ix = Array.from(g.index!.array), frente: number[] = [], resto: number[] = []; for (let i = 0; i < ix.length; i += 3) { const t = ix.slice(i, i + 3); (chute && t.every((q) => pos.getX(q) > 0.3 && pos.getY(q) < po.mao[1] - 0.12) ? frente : resto).push(...t); }
   g.setIndex([...frente, ...resto]); g.userData.frente = frente.length;
   if (k.capacete !== undefined) g.userData.elmo = capacete().rotateX(-po.tronco * 0.16).scale(e, e, e).translate(cab.x, cab.y + 0.07 * e, cab.z - 0.014);
   if (k.macacao !== undefined && k.numero) { // As costas são medidas na malha, para o número assentar sem flutuar

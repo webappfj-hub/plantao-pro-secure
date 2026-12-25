@@ -37,10 +37,12 @@ interface Contexto {
   sentir: (q: 'dor' | 'bloqueio' | 'acerto') => void;
   carga: (parte: number) => void;
   defende: () => boolean;
+  /** Começou a investir com o escudo agora há pouco: apara no tempo certo. */
+  apara: () => boolean;
   pav: Pavilhao;
 }
 
-export function criarAmeacas({ cena, level, CEL, ALT, me, falar, sentir, carga, defende, pav }: Contexto) {
+export function criarAmeacas({ cena, level, CEL, ALT, me, falar, sentir, carga, defende, apara, pav }: Contexto) {
   const { wall, w, h } = level, px = (c: number) => c * CEL;
   const solido = (x: number, y: number) => wall[Math.floor(y)]?.[Math.floor(x)] !== false;
   const placar: Placar = { vida: 5, abates: 0, sequencia: 0 };
@@ -114,6 +116,7 @@ export function criarAmeacas({ cena, level, CEL, ALT, me, falar, sentir, carga, 
   };
   /** Pancada do monstro no agente: o escudo de frente segura e deixa o bicho tonto. */
   const atinge = (o: Mal, r: ReturnType<typeof relativo>) => {
+    if (apara() && r.c > 0.2) { sentir('bloqueio'); fere(o, 1, r.ux, r.uy, 8, 3.2); carga(0.05); play('target'); falar('Aparou no tempo certo: +5% de carga. Bata agora', 1.8); return; }
     if (defende() && r.c > 0.3) { sentir('bloqueio'); fere(o, o.investe ? 1 : 0, r.ux, r.uy, 6, o.investe ? 2.2 : 1.3); falar(o.investe ? 'Investida aparada! Bata agora' : 'Escudo segurou', 1.6); return; }
     if (dor > 0) return; dor = 0.95; placar.vida--; combo = 0; sentir('dor');
     if (o.tipo !== 'vulto') anda(me, -r.ux * (o.investe ? 0.5 : 0.22), -r.uy * (o.investe ? 0.5 : 0.22), 0.2, pav.cabe);

@@ -14,6 +14,7 @@ import capa from '@/assets/midias/ronda-noturna.webp';
 import { LEVELS, TILES_PER_SECOND, buildLevel, distances, readStars, saveStars, starsFor, type Level } from './maze';
 import { criarAmeacas, type Placar } from './ameacas';
 import { criarMaos } from './maos';
+import { mobiliar } from './corredor';
 import { SALAS, criarPavilhao } from './pavilhao';
 import { prepararMonstros } from './monstros';
 import './jogo.css';
@@ -98,15 +99,18 @@ function Board({ level, paused, onHud, onEnd }: { level: Level; paused: boolean;
     instancias(new T.BoxGeometry(0.24, 0.09, 1.3), new T.MeshStandardMaterial({ color: 0xb9c0c9, roughness: 0.4, emissive: 0x20262f }), tubos, ALT - 0.05);
 
     // Cartazes com foto e a assinatura do desenvolvedor pelas paredes dos corredores.
+    const comCartaz = new Set<string>();
     { const lugares: { x: number; z: number; ry: number }[][] = Array.from({ length: QUANTOS + 1 }, () => []), ocupada = (x: number, y: number) => [...level.posts, level.exit].some((q) => q.x === x && q.y === y) || level.portas.some((q) => Math.abs(q.x - x) + Math.abs(q.y - y) < 1) || level.salas.some((s) => x >= s.x && x < s.x + 3 && y >= s.y && y < s.y + 3);
       let n = Math.floor(sorte(3, 5, 1) * QUANTOS), autor = 0;
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if (wall[y][x] || ocupada(x, y)) continue; const lados = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const).filter(([a, b]) => wall[y + b]?.[x + a] !== false); if (!lados.length || sorte(x, y, 21) > 0.3) continue;
-        const [a, b] = lados[Math.floor(sorte(x, y, 22) * lados.length)], pinta = autor++ % 4 === 0; lugares[pinta ? QUANTOS : n++ % QUANTOS].push({ x: px(x + 0.5 + a * 0.5) - a * 0.02, z: px(y + 0.5 + b * 0.5) - b * 0.02, ry: Math.atan2(-a, -b) }); }
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if (wall[y][x] || ocupada(x, y)) continue; const lados = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const).filter(([a, b]) => wall[y + b]?.[x + a] !== false); if (!lados.length || sorte(x, y, 21) > 0.24) continue;
+        const [a, b] = lados[Math.floor(sorte(x, y, 22) * lados.length)], pinta = autor++ % 4 === 0; comCartaz.add(`${x},${y}`); lugares[pinta ? QUANTOS : n++ % QUANTOS].push({ x: px(x + 0.5 + a * 0.5) - a * 0.02, z: px(y + 0.5 + b * 0.5) - b * 0.02, ry: Math.atan2(-a, -b) }); }
       const papel = new T.PlaneGeometry(0.78, 1.1), moldura = new T.BoxGeometry(0.84, 1.16, 0.03);
       lugares.forEach((l, i) => { if (!l.length) return; if (i === QUANTOS) { instancias(new T.PlaneGeometry(1.5, 0.586), new T.MeshStandardMaterial({ map: estencil(), transparent: true, depthWrite: false, roughness: 0.9 }), l, 1.72); return; } instancias(moldura, ferro, l, 1.62); instancias(papel, new T.MeshStandardMaterial({ map: anuncio(i, 512, 722), roughness: 0.55 }), l.map((p) => ({ ...p, x: p.x + Math.sin(p.ry) * 0.018, z: p.z + Math.cos(p.ry) * 0.018 })), 1.62); });
     }
 
-    const pav = criarPavilhao({ cena, level, CEL, ALT, ferro });
+    const reservada = new Set([level.start, level.exit, ...level.posts, ...level.packs].map((c) => `${c.x},${c.y}`));
+    const corredor = mobiliar({ cena, level, CEL, ALT, sorte, livre: (x, y) => !comCartaz.has(`${x},${y}`) && !reservada.has(`${x},${y}`) && !level.portas.some((q) => Math.abs(q.x - x) + Math.abs(q.y - y) < 2) });
+    const pav = criarPavilhao({ cena, level, CEL, ALT, ferro, chao: corredor.chao });
 
     // Postos de controle: totem com leitor numerado. Saída: porta com letreiro.
     const done = level.posts.map(() => false), packs = level.packs.map(() => false);
@@ -146,6 +150,7 @@ function Board({ level, paused, onHud, onEnd }: { level: Level; paused: boolean;
       pav, cena, level, CEL, ALT, me, falar,
       sentir: (q) => { tranco = q === 'dor' ? 2.6 : 1.3; if (q === 'bloqueio') f.bloq = 1; congela = q === 'dor' ? 0.05 : 0.085; navigator.vibrate?.(q === 'dor' ? [60, 40, 60] : 30); play(q === 'dor' ? 'dor' : q === 'bloqueio' ? 'bloqueio' : 'pancada'); hudAt = 0; if (q === 'dor' && cenaRef.current) { cenaRef.current.dataset.dor = 'false'; void cenaRef.current.offsetWidth; cenaRef.current.dataset.dor = 'true'; } },
       carga: (k) => { left = Math.max(1, Math.min(level.battery, left + level.battery * k)); hudAt = 0; },
+      apara: () => f.atual === 'escudo' && f.uso > 0.3,
       defende: () => f.atual === 'escudo' && !f.prox && f.alto > 0.7,
     });
     const maos = criarMaos();
@@ -295,7 +300,7 @@ function Board({ level, paused, onHud, onEnd }: { level: Level; paused: boolean;
       maoPose(dt, passo, forca); tranco = Math.max(0, tranco - dt * 7); camera.rotation.x += tranco * 0.012; camera.rotation.z += tranco > 1.4 ? Math.sin(t / 22) * 0.02 : 0;
       // O corpo acompanha o golpe: arma para trás e gira junto com o braço.
       if (f.atual === 'tonfa' && f.uso > 0) { const p = 1 - f.uso / 0.55, g = (p < 0.26 ? -p / 0.26 : p < 0.45 ? -1 + ((p - 0.26) / 0.19) * 2 : 1 - (p - 0.45) / 0.55) * [1, -1, 0][f.combo % 3]; camera.rotation.z += g * 0.016; camera.rotation.x -= Math.max(0, Math.sin(p * Math.PI)) * ([0, 0, 1][f.combo % 3] ? 0.03 : 0.012); }
-      ameacas.desenhar(pausedRef.current ? 0 : dt, t);
+      ameacas.desenhar(pausedRef.current ? 0 : dt, t); corredor.quadro(t, camera.position.x, camera.position.z);
       const lado = ameacas.aviso(); tranco = Math.max(tranco, ameacas.tremor());
       if (seta.current) { seta.current.style.opacity = lado === null ? '0' : '1'; if (lado !== null) seta.current.style.transform = `rotate(${lado}rad)`; }
       if (poRef.current && poRef.current.textContent !== String(f.po)) poRef.current.textContent = String(f.po);
@@ -455,14 +460,12 @@ export default function RondaNoturna({ open, onOpenChange, status, onWin }: { op
                 <h2>Patrulha Noturna</h2>
                 <p>A luz caiu e algo anda pelo pavilhão. Confira os postos, enfrente o que aparecer e chegue à saída.</p>
                 <ul>
-                  <li><MapPin size={18} aria-hidden />Passe por cada posto amarelo. Do nível 5 em diante, siga a ordem dos números. A saída abre no fim.</li>
-                  <li><Shield size={18} aria-hidden />Lobisomens uivam e investem, rastejadores saltam. O escudo de frente apara e deixa o monstro tonto.</li>
-                  <li><Flashlight size={18} aria-hidden />Vultos somem na névoa: concentre o foco da lanterna neles ou use o extintor.</li>
-                  <li><Flame size={18} aria-hidden />Derrube um atrás do outro para ganhar mais carga. A cada cinco níveis surge o lobisomem alfa.</li>
-                  <li><BatteryFull size={18} aria-hidden />A pilha verde recarrega a lanterna e o extintor.</li>
-                  <li><DoorOpen size={18} aria-hidden />Abra as portas, entre nas salas e reviste os armários: há pilhas, curativos, pó e câmeras. Porta fechada atrasa os monstros.</li>
+                  <li><MapPin size={18} aria-hidden />Passe pelos postos amarelos e saia. Do nível 5 em diante, siga os números.</li>
+                  <li><Shield size={18} aria-hidden />O escudo apara de frente. Invista na hora do ataque e o monstro fica caído.</li>
+                  <li><Flashlight size={18} aria-hidden />Vultos: concentre a lanterna neles ou use o extintor.</li>
+                  <li><DoorOpen size={18} aria-hidden />Reviste os armários das salas. Porta fechada atrasa quem persegue.</li>
                 </ul>
-                <p className="jg-how">Setas ou WASD para andar e virar, E para abrir portas e armários, 1 a 6 para trocar de ferramenta e espaço ou um clique para usar. No celular, use o direcional e os botões na tela.</p>
+                <p className="jg-how">Setas ou WASD andam, E abre, 1 a 6 trocam a ferramenta, espaço usa. No celular, use os botões da tela.</p>
                 <button type="button" className="gr-btn" onClick={() => start(unlocked)}><Play size={19} fill="currentColor" aria-hidden />{total ? `Continuar no nível ${unlocked}` : 'Começar'}</button>
               </div>
               <section aria-label="Níveis">

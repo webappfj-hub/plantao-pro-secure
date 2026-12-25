@@ -2,6 +2,11 @@ import noite from '@/assets/jogos2/ceu.webp';
 import cidade from '@/assets/jogos2/cena-cidade.webp';
 import amanhecer from '@/assets/jogos2/cena-amanhecer.webp';
 import rio from '@/assets/jogos2/cena-rio.webp';
+import neblina from '@/assets/jogos2/cena-neblina.webp';
+import temporal from '@/assets/jogos2/cena-temporal.webp';
+import estrelas from '@/assets/jogos2/cena-estrelas.webp';
+import ramal from '@/assets/jogos2/cena-ramal.webp';
+import luar from '@/assets/jogos2/cena-luar.webp';
 import dia from '@/assets/jogos2/cena-dia.webp';
 
 export interface Cenario {
@@ -17,6 +22,10 @@ export interface Cenario {
   chuva: boolean;
   /** Quantas vezes clarear as árvores, desenhadas para a noite. */
   claro: number;
+  /** Quantas vezes a foto do céu se repete em volta (as panorâmicas cobrem meia-volta). */
+  volta?: number;
+  /** Onde a neblina começa e onde fecha tudo, em metros. */
+  vista?: [number, number];
 }
 
 /** Cenários usados pela Perseguição e pela Evasão. */
@@ -26,6 +35,12 @@ export const CENARIOS = {
   amanhecer: { fundo: amanhecer, mato: ['#26351f', '#2c3d24'], asfalto: '#43454a', terra: '#5b4230', nevoa: '150,132,118', noite: 0.35, chuva: false, claro: 1 },
   rio: { fundo: rio, mato: ['#33371c', '#3a3f20'], asfalto: '#45403f', terra: '#6a4427', nevoa: '196,106,44', noite: 0.45, chuva: false, claro: 1 },
   dia: { fundo: dia, mato: ['#48692b', '#517431'], asfalto: '#5a5c60', terra: '#8a5a38', nevoa: '168,190,196', noite: 0, chuva: false, claro: 2 },
+  // Fotos panorâmicas do Poly Haven, em domínio público (CC0).
+  neblina: { fundo: neblina, mato: ['#4a5a45', '#53644d'], asfalto: '#55575b', terra: '#6b5648', nevoa: '158,160,172', noite: 0.3, chuva: false, claro: 1, volta: 2, vista: [10, 78] },
+  temporal: { fundo: temporal, mato: ['#36502a', '#3e5a30'], asfalto: '#3f4247', terra: '#6a4a34', nevoa: '122,126,132', noite: 0.4, chuva: true, claro: 1, volta: 2, vista: [24, 100] },
+  estrelas: { fundo: estrelas, mato: ['#101a16', '#13201a'], asfalto: '#26292f', terra: '#3a2b20', nevoa: '26,26,32', noite: 0.95, chuva: false, claro: 0, volta: 2 },
+  ramal: { fundo: ramal, mato: ['#44602c', '#4c6a32'], asfalto: '#565453', terra: '#94532c', nevoa: '140,152,172', noite: 0.1, chuva: false, claro: 2, volta: 2 },
+  luar: { fundo: luar, mato: ['#141c24', '#18222a'], asfalto: '#2a2d35', terra: '#3d3029', nevoa: '38,40,58', noite: 0.85, chuva: false, claro: 0, volta: 2 },
 } satisfies Record<string, Cenario>;
 export type CenarioId = keyof typeof CENARIOS;
 

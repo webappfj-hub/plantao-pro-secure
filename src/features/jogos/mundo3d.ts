@@ -10,7 +10,7 @@ import paredeImg from '@/assets/jogos3d/parede.webp';
 import palmeiraImg from '@/assets/jogos2/palmeira.webp';
 import arvoreImg from '@/assets/jogos2/arvore.webp';
 import moitaImg from '@/assets/jogos2/moita.webp';
-import { CENARIOS, type CenarioId } from './cenarios';
+import { CENARIOS, type Cenario, type CenarioId } from './cenarios';
 import { LEVE, T, curva, pintar, semCurva, tex } from './tres';
 
 export interface Local {
@@ -25,23 +25,23 @@ export interface Local {
   /** Nome da cidade nas placas. */
   nome?: string;
 }
-const LUZ = { noite: 0x9db8ff, cidade: 0xff9a7a, amanhecer: 0xffd9b0, rio: 0xffa65c, dia: 0xfff4dc } as const;
+const LUZ = { noite: 0x9db8ff, cidade: 0xff9a7a, amanhecer: 0xffd9b0, rio: 0xffa65c, dia: 0xfff4dc, neblina: 0xe6e9f2, temporal: 0xd5dce6, estrelas: 0x9fb4ea, ramal: 0xffe2c2, luar: 0xb4c4ff } as const;
 const TRECHO = 120;
 
 /** Constrói um lugar inteiro. O cenário anda em direção à câmera e se repete a cada trecho. */
 export function montarMundo(cena: T.Scene, r: T.WebGLRenderer, L: Local) {
-  const cn = CENARIOS[L.cena], escuro = cn.noite > 0.5, g = new T.Group(); cena.add(g);
+  const cn: Cenario = CENARIOS[L.cena], escuro = cn.noite > 0.5, g = new T.Group(); cena.add(g);
   const rnd = Math.random, neblina = new T.Color(`rgb(${cn.nevoa})`);
   r.toneMappingExposure = escuro ? 1.2 : 1;
-  cena.background = neblina; cena.fog = new T.Fog(neblina, escuro ? 18 : 34, escuro ? 88 : 112);
-  g.add(new T.HemisphereLight(L.cena === 'dia' ? 0xcfe4ff : neblina.clone().lerp(new T.Color(0xffffff), escuro ? 0.4 : 0.6), new T.Color(cn.mato[1]), escuro ? 1.5 : 1.7));
-  const sol = new T.DirectionalLight(LUZ[L.cena], escuro ? 1 : 2.9);
+  cena.background = neblina; cena.fog = new T.Fog(neblina, ...(cn.vista ?? (escuro ? [18, 88] as const : [34, 112] as const)));
+  g.add(new T.HemisphereLight(L.cena === 'dia' ? 0xcfe4ff : neblina.clone().lerp(new T.Color(0xffffff), escuro ? 0.4 : 0.6), new T.Color(cn.mato[1]), escuro ? 2.1 : 1.7));
+  const sol = new T.DirectionalLight(LUZ[L.cena], escuro ? 1.5 : cn.vista ? 1.5 : 2.9);
   sol.position.set(-7, 12, 7); sol.castShadow = true; sol.shadow.mapSize.setScalar(LEVE ? 512 : 1024); sol.shadow.bias = -0.0006; sol.shadow.normalBias = 0.03;
   Object.assign(sol.shadow.camera, { left: -11, right: 11, top: 18, bottom: -9, near: 1, far: 46 }); sol.target.position.set(0, 0, -6); g.add(sol, sol.target);
 
-  const ceu = tex(cn.fundo); ceu.wrapS = T.MirroredRepeatWrapping; ceu.repeat.set(4, 1); ceu.offset.x = rnd();
-  const horizonte = new T.Mesh(new T.CylinderGeometry(150, 150, 101, 48, 1, true), semCurva(new T.MeshBasicMaterial({ map: ceu, side: T.BackSide, fog: false, toneMapped: false })));
-  horizonte.position.y = 46; horizonte.rotation.y = Math.PI / 4; g.add(horizonte);
+  const ceu = tex(cn.fundo); ceu.wrapS = ceu.wrapT = T.MirroredRepeatWrapping; ceu.repeat.set(cn.volta ?? 4, cn.volta ? 1 : 1.3); ceu.offset.x = rnd();
+  const altoCeu = 131, horizonte = new T.Mesh(new T.CylinderGeometry(150, 150, altoCeu, 48, 1, true), semCurva(new T.MeshBasicMaterial({ map: ceu, side: T.BackSide, fog: false, toneMapped: false })));
+  horizonte.position.y = altoCeu / 2 - 4.5; horizonte.rotation.y = Math.PI / 4; g.add(horizonte);
 
   // Relevo: o terreno sobe longe da via. Repete a cada trecho, por isso só usa ondas inteiras.
   const relevo = L.lados === 'mata' || L.lados === 'vila', pe = L.meia + (L.autodromo ? 26 : L.lados === 'vila' ? 20 : 7), f1 = rnd() * 6, f2 = rnd() * 6, w1 = (Math.PI * 2) / TRECHO;
@@ -58,7 +58,7 @@ export function montarMundo(cena: T.Scene, r: T.WebGLRenderer, L: Local) {
     const t = tex(src, larg / lado, TRECHO * 1.2 / lado), m = new T.Mesh(new T.PlaneGeometry(larg, TRECHO * 1.2, 4, 90), new T.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 1.8, roughness: 0.95, ...extra }));
     m.rotation.x = -Math.PI / 2; m.position.set(x, y, -TRECHO * 0.6 + 14); m.receiveShadow = true; g.add(m); rolar.push({ t, m: lado }); return m;
   };
-  const verde = { noite: 0x7d8f86, cidade: 0xa08c78, amanhecer: 0xc2b894, rio: 0xc4a878, dia: 0xc3c79a }[L.cena];
+  const verde = { noite: 0x7d8f86, cidade: 0xa08c78, amanhecer: 0xc2b894, rio: 0xc4a878, dia: 0xc3c79a, neblina: 0xa9b3a4, temporal: 0xa3ad90, estrelas: 0x7f8c84, ramal: 0xc4bd8c, luar: 0x808a90 }[L.cena];
   faixa(gramaImg, 130, 3.2, -0.04, { color: verde });
   // Manchas de terra e capim seco quebram o gramado repetido.
   { const m = pintar(512, 512, (c) => { for (let i = 0; i < 46; i++) { const px = rnd() * 512, py = rnd() * 512, q = 24 + rnd() * 74, tom = i % 3 ? '92,74,44' : '34,46,24'; for (const oy of [-512, 0, 512]) for (const ox of [-512, 0, 512]) { const d = c.createRadialGradient(px + ox, py + oy, 0, px + ox, py + oy, q); d.addColorStop(0, `rgba(${tom},.5)`); d.addColorStop(1, `rgba(${tom},0)`); c.fillStyle = d; c.fillRect(px + ox - q, py + oy - q, q * 2, q * 2); } } }); m.wrapS = m.wrapT = T.RepeatWrapping; m.repeat.set(4, (TRECHO * 1.2) / 30);
