@@ -558,3 +558,12 @@ body:has(.jx-play) { background: #0b0e13; }
 .jx-quadro { flex: 1 1 0; min-height: 0; width: 100%; border: 0; border-radius: 12px; background: #9ab4cc; }
 @media (min-width: 901px) and (max-width: 1240px) { .jl [data-tipo='Mesa'] button { padding: 10px; } .jl [data-tipo='Mesa'] b { font-size: .9375rem; } }
 @media (max-width: 900px), (max-height: 539px) { .jl [data-tipo='Ação'] button:last-child { grid-column: 1 / -1; } .jx-quadro { border-radius: 0; } }
+
+/* Lista de jogos no celular: a página rola (o #root não rola) e, em pé, todos os jogos cabem na janela */
+@media (max-width: 900px), (max-height: 539px) { .jx.jx-home { height: 100dvh; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; } }
+@media (max-width: 900px) and (min-height: 540px) {
+  .jx.jx-home { padding-bottom: 10px; } .jx-home .jl { flex: 1 0 auto; grid-template-rows: 3.2fr 3fr; gap: 8px; margin-top: 0; } .jl section { gap: 8px; }
+  .jl [data-tipo='Ação'] { grid-template-rows: 1.25fr 1fr 1fr; } .jl [data-tipo='Mesa'] { grid-template: repeat(3, 1fr) / repeat(6, minmax(0, 1fr)); }
+  .jl [data-tipo] button, .jl [data-tipo='Ação'] button:first-child { min-height: 74px; padding: 10px 12px; } .jl [data-tipo='Mesa'] button, .jl [data-tipo='Mesa'] button:last-child { grid-column: span 3; } .jl [data-tipo='Mesa'] button:nth-child(n+3):nth-child(-n+5) { grid-column: span 2; padding: 8px 10px; }
+  .jl [data-tipo='Mesa'] small { display: none; } .jl [data-tipo='Mesa'] b { font-size: 1rem; } .jl [data-tipo='Ação'] button:first-child b { font-size: 1.625rem; } .jx-home .jx-sign { flex: none; margin-top: 8px; }
+}

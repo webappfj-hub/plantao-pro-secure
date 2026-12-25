@@ -4,7 +4,7 @@ import PECAS from './pecas.js';
 export { T };
 T.ColorManagement.enabled = false; // as pinturas saem na tela com a cor original
 export const lim = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k, suave = (a, b, v) => { v = lim((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
-const { sin, cos, abs, PI, hypot, random } = Math;
+const { sin, cos, abs, PI, hypot, random, floor } = Math;
 
 /* ---------- Imagens ---------- */
 const cache = new Map();
@@ -28,18 +28,20 @@ const seg = (x, y, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = lim(
 
 export class Boneco {
   /** alt = altura em unidades; topo = linha do alto da cabeça; cx = centro entre os pés; copias = peças repetidas [nome, dx, dy, sombra, antes] */
-  constructor(nome, map, { alt, topo = 0, cx, copias = [], escuro = {} }) {
+  constructor(nome, map, { alt, topo = 0, cx, copias = [], escuro = {}, iguala }) {
     const D = PECAS[nome]; this.d = D; this.k = alt / (D.pe - topo); this.cx = cx ?? D.w / 2; this.pe = D.pe; this.partes = [];
     let lista = D.p.map((p) => ({ ...p, id: p.n, dx: 0, dy: 0, s: escuro[p.n] ?? 1 }));
+    if (iguala) lista = lista.map((o) => { if (o.id !== iguala[0]) return o; const p = D.p.find((q) => q.n === iguala[1]), dx = o.b[0][0] - p.b[0][0], dy = o.b[0][1] - p.b[0][1]; return { ...p, id: o.id, dx, dy, s: 1, b: p.b.map(([x, y]) => [x + dx, y + dy]) }; }); // desenho encurtado: usa o da outra perna
     for (const [n, id, dx, dy, s] of copias) { const o = D.p.find((p) => p.n === n); lista = [{ ...o, id, dx, dy, s, b: o.b && o.b.map(([x, y]) => [x + dx, y + dy]) }, ...lista]; }
     const R = [], uv = [], so = [], ix = []; let n = 0;
     for (const p of lista) {
-      const nx = Math.max(2, Math.ceil(p.w / 30)), ny = Math.max(2, Math.ceil(p.h / 30)); p.i0 = n; p.w2 = [];
+      const nx = Math.max(2, Math.ceil(p.w / 30)), ny = Math.max(2, Math.ceil(p.h / 30)); p.i0 = n; p.w2 = []; p.w3 = null; const pe = /^perna/.test(p.id) && p.b?.length > 2 && [p.b[2][0] - p.b[1][0], p.b[2][1] - p.b[1][1]]; if (pe) p.w3 = [];
       const L = p.b && p.b.length > 2 ? hypot(p.b[1][0] - p.b[0][0], p.b[1][1] - p.b[0][1]) * 0.55 : 1;
       for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
         const x = p.x + p.dx + (p.w * i) / nx, y = p.y + p.dy + (p.h * j) / ny; R.push(x, y);
         uv.push((p.a[0] + (p.w * i) / nx) / D.aw, 1 - (p.a[1] + (p.h * j) / ny) / D.ah); so.push(p.s);
         p.w2.push(p.b && p.b.length > 2 ? suave(0, 1, 0.5 + (seg(x, y, p.b[0], p.b[1]) - seg(x, y, p.b[1], p.b[2])) / L) : 0);
+        if (pe) p.w3.push(suave(0.86, 1.08, ((x - p.b[1][0]) * pe[0] + (y - p.b[1][1]) * pe[1]) / (pe[0] ** 2 + pe[1] ** 2)));
         if (i < nx && j < ny) { const a = n + j * (nx + 1) + i; ix.push(a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2); }
       }
       n += (nx + 1) * (ny + 1); p.i1 = n; this.partes.push(p); this[p.id] = p; p.M = ID; p.N = null;
@@ -51,15 +53,22 @@ export class Boneco {
   /** Aplica as matrizes de cada peça; dobra(parte,x,y) devolve um desvio extra (cabelo, saia, asa). */
   grava(dobra) {
     const { R, P, k, cx, pe } = this;
-    for (const p of this.partes) { const A = p.M, B = p.N; for (let i = p.i0; i < p.i1; i++) {
+    for (const p of this.partes) { const A = p.M, B = p.N, C = p.Q; for (let i = p.i0; i < p.i1; i++) {
       const x = R[i * 2], y = R[i * 2 + 1]; let u = A[0] * x + A[1] * y + A[4], v = A[2] * x + A[3] * y + A[5]; const w = p.w2[i - p.i0];
       if (B && w > 0) { u += (B[0] * x + B[1] * y + B[4] - u) * w; v += (B[2] * x + B[3] * y + B[5] - v) * w; }
+      if (C) { const z = p.w3[i - p.i0]; if (z > 0) { u += (C[0] * x + C[1] * y + C[4] - u) * z; v += (C[2] * x + C[3] * y + C[5] - v) * z; } }
       if (dobra) { const d = dobra(p, x, y); if (d) { u += d[0]; v += d[1]; } }
       P[i * 3] = (u - cx) * k; P[i * 3 + 1] = (pe - v) * k; P[i * 3 + 2] = 0; } }
     this.no.geometry.attributes.position.needsUpdate = true;
   }
   /** Perna de duas juntas nos ângulos absolutos t1 (coxa) e t2 (canela). */
   perna(p, t1, t2, base = ID) { const [a, b, c] = p.b, r1 = ang(a, b), r2 = ang(b, c), d1 = t1 - r1, d2 = t2 - r2 - d1; p.M = junta(base, gira(a[0], a[1], d1)); p.N = junta(p.M, gira(b[0], b[1], d2)); return ponto(p.N, c[0], c[1])[1] - c[1]; }
+  /** Leva o tornozelo ao ponto (X para a frente, Y para baixo, a partir do quadril) e gira o pé em relação ao chão. */
+  alcanca(p, X, Y, pe, base) {
+    const [a, b, c] = p.b, l1 = hypot(b[0] - a[0], b[1] - a[1]), l2 = hypot(c[0] - b[0], c[1] - b[1]), h = hypot(X, Y) || 1, d = lim(h, abs(l1 - l2) + 2, (l1 + l2) * 0.995); X *= d / h; Y *= d / h;
+    const t1 = Math.atan2(X, Y) + Math.acos(lim((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1)), t2 = Math.atan2(X - l1 * sin(t1), Y - l1 * cos(t1)); this.perna(p, t1, t2, base);
+    p.Q = junta(p.N, gira(c[0], c[1], lim(pe - (t2 - ang(b, c)), -1, 1)));
+  }
   /** Ponto da pintura em unidades do mundo, relativo ao nó. */
   onde(p, x, y, junta2) { const [u, v] = ponto((junta2 && p.N) || p.M, x, y); return [(u - this.cx) * this.k * this.no.scale.x, (this.pe - v) * this.k * this.no.scale.y]; }
   tom(c) { this.mat.uniforms.tom.value.copy(c); }
@@ -70,49 +79,46 @@ export class Boneco {
 /* ---------- Animação dos heróis ---------- */
 const HEROI = {
   enzo: { alt: 1.98, topo: 18, cx: 250, quadril: [262, 392], cint: 400 },
-  sophia: { alt: 1.98, topo: 140, cx: 180, quadril: [172, 468], cint: 440 },
+  sophia: { alt: 1.98, topo: 140, cx: 180, quadril: [172, 468], cint: 440, iguala: ['perna1', 'perna2'] },
   bela: { alt: 1.66, topo: 16, cx: 280, quadril: [272, 420], cint: 420 },
-  agente: { alt: 2.08, topo: 24, cx: 172, quadril: [172, 372], cint: 9999 },
-  bloco: { alt: 1.72, topo: 16, cx: 190 },
 };
 export const criaHeroi = (n, map) => { const b = new Boneco(n, map, HEROI[n]); b.nome = n; b.q = HEROI[n]; b.s = { corre: 0, ar: 0, at: 0, esp: 0, vento: 0 }; return b; };
 /** e = { v (velocidade para a frente), ar, vy, at (0..1 do golpe, <0 parado), esp, plana, festa } */
 export function animaHeroi(b, dt, e) {
   e.vy ??= 0;
-  if (b.nome === 'bloco') { // sentado num disco que flutua: inclina para onde vai e sobe e desce de leve
-    const s = b.s, r = 1 - Math.exp(-dt * 9); b.fase += dt * 2.4; s.corre = mix(s.corre, lim(e.v / 5, -1, 1), r); s.at = mix(s.at, e.at >= 0 || e.esp ? 1 : 0, r); const f = b.fase, t = s.corre * 0.16 + lim(e.vy, -8, 8) * -0.008, base = gira(200, 575, t, 0, -26 + sin(f) * 9);
-    b.disco.M = base; b.torso.M = junta(base, gira(170, 560, -s.at * 0.07 + sin(f * 0.8) * 0.01)); const c = b.cabeca.b[0]; b.cabeca.M = junta(b.torso.M, gira(c[0], c[1], -t * 0.6 + sin(f * 0.7) * 0.05 + (e.festa ? sin(f * 5) * 0.18 : 0), 0, e.festa ? -abs(sin(f * 4)) * 14 : 0)); b.grava(); return;
-  }
   const s = b.s, q = b.q, segue = (k, v, r) => { s[k] = mix(s[k], v, 1 - Math.exp(-dt * r)); return s[k]; };
-  const corre = segue('corre', e.ar ? 0 : lim(abs(e.v) / 4.5, 0, 1), 14), ar = segue('ar', e.ar ? 1 : 0, 16), esp = segue('esp', e.esp ? 1 : 0, 14), vento = segue('vento', lim(e.v / 6, -1, 1), 6);
-  b.fase += dt * (1.6 + corre * 9.6); const f = b.fase, at = e.at >= 0 ? e.at : -1, golpe = at >= 0 ? sin(PI * Math.min(1, at * 1.25)) : 0, resp = sin(b.fase * 1.1) * (1 - corre);
-  const passo = (p, fase, lado) => {
-    const r1 = ang(p.b[0], p.b[1]), r2 = ang(p.b[1], p.b[2]), pose1 = lado * 0.3, pose2 = lado * 0.24 - 0.1;
-    let a = mix(b.nome === 'sophia' ? pose1 : r1 * 0.72, 0.12 + 0.82 * sin(fase), corre), c = mix(b.nome === 'sophia' ? pose2 : r2 * 0.72, 0.12 + 0.82 * sin(fase) - 0.3 - 1.05 * Math.max(0, cos(fase)), corre);
-    const sobe = lim(e.vy / 10, -1, 1); a = mix(a, lado > 0 ? 0.95 - sobe * 0.15 : -0.35 + sobe * 0.2, ar); c = mix(c, lado > 0 ? -0.35 : -1.25 + sobe * 0.35, ar); return [a, c];
-  };
-  const inclina = -0.13 * corre * Math.sign(e.v || 1) - 0.05 * ar + (b.nome === 'enzo' ? -0.12 * golpe : 0.05 * golpe), avanco = b.nome === 'enzo' ? golpe * 26 : 0;
-  const L1 = passo(b.perna1, f, -1), L2 = passo(b.perna2, f + PI, 1);
-  const d1 = b.perna(b.perna1, L1[0], L1[1]), d2 = b.perna(b.perna2, L2[0], L2[1]);
-  const y1 = b.perna1.b[2][1] + d1, y2 = b.perna2.b[2][1] + d2, sola = Math.max(b.perna1.b[2][1], b.perna2.b[2][1]), queda = sola - Math.max(y1, y2) - abs(cos(f)) * 14 * corre + resp * 2;
-  const raiz = [1, 0, 0, 1, avanco, queda]; b.perna(b.perna1, L1[0], L1[1], raiz); b.perna(b.perna2, L2[0], L2[1], raiz);
+  const corre = segue('corre', e.ar ? 0 : lim(abs(e.v) / 4.5, 0, 1), 14), ar = segue('ar', e.ar ? 1 : 0, 20), esp = segue('esp', e.esp ? 1 : 0, 14), arranque = lim(e.v / 6, -1.4, 1.4) - s.vento, vento = segue('vento', lim(e.v / 6, -1, 1), 6);
+  b.fase += dt * (1.6 + corre * 6); const f = b.fase, at = e.at >= 0 ? e.at : -1, golpe = at >= 0 ? sin(PI * Math.min(1, at * 1.25)) : 0, resp = sin(f * 1.1) * (1 - corre);
+  if (e.ar) { s.cai = e.vy; s.pouso = 0; } else if (s.cai != null) { s.forca = lim(-s.cai / 15, 0.15, 1); s.cai = null; s.pouso = 0.001; } if (s.pouso) { s.pouso += dt; if (s.pouso > 0.5) s.pouso = 0; }
+  // Passada: enquanto apoiado, o pé anda para trás na mesma velocidade do chão; depois sobe, dobra o joelho e volta à frente.
+  const L = b.perna2.b, tam = hypot(L[1][0] - L[0][0], L[1][1] - L[0][1]) + hypot(L[2][0] - L[1][0], L[2][1] - L[1][1]), apoio = mix(0.6, 0.37, corre), frente = mix(0.2, 0.42, corre), tras = mix(-0.24, -0.58, corre);
+  const antes = s.ph || 0; s.ph = antes + (Math.sign(e.v) * Math.min(2.5, ((abs(e.v) / b.k) * apoio) / ((frente - tras) * tam)) * dt); if (corre > 0.3 && floor(s.ph * 2) !== floor(antes * 2)) b.pisou = 1;
+  const pe = (n) => { n -= floor(n); if (n < apoio) { const u = n / apoio, z = suave(0.55, 1, u); return [mix(frente, tras, u), 0.17 * z * corre, 0.24 * (1 - Math.min(1, u * 6)) * corre - 0.7 * z * corre]; } const u = (n - apoio) / (1 - apoio); return [mix(tras, frente, suave(0, 0.94, u)), 0.17 * (1 - u) * (1 - u) * corre + mix(0.1, 0.3, corre) * sin(PI * u ** 0.8), mix(-0.7, 0.24, suave(0.2, 0.95, u)) * corre]; };
+  const agacha = s.pouso ? s.forca * 0.2 * tam * (s.pouso * 16) * Math.exp(1 - s.pouso * 16) : 0, solo = (L[2][1] - L[0][1]) / tam, quica = -0.035 * cos(4 * PI * (s.ph - apoio / 2)) * corre * tam;
+  const avanco = b.nome === 'enzo' ? golpe * 26 : 0, queda = Math.max(0, solo - 0.9) * tam * corre - quica + agacha + (resp + 1) * 2, raiz = [1, 0, 0, 1, avanco, queda], sobe = lim(e.vy / 9, -1, 1);
+  for (const [p, n, lado] of [[b.perna1, s.ph, -1], [b.perna2, s.ph + 0.5, 1]]) {
+    const [x, y, g] = pe(n), chao = p.b[2][1] - p.b[0][1], abre = q.iguala ? lado * 0.2 * tam : (p.b[2][0] - p.b[0][0]) * 0.8, v = suave(-1, 1, sobe);
+    let X = mix(abre - avanco + (lado > 0 ? golpe * (1 - corre) * 0.12 * tam : 0), x * tam, corre), Y = chao - queda - y * tam * corre, G = g * corre;
+    X = mix(X, (lado > 0 ? mix(0.24, 0.34, v) : mix(-0.2, -0.46, v)) * tam, ar); Y = mix(Y, (lado > 0 ? mix(0.86, 0.56, v) : mix(0.76, 0.82, v)) * tam, ar); G = mix(G, lado > 0 ? mix(0.05, -0.25, v) : -0.75, ar); b.alcanca(p, X, Y, G, raiz);
+  }
+  const inclina = -0.12 * corre * Math.sign(e.v || 1) - 0.2 * lim(arranque, -1, 1) - 0.05 * ar - agacha * 0.003 + (b.nome === 'enzo' ? -0.12 * golpe : 0.05 * golpe);
   const tr = junta(raiz, gira(q.quadril[0], q.quadril[1], inclina)); b.torso.M = tr;
   const c = b.cabeca.b[0]; b.cabeca.M = junta(tr, gira(c[0], c[1], -inclina * 0.7 + resp * 0.02 + (e.festa ? sin(f * 3) * 0.1 : 0), 0, resp * 1.5));
-  const bal = sin(f) * corre;
+  const bal = -cos(2 * PI * s.ph - 0.5) * corre;
   if (b.nome === 'enzo') {
     const o = b.braco1.b[0], x = b.escudo.b[0]; b.braco1.M = junta(tr, gira(o[0], o[1], bal * 0.55 + golpe * 0.6 - ar * 0.4 + (e.festa ? -1.9 : 0))); b.braco1.N = junta(b.braco1.M, gira(b.braco1.b[1][0], b.braco1.b[1][1], bal * 0.3 + corre * 0.4));
     b.escudo.M = junta(tr, gira(x[0], x[1], -0.1 - bal * 0.07 + golpe * 0.32 + resp * 0.012 + esp * 0.12, -34 + golpe * 62 + esp * 22, resp * 2 - 10 - esp * 12));
   } else if (b.nome === 'sophia') {
     const mira = Math.max(golpe, esp, at >= 0 ? 1 : 0), m = segue('at', mira, 26), o = b.bracoA.b[0], t = b.bracoT.b[0], puxa = at >= 0 && at < 0.45 ? at / 0.45 : 0;
     b.bracoA.M = junta(tr, gira(o[0], o[1], mix(-0.62 + bal * 0.22, 0.02 + (e.mira || 0), m) + (e.festa ? 1.3 : 0))); b.bracoT.M = junta(tr, gira(t[0], t[1], mix(0.7 - bal * 0.25, (e.mira || 0) * 0.6, m), -puxa * 14 * m, 0));
-  } else if (b.nome !== 'agente') {
+  } else {
     const o = b.braco1.b[0], x = b.braco2.b[0], m = segue('at', at >= 0 || esp ? 1 : 0, 24); b.braco1.M = junta(tr, gira(o[0], o[1], bal * 0.6 - ar * 0.5 + (e.festa ? -1.6 : 0))); b.braco1.N = junta(b.braco1.M, gira(b.braco1.b[1][0], b.braco1.b[1][1], bal * 0.3));
     b.braco2.M = junta(tr, gira(x[0], x[1], mix(-0.55 - bal * 0.35, -0.12 + golpe * 0.12, m) + (e.festa ? 0.3 : 0))); b.braco2.N = junta(b.braco2.M, gira(b.braco2.b[1][0], b.braco2.b[1][1], mix(-0.3, -0.55, m)));
   }
   const ci = q.cint, so = f * 1.3, cx = c[0], cy = c[1] - 60;
   b.grava((p, x, y) => {
     if (p.id === 'torso' && y > ci) { const h = (y - ci) / 120; return [(-vento * 20 + sin(so + h * 2) * (2 + corre * 5)) * h * h, -ar * 6 * h]; }
-    if (p.id === 'cabeca') { const l = lim((cx - 28 - x) / 90, 0, 1.6) * lim((y - cy + 60) / 100, 0.2, 1.2), k = b.nome === 'enzo' || b.nome === 'agente' ? 0 : l; return k ? [(-vento * 16 + sin(so + x * 0.03) * (2 + corre * 4)) * k, (sin(so * 1.2 + x * 0.04) * (1.5 + corre * 6) - ar * e.vy * 1.1) * k] : null; }
+    if (p.id === 'cabeca') { const l = lim((cx - 28 - x) / 90, 0, 1.6) * lim((y - cy + 60) / 100, 0.2, 1.2), k = b.nome === 'enzo' ? 0 : l; return k ? [(-vento * 16 + sin(so + x * 0.03) * (2 + corre * 4)) * k, (sin(so * 1.2 + x * 0.04) * (1.5 + corre * 6) - ar * e.vy * 1.1) * k] : null; }
     return null;
   });
 }

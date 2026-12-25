@@ -8,7 +8,7 @@
     <meta name="theme-color" content="#0B0D11" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
     <meta name="apple-mobile-web-app-title" content="PlantãoPro AC" />
     
     <!-- PWA Manifest -->
@@ -48,29 +48,6 @@
     <link rel="canonical" href="https://acplantao.online/" />
 
 
-    <!-- iPhone com o app na tela inicial: a página vai por trás do relógio, mas o sistema informa a
-         altura sem essa parte e sobra uma faixa vazia embaixo. Aqui a altura real vira --tela. -->
-    <script>
-      (function () {
-        if (navigator.standalone !== true) return;
-        var raiz = document.documentElement;
-        function topo() {
-          var d = document.createElement('div');
-          d.style.cssText = 'position:absolute;visibility:hidden;width:0;height:env(safe-area-inset-top,0px)';
-          raiz.appendChild(d); var h = d.getBoundingClientRect().height; d.remove(); return h;
-        }
-        function medir() {
-          var emPe = innerWidth < innerHeight, lados = [screen.width, screen.height];
-          var real = emPe ? Math.max.apply(0, lados) : Math.min.apply(0, lados), falta = real - innerHeight, t = topo();
-          // Só corrige quando falta exatamente a parte do relógio; teclado aberto e iPad dividido ficam como estão.
-          if (t > 0 && falta > 0 && falta <= t + 2) raiz.style.setProperty('--tela', real + 'px');
-          else if (falta <= 0 || falta > 120) raiz.style.removeProperty('--tela');
-        }
-        medir();
-        addEventListener('resize', medir); addEventListener('pageshow', medir);
-        addEventListener('orientationchange', function () { setTimeout(medir, 350); });
-      })();
-    </script>
     <style>
       /* Fundo de boot */
       html, body, #root {
