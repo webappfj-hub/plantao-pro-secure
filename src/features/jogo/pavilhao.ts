@@ -4,6 +4,7 @@ import paredeImg from '@/assets/jogos3d/parede.webp';
 import pisoImg from '@/assets/jogos3d/piso.webp';
 import { T, pintar, tex } from '@/features/jogos/tres';
 import type { Level, Porta, TipoSala } from './maze';
+import type { Ret } from './corredor';
 
 /** Nome na placa e o que o armário guarda. */
 export const SALAS: Record<TipoSala, { nome: string; cor: string; piso: number; achado: 'carga' | 'po' | 'folego' | 'camera' }> = {
@@ -27,14 +28,13 @@ const MOVEIS: Record<TipoSala, Movel[]> = {
   controle: [{ pe: [2.1, 1], c: [[2.06, 0.05, 0.66, 0, 0.75, 0.36, 0x33383f], [0.05, 0.74, 0.6, -0.98, 0.37, 0.34, ESCURO], [0.05, 0.74, 0.6, 0.98, 0.37, 0.34, ESCURO], ...[-0.66, 0, 0.66].flatMap((x): Caixa[] => [[0.6, 0.38, 0.035, x, 1.06, 0.17, 0x0c0e11], [0.06, 0.14, 0.05, x, 0.84, 0.16, ESCURO], [0.24, 0.015, 0.16, x, 0.783, 0.16, ESCURO], [0.42, 0.02, 0.14, x, 0.785, 0.47, 0x15181c]]), ...cadeira(0, 0.62, 0x23272d)], luz: [-0.66, 0, 0.66].map((x): Caixa => [0.55, 0.32, 0.005, x, 1.065, 0.191, 0xffffff]) }, { pe: [1.4, 0.6], c: [-0.33, 0.33].flatMap((x): Caixa[] => [[0.62, 1.95, 0.55, x, 0.98, 0.3, 0x1b1f24], ...Array.from({ length: 9 }, (_, i): Caixa => [0.52, 0.12, 0.02, x, 0.25 + i * 0.19, 0.58, i % 3 ? 0x2d333b : 0x414a55])]), luz: Array.from({ length: 14 }, (_, i): Caixa => [0.022, 0.022, 0.006, (i % 2 ? 0.33 : -0.33) + 0.2 - (i % 3) * 0.05, 0.25 + (i >> 1) * 0.19, 0.594, [0x35e08a, 0xffb02e, 0x4ea8ff][i % 3]]) }],
   deposito: [{ pe: [2.1, 0.6], c: [...pes(2.06, 0.52, 2.05, 0.04, 0x7a838b), ...[0.18, 0.78, 1.38, 1.98].map((y): Caixa => [2.04, 0.035, 0.5, 0, y, 0.3, 0x7a838b]), ...[[-0.68, 0.2, 0.5, 0.4], [0.02, 0.2, 0.6, 0.32], [0.7, 0.2, 0.42, 0.46], [-0.6, 0.8, 0.62, 0.36], [0.3, 0.8, 0.46, 0.3], [-0.2, 1.4, 0.7, 0.34], [0.62, 1.4, 0.44, 0.42]].flatMap(([x, y, w, hh], i): Caixa[] => [[w, hh, 0.4, x, y + hh / 2, 0.29, [0xb08a5a, 0x9c7748, 0xc09a68][i % 3]], [0.07, hh + 0.004, 0.404, x, y + hh / 2, 0.29, 0xd8c49a]])] }, { pe: [1.9, 0.75], c: [[0.9, 0.7, 0.62, -0.45, 0.35, 0.34, 0xa8814f], [0.7, 0.45, 0.5, -0.4, 0.93, 0.33, 0xbd935c], [0.08, 0.704, 0.624, -0.45, 0.35, 0.34, 0xd8c49a], [0.5, 0.88, 0.5, 0.36, 0.44, 0.32, 0x2f5f96], [0.53, 0.04, 0.53, 0.36, 0.3, 0.32, 0x254b77], [0.53, 0.04, 0.53, 0.36, 0.6, 0.32, 0x254b77], [0.24, 0.3, 0.24, 0.8, 0.15, 0.2, 0xd8b23c]] }],
 };
-interface Ret { x0: number; y0: number; x1: number; y1: number }
 interface Vao extends Porta { cx: number; cy: number; aberta: boolean; ang: number; alvo: number; vel: number; vida: number; eixoFolha: T.Group }
 interface Armario { x: number; y: number; sala: number; aberto: boolean; abre: number; folhas: T.Group[]; nx: number; ny: number }
 export type Foco = { tipo: 'porta'; v: Vao; rotulo: string } | { tipo: 'armario'; a: Armario; rotulo: string };
 
 /** Portas que abrem, salas mobiliadas e a colisão de tudo isso. Medidas do jogo em células, da cena em metros. */
-export function criarPavilhao({ cena, level, CEL, ALT, ferro }: { cena: T.Scene; level: Level; CEL: number; ALT: number; ferro: T.Material }) {
-  const { wall } = level, px = (c: number) => c * CEL, fixos: Ret[] = [], solido = (x: number, y: number) => wall[Math.floor(y)]?.[Math.floor(x)] !== false;
+export function criarPavilhao({ cena, level, CEL, ALT, ferro, chao = [] }: { cena: T.Scene; level: Level; CEL: number; ALT: number; ferro: T.Material; /** Móveis dos corredores. */ chao?: Ret[] }) {
+  const { wall } = level, px = (c: number) => c * CEL, fixos: Ret[] = [...chao], solido = (x: number, y: number) => wall[Math.floor(y)]?.[Math.floor(x)] !== false;
   const cel = (m: number) => m / CEL, meia = cel(VAO) / 2, esp = cel(0.13);
   const caixa = ([w, h, d, x, y, z, cor]: Caixa, sombra = true) => { const g = new T.BoxGeometry(w, h, d).translate(x, y, z), n = g.attributes.position, c = new T.Color(cor), v = new Float32Array(n.count * 3); for (let i = 0; i < n.count; i++) { const k = sombra ? 0.45 + 0.55 * T.MathUtils.smoothstep(n.getY(i), -0.1, 0.55) : 1; v.set([c.r * k, c.g * k, c.b * k], i * 3); } g.setAttribute('color', new T.BufferAttribute(v, 3)); return g; };
   const junta = (l: T.BufferGeometry[]) => { const g = mergeGeometries(l)!; l.forEach((q) => q.dispose()); return g; };

@@ -1,207 +1,55 @@
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LEVE, T, pintar } from './tres';
-import { aliviar, montado, pinturaCapacete, pinturaCostas, type Postura } from './piloto';
+import { montado, pinturaCapacete, pinturaCostas, type Postura } from './piloto';
+import { lataria, real } from './reais';
 
-/**
- * Motos modeladas em código, em medidas reais (metros). A frente aponta para −z e o chão é y = 0.
- * `esporte`: carenada de pista, com semiguidões baixos e número no lugar da placa.
- * `naked`: quatro cilindros de 650 cc, farol redondo e curvas do escape à mostra. `rua`: 160 cc de baixa cilindrada.
- * `policia`: trail com baús e giroflex. `eletrica`: bicicleta elétrica de pneu largo.
- */
-export type ModeloMoto = 'esporte' | 'naked' | 'rua' | 'policia' | 'eletrica';
+/** Motos do jogo. Frente para -z, medidas em metros; as formas vêm de `reais.ts`. */
+export type ModeloMoto = 'esporte' | 'naked' | 'cross' | 'trail' | 'classica' | 'rua' | 'policia' | 'scooter';
 type V3 = [number, number, number];
-type Mat = 'tinta' | 'fosco' | 'metal' | 'luz' | 'vidro';
-interface Seccao { z: number; y: number; w: number; h: number; n?: number }
 
-const cor = (g: T.BufferGeometry, hex: number) => { const c = new T.Color(hex), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3); g.setAttribute('color', new T.BufferAttribute(a, 3)); return g; };
-const junta = (l: T.BufferGeometry[]) => mergeGeometries(l.map((g) => { const s = g.index ? g.toNonIndexed() : g; for (const n of Object.keys(s.attributes)) if (!['position', 'normal', 'color'].includes(n)) s.deleteAttribute(n); return s; }));
-/** Corpo liso que passa por seções arredondadas: tanque, banco, rabeta, farol. */
-function corpo(s: Seccao[], hex: number, passos = 7) {
-  const lados = 26, fino: Seccao[] = [], cr = (a: number, b: number, c: number, d: number, t: number) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3);
-  for (let i = 0; i < s.length - 1; i++) for (let k = 0; k < passos; k++) { const t = k / passos, q = [s[Math.max(0, i - 1)], s[i], s[i + 1], s[Math.min(s.length - 1, i + 2)]], f = (c: 'z' | 'y' | 'w' | 'h') => cr(q[0][c], q[1][c], q[2][c], q[3][c], t); fino.push({ z: f('z'), y: f('y'), w: Math.max(0.002, f('w')), h: Math.max(0.002, f('h')), n: (q[1].n ?? 2.3) * (1 - t) + (q[2].n ?? 2.3) * t }); }
-  fino.push(s[s.length - 1]); const pos: number[] = [], ix: number[] = [];
-  for (const q of fino) for (let i = 0; i < lados; i++) { const a = (i / lados) * Math.PI * 2, c = Math.cos(a), e = Math.sin(a), n = 2 / (q.n ?? 2.3); pos.push(Math.sign(c) * Math.abs(c) ** n * q.w, q.y + Math.sign(e) * Math.abs(e) ** n * q.h, q.z); }
-  for (let j = 0; j < fino.length - 1; j++) for (let i = 0; i < lados; i++) { const a = j * lados + i, b = j * lados + ((i + 1) % lados); ix.push(a, a + lados, b, b, a + lados, b + lados); }
-  for (const [j, inv] of [[0, false], [fino.length - 1, true]] as const) { const m = pos.length / 3, q = fino[j]; pos.push(0, q.y, q.z); for (let i = 0; i < lados; i++) { const a = j * lados + i, b = j * lados + ((i + 1) % lados); if (inv) ix.push(m, b, a); else ix.push(m, a, b); } }
-  const sentido = s[s.length - 1].z > s[0].z; if (sentido) for (let i = 0; i < ix.length; i += 3) [ix[i], ix[i + 1]] = [ix[i + 1], ix[i]];
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(ix); g.computeVertexNormals(); return cor(g, hex);
-}
-/** Bolha do para-brisa: casca fina, aberta embaixo e atrás. Cada corte é [z, base, meia largura, altura]. */
-function bolha(cortes: [number, number, number, number][], hex: number) {
-  const P: number[] = [], ix: number[] = [], n = 20, liso = new T.CatmullRomCurve3(cortes.map(([z, y]) => new T.Vector3(0, y, z))), medida = new T.CatmullRomCurve3(cortes.map(([z, , w, h]) => new T.Vector3(w, h, z))), m = 18;
-  for (let j = 0; j <= m; j++) { const a = liso.getPoint(j / m), b = medida.getPoint(j / m); for (let i = 0; i <= n; i++) { const g = (i / n) * Math.PI, c = Math.cos(g); P.push(Math.sign(c) * Math.abs(c) ** 0.8 * b.x, a.y + Math.sin(g) ** 0.85 * b.y, a.z); } }
-  for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, b = a + n + 1; ix.push(a, b, a + 1, a + 1, b, b + 1); }
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setIndex(ix); g.computeVertexNormals(); return cor(g, hex);
-}
-const tubo = (p: V3[], r: number, hex: number, lados = 10) => cor(new T.TubeGeometry(new T.CatmullRomCurve3(p.map((q) => new T.Vector3(...q)), false, 'catmullrom', 0.35), p.length * 7, r, lados), hex);
-const barra = (a: V3, b: V3, r: number, hex: number, r2 = r, lados = 14) => { const u = new T.Vector3(...a), v = new T.Vector3(...b), g = new T.CylinderGeometry(r2, r, u.distanceTo(v), lados); g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), v.clone().sub(u).normalize())); const m = u.add(v).multiplyScalar(0.5); return cor(g.translate(m.x, m.y, m.z), hex); };
-const bloco = (w: number, h: number, d: number, p: V3, hex: number, rx = 0, r = 0.018) => { const s = new T.Shape(), a = w / 2 - r, b = h / 2 - r; s.absarc(a, b, r, 0, Math.PI / 2); s.absarc(-a, b, r, Math.PI / 2, Math.PI); s.absarc(-a, -b, r, Math.PI, Math.PI * 1.5); s.absarc(a, -b, r, Math.PI * 1.5, Math.PI * 2); return cor(new T.ExtrudeGeometry(s, { depth: d - r, bevelSize: r * 0.5, bevelThickness: r * 0.5, bevelSegments: 2, curveSegments: 4 }).translate(0, 0, -(d - r) / 2).rotateX(rx).translate(...p), hex); };
-const disco = (r: number, e: number, p: V3, hex: number, lados = 26) => cor(new T.CylinderGeometry(r, r, e, lados).rotateZ(Math.PI / 2).translate(...p), hex);
-
-/** Roda deitada no eixo x, centrada na origem: pneu com perfil de moto, aro, raios, disco e cubo. */
-function roda(R: number, larg: number, raios: number, discos: number, hexAro: number, coroa = false, faixa = 0) {
-  const h = larg * 0.5, perfil: T.Vector2[] = []; for (let i = 0; i <= 14; i++) { const a = -Math.PI * 0.62 + (i / 14) * Math.PI * 1.24; perfil.push(new T.Vector2(R - h + Math.cos(a) * h, Math.sin(a) * larg * 0.5)); }
-  const Ra = R - h * 1.3, f = [cor(new T.LatheGeometry(perfil, 46).rotateZ(Math.PI / 2), 0x17181a)], m: T.BufferGeometry[] = [], t: T.BufferGeometry[] = [];
-  t.push(cor(new T.LatheGeometry([[Ra + 0.012, -larg * 0.4], [Ra - 0.012, -larg * 0.4], [Ra - 0.022, 0], [Ra - 0.012, larg * 0.4], [Ra + 0.012, larg * 0.4]].map(([a, b]) => new T.Vector2(a, b)), 46).rotateZ(Math.PI / 2), hexAro));
-  for (let i = 0; i < raios; i++) { const a = (i / raios) * Math.PI * 2; if (raios > 12) m.push(barra([(i % 2 ? 1 : -1) * larg * 0.3, Math.cos(a) * 0.03, Math.sin(a) * 0.03], [0, Math.cos(a + 0.22) * Ra, Math.sin(a + 0.22) * Ra], 0.0022, 0xc9ced6, 0.0022, 4)); else for (const q of [-0.17, 0.17]) t.push(barra([0, Math.cos(a) * 0.045, Math.sin(a) * 0.045], [0, Math.cos(a + q) * Ra, Math.sin(a + q) * Ra], 0.0135, hexAro, 0.0105, 8)); }
-  m.push(disco(0.045, larg * 0.95, [0, 0, 0], 0x8d949d)); const Rd = Math.min(Ra - 0.03, R * 0.5);
-  for (let k = 0; k < discos; k++) { const x = (discos > 1 ? (k ? 1 : -1) : -1) * larg * 0.56; m.push(cor(new T.RingGeometry(Rd * 0.7, Rd, 36).rotateY(Math.PI / 2).translate(x + 0.003, 0, 0), 0xb9bec6), cor(new T.RingGeometry(Rd * 0.7, Rd, 36).rotateY(-Math.PI / 2).translate(x - 0.003, 0, 0), 0xb9bec6)); for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; f.push(barra([x, Math.cos(a) * 0.04, Math.sin(a) * 0.04], [x, Math.cos(a) * Rd * 0.74, Math.sin(a) * Rd * 0.74], 0.007, 0x2a2d31, 0.007, 6)); } }
-  if (faixa) for (const q of [-1, 1]) for (let i = 0; i < 3; i++) f.push(cor(new T.RingGeometry(R - h * 0.82, R - h * 0.7, 22, 1, i * 2.094, 1.5).rotateY((q * Math.PI) / 2).translate(q * (larg * 0.5 + 0.0015), 0, 0), faixa));
-  if (coroa) m.push(disco(R * 0.36, 0.008, [larg * 0.62, 0, 0], 0x6c7178));
-  return { fosco: junta(f), metal: junta(m), tinta: junta(t) };
-}
-interface Peca { m: Mat; g: T.BufferGeometry }
-interface Planta { L: number; A: number; Lg: number; raio: number; eixos: [number, number]; larg: [number, number]; raios: number; aro: number; discos: number; postura: Postura; placa: V3; lanterna: V3; farol: V3; /** Onde vão os números de corrida: [centro, giro em y, inclinação, largura]. */ numeros?: [V3, number, number, number][]; faixaPneu?: number; /** Mostrador digital: centro, inclinação e largura. */ visor?: [V3, number, number]; pecas: () => Peca[]; mesa: V3; giro?: V3 }
-const ESPELHOS = (y: number, z: number, x = 0.36): Peca[] => [-1, 1].flatMap((s): Peca[] => [{ m: 'fosco', g: tubo([[s * (x - 0.1), y - 0.1, z + 0.04], [s * (x - 0.05), y - 0.02, z], [s * x, y + 0.04, z]], 0.006, 0x1a1c1f, 6) }, { m: 'fosco', g: corpo([{ z: z - 0.03, y: y + 0.06, w: 0.02, h: 0.015 }, { z: z - 0.01, y: y + 0.06, w: 0.06, h: 0.036 }, { z: z + 0.012, y: y + 0.06, w: 0.062, h: 0.038 }], 0x1a1c1f, 3).translate(s * (x + 0.03), 0, 0) }, { m: 'metal', g: corpo([{ z: z + 0.012, y: y + 0.06, w: 0.056, h: 0.033 }, { z: z + 0.015, y: y + 0.06, w: 0.054, h: 0.031 }], 0xdfe9f5, 1).translate(s * (x + 0.03), 0, 0) }]);
-const GUIDAO = (y: number, z: number, x: number, recuo = 0.1): Peca[] => [{ m: 'fosco', g: tubo([[-x, y, z + recuo], [-x * 0.55, y + 0.015, z + recuo * 0.45], [-0.09, y - 0.02, z], [0.09, y - 0.02, z], [x * 0.55, y + 0.015, z + recuo * 0.45], [x, y, z + recuo]], 0.012, 0x23262a) }, ...[-1, 1].flatMap((s): Peca[] => [{ m: 'fosco', g: barra([s * (x - 0.115), y + 0.001, z + recuo * 0.87], [s * x, y, z + recuo], 0.018, 0x0f1011) }, { m: 'metal', g: tubo([[s * (x - 0.13), y + 0.004, z + recuo * 0.6], [s * (x - 0.06), y, z + recuo * 0.45], [s * (x + 0.01), y - 0.006, z + recuo * 0.55]], 0.005, 0xa8adb5, 6) }, { m: 'fosco', g: bloco(0.045, 0.035, 0.05, [s * (x - 0.14), y + 0.004, z + recuo * 0.75], 0x1b1d20, 0, 0.008) }])];
-/** Garfo inclinado: tubo dourado em cima, canela e pinça embaixo. */
-const GARFO = (r: number, zf: number, topo: V3, ouro: number, af = 0.095): Peca[] => [-1, 1].flatMap((s): Peca[] => { const x = s * af, meio: V3 = [x, r + (topo[1] - r) * 0.42, zf + (topo[2] - zf) * 0.42]; return [{ m: 'metal', g: barra([x, r - 0.02, zf], meio, 0.02, 0xb9bec6, 0.017) }, { m: 'metal', g: barra(meio, [x, topo[1], topo[2]], 0.027, ouro) }, { m: 'fosco', g: bloco(0.045, 0.11, 0.06, [x, r + 0.02, zf], 0x202327, -0.4, 0.012) }, { m: 'metal', g: bloco(0.034, 0.1, 0.05, [x - s * 0.012, r + 0.085, zf + 0.12], 0xb08a3c, 0.5, 0.01) }]; });
-const PISCAS = (y: number, z: number, x: number): Peca[] => [-1, 1].flatMap((s): Peca[] => [{ m: 'fosco', g: barra([s * 0.06, y, z], [s * x, y, z], 0.007, 0x17181a) }, { m: 'luz', g: corpo([{ z: z - 0.022, y, w: 0.018, h: 0.012 }, { z, y, w: 0.034, h: 0.017 }, { z: z + 0.022, y, w: 0.018, h: 0.012 }], 0xff9a1c, 3).translate(s * x, 0, 0) }]);
-const PEDAIS = (y: number, z: number, x = 0.2): Peca[] => [-1, 1].map((s): Peca => ({ m: 'fosco', g: barra([s * 0.12, y, z], [s * (x + 0.05), y, z], 0.012, 0x33373c) }));
-
+/** Onde o piloto encosta, onde ficam a lanterna, a placa e, nas de corrida, o mostrador (centro, inclinação e largura). */
+interface Planta { postura: Postura; placa: [number, number]; lanterna: V3; giro?: [number, number]; visor?: [V3, number, number] }
 const PLANTAS: Record<ModeloMoto, Planta> = {
-  esporte: {
-    L: 2.08, A: 1.13, Lg: 0.75, raio: 0.315, eixos: [-0.73, 0.68], larg: [0.12, 0.192], raios: 5, aro: 0x16181b, discos: 2, mesa: [0, 0.9, -0.42], faixaPneu: 0xe2c23a, visor: [[0, 0.9925, -0.4735], -0.7, 0.126],
-    postura: { banco: [0, 0.855, 0.3], mao: [0.3, 0.9, -0.36], pe: [0.19, 0.41, 0.4], tronco: 0.78 }, placa: [0, 0.83, 0.93], lanterna: [0, 0.905, 0.9], farol: [0, 0.8, -0.82],
-    numeros: [[[0, 0.945, -0.848], Math.PI, -0.75, 0.17], [[0.128, 0.93, 0.66], Math.PI / 2, 0.1, 0.17], [[-0.128, 0.93, 0.66], -Math.PI / 2, 0.1, 0.17], [[0, 0.842, 0.872], 0, 0.42, 0.15]],
-    pecas: () => [
-      ...GARFO(0.315, -0.73, [0, 0.88, -0.45], 0xc79a3a, 0.098), { m: 'fosco', g: bloco(0.26, 0.04, 0.09, [0, 0.87, -0.44], 0x24272b, 0.42) }, { m: 'fosco', g: bloco(0.26, 0.05, 0.08, [0, 0.68, -0.53], 0x24272b, 0.42) },
-      { m: 'tinta', g: corpo([{ z: -0.95, y: 0.56, w: 0.05, h: 0.01 }, { z: -0.84, y: 0.64, w: 0.076, h: 0.018 }, { z: -0.7, y: 0.66, w: 0.082, h: 0.02 }, { z: -0.56, y: 0.6, w: 0.08, h: 0.03 }, { z: -0.47, y: 0.5, w: 0.06, h: 0.02 }], 0xffffff) },
-      // Bico da carenagem, com os faróis em fenda e a entrada de ar no meio
-      { m: 'tinta', g: corpo([{ z: -0.94, y: 0.79, w: 0.03, h: 0.02 }, { z: -0.88, y: 0.81, w: 0.12, h: 0.065, n: 2.6 }, { z: -0.76, y: 0.84, w: 0.185, h: 0.118, n: 2.7 }, { z: -0.62, y: 0.86, w: 0.215, h: 0.135, n: 2.7 }, { z: -0.5, y: 0.85, w: 0.22, h: 0.12, n: 2.6 }, { z: -0.42, y: 0.83, w: 0.2, h: 0.08 }], 0xffffff, 6) },
-      ...[-1, 1].map((s): Peca => ({ m: 'luz', g: corpo([{ z: -0.9, y: 0.8, w: 0.02, h: 0.008 }, { z: -0.86, y: 0.815, w: 0.045, h: 0.02 }, { z: -0.79, y: 0.84, w: 0.04, h: 0.018 }], 0xf4f8ff, 3).translate(s * 0.1, 0.006, -0.008) })), { m: 'fosco', g: corpo([{ z: -0.946, y: 0.77, w: 0.03, h: 0.014 }, { z: -0.9, y: 0.77, w: 0.05, h: 0.026 }, { z: -0.86, y: 0.77, w: 0.05, h: 0.026 }], 0x08090b, 3) },
-      // Bolha fumê
-      { m: 'vidro', g: bolha([[-0.8, 0.915, 0.07, 0.012], [-0.72, 0.945, 0.135, 0.06], [-0.6, 0.955, 0.165, 0.115], [-0.5, 0.96, 0.165, 0.145], [-0.42, 0.97, 0.145, 0.155], [-0.385, 0.985, 0.125, 0.15]], 0x4a5866) }, { m: 'fosco', g: bloco(0.15, 0.07, 0.02, [0, 0.98, -0.49], 0x111316, -0.7, 0.012) }, { m: 'luz', g: bloco(0.12, 0.05, 0.006, [0, 0.988, -0.477], 0x5f7f96, -0.7, 0.003) },
-      // Laterais em duas camadas, com o vão por onde o radiador respira, e a quilha
-      ...[-1, 1].flatMap((s): Peca[] => [{ m: 'tinta', g: corpo([{ z: -0.7, y: 0.76, w: 0.02, h: 0.07 }, { z: -0.56, y: 0.7, w: 0.035, h: 0.15, n: 2.8 }, { z: -0.36, y: 0.64, w: 0.04, h: 0.19, n: 3 }, { z: -0.16, y: 0.6, w: 0.034, h: 0.15, n: 2.8 }, { z: -0.02, y: 0.58, w: 0.014, h: 0.06 }], 0xffffff, 6).translate(s * 0.185, 0, 0) }, { m: 'tinta', g: corpo([{ z: -0.46, y: 0.4, w: 0.016, h: 0.05 }, { z: -0.32, y: 0.36, w: 0.036, h: 0.13, n: 2.8 }, { z: -0.08, y: 0.31, w: 0.04, h: 0.13, n: 2.8 }, { z: 0.16, y: 0.27, w: 0.034, h: 0.085 }, { z: 0.36, y: 0.24, w: 0.012, h: 0.03 }], 0xffffff, 6).translate(s * 0.158, 0, 0) },
-        { m: 'fosco', g: corpo([{ z: -0.42, y: 0.47, w: 0.01, h: 0.05 }, { z: -0.24, y: 0.46, w: 0.022, h: 0.1 }, { z: -0.02, y: 0.43, w: 0.02, h: 0.08 }, { z: 0.12, y: 0.4, w: 0.008, h: 0.03 }], 0x0d0e10).translate(s * 0.17, 0, 0) },
-        { m: 'fosco', g: corpo([{ z: -0.62, y: 0.79, w: 0.006, h: 0.006 }, { z: -0.44, y: 0.73, w: 0.008, h: 0.018 }, { z: -0.2, y: 0.665, w: 0.008, h: 0.016 }, { z: -0.04, y: 0.625, w: 0.004, h: 0.004 }], 0xeff0f2, 5).translate(s * 0.221, 0, 0) }, { m: 'fosco', g: corpo([{ z: -0.36, y: 0.31, w: 0.005, h: 0.005 }, { z: -0.14, y: 0.275, w: 0.008, h: 0.018 }, { z: 0.16, y: 0.235, w: 0.005, h: 0.008 }], 0xeff0f2, 5).translate(s * 0.194, 0, 0) }]),
-      { m: 'fosco', g: corpo([{ z: -0.4, y: 0.24, w: 0.06, h: 0.03 }, { z: -0.24, y: 0.2, w: 0.14, h: 0.06, n: 2.8 }, { z: 0.14, y: 0.185, w: 0.13, h: 0.05, n: 2.8 }, { z: 0.34, y: 0.2, w: 0.05, h: 0.02 }], 0x131417) }, { m: 'fosco', g: bloco(0.3, 0.3, 0.04, [0, 0.52, -0.43], 0x0c0d0f, 0.2, 0.01) },
-      // Tanque baixo com encaixe para o queixo
-      { m: 'tinta', g: corpo([{ z: -0.42, y: 0.84, w: 0.07, h: 0.05 }, { z: -0.33, y: 0.855, w: 0.155, h: 0.09, n: 2.8 }, { z: -0.18, y: 0.865, w: 0.182, h: 0.112, n: 2.9 }, { z: -0.02, y: 0.845, w: 0.15, h: 0.098, n: 2.6 }, { z: 0.09, y: 0.81, w: 0.095, h: 0.068 }, { z: 0.16, y: 0.79, w: 0.07, h: 0.04 }], 0xffffff) }, { m: 'metal', g: cor(new T.CylinderGeometry(0.034, 0.036, 0.012, 22).translate(0, 0.982, -0.2), 0x9aa0a8) },
-      { m: 'fosco', g: corpo([{ z: 0.1, y: 0.8, w: 0.075, h: 0.028 }, { z: 0.22, y: 0.805, w: 0.135, h: 0.03, n: 2.8 }, { z: 0.38, y: 0.83, w: 0.13, h: 0.032, n: 2.8 }, { z: 0.46, y: 0.87, w: 0.09, h: 0.04 }], 0x141517) },
-      // Rabeta alta, com a corcova no lugar do garupa e o túnel de ar por baixo
-      { m: 'tinta', g: corpo([{ z: 0.24, y: 0.76, w: 0.1, h: 0.035 }, { z: 0.42, y: 0.82, w: 0.128, h: 0.07, n: 2.7 }, { z: 0.56, y: 0.89, w: 0.122, h: 0.088, n: 2.6 }, { z: 0.74, y: 0.93, w: 0.1, h: 0.066, n: 2.5 }, { z: 0.88, y: 0.945, w: 0.072, h: 0.034 }, { z: 0.95, y: 0.95, w: 0.045, h: 0.014 }], 0xffffff) }, { m: 'fosco', g: corpo([{ z: 0.4, y: 0.75, w: 0.08, h: 0.03 }, { z: 0.64, y: 0.82, w: 0.085, h: 0.035 }, { z: 0.88, y: 0.895, w: 0.055, h: 0.018 }], 0x101114) }, { m: 'luz', g: bloco(0.1, 0.016, 0.03, [0, 0.905, 0.9], 0xff1c14, 0, 0.006) }, { m: 'fosco', g: bloco(0.17, 0.13, 0.05, [0, 0.846, 0.842], 0x17181a, 0.42, 0.012) },
-      { m: 'fosco', g: corpo([{ z: 0.44, y: 0.56, w: 0.07, h: 0.01 }, { z: 0.58, y: 0.655, w: 0.1, h: 0.014 }, { z: 0.74, y: 0.665, w: 0.1, h: 0.014 }, { z: 0.86, y: 0.63, w: 0.07, h: 0.008 }], 0x0d0e10) },
-      ...[-1, 1].flatMap((s): Peca[] => [{ m: 'metal', g: tubo([[s * 0.05, 0.8, -0.4], [s * 0.15, 0.72, -0.2], [s * 0.15, 0.58, 0.08], [s * 0.12, 0.42, 0.2]], 0.026, 0x9aa0a8) }, { m: 'fosco', g: tubo([[s * 0.13, 0.62, 0.06], [s * 0.1, 0.74, 0.34], [s * 0.07, 0.84, 0.6]], 0.014, 0x23262a) }, { m: 'metal', g: tubo([[s * 0.11, 0.42, 0.2], [s * 0.135, 0.39, 0.42], [s * 0.125, 0.315, 0.68]], 0.034, 0xa4a9b0) }]),
-      { m: 'fosco', g: bloco(0.32, 0.24, 0.3, [0, 0.42, 0.03], 0x1d2024, 0, 0.05) }, ...[-1, 1].flatMap((s): Peca[] => [{ m: 'metal', g: disco(0.092, 0.03, [s * 0.165, 0.43, 0.09], 0x4a4f56) }, { m: 'metal', g: disco(0.062, 0.036, [s * 0.168, 0.43, 0.09], 0x7d838b) }, { m: 'fosco', g: disco(0.03, 0.04, [s * 0.17, 0.43, 0.09], 0x1b1d20) }]), { m: 'metal', g: tubo([[0.06, 0.2, 0.1], [0.12, 0.2, 0.28], [0.18, 0.3, 0.42], [0.21, 0.42, 0.52]], 0.028, 0x9a8a6a) }, { m: 'metal', g: barra([0.208, 0.4, 0.5], [0.226, 0.6, 0.84], 0.05, 0x7d838b, 0.054) }, { m: 'fosco', g: barra([0.225, 0.59, 0.823], [0.229, 0.625, 0.885], 0.055, 0x101114, 0.05) }, { m: 'fosco', g: disco(0.035, 0.004, [0.23, 0.62, 0.88], 0x030303) },
-      { m: 'metal', g: tubo([[-0.12, 0.42, 0.1], [-0.128, 0.43, 0.4], [-0.128, 0.42, 0.68]], 0.007, 0xb59a4a, 5) }, { m: 'metal', g: tubo([[-0.12, 0.34, 0.1], [-0.128, 0.26, 0.4], [-0.128, 0.21, 0.68]], 0.007, 0xb59a4a, 5) }, { m: 'metal', g: barra([0, 0.42, 0.28], [0, 0.7, 0.22], 0.03, 0xc7a02a) },
-      // Semiguidões presos nas bengalas
-      ...[-1, 1].flatMap((s): Peca[] => [{ m: 'metal', g: barra([s * 0.1, 0.885, -0.45], [s * 0.3, 0.89, -0.4], 0.013, 0x7d838b) }, { m: 'fosco', g: barra([s * 0.2, 0.888, -0.424], [s * 0.35, 0.892, -0.386], 0.018, 0x0f1011) }, { m: 'metal', g: tubo([[s * 0.18, 0.89, -0.47], [s * 0.26, 0.886, -0.468], [s * 0.36, 0.882, -0.44]], 0.005, 0xa8adb5, 6) }]), ...PEDAIS(0.39, 0.38, 0.17),
-    ],
-  },
-  naked: {
-    L: 2.13, A: 1.12, Lg: 0.79, raio: 0.32, eixos: [-0.76, 0.69], larg: [0.12, 0.185], raios: 5, aro: 0x1b1d20, discos: 2, mesa: [0, 0.94, -0.42], visor: [[0, 1.0185, -0.5285], -0.75, 0.13],
-    postura: { banco: [0, 0.83, 0.2], mao: [0.35, 0.99, -0.29], pe: [0.2, 0.34, 0.27], tronco: 0.36 }, placa: [0, 0.52, 0.98], lanterna: [0, 0.79, 0.77], farol: [0, 0.87, -0.72],
-    pecas: () => [
-      ...GARFO(0.32, -0.76, [0, 0.92, -0.45], 0xc79a3a, 0.1), { m: 'fosco', g: bloco(0.27, 0.045, 0.09, [0, 0.9, -0.44], 0x24272b, 0.42) }, { m: 'fosco', g: bloco(0.26, 0.05, 0.08, [0, 0.7, -0.54], 0x24272b, 0.42) },
-      // Para-lama dianteiro
-      { m: 'tinta', g: corpo([{ z: -0.96, y: 0.6, w: 0.05, h: 0.008 }, { z: -0.86, y: 0.655, w: 0.074, h: 0.014 }, { z: -0.74, y: 0.672, w: 0.08, h: 0.016 }, { z: -0.6, y: 0.62, w: 0.074, h: 0.014 }, { z: -0.52, y: 0.55, w: 0.05, h: 0.008 }], 0xffffff) },
-      // Farol redondo com anel de luz
-      { m: 'fosco', g: corpo([{ z: -0.7, y: 0.87, w: 0.1, h: 0.1, n: 2 }, { z: -0.64, y: 0.87, w: 0.104, h: 0.104, n: 2 }, { z: -0.56, y: 0.87, w: 0.07, h: 0.07, n: 2 }, { z: -0.53, y: 0.87, w: 0.02, h: 0.02, n: 2 }], 0x202226) }, { m: 'luz', g: cor(new T.TorusGeometry(0.077, 0.012, 10, 34).translate(0, 0.87, -0.703), 0xffffff) }, { m: 'luz', g: cor(new T.CircleGeometry(0.066, 28).rotateY(Math.PI).translate(0, 0.87, -0.705), 0x9fb4c8) }, { m: 'metal', g: bloco(0.13, 0.012, 0.012, [0, 0.87, -0.71], 0x30343a, 0, 0.004) },
-      { m: 'fosco', g: bloco(0.15, 0.075, 0.025, [0, 1.0, -0.545], 0x111316, -0.75, 0.012) }, { m: 'luz', g: bloco(0.125, 0.052, 0.006, [0, 1.014, -0.532], 0x5f7f96, -0.75, 0.003) },
-      // Tanque musculoso, com queda para o banco e os vãos dos joelhos
-      { m: 'tinta', g: corpo([{ z: -0.43, y: 0.87, w: 0.05, h: 0.04 }, { z: -0.36, y: 0.875, w: 0.135, h: 0.085, n: 2.7 }, { z: -0.22, y: 0.88, w: 0.178, h: 0.118, n: 2.9 }, { z: -0.08, y: 0.868, w: 0.168, h: 0.115, n: 2.7 }, { z: 0.04, y: 0.835, w: 0.112, h: 0.088, n: 2.4 }, { z: 0.12, y: 0.805, w: 0.08, h: 0.05 }], 0xffffff) }, { m: 'metal', g: cor(new T.CylinderGeometry(0.034, 0.036, 0.014, 22).translate(0, 1.0, -0.21), 0x9aa0a8) },
-      // Aletas laterais do tanque
-      ...[-1, 1].map((s): Peca => ({ m: 'fosco', g: corpo([{ z: -0.5, y: 0.78, w: 0.012, h: 0.03 }, { z: -0.4, y: 0.79, w: 0.02, h: 0.078 }, { z: -0.26, y: 0.77, w: 0.018, h: 0.06 }, { z: -0.12, y: 0.755, w: 0.01, h: 0.02 }], 0x2b2e33).translate(s * 0.168, 0, 0) })),
-      // Banco em dois níveis e rabeta curta
-      { m: 'fosco', g: corpo([{ z: 0.06, y: 0.8, w: 0.075, h: 0.03 }, { z: 0.16, y: 0.795, w: 0.13, h: 0.036, n: 2.8 }, { z: 0.31, y: 0.802, w: 0.14, h: 0.04, n: 2.8 }, { z: 0.41, y: 0.85, w: 0.115, h: 0.042 }, { z: 0.55, y: 0.872, w: 0.1, h: 0.034 }, { z: 0.66, y: 0.872, w: 0.05, h: 0.018 }], 0x141517) },
-      { m: 'tinta', g: corpo([{ z: 0.3, y: 0.745, w: 0.09, h: 0.03 }, { z: 0.44, y: 0.775, w: 0.12, h: 0.052 }, { z: 0.6, y: 0.815, w: 0.098, h: 0.045 }, { z: 0.73, y: 0.835, w: 0.05, h: 0.022 }], 0xffffff) }, { m: 'luz', g: bloco(0.1, 0.022, 0.03, [0, 0.8, 0.74], 0xff1c14, 0, 0.008) },
-      { m: 'fosco', g: tubo([[0, 0.76, 0.6], [0, 0.66, 0.78], [0, 0.56, 0.94]], 0.018, 0x17181a) }, { m: 'fosco', g: bloco(0.2, 0.15, 0.01, [0, 0.52, 0.965], 0x17181a, -0.2, 0.01) }, ...PISCAS(0.63, 0.82, 0.13), ...PISCAS(0.79, -0.58, 0.18),
-      // Quadro, motor de quatro cilindros e curvas do escape descendo para a direita
-      ...[-1, 1].flatMap((s): Peca[] => [{ m: 'fosco', g: tubo([[s * 0.05, 0.82, -0.42], [s * 0.15, 0.74, -0.24], [s * 0.155, 0.62, 0.04], [s * 0.13, 0.42, 0.18]], 0.024, 0x23262a) }, { m: 'fosco', g: tubo([[s * 0.14, 0.62, 0.04], [s * 0.1, 0.72, 0.32], [s * 0.07, 0.78, 0.56]], 0.015, 0x23262a) }, { m: 'metal', g: tubo([[s * 0.11, 0.4, 0.2], [s * 0.125, 0.36, 0.42], [s * 0.12, 0.32, 0.69]], 0.03, 0x4a4f56) }]),
-      { m: 'fosco', g: bloco(0.4, 0.22, 0.32, [0, 0.4, 0], 0x2a2d32, 0, 0.05) }, { m: 'fosco', g: bloco(0.37, 0.25, 0.2, [0, 0.58, -0.14], 0x34383e, 0.3, 0.02) }, { m: 'metal', g: bloco(0.36, 0.09, 0.2, [0, 0.72, -0.18], 0x555b63, 0.3, 0.03) }, ...[0, 1, 2, 3, 4, 5].map((i): Peca => ({ m: 'metal', g: bloco(0.385, 0.008, 0.21, [0, 0.49 + i * 0.03, -0.112 - i * 0.0095], 0x71777f, 0.3, 0.003) })),
-      { m: 'metal', g: disco(0.095, 0.03, [0.21, 0.4, 0.04], 0x6a5a3a) }, { m: 'metal', g: disco(0.08, 0.03, [-0.21, 0.4, -0.04], 0x555b63) }, { m: 'metal', g: disco(0.05, 0.035, [0.21, 0.38, -0.12], 0x7d838b) },
-      ...[-0.135, -0.045, 0.045, 0.135].map((x): Peca => ({ m: 'metal', g: tubo([[x, 0.64, -0.26], [x + 0.012, 0.58, -0.37], [x * 0.85 + 0.03, 0.42, -0.39], [x * 0.6 + 0.05, 0.27, -0.3], [x * 0.35 + 0.07, 0.19, -0.14], [0.08, 0.175, 0.02]], 0.0185, 0xa8814c) })),
-      { m: 'metal', g: tubo([[0.08, 0.175, 0], [0.1, 0.18, 0.16], [0.16, 0.24, 0.3], [0.2, 0.31, 0.42]], 0.034, 0x858b93) }, { m: 'fosco', g: corpo([{ z: 0.28, y: 0.25, w: 0.035, h: 0.04 }, { z: 0.36, y: 0.29, w: 0.052, h: 0.062 }, { z: 0.56, y: 0.37, w: 0.055, h: 0.066 }, { z: 0.63, y: 0.4, w: 0.03, h: 0.036 }], 0x2b2e33).translate(0.2, 0, 0) },
-      { m: 'fosco', g: bloco(0.34, 0.24, 0.035, [0, 0.52, -0.42], 0x15171a, 0.2, 0.01) }, ...Array.from({ length: 9 }, (_, i): Peca => ({ m: 'metal', g: bloco(0.3, 0.004, 0.008, [0, 0.42 + i * 0.025, -0.442 - (i - 4) * -0.005], 0x5a6068, 0, 0.001) })),
-      { m: 'metal', g: tubo([[0.115, 0.4, 0.1], [0.118, 0.42, 0.4], [0.118, 0.43, 0.69]], 0.008, 0x8b7a4a, 5) }, { m: 'metal', g: tubo([[0.115, 0.32, 0.1], [0.118, 0.25, 0.4], [0.118, 0.21, 0.69]], 0.008, 0x8b7a4a, 5) }, { m: 'metal', g: barra([0, 0.4, 0.26], [0, 0.68, 0.2], 0.032, 0xc23028) },
-      ...GUIDAO(1.0, -0.42, 0.38, 0.12), ...ESPELHOS(1.12, -0.42, 0.33), ...PEDAIS(0.33, 0.24),
-    ],
-  },
-  rua: {
-    L: 2.0, A: 1.1, Lg: 0.74, raio: 0.305, eixos: [-0.67, 0.64], larg: [0.085, 0.105], raios: 6, aro: 0x24272b, discos: 1, mesa: [0, 0.95, -0.36], visor: [[0, 1.0145, -0.417], -0.8, 0.114],
-    postura: { banco: [0, 0.81, 0.2], mao: [0.33, 1.02, -0.23], pe: [0.19, 0.31, 0.12], tronco: 0.16 }, placa: [0, 0.54, 0.88], lanterna: [0, 0.76, 0.76], farol: [0, 0.88, -0.6],
-    pecas: () => [
-      ...GARFO(0.305, -0.67, [0, 0.92, -0.38], 0xaab0b8, 0.085), { m: 'fosco', g: bloco(0.22, 0.04, 0.07, [0, 0.88, -0.38], 0x24272b, 0.4) },
-      { m: 'tinta', g: corpo([{ z: -0.88, y: 0.55, w: 0.04, h: 0.008 }, { z: -0.77, y: 0.622, w: 0.056, h: 0.013 }, { z: -0.62, y: 0.638, w: 0.06, h: 0.014 }, { z: -0.48, y: 0.55, w: 0.045, h: 0.008 }], 0xffffff) },
-      { m: 'tinta', g: corpo([{ z: -0.62, y: 0.86, w: 0.05, h: 0.045 }, { z: -0.57, y: 0.88, w: 0.1, h: 0.1, n: 2.8 }, { z: -0.48, y: 0.93, w: 0.095, h: 0.09 }, { z: -0.42, y: 0.96, w: 0.06, h: 0.05 }], 0xffffff) }, { m: 'luz', g: corpo([{ z: -0.632, y: 0.855, w: 0.03, h: 0.02 }, { z: -0.6, y: 0.86, w: 0.078, h: 0.05, n: 2.6 }], 0xe6eef6, 3) }, { m: 'luz', g: bloco(0.11, 0.05, 0.006, [0, 1.01, -0.42], 0x5f7f96, -0.8, 0.003) },
-      { m: 'tinta', g: corpo([{ z: -0.36, y: 0.85, w: 0.05, h: 0.04 }, { z: -0.27, y: 0.85, w: 0.13, h: 0.08, n: 2.7 }, { z: -0.12, y: 0.845, w: 0.135, h: 0.095, n: 2.7 }, { z: 0.02, y: 0.81, w: 0.09, h: 0.07 }, { z: 0.08, y: 0.79, w: 0.06, h: 0.04 }], 0xffffff) }, ...[-1, 1].map((s): Peca => ({ m: 'tinta', g: corpo([{ z: -0.42, y: 0.72, w: 0.012, h: 0.03 }, { z: -0.3, y: 0.74, w: 0.022, h: 0.085 }, { z: -0.14, y: 0.71, w: 0.014, h: 0.04 }], 0xffffff).translate(s * 0.135, 0, 0) })),
-      { m: 'fosco', g: corpo([{ z: 0.02, y: 0.785, w: 0.07, h: 0.03 }, { z: 0.16, y: 0.775, w: 0.12, h: 0.035, n: 2.8 }, { z: 0.4, y: 0.79, w: 0.13, h: 0.038, n: 2.8 }, { z: 0.6, y: 0.805, w: 0.1, h: 0.028 }], 0x141517) }, { m: 'tinta', g: corpo([{ z: 0.24, y: 0.71, w: 0.08, h: 0.03 }, { z: 0.42, y: 0.735, w: 0.115, h: 0.045 }, { z: 0.62, y: 0.77, w: 0.085, h: 0.035 }, { z: 0.74, y: 0.785, w: 0.045, h: 0.018 }], 0xffffff) }, { m: 'luz', g: bloco(0.11, 0.045, 0.03, [0, 0.755, 0.73], 0xff1c14, 0, 0.012) }, { m: 'metal', g: tubo([[-0.12, 0.8, 0.5], [-0.12, 0.86, 0.7], [0, 0.87, 0.76], [0.12, 0.86, 0.7], [0.12, 0.8, 0.5]], 0.011, 0x8d949d) },
-      { m: 'fosco', g: corpo([{ z: 0.62, y: 0.72, w: 0.05, h: 0.012 }, { z: 0.8, y: 0.6, w: 0.058, h: 0.012 }, { z: 0.92, y: 0.42, w: 0.05, h: 0.01 }], 0x17181a) }, ...PISCAS(0.68, 0.78, 0.13), ...PISCAS(0.8, -0.5, 0.17),
-      ...[-1, 1].flatMap((s): Peca[] => [{ m: 'fosco', g: tubo([[s * 0.03, 0.84, -0.36], [s * 0.05, 0.6, -0.3], [s * 0.08, 0.28, -0.14], [s * 0.09, 0.26, 0.12]], 0.015, 0x202327) }, { m: 'fosco', g: tubo([[s * 0.09, 0.3, 0.12], [s * 0.095, 0.3, 0.4], [s * 0.095, 0.305, 0.64]], 0.018, 0x202327) }, { m: 'metal', g: barra([s * 0.115, 0.34, 0.6], [s * 0.115, 0.68, 0.46], 0.018, 0x9aa0a8) }, { m: 'fosco', g: barra([s * 0.115, 0.42, 0.567], [s * 0.115, 0.64, 0.477], 0.029, 0x1b1d20) }]),
-      { m: 'metal', g: bloco(0.2, 0.17, 0.3, [0, 0.37, 0], 0x7b8189, 0, 0.05) }, ...[0, 1, 2, 3, 4, 5, 6].map((i): Peca => ({ m: 'metal', g: bloco(0.19, 0.01, 0.16, [0, 0.48 + i * 0.024, -0.09 - i * 0.005], 0x4a4f56, 0.2, 0.004) })), { m: 'metal', g: disco(0.07, 0.04, [0.11, 0.37, 0.03], 0x8d949d) }, { m: 'metal', g: disco(0.075, 0.04, [-0.11, 0.37, -0.02], 0x8d949d) },
-      { m: 'metal', g: tubo([[0.02, 0.56, -0.18], [0.05, 0.44, -0.26], [0.1, 0.27, -0.16], [0.13, 0.25, 0.1], [0.16, 0.3, 0.3]], 0.016, 0xb0b5bc) }, { m: 'fosco', g: barra([0.16, 0.29, 0.26], [0.17, 0.42, 0.72], 0.036, 0x26292d, 0.043) }, { m: 'metal', g: barra([0.17, 0.418, 0.715], [0.172, 0.424, 0.735], 0.03, 0xc9ced6) },
-      ...GUIDAO(1.03, -0.34, 0.36, 0.12), ...ESPELHOS(1.15, -0.34, 0.31), ...PEDAIS(0.29, 0.1),
-    ],
-  },
-  policia: {
-    L: 2.25, A: 1.42, Lg: 0.9, raio: 0.335, eixos: [-0.8, 0.72], larg: [0.11, 0.155], raios: 10, aro: 0x202327, discos: 2, mesa: [0, 1.06, -0.42], visor: [[0, 1.126, -0.488], -0.5, 0.17], giro: [0, 1.2, 0.98],
-    postura: { banco: [0, 0.87, 0.2], mao: [0.38, 1.11, -0.26], pe: [0.21, 0.35, 0.16], tronco: 0.12 }, placa: [0, 0.6, 1.03], lanterna: [0, 0.8, 0.92], farol: [0, 0.95, -0.74],
-    pecas: () => [
-      ...GARFO(0.335, -0.8, [0, 1.0, -0.45], 0xaab0b8, 0.1), { m: 'fosco', g: bloco(0.26, 0.045, 0.08, [0, 0.96, -0.45], 0x24272b, 0.42) },
-      { m: 'tinta', g: corpo([{ z: -1.0, y: 0.6, w: 0.05, h: 0.008 }, { z: -0.88, y: 0.69, w: 0.07, h: 0.014 }, { z: -0.72, y: 0.7, w: 0.075, h: 0.016 }, { z: -0.58, y: 0.6, w: 0.055, h: 0.01 }], 0xffffff) },
-      // Bico, carenagem e para-brisa alto
-      { m: 'tinta', g: corpo([{ z: -1.0, y: 0.84, w: 0.02, h: 0.012 }, { z: -0.86, y: 0.87, w: 0.08, h: 0.03 }, { z: -0.7, y: 0.92, w: 0.15, h: 0.1, n: 2.7 }, { z: -0.52, y: 0.95, w: 0.2, h: 0.15, n: 2.7 }, { z: -0.3, y: 0.92, w: 0.23, h: 0.17, n: 2.7 }, { z: -0.06, y: 0.88, w: 0.19, h: 0.13, n: 2.5 }, { z: 0.08, y: 0.84, w: 0.1, h: 0.05 }], 0xffffff) }, ...[-1, 1].map((s): Peca => ({ m: 'luz', g: corpo([{ z: -0.82, y: 0.94, w: 0.03, h: 0.02 }, { z: -0.74, y: 0.96, w: 0.055, h: 0.042 }], 0xf4f8ff, 3).translate(s * 0.075, 0, 0) })),
-      { m: 'luz', g: corpo([{ z: -0.66, y: 1.05, w: 0.13, h: 0.006 }, { z: -0.58, y: 1.2, w: 0.16, h: 0.006 }, { z: -0.48, y: 1.38, w: 0.12, h: 0.006 }], 0x7f98ab) }, { m: 'fosco', g: bloco(0.2, 0.09, 0.02, [0, 1.12, -0.5], 0x111316, -0.5, 0.01) },
-      { m: 'fosco', g: corpo([{ z: 0.02, y: 0.85, w: 0.08, h: 0.03 }, { z: 0.16, y: 0.835, w: 0.15, h: 0.042, n: 2.8 }, { z: 0.36, y: 0.85, w: 0.16, h: 0.045, n: 2.8 }, { z: 0.6, y: 0.9, w: 0.14, h: 0.04 }, { z: 0.72, y: 0.9, w: 0.08, h: 0.02 }], 0x141517) }, { m: 'tinta', g: corpo([{ z: 0.22, y: 0.76, w: 0.1, h: 0.04 }, { z: 0.44, y: 0.79, w: 0.14, h: 0.06 }, { z: 0.7, y: 0.82, w: 0.1, h: 0.04 }, { z: 0.88, y: 0.82, w: 0.06, h: 0.02 }], 0xffffff) },
-      // Baús laterais e traseiro
-      ...[-1, 1].map((s): Peca => ({ m: 'tinta', g: bloco(0.2, 0.36, 0.46, [s * 0.33, 0.68, 0.64], 0xffffff, 0, 0.04) })), ...[-1, 1].map((s): Peca => ({ m: 'fosco', g: bloco(0.206, 0.02, 0.466, [s * 0.33, 0.74, 0.64], 0x17181a, 0, 0.008) })), { m: 'tinta', g: bloco(0.44, 0.28, 0.34, [0, 1.06, 0.82], 0xffffff, 0, 0.05) }, { m: 'luz', g: bloco(0.3, 0.035, 0.02, [0, 0.99, 0.995], 0xff1c14, 0, 0.008) }, { m: 'luz', g: bloco(0.12, 0.04, 0.03, [0, 0.8, 0.9], 0xff1c14, 0, 0.012) },
-      { m: 'fosco', g: tubo([[0, 0.78, 0.8], [0, 0.7, 0.94], [0, 0.62, 1.0]], 0.018, 0x17181a) }, ...PISCAS(0.72, 0.95, 0.16), ...PISCAS(0.82, -0.58, 0.24),
-      ...[-1, 1].flatMap((s): Peca[] => [{ m: 'fosco', g: tubo([[s * 0.04, 0.88, -0.4], [s * 0.13, 0.7, -0.2], [s * 0.13, 0.44, 0.16]], 0.022, 0x23262a) }, { m: 'metal', g: tubo([[s * 0.11, 0.42, 0.18], [s * 0.12, 0.38, 0.44], [s * 0.115, 0.335, 0.72]], 0.028, 0x4a4f56) }, { m: 'metal', g: tubo([[s * 0.16, 0.74, -0.42], [s * 0.27, 0.62, -0.32], [s * 0.27, 0.36, -0.24], [s * 0.15, 0.28, -0.1]], 0.014, 0x3a3e44) }]),
-      { m: 'fosco', g: bloco(0.36, 0.24, 0.34, [0, 0.43, 0], 0x2a2d32, 0, 0.05) }, { m: 'metal', g: bloco(0.3, 0.26, 0.2, [0, 0.62, -0.14], 0x4a4f56, 0.35, 0.02) }, { m: 'metal', g: tubo([[0.05, 0.66, -0.28], [0.08, 0.5, -0.36], [0.1, 0.27, -0.2], [0.12, 0.25, 0.1], [0.2, 0.36, 0.4]], 0.026, 0x9aa0a8) }, { m: 'metal', g: barra([0.2, 0.36, 0.36], [0.2, 0.52, 0.86], 0.05, 0x8d949d, 0.056) }, { m: 'metal', g: bloco(0.3, 0.02, 0.34, [0, 0.27, -0.06], 0x9aa0a8, 0.05, 0.008) },
-      ...GUIDAO(1.12, -0.4, 0.42, 0.15), ...[-1, 1].map((s): Peca => ({ m: 'fosco', g: corpo([{ z: -0.42, y: 1.13, w: 0.02, h: 0.03 }, { z: -0.37, y: 1.13, w: 0.08, h: 0.055 }, { z: -0.33, y: 1.13, w: 0.075, h: 0.05 }], 0x1b1d20, 3).translate(s * 0.37, 0, 0) })), ...ESPELHOS(1.25, -0.42, 0.36), ...PEDAIS(0.33, 0.14),
-    ],
-  },
-  eletrica: {
-    L: 1.75, A: 1.08, Lg: 0.62, raio: 0.255, eixos: [-0.57, 0.55], larg: [0.09, 0.09], raios: 28, aro: 0x202327, discos: 1, mesa: [0, 0.98, -0.36],
-    postura: { banco: [0, 0.79, 0.2], mao: [0.29, 1.03, -0.22], pe: [0.15, 0.29, -0.02], tronco: 0.06 }, placa: [0, 0.48, 0.72], lanterna: [0, 0.6, 0.66], farol: [0, 0.78, -0.52],
-    pecas: () => [
-      ...GARFO(0.255, -0.57, [0, 0.8, -0.38], 0x23262a, 0.07), { m: 'fosco', g: barra([0, 0.76, -0.39], [0, 1.02, -0.32], 0.02, 0x23262a) },
-      // Quadro em tubo com a bateria embaixo do banco comprido
-      { m: 'tinta', g: tubo([[0, 0.76, -0.38], [0, 0.6, -0.24], [0, 0.42, -0.06], [0, 0.35, 0.1]], 0.034, 0xffffff) }, { m: 'tinta', g: tubo([[0, 0.7, -0.35], [0, 0.66, -0.1], [0, 0.66, 0.2], [0, 0.68, 0.46]], 0.026, 0xffffff) }, ...[-1, 1].flatMap((s): Peca[] => [{ m: 'tinta', g: tubo([[s * 0.03, 0.35, 0.08], [s * 0.07, 0.3, 0.3], [s * 0.075, 0.255, 0.55]], 0.016, 0xffffff) }, { m: 'metal', g: barra([s * 0.08, 0.28, 0.5], [s * 0.06, 0.62, 0.36], 0.014, 0xb0b5bc) }]),
-      { m: 'fosco', g: bloco(0.12, 0.2, 0.3, [0, 0.52, 0.12], 0x1d2024, 0, 0.03) }, { m: 'luz', g: bloco(0.124, 0.012, 0.16, [0, 0.56, 0.12], 0x35d07f, 0, 0.004) },
-      { m: 'fosco', g: corpo([{ z: -0.04, y: 0.725, w: 0.05, h: 0.025 }, { z: 0.1, y: 0.735, w: 0.1, h: 0.045, n: 2.8 }, { z: 0.4, y: 0.75, w: 0.11, h: 0.05, n: 2.8 }, { z: 0.56, y: 0.77, w: 0.07, h: 0.03 }], 0x4a2f1f) },
-      { m: 'fosco', g: corpo([{ z: -0.8, y: 0.42, w: 0.035, h: 0.006 }, { z: -0.68, y: 0.54, w: 0.05, h: 0.01 }, { z: -0.52, y: 0.545, w: 0.05, h: 0.01 }, { z: -0.4, y: 0.46, w: 0.035, h: 0.006 }], 0x17181a) }, { m: 'fosco', g: corpo([{ z: 0.34, y: 0.48, w: 0.04, h: 0.006 }, { z: 0.46, y: 0.545, w: 0.055, h: 0.01 }, { z: 0.64, y: 0.54, w: 0.055, h: 0.01 }, { z: 0.8, y: 0.4, w: 0.04, h: 0.006 }], 0x17181a) },
-      { m: 'fosco', g: corpo([{ z: -0.53, y: 0.78, w: 0.062, h: 0.062, n: 2 }, { z: -0.46, y: 0.78, w: 0.066, h: 0.066, n: 2 }, { z: -0.4, y: 0.78, w: 0.03, h: 0.03, n: 2 }], 0x17181a) }, { m: 'luz', g: cor(new T.CircleGeometry(0.052, 24).rotateY(Math.PI).translate(0, 0.78, -0.534), 0xf4f8ff) }, { m: 'luz', g: bloco(0.07, 0.03, 0.02, [0, 0.6, 0.66], 0xff1c14, 0, 0.008) },
-      { m: 'metal', g: disco(0.075, 0.09, [0, 0.255, 0.55], 0x5a6068) }, { m: 'metal', g: disco(0.06, 0.012, [0.07, 0.33, 0.06], 0x8d949d) }, ...[-1, 1].flatMap((s): Peca[] => [{ m: 'metal', g: barra([s * 0.07, 0.33, 0.06], [s * 0.09, 0.3 + s * 0.02, -0.06], 0.009, 0xa8adb5) }, { m: 'fosco', g: bloco(0.09, 0.02, 0.07, [s * 0.14, 0.29 + s * 0.02, -0.07], 0x17181a, 0, 0.006) }]),
-      ...GUIDAO(1.04, -0.31, 0.32, 0.11),
-    ],
-  },
+  esporte: { postura: { banco: [0, 0.79, 0.24], mao: [0.34, 0.93, -0.35], pe: [0.19, 0.39, 0.33], tronco: 0.68 }, placa: [0.7, 0.98], lanterna: [0, 0.96, 0.84], visor: [[0, 1.0, -0.5], -0.95, 0.13] },
+  naked: { postura: { banco: [0, 0.84, 0.2], mao: [0.385, 1.02, -0.37], pe: [0.2, 0.37, 0.24], tronco: 0.38 }, placa: [0.72, 0.96], lanterna: [0, 0.99, 0.78], visor: [[0, 1.08, -0.42], -0.85, 0.12] },
+  cross: { postura: { banco: [0, 0.81, 0.24], mao: [0.315, 1.13, -0.28], pe: [0.19, 0.36, 0.2], tronco: 0.22 }, placa: [0.65, 1.02], lanterna: [0, 0.83, 1.0], visor: [[0, 1.14, -0.41], -0.8, 0.12] },
+  trail: { postura: { banco: [0, 0.84, 0.2], mao: [0.36, 1.16, -0.29], pe: [0.2, 0.32, 0.08], tronco: 0.16 }, placa: [0.62, 1.0], lanterna: [0, 0.83, 1.02] },
+  classica: { postura: { banco: [0, 0.89, 0.24], mao: [0.39, 1.15, -0.47], maoE: [0.42, 1.16, -0.15], pe: [0.23, 0.33, 0.12], tronco: 0.32 }, placa: [0.66, 1.0], lanterna: [0, 0.8, 1.05] },
+  rua: { postura: { banco: [0, 0.73, 0.26], mao: [0.33, 1.05, -0.29], pe: [0.19, 0.3, 0.1], tronco: 0.14 }, placa: [0.62, 0.88], lanterna: [0, 0.74, 0.86] },
+  policia: { postura: { banco: [0, 0.8, 0.18], mao: [0.39, 1.15, -0.33], pe: [0.2, 0.34, 0.12], tronco: 0.14 }, placa: [0.6, 0.98], lanterna: [0, 0.74, 0.88], giro: [1.42, 0.92] },
+  scooter: { postura: { banco: [0, 0.82, 0.18], mao: [0.22, 0.93, -0.15], pe: [0.13, 0.33, -0.12], tronco: 0.06 }, placa: [0.5, 0.86], lanterna: [0, 0.6, 0.84] },
 };
-export type Pintura = { tinta: number; aro?: number };
-const PRONTAS = new Map<ModeloMoto, { corpo: Record<Mat, T.BufferGeometry>; rodas: ReturnType<typeof roda>[] }>();
+export type Pintura = { tinta: number };
 
 /** Carrega a moto e quem vai em cima. Mesmo formato dos carros, para o jogo tratar os dois igual. */
-export async function carregarMoto(nome: ModeloMoto, pinturas: Pintura[], pilotos: Parameters<typeof montado>[0][], leve = false, numeros?: string[]) {
-  let q = PRONTAS.get(nome); const p = PLANTAS[nome];
-  if (!q) { const l = p.pecas(), por = (m: Mat) => { const s = l.filter((k) => k.m === m).map((k) => k.g); return s.length ? junta(s) : new T.BufferGeometry(); }; PRONTAS.set(nome, (q = { corpo: { tinta: por('tinta'), fosco: por('fosco'), metal: por('metal'), luz: por('luz'), vidro: por('vidro') }, rodas: [roda(p.raio, p.larg[0], p.raios, p.discos, p.aro, false, p.faixaPneu), roda(p.raio, p.larg[1], p.raios, 1, p.aro, nome !== 'eletrica', p.faixaPneu)] })); }
-  const gente = await Promise.all(pilotos.map((k) => montado(k, p.postura, leve ? (LEVE ? 0.026 : k.macacao !== undefined ? 0.017 : 0.022) : LEVE ? 0.014 : 0.0095)));
-  const copia = (g: T.BufferGeometry, cel: number) => (leve && g.attributes.position ? aliviar(g, cel) : g.clone()), geo = Object.fromEntries(Object.entries(q.corpo).map(([k, g]) => [k, copia(g, k === 'luz' ? 0.009 : LEVE ? 0.021 : nome === 'esporte' ? 0.012 : 0.014)])) as Record<Mat, T.BufferGeometry>;
-  const rodas = q.rodas.map((o) => ({ fosco: copia(o.fosco, LEVE ? 0.028 : 0.02), metal: copia(o.metal, LEVE ? 0.024 : 0.016), tinta: copia(o.tinta, LEVE ? 0.019 : 0.013) }));
-  const mFosco = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.15 }), mMetal = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.27, metalness: 0.85, envMapIntensity: 1.5 }), mLuz = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, emissive: 0xffffff, emissiveIntensity: 0 });
-  mLuz.onBeforeCompile = (s, rd) => { T.Material.prototype.onBeforeCompile.call(mLuz, s, rd); s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor * .8;'); };
-  const tintas = pinturas.map((k) => new T.MeshPhysicalMaterial({ color: k.tinta, vertexColors: true, roughness: 0.3, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.3 })), aros = pinturas.map((k) => new T.MeshStandardMaterial({ color: k.aro ?? 0xffffff, vertexColors: !k.aro, roughness: 0.35, metalness: 0.5 })), mGente = pilotos.map((k) => {
+export async function carregarMoto(nome: ModeloMoto, pinturas: Pintura[], pilotos: Parameters<typeof montado>[0][], leve = false, briga = false) {
+  const q = await real(nome), p = PLANTAS[nome], d = q.d;
+  const malhaDe = (k: (typeof pilotos)[number]) => leve ? (LEVE ? 0.026 : k.macacao !== undefined ? 0.017 : 0.022) : LEVE ? 0.014 : 0.0095, gente = await Promise.all(pilotos.map((k) => montado(k, p.postura, malhaDe(k)))), chutes = briga ? await Promise.all(pilotos.map((k) => montado(k, p.postura, malhaDe(k), true))) : [];
+  const geo = { corpo: q.corpo.clone(), vidro: q.vidro?.clone() }, rodas = q.rodas.map((g) => g.clone()), tintas = pinturas.map((k) => lataria(q, k.tinta)), mRoda = lataria(q, null, 1), mGente = pilotos.map((k) => {
     const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: k.macacao !== undefined ? 0.46 : 0.78 }); if (k.macacao === undefined) return m;
     // Macacão: a cor chega como distância até o recorte, e a borda é traçada no pixel, reta e com filete branco.
     m.customProgramCacheKey = () => 'macacao'; m.onBeforeCompile = (s, rd) => { T.Material.prototype.onBeforeCompile.call(m, s, rd); s.uniforms.uEquipe = { value: new T.Color(k.macacao) }; s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform vec3 uEquipe;\nvoid main() {').replace('#include <color_fragment>', 'float bd = vColor.r * .2 - .1, af = fwidth(bd) + .0004; vec3 co = mix(vec3(.014, .015, .018), vec3(.8), smoothstep(-af, af, bd)); co = mix(co, uEquipe, smoothstep(-af, af, bd - .017)); diffuseColor.rgb = co * vColor.g;'); }; return m;
-  }), mVidro = new T.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.1, clearcoat: 1, transparent: true, opacity: 0.42, side: T.DoubleSide, depthWrite: false, envMapIntensity: 1.6 });
+  }), mVidro = new T.MeshPhysicalMaterial({ color: 0x1a232c, roughness: 0.08, metalness: 0.1, clearcoat: 1, transparent: true, opacity: 0.45, side: T.DoubleSide, depthWrite: false, envMapIntensity: 1.6 });
   const mElmo = pilotos.map((k) => new T.MeshPhysicalMaterial({ map: pinturaCapacete(k), roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1.1 })), mCostas = pilotos.map((k) => (k.macacao !== undefined && k.numero ? new T.MeshStandardMaterial({ map: pinturaCostas(k), transparent: true, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2 }) : null));
-  const mNum = numeros?.map((n) => new T.MeshStandardMaterial({ roughness: 0.4, transparent: true, polygonOffset: true, polygonOffsetFactor: -2, map: pintar(192, 144, (c) => { c.fillStyle = '#f4f4f1'; c.beginPath(); c.roundRect(4, 4, 184, 136, 34); c.fill(); c.lineWidth = 7; c.strokeStyle = '#101215'; c.stroke(); c.fillStyle = '#101215'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '900 112px Archivo, Arial, sans-serif'; c.fillText(n, 96, 80, 160); }) })), ondeNum = p.numeros ?? [[[p.placa[0], p.placa[1], p.placa[2] + 0.004], 0, -0.2, 0.19] as [V3, number, number, number]];
-  const gNum = ondeNum.map(([c, ry, rx, w]) => new T.PlaneGeometry(w, w * 0.75).rotateX(rx).rotateY(ry).translate(...c));
   const brilho = pintar(64, 64, (c) => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.3, 'rgba(255,255,255,.4)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); }), sombra = pintar(64, 128, (c) => { const g = c.createRadialGradient(32, 32, 2, 32, 32, 32); g.addColorStop(0, 'rgba(0,0,0,.8)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.scale(1, 2); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
   // Moto oficial: faixa e nome nos baús.
   const nomeBau = (w: number, t: string, f = 58) => new T.MeshStandardMaterial({ roughness: 0.45, map: pintar(w, 128, (c) => { c.fillStyle = '#14285a'; c.fillRect(0, 0, w, 128); c.fillStyle = '#d9a72c'; c.fillRect(0, 112, w, 10); c.fillStyle = '#fff'; c.font = `850 ${f}px Archivo, Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, w / 2, 60, w - 24); }) });
-  const placas = nome === 'policia' ? [{ g: new T.PlaneGeometry(0.4, 0.12).rotateY(-Math.PI / 2).translate(-0.4465, 0.67, 0.64), m: nomeBau(430, 'SOCIOEDUCATIVO', 46) }, { g: new T.PlaneGeometry(0.4, 0.12).rotateY(Math.PI / 2).translate(0.4465, 0.67, 0.64), m: nomeBau(430, 'SOCIOEDUCATIVO', 46) }, { g: new T.PlaneGeometry(0.36, 0.13).translate(0, 1.1, 1.007), m: nomeBau(360, 'AGENTE', 74) }] : [];
-  const chao = new T.MeshBasicMaterial({ map: sombra, transparent: true, depthWrite: false }), gChao = new T.PlaneGeometry(0.95, p.L * 1.1).rotateX(-Math.PI / 2);
-  const h = { L: p.L, A: p.A, Lg: p.Lg, raio: p.raio, rodas: p.eixos, placa: p.placa[1], giro: [p.giro?.[1] ?? p.A, p.giro?.[2] ?? 0] as const };
-  return { h, planta: p, novo(i = 0) {
+  // O corpo pende para dentro da curva e se abaixa na reta; as mãos, os pés e o banco ficam no lugar.
+  const pendes = pilotos.map((_, i) => { const u = { value: new T.Vector2() }; for (const m of [mGente[i], mElmo[i], mCostas[i]]) if (m) {
+    const antes = m.onBeforeCompile, chave = m.customProgramCacheKey(); m.customProgramCacheKey = () => `${chave.length > 40 ? 'gente' : chave}-pende`;
+    m.onBeforeCompile = (s, rd) => { antes.call(m, s, rd); s.uniforms.uPende = u; s.uniforms.uPega = { value: new T.Vector4(...p.postura.mao, p.postura.banco[1]) }; s.vertexShader = s.vertexShader.replace('void main() {', 'uniform vec2 uPende; uniform vec4 uPega;\nvoid main() {').replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat pw = smoothstep(uPega.w - .04, uPega.w + .55, transformed.y) * smoothstep(.06, .34, distance(vec3(abs(transformed.x), transformed.yz), uPega.xyz)); transformed += pw * vec3(uPende.x, -uPende.y - abs(uPende.x) * .3, -uPende.y * .5);'); };
+  } return u; });
+  const placas = nome === 'policia' ? [{ g: new T.PlaneGeometry(0.4, 0.12).rotateY(-Math.PI / 2).translate(-0.472, 0.72, 0.63), m: nomeBau(430, 'SOCIOEDUCATIVO', 46) }, { g: new T.PlaneGeometry(0.4, 0.12).rotateY(Math.PI / 2).translate(0.472, 0.72, 0.63), m: nomeBau(430, 'SOCIOEDUCATIVO', 46) }, { g: new T.PlaneGeometry(0.36, 0.13).translate(0, 1.17, 1.052), m: nomeBau(360, 'AGENTE', 74) }] : [];
+  const chao = new T.MeshBasicMaterial({ map: sombra, transparent: true, depthWrite: false }), gChao = new T.PlaneGeometry(0.95, d.L * 1.1).rotateX(-Math.PI / 2);
+  const h = { L: d.L, A: d.A, Lg: d.Lg, raio: d.rodas[0]?.[3] ?? 0.24, placa: p.placa, giro: p.giro ?? ([d.A, 0] as const) };
+  return { h, novo(i = 0) {
     const no = new T.Group(), casca = new T.Group(), sb = new T.Mesh(gChao, chao); sb.position.y = 0.02; no.add(sb, casca);
     const poe = (g: T.BufferGeometry, m: T.Material, em: T.Object3D = casca) => { const o = new T.Mesh(g, m); o.castShadow = true; o.receiveShadow = mGente.includes(m as T.MeshStandardMaterial); em.add(o); return o; };
-    poe(geo.tinta, tintas[i % tintas.length]); poe(geo.fosco, mFosco); poe(geo.metal, mMetal); poe(geo.luz, mLuz); if (geo.vidro.attributes.position) poe(geo.vidro, mVidro).castShadow = false; if (mNum) for (const g of gNum) poe(g, mNum[i % mNum.length]).castShadow = false;
+    poe(geo.corpo, tintas[i % tintas.length]).receiveShadow = true; if (geo.vidro) poe(geo.vidro, mVidro).castShadow = false;
     for (const k of placas) poe(k.g, k.m);
-    const quem = gente.length ? poe(gente[i % gente.length], mGente[i % gente.length]) : null; if (quem) { const u = quem.geometry.userData as { elmo?: T.BufferGeometry; dorsal?: T.BufferGeometry }, mc = mCostas[i % gente.length]; if (u.elmo) poe(u.elmo, mElmo[i % gente.length], quem); if (u.dorsal && mc) poe(u.dorsal, mc, quem).castShadow = false; }
-    const eixo = p.eixos.map((z, k) => { const e = new T.Group(), w = new T.Group(); poe(rodas[k].fosco, mFosco, w); poe(rodas[k].metal, mMetal, w); poe(rodas[k].tinta, aros[i % aros.length], w); e.add(w); e.position.set(0, p.raio, z); casca.add(e); return { e, w: w as T.Object3D, frente: false }; });
+    const chute = chutes[i % Math.max(1, chutes.length)], quem = gente.length ? poe(gente[i % gente.length], mGente[i % gente.length]) : null; if (quem) { const u = quem.geometry.userData as { elmo?: T.BufferGeometry; dorsal?: T.BufferGeometry }, mc = mCostas[i % gente.length]; if (u.elmo) poe(u.elmo, mElmo[i % gente.length], quem); if (u.dorsal && mc) { const o = poe(u.dorsal, mc, quem); o.castShadow = false; o.name = 'dorsal'; } }
+    /** Estica a perna para um lado (-1 ou 1); 0 volta à pose de pilotar. */
+    let pose = 0; const chutar = (lado: number) => { if (!quem || !chute || lado === pose) return; pose = lado; quem.geometry = lado ? chute : gente[i % gente.length]; quem.scale.x = lado < 0 ? -1 : 1; for (const o of quem.children) if (o.name === 'dorsal') o.visible = !lado; };
+    const eixo = d.rodas.map(([x, y, z], k) => { const e = new T.Group(), w: T.Object3D = poe(rodas[k], mRoda, e); e.position.set(x, y, z); casca.add(e); return { e, w, frente: false }; });
     const l = new T.Sprite(new T.SpriteMaterial({ map: brilho, color: 0xff2a1c, blending: T.AdditiveBlending, depthWrite: false, opacity: 0.6 })); l.position.set(p.lanterna[0], p.lanterna[1], p.lanterna[2] + 0.05); l.scale.setScalar(0.3); casca.add(l);
     // Mostrador do piloto: só na moto de quem joga, redesenhado poucas vezes por segundo.
     let painel: ((vel: number, giro: number, marcha: number, pos: string) => void) | null = null;
@@ -214,6 +62,6 @@ export async function carregarMoto(nome: ModeloMoto, pinturas: Pintura[], piloto
       };
       painel(0, 0, 0, '');
     }
-    return { no, casca, rodas: eixo, lanternas: [l], h, brilho, quem, painel };
+    return { no, casca, rodas: eixo, lanternas: [l], h, brilho, quem, painel, chutar, postura: p.postura, pender: (lado: number, baixo: number) => { const u = pendes[i % Math.max(1, pendes.length)]; if (u) u.value.set(lado, baixo); } };
   } };
 }

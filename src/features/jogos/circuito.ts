@@ -1,8 +1,9 @@
+import { cair } from './duelo';
 import { FAIXA, novoVeic, type Obra, type Veic } from './transito';
 
 /** Corrida em circuito: voltas, rivais e classificação. Distâncias em metros. */
 export const VOLTA = 1400, LINHA = 46, PONTOS = [10, 7, 5, 3, 2, 1], VOLTAS = [3, 5, 8] as const;
-export interface Rival extends Veic { nome: string; s: number; ritmo: number; jeito: number; arranca: number; tonto: number; fim: number | null }
+export interface Rival extends Veic { nome: string; s: number; ritmo: number; jeito: number; arranca: number; tonto: number; fim: number | null; /** Nas motos: equilíbrio, tempo caído, ameaça armada e chute no ar. */ equil: number; queda: number; ladoQueda: number; mira: number; descanso: number; imune: number; chute: number; ladoChute: number; /** Segundos que ainda passa caçando quem joga, para emparelhar e empurrar. */ caca: number }
 export const EQUIPES: { nome: string; cor: [number, number, number]; css: string; numero: string }[] = [
   { nome: 'Juruá', cor: [0.62, 0.03, 0.03], css: '#e5483f', numero: '27' }, { nome: 'Purus', cor: [0.03, 0.3, 0.13], css: '#3fbf72', numero: '64' }, { nome: 'Aquiri', cor: [0.8, 0.42, 0.02], css: '#f2a531', numero: '8' },
   { nome: 'Feijó', cor: [0.8, 0.82, 0.84], css: '#e8ebee', numero: '33' }, { nome: 'Brasiléia', cor: [0.04, 0.2, 0.55], css: '#5b93f5', numero: '91' },
@@ -11,13 +12,14 @@ export const EQUIPES: { nome: string; cor: [number, number, number]; css: string
 /** O grid sai em duas filas; a viatura larga por último, no metro 0. */
 export const largar = (vel: number, nivel: number): Rival[] => EQUIPES.map(({ nome }, i) => {
   const x = i % 2 ? -1 : 1, r = novoVeic(8 + i * 7, x, 0, i % 2, i);
-  return { ...r, nome, s: 8 + i * 7, ritmo: vel + (i * 0.85 - 0.6 + nivel * 0.12) * Math.min(1, vel / 34), jeito: i * 1.7, arranca: 0, tonto: 0, fim: null };
+  return { ...r, nome, s: 8 + i * 7, ritmo: vel + (i * 0.85 - 0.6 + nivel * 0.12) * Math.min(1, vel / 34), jeito: i * 1.7, arranca: 0, tonto: 0, fim: null, equil: 1, queda: 0, ladoQueda: 1, mira: 0, descanso: 2 + i, imune: 0, chute: 0, ladoChute: 1, caca: 0 };
 });
 
 const PISTAS = [0, -FAIXA, FAIXA];
 export function guiarRivais(rivais: Rival[], eu: { s: number; x: number; v: number }, obras: Obra[], fimS: number, tempo: number, dt: number) {
   for (const o of rivais) {
-    const vao = o.s - eu.s, outros = [...rivais.filter((q) => q !== o).map((q) => ({ s: q.s, x: q.x, alvoX: q.alvoX, v: q.v })), { s: eu.s, x: eu.x, alvoX: eu.x, v: eu.v }];
+    if (o.queda) { cair(o, dt); o.z = o.s - eu.s; if (o.fim === null && o.s >= fimS) o.fim = tempo; continue; }
+    const vao = o.s - eu.s, outros = [...rivais.filter((q) => q !== o && !q.queda).map((q) => ({ s: q.s, x: q.x, alvoX: q.alvoX, v: q.v })), { s: eu.s, x: eu.x, alvoX: eu.x, v: eu.v }];
     o.arranca -= dt; o.tonto = Math.max(0, o.tonto - dt); o.reage -= dt; o.batido = 0;
     // Disputa: quem dispara alivia, quem ficou para trás aperta, e de perto alguém tenta passar.
     let quer = o.ritmo + Math.sin(o.s / 170 + o.jeito) * 1.3 + (vao > 60 ? -Math.min(3.4, (vao - 60) / 26) : vao < -14 ? Math.min(5.5, (-vao - 14) / 9) : 0) + (o.arranca > 0 ? 6 : 0);
@@ -26,8 +28,10 @@ export function guiarRivais(rivais: Rival[], eu: { s: number; x: number; v: numb
     const frente = outros.filter((q) => Math.abs(q.x - o.x) < 1.9 && q.s > o.s && q.s - o.s < 17).sort((a, b) => a.s - b.s)[0], obra = obras.some((b) => Math.abs(b.x - o.alvoX) < 2.2 && b.z - vao > -6 && b.z - vao < 48);
     if ((frente || obra) && o.reage <= 0) { const x = PISTAS.slice().sort((a, b) => Math.abs(a - o.x) - Math.abs(b - o.x)).find((q) => Math.abs(q - o.x) > 1 && vago(q)); if (x !== undefined) { o.alvoX = x; o.reage = 0.9; } }
     if (frente && frente.s - o.s < 9) quer = Math.min(quer, frente.v - 0.8);
+    // Caçada: iguala a velocidade de quem joga e encosta por um dos lados.
+    if (o.caca > 0 && o.tonto <= 0) { quer = eu.v + Math.max(-9, Math.min(13, -vao * 1.3)); if (Math.abs(vao) < 12) { const l = o.x < eu.x ? -1 : 1; o.alvoX = eu.x + (Math.abs(eu.x + l * 1.7) > 6.2 ? -l : l) * 1.7; o.reage = 0.3; } }
     if (o.tonto > 0) quer *= 0.62; if (o.fim !== null) quer = Math.min(quer, 26);
-    o.v += (quer - o.v) * Math.min(1, dt * (o.tonto > 0 ? 3 : 0.85)); o.s += o.v * dt;
+    o.v += (quer - o.v) * Math.min(1, dt * (o.tonto > 0 ? 3 : o.caca > 0 ? 3.2 : 0.85)); o.s += o.v * dt;
     const anda = Math.min(Math.abs(o.alvoX - o.x), 4.4 * dt), lado = Math.sign(o.alvoX - o.x);
     o.giro += ((anda / Math.max(dt, 0.001)) * lado - o.giro) * Math.min(1, dt * 7); o.x += lado * anda; o.z = o.s - eu.s;
     if (o.fim === null && o.s >= fimS) o.fim = tempo;

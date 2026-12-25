@@ -20,7 +20,7 @@ import { play } from './sfx';
 const MISSOES: { unidade: string; nome: string; cena: CenarioId; fugas: number; gap: number; vFuga: number; espaco: number; tempo: number }[] = [
   { unidade: 'CS Feijó', nome: 'Fundos da unidade, à noite', cena: 'noite', fugas: 1, gap: 22, vFuga: 4.97, espaco: 12, tempo: 150 },
   { unidade: 'CS Brasiléia', nome: 'Pasto e estrada de terra', cena: 'dia', fugas: 2, gap: 22, vFuga: 5.02, espaco: 11, tempo: 250 },
-  { unidade: 'CS Purus', nome: 'Trilha na mata, ao amanhecer', cena: 'amanhecer', fugas: 2, gap: 23, vFuga: 5.07, espaco: 10, tempo: 250 },
+  { unidade: 'CS Purus', nome: 'Trilha na mata, com neblina', cena: 'neblina', fugas: 2, gap: 23, vFuga: 5.07, espaco: 10, tempo: 250 },
   { unidade: 'CS Juruá', nome: 'Vila na beira do rio', cena: 'rio', fugas: 3, gap: 22, vFuga: 5.12, espaco: 9.5, tempo: 350 },
   { unidade: 'CS Acre', nome: 'Ruas de Rio Branco', cena: 'cidade', fugas: 3, gap: 23, vFuga: 5.22, espaco: 9, tempo: 360 },
 ];
@@ -28,10 +28,10 @@ const MISSOES: { unidade: string; nome: string; cena: CenarioId; fugas: number; 
 const L = (cena: CenarioId, chao: Local['chao'], lados: Local['lados'], meia = 2.9): Local => ({ cena, chao, lados, meia });
 const LOCAIS: Local[][] = [
   [L('noite', 'terra', 'muro'), L('noite', 'asfalto', 'vila', 3.4), L('noite', 'terra', 'mata')],
-  [L('dia', 'terra', 'mata'), L('dia', 'asfalto', 'vila', 3.4), L('dia', 'terra', 'muro')],
-  [L('amanhecer', 'terra', 'mata'), L('amanhecer', 'terra', 'vila'), L('amanhecer', 'terra', 'muro')],
-  [L('rio', 'asfalto', 'vila', 3.4), L('rio', 'terra', 'mata'), L('rio', 'terra', 'vila')],
-  [L('cidade', 'asfalto', 'cidade', 3.4), L('cidade', 'asfalto', 'vila', 3.4), L('noite', 'asfalto', 'cidade', 3.4)],
+  [L('dia', 'terra', 'mata'), L('dia', 'asfalto', 'vila', 3.4), L('ramal', 'terra', 'vila')],
+  [L('neblina', 'terra', 'mata'), L('amanhecer', 'terra', 'vila'), L('neblina', 'terra', 'muro')],
+  [L('rio', 'asfalto', 'vila', 3.4), L('rio', 'terra', 'mata'), L('temporal', 'terra', 'vila')],
+  [L('cidade', 'asfalto', 'cidade', 3.4), L('cidade', 'asfalto', 'vila', 3.4), L('luar', 'asfalto', 'cidade', 3.4)],
 ];
 /** Como passar por cada obstáculo. O tambor rolando (6) só aparece quando quem foge o derruba. */
 const OBST = ['pula', 'pula', 'pula', 'desvia', 'desvia', 'desliza', 'pula', 'lama'] as const;
@@ -47,7 +47,7 @@ const lerAgente = () => { try { return Math.max(0, AGENTES.findIndex((a) => a.id
 const ler = (): number[] => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } };
 const RETRATOS = [retratoFarda, retratoPolo, retratoPaisana, retratoPolicial, retratoK9];
 type Fim = { venceu: boolean; estrelas: number; motivo: string };
-type Obst = { z: number; lane: number; k: number; batido: boolean };
+type Obst = { z: number; lane: number; k: number; batido: boolean; passou?: boolean };
 type Acao = 'esq' | 'dir' | 'pular' | 'deslizar' | 'abordar' | 'apoio' | 'cao';
 /** Segundos em que os dois param antes da algema. */
 const FREIA = 1.3, CENA = FREIA + ABORDAGEM + 0.5;
@@ -82,9 +82,9 @@ export function Evasao() {
     const lanterna = new T.SpotLight(0xfff0cf, 0, 34, 0.5, 0.9, 1.5); cena.add(lanterna, lanterna.target);
     const enche = new T.DirectionalLight(0xffffff, 0.9); enche.position.set(2, 4, 9); cena.add(enche);
     // Carros parados na rua, para o lugar parecer habitado.
-    let parados: Awaited<ReturnType<typeof carregarCarro>> | null = null;
-    const decorar = () => { const l = locais[pegos % locais.length]; if (!parados || l.chao !== 'asfalto') return; for (let i = 0; i < 5; i++) { const c = parados.novo(i), s = i % 2 ? 1 : -1; c.lanternas.forEach((q) => { q.visible = false; }); c.no.position.set(s * (l.meia + 0.55), 0.06, -10 - i * 22 - Math.random() * 8); if (s < 0) c.no.rotation.y = Math.PI; mundo.encostar(c.no); } };
-    void carregarCarro('hatch', [null, [0.2, 0.34, 0.62], [0.26, 0.28, 0.31], [0.86, 0.8, 0.66]]).then((c) => { if (vivo) { parados = c; decorar(); } }).catch(() => {});
+    let parados: Awaited<ReturnType<typeof carregarCarro>>[] = [];
+    const decorar = () => { const l = locais[pegos % locais.length]; if (!parados.length || l.chao !== 'asfalto') return; for (let i = 0; i < 5; i++) { const c = parados[i % parados.length].novo(i), s = i % 2 ? 1 : -1; c.lanternas.forEach((q) => { q.visible = false; }); c.no.position.set(s * (l.meia + 0.55), 0.06, -10 - i * 22 - Math.random() * 8); if (s < 0) c.no.rotation.y = Math.PI; mundo.encostar(c.no); } };
+    void Promise.all(([['hatch', 'fusca'], ['renegade', 'kombi'], ['sedan', 'hatch']] as const)[fase % 3].map((q) => carregarCarro(q, [null, [0.2, 0.34, 0.62], [0.26, 0.28, 0.31], [0.86, 0.8, 0.66]]))).then((c) => { if (vivo) { parados = c; decorar(); } }).catch(() => {});
     const acender = () => { escuro = mundo.escuro; lanterna.intensity = escuro ? 90 : 0; }; acender();
 
     // Obstáculos de verdade, em volume.
@@ -139,6 +139,8 @@ export function Evasao() {
     // O cão corre ao lado; solto, dispara, cerca quem foge por alguns segundos e volta.
     const recarga = ag.id === 'k9' ? 8 : 16; let caoEm: 'lado' | 'vai' | 'cerca' | 'volta' = 'lado', caoZ = 0.6, caoX = 0, caoY = 0, caoVy = 0, caoV = 0, caoT = 0, caoEspera = 7, late = 0;
     const dizer = (t: string, tom = '') => { const e = recadoRef.current; if (!e) return; e.textContent = t; e.dataset.tom = tom; e.dataset.on = 'true'; recado = 1.7; };
+    /** Segundos desde o último pulo ou carrinho, sequência no tempo certo e o embalo que ela dá. */
+    let tAcao = 9, ritmo = 0, maiorRitmo = 0, embalo = 0;
     let drible = 0, folga = 0, dobra = 0, alvoDobra = 0, deslK = 0, fDesl = 0;
     som.radio();
 
@@ -157,8 +159,8 @@ export function Evasao() {
       } else if (a === 'cao') {
         if (!cao || caoEm !== 'lado' || caoEspera > 0) return;
         caoEm = 'vai'; late = 0.6; play('latido'); dizer('Cão solto: ele vai segurar o ritmo de quem foge', 'bom');
-      } else if (a === 'deslizar') { if (y > 0) vy = -9; if (desl <= 0) { desl = 0.8; som.pulo(); poeira(x, 5); } }
-      else if (y <= 0) { desl = 0; vy = IMPULSO; y = 0.001; som.pulo(); }
+      } else if (a === 'deslizar') { if (y > 0) vy = -9; if (desl <= 0) { desl = 0.8; tAcao = 0; som.pulo(); poeira(x, 5); } }
+      else if (y <= 0) { desl = 0; tAcao = 0; vy = IMPULSO; y = 0.001; som.pulo(); }
     };
     const down = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
@@ -207,16 +209,16 @@ export function Evasao() {
         for (const o of obst) o.z -= vel * dt; colegaZ -= vel * dt;
         if (captura <= 0) {
           pegos++; cerco = 0; colegaZ = -99; aguaZ = -99; derruba = 6; desl = 0;
-          if (pegos >= m.fugas) { terminar(true, m.fugas > 1 ? `Os ${m.fugas} evadidos foram alcançados e algemados e reconduzidos à unidade.` : 'Evadido alcançado, algemado e reconduzido à unidade em segurança.'); return; }
+          if (pegos >= m.fugas) { terminar(true, m.fugas > 1 ? `Os ${m.fugas} evadidos foram alcançados e algemados e reconduzidos à unidade.${maiorRitmo > 1 ? ` Maior sequência: ${maiorRitmo}.` : ''}` : 'Evadido alcançado, algemado e reconduzido à unidade em segurança.' + (maiorRitmo > 1 ? ` Maior sequência: ${maiorRitmo}.` : '')); return; }
           gap = m.gap + Math.random() * 4; f.lane = Math.floor(Math.random() * 3) - 1; f.x = f.lane * FAIXA; lane = Math.floor(Math.random() * 3) - 1; x = lane * FAIXA; obst.length = 0; prox = 20; folga = 3; largada = 1.5; prisao.some(); caoEm = 'lado'; caoZ = 0.6; caoEspera = 6; andou = Math.random() * 90; vel = 0; passada = 0; pePrev = 0; escuta.proximo(); cam.set(x * METRO + (Math.random() < 0.5 ? -3 : 3), 2.6, 6.5); som.radio();
         }
         return;
       }
-      tropeco = Math.max(0, tropeco - dt);
+      tropeco = Math.max(0, tropeco - dt); tAcao += dt; embalo = Math.max(0, embalo - dt);
       const corre = forca.current && folego > 0.03 && tropeco <= 0;
       folego = Math.max(0, Math.min(1, folego + (corre ? (-dt * 0.3) / ag.folego : dt * 0.1 * ag.folego)));
       desl = Math.max(0, desl - dt); atola = Math.max(0, atola - dt); cerco = Math.max(0, cerco - dt); empurra = Math.max(0, empurra - dt); sorriso += dt;
-      const alvo = (tropeco > 0 ? 2.4 : atola > 0 ? 3.3 : corre ? 6.7 : 5.35) + ag.vel;
+      const alvo = (tropeco > 0 ? 2.4 : atola > 0 ? 3.3 : corre ? 6.7 : 5.35) + (embalo > 0 && tropeco <= 0 ? 0.9 : 0) + ag.vel;
       vel += (alvo - vel) * Math.min(1, dt * (tropeco > 0 ? 9 : 2.6));
       andou += vel * dt; resta -= dt;
       // Encurralado, ele dribla: arranca e troca de faixa de tempos em tempos.
@@ -255,8 +257,10 @@ export function Evasao() {
         const o = obst[i], tipo = OBST[o.k]; o.z -= (vel + (o.k === 6 ? 2.6 : 0)) * dt;
         if (!o.batido && o.z < 0.55 && o.z > -0.5 && Math.abs(x - o.lane * FAIXA) < 0.36 && (tipo === 'desvia' || (tipo === 'desliza' ? desl <= 0 : y < (tipo === 'lama' ? 0.08 : 0.42)))) {
           if (tipo === 'lama') { o.batido = true; atola = 0.9; poeira(x, 10); dizer('Lama: pule para não perder ritmo'); continue; }
-          o.batido = true; vida--; tropeco = 0.85; tremor = 0.45; vy = 0; som.tropeco(); navigator.vibrate?.(110); poeira(x, 14, -0.5);
+          o.batido = true; vida--; ritmo = 0; embalo = 0; tropeco = 0.85; tremor = 0.45; vy = 0; som.tropeco(); navigator.vibrate?.(110); poeira(x, 14, -0.5);
         }
+        // Pulou ou deslizou em cima da hora, na faixa do obstáculo: ganha fôlego e embalo, e a sequência aumenta o prêmio.
+        if (!o.batido && !o.passou && o.z < -0.5) { o.passou = true; if ((tipo === 'pula' || tipo === 'desliza') && Math.abs(x - o.lane * FAIXA) < 0.36 && tAcao < 0.52) { ritmo++; maiorRitmo = Math.max(maiorRitmo, ritmo); embalo = Math.min(2.4, 0.8 + ritmo * 0.3); folego = Math.min(1, folego + 0.08 + Math.min(4, ritmo) * 0.03); play('target'); dizer(ritmo > 1 ? `No tempo certo, ${ritmo} seguidos` : 'No tempo certo: fôlego e embalo', 'bom'); } }
         if (o.z < -4) obst.splice(i, 1);
       }
       // Quem foge também pula e desvia, olhando poucos metros à frente.
@@ -363,7 +367,7 @@ export function Evasao() {
       <img src={capa} alt="Agente corre por uma estrada de terra atrás de uma pessoa em fuga, ao anoitecer" />
       <div>
         <h2>Evasão</h2>
-        <p>Alguém fugiu da unidade. Alcance e leve de volta em segurança. O cão corre com você: solte para ele cercar quem foge. Pule cercas, pneus e tambores, deslize sob as cancelas e desvie das caixas.</p>
+        <p>Alcance quem fugiu e leve de volta em segurança. Pule ou deslize em cima da hora: cada obstáculo no tempo certo dá fôlego e embalo. O cão corre com você e cerca quem foge quando solto.</p>
         <p className="pg-how">Teclado: setas para os lados, para cima pula, para baixo desliza, Shift corre mais, C solta o cão, R chama o apoio e E aborda, na mesma faixa. No celular, arraste o dedo ou use os botões.</p>
         <fieldset className="pg-carros pv-agentes">
           <legend>Escolha o agente</legend>

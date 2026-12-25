@@ -2,7 +2,7 @@ import { LEVE, T, pintar, tex } from './tres';
 import type { Mundo } from './mundo3d';
 import type { Obra, Veic } from './transito';
 import { FAIXA } from './transito';
-import maoUrl from '@/assets/jogos3d/mao-volante.webp';
+import { carregarBracos, type Bracos } from './bracos';
 
 /** O que a cabine precisa saber do carro a cada quadro. */
 export interface Painel {
@@ -41,8 +41,8 @@ export function criarCabine(modelo: keyof typeof CAPO, escuro: boolean, chuva: b
   const costura = (curva: T.Curve<T.Vector3>, pai: T.Object3D = corpo, passo = 0.0085, torto = 0) => { const n = Math.floor(curva.getLength() / passo), o = new T.InstancedMesh(new T.CapsuleGeometry(0.0009, passo * 0.55, 3, 6), linha, n), m = new T.Object3D(), cima = V(0, 1, 0); for (let i = 0; i < n; i++) { const k = (i + 0.5) / n; m.position.copy(curva.getPointAt(k)); m.quaternion.setFromUnitVectors(cima, curva.getTangentAt(k)); if (torto) m.rotateZ(torto); m.updateMatrix(); o.setMatrixAt(i, m.matrix); } o.frustumCulled = false; pai.add(o); return o; };
 
   /* Luz: céu, frente e o giroflex batendo no capô e no painel */
-  cena.add(new T.HemisphereLight(escuro ? 0x8f9cb4 : 0xe6edf4, 0x15130f, escuro ? 0.5 : 1.4)); const sol = new T.DirectionalLight(escuro ? 0x8fa8e6 : 0xfff2dc, escuro ? 0.5 : 2.2); sol.position.set(-1.4, 2.2, -1.6); cena.add(sol);
-  const luzes = [0xff2b22, 0x2a6bff].map((cor, i) => { const l = new T.PointLight(cor, 0, 7, 1.3); l.position.set(i ? 1.2 : -0.5, 0.75, -1.9); cena.add(l); return l; }), brilhoPainel = new T.PointLight(0x9fd0ff, escuro ? 0.12 : 0.03, 1.1, 1.6); brilhoPainel.position.set(0, -0.16, -0.5); cena.add(brilhoPainel);
+  cena.add(new T.HemisphereLight(escuro ? 0x8f9cb4 : 0xe6edf4, 0x15130f, escuro ? 1.05 : 1.4)); const sol = new T.DirectionalLight(escuro ? 0x8fa8e6 : 0xfff2dc, escuro ? 0.95 : 2.2); sol.position.set(-1.4, 2.2, -1.6); cena.add(sol);
+  const luzes = [0xff2b22, 0x2a6bff].map((cor, i) => { const l = new T.PointLight(cor, 0, 7, 1.3); l.position.set(i ? 1.2 : -0.5, 0.75, -1.9); cena.add(l); return l; }), brilhoPainel = new T.PointLight(0x9fd0ff, escuro ? 0.3 : 0.03, 1.1, 1.6); brilhoPainel.position.set(0, -0.16, -0.5); cena.add(brilhoPainel);
 
   /* Painel em camadas: almofada de cima com costura, faixa de aço escovado, base clara e console */
   const camada = (p: [number, number][], m: T.Material) => por(new T.ExtrudeGeometry(new T.Shape(new T.SplineCurve(p.map(([z, y]) => new T.Vector2(z, y))).getPoints(p.length * 7).concat([new T.Vector2(1.25, p[p.length - 1][1]), new T.Vector2(1.25, p[0][1])])), { depth: 2.2, bevelEnabled: false }).rotateY(Math.PI / 2), m, -0.72, 0, 0);
@@ -120,10 +120,18 @@ export function criarCabine(modelo: keyof typeof CAPO, escuro: boolean, chuva: b
   }
   { const e = pintar(192, 192, (c) => { c.scale(1.5, 1.5); const s = () => { c.beginPath(); c.moveTo(64, 8); c.quadraticCurveTo(90, 24, 114, 24); c.quadraticCurveTo(114, 92, 64, 121); c.quadraticCurveTo(14, 92, 14, 24); c.quadraticCurveTo(38, 24, 64, 8); }; const g = c.createLinearGradient(20, 0, 108, 120); g.addColorStop(0, '#f0d48a'); g.addColorStop(0.5, '#b98f35'); g.addColorStop(1, '#8a6622'); s(); c.fillStyle = g; c.fill(); c.save(); c.translate(64, 64); c.scale(0.82, 0.82); c.translate(-64, -64); s(); c.fillStyle = '#14223a'; c.fill(); c.restore(); c.fillStyle = g; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, d = i % 2 ? 10 : 25; c.lineTo(64 + Math.cos(a) * d, 60 + Math.sin(a) * d); } c.fill(); }); e.anisotropy = 8; por(new T.PlaneGeometry(0.036, 0.036), new T.MeshStandardMaterial({ map: e, transparent: true, roughness: 0.35, metalness: 0.4 }), 0, -0.004, 0.0212, 0, 0, 0, volante); }
 
-  /* Mãos: a mesma luva da patrulha, fechada no aro. A foto fica de frente para quem dirige e gira com o volante. */
-  const bracos = new T.Group(); eixo.add(bracos); const mMao = new T.MeshBasicMaterial({ map: tex(maoUrl), transparent: true, depthTest: false, depthWrite: false, toneMapped: false, side: T.DoubleSide }), LM = 0.372, gMao = new T.PlaneGeometry(LM, (LM * 820) / 700).translate(LM * (0.5 - 76 / 700), -LM * (820 / 1400 - 140 / 700), 0);
-  const sombraMao = new T.MeshBasicMaterial({ map: pintar(64, 64, (q) => { const g = q.createRadialGradient(32, 32, 3, 32, 32, 32); g.addColorStop(0, 'rgba(0,0,0,.7)'); g.addColorStop(1, 'rgba(0,0,0,0)'); q.fillStyle = g; q.fillRect(0, 0, 64, 64); }), transparent: true, depthTest: false, depthWrite: false });
-  for (const q of [-1, 1]) { const a = 0.44, g = new T.Group(); g.position.set(q * Math.cos(a) * R, Math.sin(a) * R, 0.012); g.rotation.x = -0.12; g.scale.x = q; bracos.add(g); const s = por(new T.PlaneGeometry(0.15, 0.17), sombraMao, 0.012, -0.012, 0, 0, 0, 0, g); s.renderOrder = 8; const m = por(gMao, mMao, 0, 0, 0, 0, 0, a - 0.31, g); m.renderOrder = 9; }
+  /* Braços: mangas e luvas de verdade, presas ao aro. Entram assim que o arquivo chega. */
+  let bracos: Bracos | null = null, fechada = false, marchaAntes = 1, toque = 0; eixo.updateMatrixWorld(true); const noEixo = eixo.matrixWorld.clone().invert(), ombros = [-1, 1].map((q) => V(q * 0.2, -0.3, 0.05));
+  const pronta = carregarBracos(0x101f42).then((b) => { if (fechada) { b.fechar(); return; } bracos = b; eixo.add(b.no); b.material.envMapIntensity = escuro ? 0.35 : 0.8; }).catch(() => { /* sem os braços, o volante continua funcionando */ });
+  /** As mãos acompanham o aro; o cotovelo do lado de fora da curva sobe e o outro desce. */
+  const segura = (g: number, dt: number, marcha: number, balanco: number) => {
+    if (!bracos) return; if (marcha !== marchaAntes) { marchaAntes = marcha; toque = 0.26; } toque = Math.max(0, toque - dt); const t = Math.sin(Math.min(1, toque / 0.26) * Math.PI);
+    for (const lado of [0, 1] as const) {
+      const q = lado ? 1 : -1, a = (lado ? 0.36 : Math.PI - 0.36) + g, c = V(Math.cos(a) * R, Math.sin(a) * R, 0), tg = V(-Math.sin(a) * q, Math.cos(a) * q, 0), dentro = V(-Math.cos(a), -Math.sin(a), 0), sobe = Math.sin(a);
+      const om = ombros[lado].clone(); om.y += balanco + sobe * 0.03; om.z -= Math.max(0, sobe) * 0.05; om.applyMatrix4(noEixo);
+      bracos.pegar(lado, { em: c, polegar: tg, frente: V(0, 0, -1).addScaledVector(dentro, 0.12).addScaledVector(V(0, 1, 0), 0.25), ombro: om, cotovelo: V(q * (0.75 + sobe * 0.35), -0.8 + sobe * 0.2, 0.2), dedos: lado ? [1 - t * 0.75, 1 - t * 0.2, 1, 1] : undefined });
+    }
+  };
 
   /* Colunas, teto, porta e quebra-sol */
   const coluna = (q: number, x0: number, x1: number) => { const f = new T.Shape(); f.moveTo(-0.034, -0.05); f.quadraticCurveTo(0.03, -0.055, 0.032, 0); f.quadraticCurveTo(0.03, 0.05, -0.034, 0.045); f.closePath(); const g = new T.ExtrudeGeometry(f, { steps: 24, extrudePath: new T.CatmullRomCurve3([V(x0, -0.36, -1.18), V((x0 + x1) / 2, 0.02, -0.86), V(x1, 0.44, -0.44)]), curveSegments: 8 }); por(g, forro); por(new T.TubeGeometry(new T.CatmullRomCurve3([V(x0 - q * 0.036, -0.36, -1.2), V((x0 + x1) / 2 - q * 0.036, 0.02, -0.885), V(x1 - q * 0.036, 0.44, -0.465)]), 24, 0.011, 8), liso); };
@@ -156,16 +164,15 @@ export function criarCabine(modelo: keyof typeof CAPO, escuro: boolean, chuva: b
   // Clarão do giroflex no vidro
   const clarao = por(new T.PlaneGeometry(2.1, 0.95), new T.MeshBasicMaterial({ color: 0xff2b22, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false }), 0, 0.47, 0.006, 0, 0, 0, vidro).material as T.MeshBasicMaterial;
 
-  let giro = 0, giroMaos = 0, pinta = 0, molha = 0, fase = 0, limpa = 0, vezEspelho = 0, bal = 0; const luzMao = new T.Color(), corMao = new T.Color();
+  let giro = 0, pinta = 0, molha = 0, fase = 0, limpa = 0, vezEspelho = 0, bal = 0;
   return {
-    cena, camera,
+    cena, camera, pronta,
     mover(p: Painel, dt: number, t: number) {
       const retrato = p.aspecto < 1; camera.aspect = p.aspecto; camera.fov = p.fov; camera.updateProjectionMatrix(); camera.rotation.x = retrato ? -0.105 : -0.14; retro.scale.setScalar(retrato ? 0.8 : 1); retro.position.set(retrato ? 0.085 : 0.31, retrato ? 0.17 : 0.15, -0.56); retro.rotation.set(0.12, retrato ? -0.16 : -0.42, 0);
       // O corpo do motorista sente a curva, a freada e o buraco; a cabine se mexe em volta dele.
       bal += ((p.freia ? 0.012 : p.turbo ? -0.012 : 0) - bal) * Math.min(1, dt * 6); const viva = Math.min(1, p.vel / 30), tr = p.tremor * 0.02; corpo.position.set(p.rolagem * 0.007 + (Math.random() - 0.5) * tr, p.salto * -0.0012 + Math.sin(t / 47) * 0.0009 * viva + (Math.random() - 0.5) * tr, bal); corpo.rotation.set(0, -p.vx * 0.0035, p.rolagem * 0.006);
-      giro += (-(p.volta * 0.5 + p.vx * 0.035) - giro) * Math.min(1, dt * 8); giroMaos += (giro * 0.7 - giroMaos) * Math.min(1, dt * 12); volante.rotation.z = giro + Math.sin(t / 60) * 0.004 * viva; bracos.rotation.z = giroMaos; corpo.updateMatrixWorld(true);
+      giro += (-(p.volta * 0.5 + p.vx * 0.035) - giro) * Math.min(1, dt * 8); volante.rotation.z = giro + Math.sin(t / 60) * 0.004 * viva; segura(volante.rotation.z, dt, 1 + Math.floor((p.vel * 3.6) / 32), p.salto * 0.0006 + Math.sin(t / 420) * 0.002 - (p.freia ? 0.012 : 0)); corpo.updateMatrixWorld(true);
       const v = p.sirene && p.bate % 2 === 1, a = p.sirene && p.bate % 2 === 0, forca = escuro ? 2.6 : 1.6; luzes[0].intensity = v ? forca : 0; luzes[1].intensity = a ? forca * 1.4 : 0; clarao.color.set(v ? 0xff2b22 : 0x2a6bff); clarao.opacity = p.sirene ? (escuro ? 0.035 : 0.016) : 0;
-      corMao.setScalar(escuro ? 0.5 : 0.96); if (escuro) corMao.b *= 1.1; if (p.sirene) corMao.add(luzMao.set(v ? 0xff2b22 : 0x2a6bff).multiplyScalar(escuro ? 0.22 : 0.07)); mMao.color.lerp(corMao, Math.min(1, dt * 16));
       trincas.forEach((m, i) => { m.opacity += ((p.vida < [72, 46, 22][i] ? 0.85 : 0) - m.opacity) * Math.min(1, dt * 18); });
       // Limpador e gotas
       limpa = chuva ? (limpa + dt * 0.95) % 1 : 0; const ida = chuva ? Math.sin(limpa * Math.PI) ** 1.4 : 0; palhetas.forEach((g) => { g.rotation.z = 1.5 - ida * 1.62; });
@@ -199,7 +206,7 @@ export function criarCabine(modelo: keyof typeof CAPO, escuro: boolean, chuva: b
     espelho(r: T.WebGLRenderer, pista: T.Scene, mundo: Mundo, x: number) {
       vezEspelho = (vezEspelho + 1) % (LEVE ? 6 : 3); if (vezEspelho !== 1) return; atras.position.set(x + 0.1, 1.55, 1.6); atras.lookAt(x + 0.1, 1.25, 30); mundo.olharAtras(true); const sombra = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false; r.setRenderTarget(alvo); r.clear(); r.render(pista, atras); r.setRenderTarget(null); r.shadowMap.autoUpdate = sombra; mundo.olharAtras(false);
     },
-    fechar() { alvo.dispose(); faixa.geometry.dispose(); cena.environment = null; cena.traverse((o) => { const m = o as T.Mesh; m.geometry?.dispose(); for (const k of ([] as T.Material[]).concat(m.material ?? [])) { (k as T.MeshStandardMaterial).map?.dispose(); k.dispose(); } }); grao.dispose(); escova.dispose(); },
+    fechar() { fechada = true; bracos?.fechar(); alvo.dispose(); faixa.geometry.dispose(); cena.environment = null; cena.traverse((o) => { const m = o as T.Mesh; m.geometry?.dispose(); for (const k of ([] as T.Material[]).concat(m.material ?? [])) { (k as T.MeshStandardMaterial).map?.dispose(); k.dispose(); } }); grao.dispose(); escova.dispose(); },
   };
 }
 /** Sorteio repetível, para o risco escuro e o claro da trinca caírem no mesmo lugar. */
