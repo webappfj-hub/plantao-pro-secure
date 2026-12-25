@@ -81,7 +81,6 @@ const HEROI = {
   enzo: { alt: 1.98, topo: 18, cx: 250, quadril: [262, 392], cint: 400 },
   sophia: { alt: 1.98, topo: 140, cx: 180, quadril: [172, 468], cint: 440, iguala: ['perna1', 'perna2'] },
   bela: { alt: 1.66, topo: 16, cx: 280, quadril: [272, 420], cint: 420 },
-  agente: { alt: 2.08, topo: 24, cx: 172, quadril: [172, 372], cint: 9999 },
   bloco: { alt: 1.72, topo: 16, cx: 190 },
 };
 export const criaHeroi = (n, map) => { const b = new Boneco(n, map, HEROI[n]); b.nome = n; b.q = HEROI[n]; b.s = { corre: 0, ar: 0, at: 0, esp: 0, vento: 0 }; return b; };
@@ -117,14 +116,14 @@ export function animaHeroi(b, dt, e) {
   } else if (b.nome === 'sophia') {
     const mira = Math.max(golpe, esp, at >= 0 ? 1 : 0), m = segue('at', mira, 26), o = b.bracoA.b[0], t = b.bracoT.b[0], puxa = at >= 0 && at < 0.45 ? at / 0.45 : 0;
     b.bracoA.M = junta(tr, gira(o[0], o[1], mix(-0.62 + bal * 0.22, 0.02 + (e.mira || 0), m) + (e.festa ? 1.3 : 0))); b.bracoT.M = junta(tr, gira(t[0], t[1], mix(0.7 - bal * 0.25, (e.mira || 0) * 0.6, m), -puxa * 14 * m, 0));
-  } else if (b.nome !== 'agente') {
+  } else {
     const o = b.braco1.b[0], x = b.braco2.b[0], m = segue('at', at >= 0 || esp ? 1 : 0, 24); b.braco1.M = junta(tr, gira(o[0], o[1], bal * 0.6 - ar * 0.5 + (e.festa ? -1.6 : 0))); b.braco1.N = junta(b.braco1.M, gira(b.braco1.b[1][0], b.braco1.b[1][1], bal * 0.3));
     b.braco2.M = junta(tr, gira(x[0], x[1], mix(-0.55 - bal * 0.35, -0.12 + golpe * 0.12, m) + (e.festa ? 0.3 : 0))); b.braco2.N = junta(b.braco2.M, gira(b.braco2.b[1][0], b.braco2.b[1][1], mix(-0.3, -0.55, m)));
   }
   const ci = q.cint, so = f * 1.3, cx = c[0], cy = c[1] - 60;
   b.grava((p, x, y) => {
     if (p.id === 'torso' && y > ci) { const h = (y - ci) / 120; return [(-vento * 20 + sin(so + h * 2) * (2 + corre * 5)) * h * h, -ar * 6 * h]; }
-    if (p.id === 'cabeca') { const l = lim((cx - 28 - x) / 90, 0, 1.6) * lim((y - cy + 60) / 100, 0.2, 1.2), k = b.nome === 'enzo' || b.nome === 'agente' ? 0 : l; return k ? [(-vento * 16 + sin(so + x * 0.03) * (2 + corre * 4)) * k, (sin(so * 1.2 + x * 0.04) * (1.5 + corre * 6) - ar * e.vy * 1.1) * k] : null; }
+    if (p.id === 'cabeca') { const l = lim((cx - 28 - x) / 90, 0, 1.6) * lim((y - cy + 60) / 100, 0.2, 1.2), k = b.nome === 'enzo' ? 0 : l; return k ? [(-vento * 16 + sin(so + x * 0.03) * (2 + corre * 4)) * k, (sin(so * 1.2 + x * 0.04) * (1.5 + corre * 6) - ar * e.vy * 1.1) * k] : null; }
     return null;
   });
 }
