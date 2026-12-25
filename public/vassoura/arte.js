@@ -6,7 +6,7 @@ export const LX = 10, LZ = 6.5; // metade do tamanho do mapa
 const degraus = new T.DataTexture(new Uint8Array([110, 165, 215, 255]), 4, 1, T.RedFormat); degraus.needsUpdate = true;
 export const cor = (c, o = {}) => new T.MeshToonMaterial({ color: c, gradientMap: degraus, ...o });
 export const tela = (w, h, f, rx = 1, ry = 1) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 4; return t; };
-const traco = new T.MeshBasicMaterial({ color: 0x1a1426, side: T.BackSide });
+export const traco = new T.MeshBasicMaterial({ color: 0x1a1426, side: T.BackSide });
 traco.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position + normal * 0.016;'); };
 /** Malha com sombra e, se pedido, o contorno preto de desenho. */
 export function malha(g, m, pai, x = 0, y = 0, z = 0, linha = false) {
@@ -19,103 +19,31 @@ export function caixa(w, h, d, r = 0.06) {
   const e = Math.min(r * 0.7, h / 3); return new T.ExtrudeGeometry(s, { depth: h - e * 2, bevelEnabled: true, bevelSize: e * 0.6, bevelThickness: e, bevelSegments: 2, curveSegments: 4 }).translate(0, 0, e).rotateX(-Math.PI / 2);
 }
 
-/* ---------- Personagens ---------- */
-const membro = (r1, r2, c) => { const p = []; for (let i = 0; i <= 6; i++) { const a = (i / 6) * Math.PI / 2; p.push(new T.Vector2(Math.cos(a) * r2 + 1e-4, -c - Math.sin(a) * r2)); } p.reverse(); for (let i = 0; i <= 6; i++) { const a = (i / 6) * Math.PI / 2; p.push(new T.Vector2(Math.cos(a) * r1 + 1e-4, Math.sin(a) * r1)); } return new T.LatheGeometry(p, 14); };
-const giro = (pts, n = 28) => pts[0][1] > pts[pts.length - 1][1] ? giro([...pts].reverse(), n) : new T.LatheGeometry(new T.SplineCurve(pts.map(([x, y]) => new T.Vector2(x, y))).getPoints(24), n);
-export function personagem(quem) {
-  const S = quem === 0, no = new T.Group(), corpo = new T.Group(); no.add(corpo);
-  const pele = cor(S ? 0xdca37c : 0xa9714a), cabelo = cor(S ? 0x2a1f22 : 0x231b1d), preto = cor(0x292a33), azul = cor(0x2450b8), branco = new T.MeshBasicMaterial({ color: 0xffffff }), olho = new T.MeshBasicMaterial({ color: 0x23161a }), boca = new T.MeshBasicMaterial({ color: 0x8c2f3b }), unha = cor(S ? 0xf0c3a6 : 0xd09a78);
-  const quadril = new T.Group(); quadril.position.y = 0.685; corpo.add(quadril); const tronco = new T.Group(); quadril.add(tronco); let saia = null;
-  if (S) { // Vestido preto de poá, franzido na cintura e com babado
-    const poa = tela(256, 128, (c) => { c.fillStyle = '#292a33'; c.fillRect(0, 0, 256, 128); c.fillStyle = '#585a6c'; for (let y = 0; y < 5; y++) for (let x = 0; x < 12; x++) { c.beginPath(); c.arc(x * 21.3 + (y % 2) * 10.6 + 5, y * 25.6 + 12, 2.6, 0, 7); c.fill(); } }), mv = cor(0xffffff, { map: poa, side: T.DoubleSide });
-    malha(giro([[0.142, 0], [0.138, 0.07], [0.16, 0.2], [0.17, 0.32], [0.13, 0.41], [0.06, 0.44]]), mv, tronco, 0, 0.02, 0, true);
-    malha(new T.TorusGeometry(0.14, 0.017, 8, 28).rotateX(Math.PI / 2), cor(0x1d1e26), tronco, 0, 0.05, 0); malha(new T.TorusGeometry(0.143, 0.015, 8, 28).rotateX(Math.PI / 2), cor(0x1d1e26), tronco, 0, 0.02, 0); malha(new T.TorusGeometry(0.138, 0.017, 8, 28).rotateX(Math.PI / 2), cor(0x1d1e26), tronco, 0, 0.08, 0);
-    malha(new T.SphereGeometry(0.135, 20, 14).scale(1, 0.75, 0.95), preto, quadril, 0, -0.01, 0);
-    saia = new T.Group(); saia.position.y = 0.02; tronco.add(saia); const g = giro([[0.14, 0], [0.185, -0.1], [0.215, -0.25], [0.225, -0.33], [0.232, -0.345], [0.268, -0.43]], 48), p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) { const k = -p.getY(i) / 0.43, a = Math.atan2(p.getZ(i), p.getX(i)), w = 1 + Math.sin(a * 13) * 0.06 * k * k; p.setX(i, p.getX(i) * w); p.setZ(i, p.getZ(i) * w); } g.computeVertexNormals(); malha(g, mv, saia, 0, 0, 0, true);
-  } else { // Camiseta preta e bermuda azul
-    malha(giro([[0.001, -0.075], [0.205, -0.07], [0.212, 0.05], [0.222, 0.22], [0.205, 0.35], [0.1, 0.425], [0.08, 0.43]]), preto, tronco, 0, 0.02, 0, true).scale.z = 0.88;
-    malha(new T.TorusGeometry(0.088, 0.016, 8, 24).rotateX(Math.PI / 2), cor(0x1d1e26), tronco, 0, 0.445, 0); malha(giro([[0.001, 0.05], [0.185, 0.05], [0.205, -0.03], [0.195, -0.1], [0.001, -0.12]]), azul, quadril, 0, 0, 0, true).scale.z = 0.9;
-  }
-  malha(new T.CylinderGeometry(S ? 0.047 : 0.062, S ? 0.056 : 0.074, 0.16, 14), pele, tronco, 0, 0.485, 0);
-  // Pernas
-  const pernas = [-1, 1].map((q) => {
-    const c = new T.Group(); c.position.set(q * (S ? 0.07 : 0.098), -0.04, 0); quadril.add(c); malha(membro(S ? 0.06 : 0.074, S ? 0.047 : 0.058, 0.29), pele, c, 0, 0, 0, true); if (S) malha(membro(0.066, 0.056, 0.13), preto, c, 0, 0, 0); else malha(giro([[0.1, 0.03], [0.11, -0.08], [0.122, -0.255], [0.113, -0.26]], 20), azul, c, 0, 0, 0, true).material.side = T.DoubleSide;
-    const j = new T.Group(); j.position.y = -0.3; c.add(j); malha(membro(S ? 0.047 : 0.058, S ? 0.034 : 0.042, 0.26), pele, j, 0, 0, 0, true); const pe = new T.Group(); pe.position.y = -0.31; j.add(pe); malha(new T.SphereGeometry(0.056, 16, 12).scale(0.9, 0.62, 1.75), pele, pe, 0, 0, 0.045, true); for (let d = 0; d < 5; d++) { const x = q * (-0.034 + d * 0.0175); malha(new T.SphereGeometry(d ? 0.0125 : 0.018, 8, 8).scale(1, 0.8, 1.3), pele, pe, x, -0.016, 0.136 - d * d * 0.0028); malha(new T.SphereGeometry(d ? 0.006 : 0.009, 6, 6), unha, pe, x, -0.008, 0.146 - d * d * 0.0028); }
-    return { c, j, pe };
-  });
-  // Braços
-  const bracos = [-1, 1].map((q) => {
-    const o = new T.Group(); o.position.set(q * (S ? 0.165 : 0.222), 0.365, 0); tronco.add(o); malha(membro(S ? 0.044 : 0.055, S ? 0.036 : 0.045, 0.2), pele, o, 0, 0, 0, true);
-    if (S) malha(giro([[0.001, 0.066], [0.066, 0.036], [0.086, -0.05], [0.094, -0.1]], 20), cor(0x292a33, { side: T.DoubleSide }), o, 0, 0, 0, true);
-    else { malha(giro([[0.001, 0.078], [0.074, 0.044], [0.084, -0.08], [0.087, -0.13]], 20), cor(0x292a33, { side: T.DoubleSide }), o, 0, 0, 0, true); [0xffc933, 0xffffff, 0x9aa0ad].forEach((k, i) => malha(new T.CylinderGeometry(0.091, 0.091, 0.018, 20, 1, true), cor(k, { side: T.DoubleSide }), o, 0, -0.112 - i * 0.018, 0)); }
-    const e = new T.Group(); e.position.y = -0.21; o.add(e); malha(membro(S ? 0.036 : 0.045, S ? 0.027 : 0.034, 0.18), pele, e, 0, 0, 0, true); const mao = new T.Group(); mao.position.y = -0.22; e.add(mao); malha(new T.SphereGeometry(S ? 0.042 : 0.049, 14, 12).scale(0.8, 1.15, 0.95), pele, mao, 0, 0, 0, true); malha(new T.SphereGeometry(0.02, 8, 8).scale(1, 1.4, 1), pele, mao, -q * 0.036, 0.012, 0.025);
-    return { o, e, mao };
-  });
-  // Cabeça grande, de desenho
-  const cab = new T.Group(); cab.position.y = 0.53; tronco.add(cab); const cr = new T.Group(); cr.position.y = S ? 0.186 : 0.178; cr.scale.set(S ? 0.71 : 0.76, 0.86, 0.79); cab.add(cr);
-  const gc = new T.SphereGeometry(0.265, 32, 24), pc = gc.attributes.position; for (let i = 0; i < pc.count; i++) { const y = pc.getY(i) / 0.265, k = y < 0 ? 1 - y * y * (S ? 0.3 : 0.2) : 1; pc.setXYZ(i, pc.getX(i) * k * (y < 0 ? 1 - y * y * 0.06 : 1), pc.getY(i) * 0.98, pc.getZ(i) * k * 0.95); } gc.computeVertexNormals(); malha(gc, pele, cr, 0, 0, 0, true);
-  for (const q of [-1, 1]) { malha(new T.SphereGeometry(0.064, 14, 12).scale(0.55, 1.05, 0.85), pele, cr, q * 0.268, -0.01, 0.01, true); }
-  // Nariz: fino nela, mais largo nele
-  malha(new T.SphereGeometry(0.03, 14, 12).scale(S ? 0.95 : 1.15, 0.85, 1), pele, cr, 0, -0.045, 0.258); malha(new T.CapsuleGeometry(S ? 0.014 : 0.018, 0.07, 4, 8), pele, cr, 0, 0.0, 0.246).rotation.x = -0.12; for (const q of [-1, 1]) malha(new T.SphereGeometry(0.019, 10, 8), pele, cr, q * (S ? 0.024 : 0.034), -0.05, 0.246);
-  // Olhos castanhos com íris que se mexe, pálpebra e, na Sophia, cílios
-  const iris = new T.MeshBasicMaterial({ color: S ? 0x6b3f26 : 0x4a2c1c }), palp = cor(S ? 0xc98f69 : 0x95613e);
-  const olhos = [-1, 1].map((q) => {
-    const g = new T.Group(); g.position.set(q * 0.105, 0.02, 0.214); g.rotation.set(-0.02, q * 0.38, q * (S ? 0.1 : 0.04)); cr.add(g); const w = S ? 1.08 : 1.0, h = S ? 0.8 : 0.66;
-    const b = new T.Mesh(new T.SphereGeometry(0.06, 22, 16).scale(w, h, 0.34), branco), c = new T.Mesh(new T.SphereGeometry(0.0625, 22, 10, 0, Math.PI * 2, 0, Math.PI * 0.32).scale(w, h, 0.42), olho), m = new T.Group(); m.position.z = 0.0222;
-    const disco = (r, k, x, y, z) => { const d = new T.Mesh(new T.CircleGeometry(r, 24), k); d.position.set(x, y, z); m.add(d); }; disco(0.037, olho, 0, 0, 0); disco(0.033, iris, 0, 0, 0.001); disco(0.019, olho, 0, 0, 0.002); disco(0.0105, branco, -0.012, 0.014, 0.003); disco(0.005, branco, 0.011, -0.012, 0.003);
-    const p = new T.Mesh(new T.SphereGeometry(0.065, 22, 12, 0, Math.PI * 2, 0, Math.PI / 2).scale(w, h, 0.5), palp); p.rotation.x = -1.5; g.add(b, c, m, p);
-    if (S) for (const k of [0, 1]) { const y = new T.Mesh(new T.CapsuleGeometry(0.0055, 0.024, 3, 6), olho); y.position.set(q * (0.055 + k * 0.007), 0.03 - k * 0.015, 0.008); y.rotation.z = -q * (0.85 + k * 0.35); g.add(y); } m.scale.setScalar(S ? 1.12 : 1.02); return { g, m, p };
-  });
-  const sobr = [-1, 1].map((q) => { const b = new T.Mesh(new T.CapsuleGeometry(S ? 0.0105 : 0.0155, 0.098, 4, 8).rotateZ(Math.PI / 2), cabelo); b.position.set(q * 0.1, 0.108, 0.234); b.rotation.y = q * 0.38; cr.add(b); return b; });
-  // Boca: sorriso de traço e boca aberta com dentes e língua, coladas na curva do rosto
-  const labio = new T.MeshBasicMaterial({ color: S ? 0xb9606a : 0x9a5650 }), dentro = new T.MeshBasicMaterial({ color: 0x6b1f2b }), lingua = new T.MeshBasicMaterial({ color: 0xe8737c });
-  const sorriso = new T.Mesh(new T.TorusGeometry(0.055, S ? 0.0105 : 0.0135, 8, 20, Math.PI * 0.8).rotateZ(Math.PI * 1.1), labio); sorriso.position.set(0, -0.09, 0.232); sorriso.rotation.x = 0.28; cr.add(sorriso);
-  const aberta = new T.Group(); aberta.position.set(0, -0.092, 0.2445); aberta.rotation.x = 0.34; cr.add(aberta);
-  { const f = (w, h, z, m) => { const q = new T.Shape(); q.moveTo(-w, 0); q.quadraticCurveTo(0, -0.012, w, 0); q.bezierCurveTo(w * 0.92, -h * 1.25, -w * 0.92, -h * 1.25, -w, 0); const o = new T.Mesh(new T.ShapeGeometry(q, 14), m); o.position.z = z; aberta.add(o); return o; }; f(0.071, 0.083, -0.001, labio).position.y = 0.006; f(0.062, 0.07, 0.001, dentro); const d = new T.Mesh(new T.PlaneGeometry(0.094, 0.014), branco); d.position.set(0, -0.0125, 0.002); aberta.add(d); const l = new T.Mesh(new T.CircleGeometry(0.026, 18).scale(1.2, 0.55, 1), lingua); l.position.set(0, -0.052, 0.002); aberta.add(l); }
-  if (!S) { const pinta = new T.Mesh(new T.CircleGeometry(0.006, 10), olho); pinta.position.set(0.118, -0.1, 0.2); pinta.rotation.set(0.35, 0.6, 0); cr.add(pinta); }
-  for (const q of [-1, 1]) { const b = new T.Mesh(new T.CircleGeometry(0.036, 16), new T.MeshBasicMaterial({ color: 0xf0707a, transparent: true, opacity: S ? 0.24 : 0.14, depthWrite: false })); b.position.set(q * 0.165, -0.062, 0.208); b.rotation.y = q * 0.66; cr.add(b); }
-  const mechas = [];
-  if (S) { // Cabelo liso, repartido, abaixo do ombro
-    malha(new T.SphereGeometry(0.288, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.44).scale(1, 1, 0.98).rotateX(-0.6), cabelo, cr, 0, 0.012, -0.006, true); malha(new T.SphereGeometry(0.284, 28, 20, Math.PI, Math.PI, 0.2, Math.PI * 0.62), cabelo, cr, 0, 0.008, -0.012, true).material = cor(0x2a1f22, { side: T.DoubleSide });
-    for (const q of [-1, 1]) { const f = new T.Mesh(new T.SphereGeometry(0.15, 18, 14).scale(0.86, 0.34, 0.4), cabelo); f.position.set(q * 0.196, 0.1, 0.132); f.rotation.set(-0.12, q * 0.9, -q * 1.12); cr.add(f); f.add(new T.Mesh(f.geometry, traco)); }
-    for (const [x, z, c, r] of [[-0.25, 0.075, 0.6, 0.066], [0.25, 0.075, 0.6, 0.066], [-0.215, -0.09, 0.64, 0.09], [0.215, -0.09, 0.64, 0.09], [-0.08, -0.19, 0.66, 0.105], [0.08, -0.19, 0.66, 0.105]]) { const g = new T.Group(); g.position.set(x, 0.1, z); cr.add(g); malha(giro([[0.001, 0.05], [r * 0.9, 0], [r * 1.02, -c * 0.45], [r * 0.8, -c * 0.85], [0.001, -c]], 14).scale(1, 1, 0.72), cabelo, g, 0, 0, 0, true); g.rotation.z = x * 0.16; mechas.push(g); }
-  } else { // Cachos
-    malha(new T.SphereGeometry(0.276, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.5).scale(0.97, 1, 0.98).rotateX(-0.78), cabelo, cr, 0, 0.012, -0.01, true); let s = 11; const a = () => ((s = (s * 16807) % 2147483647) / 2147483647), gb = new T.IcosahedronGeometry(0.052, 2);
-    for (let i = 0; i < 96; i++) { const f = i * 2.39996, y = 1 - (i / 96) * 0.78, r = Math.sqrt(Math.max(0, 1 - y * y)), v = new T.Vector3(Math.cos(f) * r, y, Math.sin(f) * r); if (v.z > 0.2 && v.y < 0.6 + Math.sin(v.x * 17) * 0.07) continue; if (Math.abs(v.x) > 0.6 && v.y < 0.42) continue; v.multiplyScalar(0.285 + v.y * 0.035 + a() * 0.035); const b = malha(gb, cabelo, cr, v.x, v.y + 0.014, v.z - 0.012, true); b.scale.setScalar(0.85 + a() * 0.5); }
-  }
-  // Tapete de almofada (escudo) e estrelinhas de tontura
-  const almofada = malha(caixa(0.34, 0.09, 0.34, 0.1), cor(0x7a48e0), tronco, 0, 0.18, 0.25, true); almofada.rotation.x = Math.PI / 2; almofada.visible = false;
-  const estrelas = new T.Group(); estrelas.position.y = 0.62; cab.add(estrelas); estrelas.scale.setScalar(0.85); const ge = estrela(0.055); for (let i = 0; i < 4; i++) { const e = new T.Mesh(ge, new T.MeshBasicMaterial({ color: 0xffd84a })); e.position.set(Math.cos(i * 1.57) * 0.3, 0, Math.sin(i * 1.57) * 0.3); estrelas.add(e); } estrelas.visible = false;
-  let fase = 0, pisca = 2, tomb = 0, mira = 0, fala = 0;
-  return { no, mao: bracos[1].mao, cabeca: cab, almofada, estrelas,
-    /** e: {v, vassoura, golpe 0..1, tonto, escorrega, corre, festa, triste} */
-    pose(dt, t, e) {
-      const v = Math.min(1.25, e.v / 4.4), k = Math.min(1, v * 1.6); fase += dt * (4 + e.v * 2.5) * (v > 0.05 ? 1 : 0); const s = Math.sin(fase), c = Math.cos(fase);
-      tomb += ((e.escorrega ? 1 : 0) - tomb) * Math.min(1, dt * 12); corpo.rotation.x = -1.25 * tomb; corpo.position.y = tomb * 0.12 + (e.festa ? Math.abs(Math.sin(t * 6)) * 0.22 : 0);
-      quadril.position.y = 0.685 + Math.abs(c) * 0.05 * k + (k < 0.1 ? Math.sin(t * 2.4) * 0.006 : 0); quadril.rotation.y = s * 0.14 * k; tronco.rotation.set(0.2 * k + (e.tonto ? 0.12 : 0) + (e.triste ? 0.2 : 0), -s * 0.24 * k, e.tonto ? Math.sin(t * 9) * 0.16 : 0);
-      pernas.forEach((p, i) => { const q = i ? -1 : 1, w = s * q; p.c.rotation.x = -w * (S ? 0.62 : 0.95) * k - tomb * 0.5; p.j.rotation.x = Math.max(0, (i ? c : -c)) * 1.35 * k + 0.05; p.pe.rotation.x = Math.max(0, w) * -0.25 * k; });
-      bracos.forEach((b, i) => { const q = i ? 1 : -1, w = i ? s : -s; let rx = -w * 0.95 * k, rz = q * (0.16 + 0.1 * k), ex = -0.35 - 0.85 * k; if (e.escorrega || e.festa) { rx = -2.7 + Math.sin(t * 14 + i * 2) * 0.35; rz = q * 0.5; ex = -0.2; } else if (e.fuga) { rx = -2.45 + Math.sin(t * 17 + i * 3) * 0.3; rz = q * 0.42; ex = -0.25; }
-        if (e.vassoura && i) { const g = e.golpe; if (g > 0) { const u = g < 0.3 ? g / 0.3 : 1, f = g < 0.3 ? 0 : Math.min(1, (g - 0.3) / 0.28); rx = -2.35 - u * 0.75 + f * 2.35; ex = -0.5 + f * 0.4; tronco.rotation.x += f * 0.35 - u * 0.12; } else { rx = -2.25 + s * 0.12 * k; ex = -0.45; } rz = 0.12; }
-        if (e.tonto) { rx = -0.2; ex = -0.2; } b.o.rotation.set(rx, 0, rz); b.e.rotation.x = ex; });
-      cab.rotation.set(-0.16 * k + (e.triste ? 0.12 : 0), s * 0.08 * k + (e.olha || 0), e.tonto ? Math.sin(t * 7) * 0.22 : 0);
-      mechas.forEach((g, i) => { g.rotation.x = 0.1 + 0.5 * k + Math.sin(fase * 2 + i) * 0.1 * k + Math.sin(t * 2 + i) * 0.015; }); if (saia) saia.scale.set(1 + 0.08 * k, 1 - 0.05 * k, 1 + (0.2 + Math.abs(s) * 0.3) * k);
-      // Rosto: olha para o outro, pisca, franze, sorri, se assusta e mexe a boca quando fala
-      pisca -= dt; if (pisca < -0.13) pisca = 1.4 + Math.random() * 2.8; mira += (Math.max(-1, Math.min(1, e.mira || 0)) - mira) * Math.min(1, dt * 9); fala += ((e.fala ? 1 : 0) - fala) * Math.min(1, dt * 14);
-      const bravo = e.vassoura && !e.festa, ri = e.v > 0.4 || e.festa || e.escorrega || fala > 0.3, fecha = e.tonto ? 0.45 : pisca < 0 ? 1 : e.triste ? 0.4 : bravo ? 0.2 : e.fuga ? 0 : 0.1;
-      olhos.forEach((o) => { o.p.rotation.x = -1.5 + fecha * 2.25; o.m.position.x = mira * 0.02 + (e.tonto ? Math.cos(t * 11) * 0.014 : 0); o.m.position.y = e.tonto ? Math.sin(t * 11) * 0.012 : e.triste ? -0.012 : 0; o.m.scale.setScalar(e.fuga ? 0.9 : S ? 1.08 : 1); o.g.scale.setScalar(e.fuga ? 1.13 : 1); });
-      sobr.forEach((b, i) => { const q = i ? 1 : -1; b.rotation.z = q * (bravo ? 0.24 : e.fuga || e.triste ? -0.34 : -0.06) + (bravo && !i ? 0.12 : 0); b.position.y = 0.106 + (e.fuga ? 0.024 : bravo ? (i ? 0.014 : -0.006) : 0) + fala * Math.sin(t * 8) * 0.008; });
-      aberta.visible = ri && !e.triste && !e.tonto; sorriso.visible = !aberta.visible; const abre = fala > 0.3 ? 0.55 + Math.abs(Math.sin(t * 13)) * 0.6 : e.fuga ? 1.12 : 0.82 + Math.sin(fase) * 0.08; aberta.scale.set(e.fuga && fala < 0.3 ? 0.78 : 1, abre, 1);
-      const virado = e.triste || e.tonto; sorriso.rotation.z = virado ? Math.PI : 0; sorriso.position.y = virado ? -0.135 : -0.075;
-      estrelas.visible = !!e.tonto; estrelas.rotation.y = t * 5;
-    } };
-}
+/* ---------- Formas ---------- */
+export const membro = (r1, r2, c) => { const p = []; for (let i = 0; i <= 6; i++) { const a = (i / 6) * Math.PI / 2; p.push(new T.Vector2(Math.cos(a) * r2 + 1e-4, -c - Math.sin(a) * r2)); } p.reverse(); for (let i = 0; i <= 6; i++) { const a = (i / 6) * Math.PI / 2; p.push(new T.Vector2(Math.cos(a) * r1 + 1e-4, Math.sin(a) * r1)); } return new T.LatheGeometry(p, 14); };
+export const giro = (pts, n = 28) => pts[0][1] > pts[pts.length - 1][1] ? giro([...pts].reverse(), n) : new T.LatheGeometry(new T.SplineCurve(pts.map(([x, y]) => new T.Vector2(x, y))).getPoints(24), n);
 export function estrela(r) { const s = new T.Shape(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, d = i % 2 ? r : r * 0.45; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * d, Math.sin(a) * d); } return new T.ExtrudeGeometry(s, { depth: r * 0.4, bevelEnabled: false }); }
 /** Vassoura com o cabo na origem, crescendo para baixo (-y). */
 export function vassoura() {
   const g = new T.Group(); malha(new T.CylinderGeometry(0.019, 0.019, 0.92, 10), cor(0xd98a3d), g, 0, -0.32, 0, true); malha(new T.CylinderGeometry(0.05, 0.03, 0.09, 14), cor(0xe0344a), g, 0, -0.79, 0, true);
   const palha = tela(128, 64, (c) => { c.fillStyle = '#f2c14e'; c.fillRect(0, 0, 128, 64); for (let i = 0; i < 70; i++) { c.fillStyle = i % 2 ? '#d79a2b' : '#ffdc7d'; c.fillRect(i * 1.9, 0, 1, 64); } });
   malha(giro([[0.05, 0], [0.085, -0.07], [0.135, -0.2], [0.165, -0.33], [0.001, -0.33]], 20).scale(1.25, 1, 0.55), cor(0xffffff, { map: palha }), g, 0, -0.83, 0, true); malha(new T.TorusGeometry(0.088, 0.012, 6, 24).rotateX(Math.PI / 2).scale(1.25, 1, 0.58), cor(0xe0344a), g, 0, -0.905, 0); return g;
+}
+
+/* ---------- Bolo ---------- */
+const FAT = 8, massa = () => tela(128, 64, (c) => { c.fillStyle = '#f3d489'; c.fillRect(0, 0, 128, 64); for (let i = 0; i < 160; i++) { c.fillStyle = i % 2 ? 'rgba(214,168,86,.5)' : 'rgba(255,240,196,.6)'; c.beginPath(); c.arc((i * 37) % 128, (i * 23) % 64, 1 + (i % 3), 0, 7); c.fill(); } c.fillStyle = '#5a3021'; c.fillRect(0, 27, 128, 10); });
+let mm = null;
+/** Uma fatia com a ponta no centro do bolo: massa, recheio de chocolate, cobertura rosa e confeito. */
+export function fatia() {
+  mm ??= { m: cor(0xffffff, { map: massa() }), r: cor(0xf25aa0), c: [0xffc933, 0xffffff, 0x4ea8ff, 0x7bd36a].map((k) => cor(k)), b: cor(0xfff1f7), v: cor(0xe0344a) };
+  const g = new T.Group(), A = (Math.PI * 2) / FAT, s = new T.Shape(); s.moveTo(0, 0); s.absarc(0, 0, 0.36, -A / 2 + 0.015, A / 2 - 0.015); s.lineTo(0, 0); const ex = (h, k) => new T.ExtrudeGeometry(s, { depth: h, bevelEnabled: false, curveSegments: 6 }).scale(k, k, 1).rotateX(-Math.PI / 2);
+  const corpo = ex(0.21, 1), u = corpo.attributes.uv, p = corpo.attributes.position; for (let i = 0; i < u.count; i++) u.setXY(i, Math.hypot(p.getX(i), p.getZ(i)) * 2 + p.getZ(i) * 2, p.getY(i) / 0.21); malha(corpo, mm.m, g, 0, 0, 0, true); malha(ex(0.05, 1.04), mm.r, g, 0, 0.21, 0);
+  for (let i = 0; i < 3; i++) malha(new T.SphereGeometry(0.045, 10, 8).scale(1, 1.2 - (i % 2) * 0.35, 1), mm.r, g, 0.355, 0.2 - (i % 2) * 0.03, (i - 1) * 0.095); for (const q of [-1, 1]) malha(new T.SphereGeometry(0.036, 10, 8), mm.b, g, 0.31, 0.275, q * 0.062); malha(new T.SphereGeometry(0.036, 10, 8), mm.v, g, 0.2, 0.285, 0);
+  for (let i = 0; i < 7; i++) { const k = malha(new T.CapsuleGeometry(0.007, 0.022, 2, 5), mm.c[i % 4], g, 0.12 + (i * 0.061) % 0.2, 0.263, (((i * 0.37) % 1) - 0.5) * 0.14); k.rotation.set(1.5, 0, i * 1.3); k.castShadow = false; } return g;
+}
+/** Bolo inteiro no prato; mostra(n) deixa n fatias. */
+export function bolo() {
+  const g = new T.Group(), f = []; malha(giro([[0.001, 0], [0.2, 0.005], [0.43, 0.035], [0.44, 0.05], [0.001, 0.045]], 28), cor(0xffffff), g, 0, 0, 0, true); for (let i = 0; i < FAT; i++) { const k = fatia(); k.rotation.y = (i / FAT) * Math.PI * 2; k.position.y = 0.05; g.add(k); f.push(k); } return { g, mostra: (n) => f.forEach((k, i) => { k.visible = i < n; }) };
 }
 
 /* ---------- Cenários ---------- */

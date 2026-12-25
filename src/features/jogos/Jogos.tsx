@@ -28,7 +28,7 @@ const GAMES = [
   { id: 'perseguicao', art: artPerseguicao, name: 'Perseguição', text: 'Corrida de viatura. Ligue a sirene para abrir o trânsito e cerque o carro em fuga.' },
   { id: 'evasao', art: artEvasao, name: 'Evasão', text: 'A pé: pule, deslize, chame apoio e alcance quem fugiu.' },
   { id: 'patrulha', art: artPatrulha, name: 'Patrulha Noturna', text: 'Em primeira pessoa, com seis ferramentas, contra o que anda no escuro.' },
-  { id: 'vassoura', art: artVassoura, name: 'Lá vem a vassoura', text: 'Sophia e Enzo num pega-pega: quem leva a vassourada vira quem corre atrás.' },
+  { id: 'vassoura', art: artVassoura, name: 'O bolo é meu!', text: 'Sophia, Enzo e Bela correndo atrás do bolo, em três modalidades.' },
   { id: 'damas', art: artDamas, name: 'Damas', text: 'Contra o computador' },
   { id: 'paciencia', art: artCartas, name: 'Paciência', text: 'Naipes do plantão' },
   { id: 'caca', art: artCaca, name: 'Caça-palavras', text: 'Contra o relógio' },
@@ -57,7 +57,7 @@ export function Jogos({ onClose, status, overlay }: { onClose: () => void; statu
       {id === 'evasao' && <Evasao />}
       {id === 'patrulha' && <RondaNoturna open onOpenChange={(v) => { if (!v) setId(null); }} status={status} />}
       {/* Página própria em public/vassoura, com o seu próprio botão de som */}
-      {id === 'vassoura' && <iframe className="jx-quadro" src="/vassoura/index.html" title="Lá vem a vassoura" onLoad={(e) => e.currentTarget.focus()} />}
+      {id === 'vassoura' && <iframe className="jx-quadro" src="/vassoura/index.html" title="O bolo é meu!" onLoad={(e) => e.currentTarget.focus()} />}
       {id === 'damas' && <Damas />}
       {id === 'paciencia' && <Paciencia />}
       {id === 'caca' && <CacaPalavras />}
