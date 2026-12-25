@@ -41,7 +41,7 @@ body[data-pe=true] #menu{grid-template-rows:auto minmax(0,1fr) auto;padding-inli
 body[data-pe=true] #paineis{width:100%;height:100%;max-height:480px;aspect-ratio:auto;display:flex;gap:6px}
 body[data-pe=true] .painel{position:relative;inset:auto;width:auto;height:100%;flex:1 1 0;transition:flex-grow .3s,filter .25s;border:1px solid var(--ouro);transform:none;overflow:hidden}body[data-pe=true] .painel img{position:absolute;inset:0;object-position:50% 20%}
 body[data-pe=true] .painel[aria-checked=true]{flex-grow:3.4}body[data-pe=true] .painel:not([aria-checked=true]) b{display:none}body[data-pe=true] .painel b{font-size:14px;padding:.45em .7em}
-body[data-pe=true] .p2{order:0}body[data-pe=true] .p0{order:1}body[data-pe=true] .p1{order:2}.p3{order:3}
+body[data-pe=true] .p2{order:0}body[data-pe=true] .p0{order:1}body[data-pe=true] .p1{order:2}
 body[data-pe=true] #pe{grid-template-columns:minmax(0,1fr)}body[data-pe=true] #acoes{display:grid;grid-template-columns:1fr 2fr}body[data-pe=true] #acoes .bt{padding-inline:12px}
 
 #mapa{background:var(--noite);padding:calc(18px + var(--st)) calc(22px + var(--sr)) calc(18px + var(--sb)) calc(22px + var(--sl));overflow-y:auto;touch-action:pan-y}
@@ -138,7 +138,6 @@ body[data-pe=true] #cartaz{top:calc(258px + var(--st))}body[data-pe=true]:has(#d
   <button type="button" role="radio" class="painel p0" data-h="0"><img src="arte/h0.webp" alt="Sophia mirando com o arco"><b>Sophia</b></button>
   <button type="button" role="radio" class="painel p1" data-h="1"><img src="arte/h1.webp" alt="Enzo com o escudo"><b>Enzo</b></button>
   <button type="button" role="radio" class="painel p2" data-h="2"><img src="arte/h2.webp" alt="Isabela lançando um raio"><b>Isabela</b></button>
-  <button type="button" role="radio" class="painel p3" data-h="3"><img src="arte/h4.webp" alt="Bloco na sala de controle"><b>Bloco</b></button>
  </div>
  <div id="pe"><div id="ficha"><h2 id="hnome"></h2><p id="hdica"></p><div class="at"><div>Vida<u><s id="bhp"></s></u></div><div>Ataque<u><s id="batk"></s></u></div><div>Magia<u><s id="bmag"></s></u></div></div></div>
  <div id="acoes"><button type="button" class="bt" id="bmapa">Escolher fase</button><button type="button" class="bt pri" id="jogar"><span></span><small></small></button></div></div>
