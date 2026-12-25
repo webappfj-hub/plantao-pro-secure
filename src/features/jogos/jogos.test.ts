@@ -19,6 +19,27 @@ describe('Damas', () => {
     expect(apply(b, m[0]).filter((p) => p < 0)).toHaveLength(0);
   });
 });
+describe('Damas: movimento livre', () => {
+  it('com captura à vista, as outras peças continuam liberadas e a pedra volta', () => {
+    const b = Array(64).fill(0) as number[];
+    b[42] = 1; b[33] = -1; b[53] = 1; // a de 42 captura; a de 53 pode andar
+    expect(new Set(legalMoves(b, 1).map((m) => m.from))).toEqual(new Set([42]));
+    const m = legalMoves(b, 1, true);
+    expect(m.some((x) => x.from === 42 && x.taken.length === 1)).toBe(true);
+    expect(m.filter((x) => x.from === 53 && !x.taken.length)).toHaveLength(4);
+    expect(m.some((x) => x.from === 42 && !x.taken.length)).toBe(true);
+  });
+  it('a sequência de capturas pode parar no meio', () => {
+    const b = Array(64).fill(0) as number[];
+    b[26] = 1; b[35] = -1; b[53] = -1;
+    expect(legalMoves(b, 1, true).filter((m) => m.taken.length).map((m) => m.taken.length).sort()).toEqual([1, 2]);
+  });
+  it('o computador responde rápido no nível mais alto', () => {
+    let p = novaPartida(), pior = 0;
+    for (let k = 0; k < 16; k++) { const ms = legalMoves(p.board, p.turn, true); if (!ms.length) break; if (p.turn === 1) { p = jogar(p, ms[(k * 5) % ms.length]); continue; } const t = performance.now(), m = bestMove(p.board, -1, 6, true); pior = Math.max(pior, performance.now() - t); p = jogar(p, m!); }
+    expect(pior).toBeLessThan(1500);
+  }, 30000);
+});
 describe('Damas: fim de partida', () => {
   const vazio = () => Array(64).fill(0) as number[];
   it('a pedra que só passa pela última linha capturando continua pedra', () => {

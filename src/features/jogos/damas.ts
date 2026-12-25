@@ -1,4 +1,5 @@
-/** Damas, regra brasileira: captura obrigatória e pela maior quantidade, dama "voadora". */
+/** Damas. Regra brasileira: captura obrigatória e pela maior quantidade, dama "voadora".
+ * Modo livre: a pedra anda para a frente e para trás, e capturar (e até onde seguir) é escolha de quem joga. */
 export type Side = 1 | -1; // 1 = jogador (sobe), -1 = computador (desce)
 export type Board = number[]; // 64 casas: 0 vazia, ±1 pedra, ±2 dama
 export type Move = { from: number; path: number[]; taken: number[] };
@@ -13,7 +14,7 @@ export function newBoard(): Board {
   });
 }
 
-function captures(b: Board, from: number, pos: number, path: number[], taken: number[], out: Move[]) {
+function captures(b: Board, from: number, pos: number, path: number[], taken: number[], out: Move[], livre = false) {
   const piece = b[from], king = Math.abs(piece) === 2;
   let more = false;
   for (const [dr, dc] of DIRS) {
@@ -25,30 +26,31 @@ function captures(b: Board, from: number, pos: number, path: number[], taken: nu
       const land = at(lr, lc);
       if (b[land] !== 0 && land !== from) break;
       more = true;
-      captures(b, from, land, [...path, land], [...taken, victim], out);
+      captures(b, from, land, [...path, land], [...taken, victim], out, livre);
       if (!king) break;
     }
   }
-  if (!more && taken.length) out.push({ from, path, taken });
+  if ((livre || !more) && taken.length) out.push({ from, path, taken });
 }
 
 /** Capturas de uma peça, sem comparar com as das outras. */
 export function capturasDe(b: Board, i: number): Move[] { const out: Move[] = []; captures(b, i, i, [], [], out); return out; }
 
-export function legalMoves(b: Board, side: Side): Move[] {
+export function legalMoves(b: Board, side: Side, livre = false): Move[] {
   const jumps: Move[] = [], steps: Move[] = [];
   for (let i = 0; i < 64; i++) {
     if (b[i] * side <= 0) continue;
-    captures(b, i, i, [], [], jumps);
+    captures(b, i, i, [], [], jumps, livre);
     const king = Math.abs(b[i]) === 2;
     for (const [dr, dc] of DIRS) {
-      if (!king && dr !== -side) continue;
+      if (!king && !livre && dr !== -side) continue;
       for (let r = Math.floor(i / 8) + dr, c = (i % 8) + dc; at(r, c) >= 0 && b[at(r, c)] === 0; r += dr, c += dc) {
         steps.push({ from: i, path: [at(r, c)], taken: [] });
         if (!king) break;
       }
     }
   }
+  if (livre) return [...jumps.sort((x, y) => y.taken.length - x.taken.length), ...steps];
   if (!jumps.length) return steps;
   const most = Math.max(...jumps.map((m) => m.taken.length));
   return jumps.filter((m) => m.taken.length === most);
@@ -70,22 +72,26 @@ const score = (b: Board) => b.reduce((s, p, i) => {
   return s + Math.sign(p) * (Math.abs(p) === 2 ? 320 : 100 + advance * 4 + (i % 8 === 0 || i % 8 === 7 ? 5 : 0));
 }, 0);
 
-function search(b: Board, side: Side, depth: number, a: number, z: number): number {
-  const moves = legalMoves(b, side);
+function search(b: Board, side: Side, depth: number, a: number, z: number, livre: boolean): number {
+  const moves = legalMoves(b, side, livre);
   if (!moves.length) return -10000 - depth;
   // Só avalia em posição calma, para não parar no meio de uma troca de peças.
   if (depth <= 0 && (!moves[0].taken.length || depth <= -4)) return score(b) * side;
+  // No modo livre ninguém é obrigado a trocar: parar aqui também é uma opção.
+  if (livre && depth <= 0) a = Math.max(a, score(b) * side);
+  if (a >= z) return a;
   for (const m of moves) {
-    a = Math.max(a, -search(apply(b, m), -side as Side, depth - 1, -z, -a));
+    if (depth <= 0 && !m.taken.length) break;
+    a = Math.max(a, -search(apply(b, m), -side as Side, depth - 1, -z, -a, livre));
     if (a >= z) break;
   }
   return a;
 }
 
-export function bestMove(b: Board, side: Side, depth: number): Move | undefined {
+export function bestMove(b: Board, side: Side, depth: number, livre = false): Move | undefined {
   let best: Move | undefined, top = -Infinity;
-  for (const m of legalMoves(b, side)) {
-    const v = -search(apply(b, m), -side as Side, depth - 1, -Infinity, -top + 1) + Math.random() * 0.5;
+  for (const m of legalMoves(b, side, livre)) {
+    const v = -search(apply(b, m), -side as Side, depth - 1, -Infinity, -top + 1, livre) + Math.random() * 0.5;
     if (v > top) { top = v; best = m; }
   }
   return best;
