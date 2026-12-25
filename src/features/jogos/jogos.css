@@ -346,7 +346,7 @@
 /* Vitrine de jogos: tudo à vista em uma janela, só com imagens. */
 .jx.jx-home { background: hsl(var(--uh) calc(46% * var(--us)) 9%); color: #f3f0e9; min-height: var(--tela,100dvh); } .jx.jx-home::before { display: none; }
 .jl { flex: 1; display: grid; grid-template-rows: minmax(0, 1.55fr) minmax(0, 1fr); gap: 12px; width: 100%; max-width: 1400px; min-height: 0; margin: 4px auto 0; }
-.jl section { display: grid; gap: 12px; min-height: 0; } .jl [data-tipo='Ação'] { grid-template-columns: 1.7fr 1fr 1fr; } .jl [data-tipo='Mesa'] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.jl section { display: grid; gap: 12px; min-height: 0; } .jl [data-tipo='Ação'] { grid-template-columns: 1.5fr 1fr 1fr 1fr; } .jl [data-tipo='Mesa'] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .jl button { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: flex-end; gap: 12px; min-width: 0; min-height: 0; padding: 18px; border-radius: 12px; background: #10161f; color: #fff; text-align: left; transition: transform .16s; } .jl button:active { transform: scale(.985); } .jl button:focus-visible { outline: 3px solid var(--ac); outline-offset: 3px; }
 .jl img { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .5s cubic-bezier(.2, .7, .2, 1); } .jl button::before { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(0deg, rgb(6 10 16 / .93), rgb(6 10 16 / .55) 34%, transparent 66%); }
 .jl span { flex: 1; min-width: 0; display: grid; gap: 4px; } .jl b { font-size: 1.5rem; font-weight: 780; line-height: 1.08; } .jl [data-tipo='Ação'] button:first-child b { font-size: clamp(1.75rem, 3vw, 2.5rem); font-stretch: 108%; } .jl small { max-width: 44ch; font-size: .9375rem; line-height: 1.35; color: #dfe4ea; text-wrap: pretty; }
@@ -541,3 +541,8 @@ body:has(.jx-play) { background: #0b0e13; }
   .jx-letters { width: calc(var(--tela,100dvh) - var(--sa) - 88px); } .pg-pad .pg-abordar { bottom: 4px; }
   .pc-painel { bottom: 6px; left: 160px; width: 84px; } .pc-painel svg { width: 84px; } .pc-painel > b { font-size: 1.375rem; } .pc-fase { top: 54px; } .pc-rota { margin-top: 12px; } .pc-rota b { top: 12px; } .pg-aviso { top: 42%; } .pc-hud .pv-folego { left: 10px; bottom: 76px; width: 128px; translate: none; } .pg-aviso b { font-size: 2rem; }
 }
+
+/* Jogo que roda em página própria */
+.jx.jx-play:has(.jx-quadro) { display: flex; flex-direction: column; overflow: hidden; } .jx.jx-play:has(.jx-quadro) > header { flex: none; width: 100%; }
+.jx-quadro { flex: 1 1 0; min-height: 0; width: 100%; border: 0; border-radius: 12px; background: #9ab4cc; }
+@media (max-width: 900px), (max-height: 539px) { .jl [data-tipo='Ação'] button:last-child { grid-column: 1 / -1; } .jx-quadro { border-radius: 0; } }

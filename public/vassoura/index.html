@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<title>Lá vem a vassoura</title>
+<meta name="robots" content="noindex">
+<meta name="claude:search" content="Jogo de pega-pega em 3D com visual de desenho animado, estrelado pelos irmãos Sophia e Enzo. Quem está com a vassoura persegue; quando acerta, os papéis trocam. Tem três cenários, itens, três dificuldades e modo para um ou dois jogadores, no teclado ou no toque.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;800&display=swap">
+<style>
+:root{color-scheme:light;--ink:#1f1a38;--roxo:#5b34c4;--roxo2:#472599;--creme:#fff4dd;--amarelo:#ffc933;--sophia:#e8467c;--enzo:#1f63e0}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:#cfe0ee;color:var(--ink);font:700 16px/1.4 Nunito,system-ui,sans-serif;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+canvas#tela{position:fixed;inset:0;width:100%;height:100%;display:block}
+h1,h2,.num,button.ir{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400}
+button{font:inherit;color:inherit;border:0;cursor:pointer;min-height:44px;border-radius:12px;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+[hidden]{display:none!important}
+#menu{position:fixed;inset:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,400px);pointer-events:none}
+#menu h1{margin:0;padding:max(28px,env(safe-area-inset-top)) 0 0 max(32px,env(safe-area-inset-left));font-size:clamp(38px,6vw,72px);line-height:.98;max-width:8ch;color:var(--ink);-webkit-text-stroke:10px var(--creme);paint-order:stroke fill}
+#painel{pointer-events:auto;grid-column:2;background:var(--roxo);color:var(--creme);padding:max(22px,env(safe-area-inset-top)) max(22px,env(safe-area-inset-right)) max(22px,env(safe-area-inset-bottom)) 22px;overflow-y:auto;touch-action:pan-y;display:flex;flex-direction:column;gap:16px;justify-content:center}
+fieldset{border:0;margin:0;padding:0}legend{padding:0;margin-bottom:6px;font-weight:800}
+.op{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
+.op button{background:var(--roxo2);padding:8px 6px;transition:background .15s,transform .1s}
+.op button:active,.ir:active{transform:translateY(2px)}
+.op button[aria-pressed=true]{background:var(--creme);color:var(--ink)}
+.op img{display:block;width:100%;height:104px;object-fit:contain;margin:0 auto 2px}
+.ir{background:var(--amarelo);color:var(--ink);font-size:26px;padding:12px 20px;width:100%;box-shadow:0 4px 0 #c98f00}
+.dica{margin:0;font-size:14px;line-height:1.45;color:#e9defc}
+#hud{position:fixed;inset:0;pointer-events:none;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+#topo{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:start}
+.placa{display:flex;align-items:center;gap:8px;background:var(--creme);border-radius:14px;padding:5px 12px 5px 5px;width:max-content;max-width:100%;border:3px solid var(--cor)}
+.placa.d{justify-self:end;flex-direction:row-reverse;padding:5px 5px 5px 12px;text-align:right}
+.placa img{width:46px;height:46px;object-fit:cover;object-position:50% 12%;border-radius:9px;background:var(--cor)}
+.placa b{display:block;font-size:14px;line-height:1.1;font-weight:800}.placa .num{font-size:25px;line-height:1}
+.placa small{display:block;font-size:13px;line-height:1.1;white-space:nowrap}
+.placa i{display:block;height:6px;border-radius:3px;background:#dccfae;overflow:hidden;margin-top:3px;width:84px}.placa.d i{margin-left:auto}.placa i u{display:block;height:100%;background:var(--cor);transform-origin:0 0}
+#tempo{background:var(--ink);color:#fff;border-radius:14px;padding:6px 14px;font-size:30px;line-height:1.1;text-align:center;font-variant-numeric:tabular-nums}
+#tempo[data-fim=true]{background:#d3243f}
+.balao{position:fixed;left:0;top:0;background:#fff;color:var(--ink);border-radius:14px;padding:5px 12px;font-weight:800;font-size:15px;white-space:nowrap;border:2px solid var(--ink);opacity:0;transition:opacity .15s}
+.balao.on{opacity:1}
+#grito{position:fixed;left:50%;top:27%;transform:translate(-50%,-50%);font:400 clamp(36px,8vw,76px)/1 "Lilita One",Nunito,sans-serif;color:#fff;-webkit-text-stroke:8px var(--ink);paint-order:stroke fill;text-align:center;opacity:0;white-space:nowrap}
+#grito.on{animation:gr .95s both}@keyframes gr{0%{opacity:0;transform:translate(-50%,-50%) scale(.5)}18%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}75%{opacity:1;transform:translate(-50%,-50%)}100%{opacity:0;transform:translate(-50%,-50%)}}
+.redondo{position:fixed;pointer-events:auto;width:48px;height:48px;border-radius:50%;background:var(--creme);display:grid;place-items:center;top:calc(max(10px,env(safe-area-inset-top)) + 74px);border:2px solid var(--ink)}
+#pausa{right:max(12px,env(safe-area-inset-right))}#som{right:calc(max(12px,env(safe-area-inset-right)) + 56px)}
+.redondo svg,.bt svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.toque{position:fixed;inset:0;pointer-events:none}
+.base{position:absolute;width:116px;height:116px;border-radius:50%;background:rgb(31 26 56/.28);border:3px solid rgb(255 255 255/.75)}
+.base u{position:absolute;left:33px;top:33px;width:44px;height:44px;border-radius:50%;background:#fff}
+.bt{position:absolute;pointer-events:auto;touch-action:none;width:84px;height:84px;border-radius:50%;background:var(--amarelo);border:3px solid var(--ink);display:grid;place-items:center;align-content:center;font-size:13px;line-height:1.1;font-weight:800;padding:0}
+.bt.m{width:66px;height:66px;background:var(--creme)}.bt:active{transform:scale(.94)}.bt[data-off=true]{opacity:.5}
+#aviso{position:fixed;inset:0;display:grid;place-items:center;background:rgb(31 26 56/.6);padding:16px;overflow:auto}
+#aviso>div{background:var(--creme);border-radius:22px;padding:24px;width:min(420px,100%);text-align:center}
+#aviso h2{font-size:38px;line-height:1.05;margin:0 0 6px}#aviso img{height:150px;display:block;margin:0 auto 6px}
+#aviso p{margin:0 0 14px}#aviso dl{display:grid;grid-template-columns:1fr auto auto;gap:6px 18px;text-align:left;margin:0 0 18px}#aviso dl *{margin:0}#aviso dd{text-align:right;font-variant-numeric:tabular-nums}
+.outro{background:#ead9b4;width:100%;margin-top:10px;padding:10px}
+@media(max-width:760px){#menu{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(200px,1fr) auto}#menu h1{padding:max(16px,env(safe-area-inset-top)) 0 0 18px;font-size:clamp(34px,11vw,52px)}#painel{grid-column:1;gap:11px;border-radius:22px 22px 0 0;padding:16px 16px max(16px,env(safe-area-inset-bottom));max-height:70dvh;justify-content:flex-start}.op img{height:62px}.placa img{width:38px;height:38px}.placa i{width:66px}#tempo{font-size:24px;padding:6px 10px}.placa .num{font-size:21px}}
+@media(max-height:500px){#painel{justify-content:flex-start;gap:9px;padding-block:12px}.op img{height:52px}#menu h1{font-size:40px}#menu{grid-template-columns:minmax(0,1fr) minmax(0,380px);grid-template-rows:1fr}#painel{grid-column:2;border-radius:0;max-height:none}}
+@media(prefers-reduced-motion:reduce){#grito.on{animation-duration:1.4s}}
+@media (max-height:520px){#jogar{position:sticky;bottom:0;z-index:2}}
+</style></head>
+<body>
+<canvas id="tela"></canvas>
+<div id="menu"><h1>Lá vem a vassoura</h1>
+<div id="painel">
+<fieldset><legend>Você joga com</legend><div class="op" id="op-quem"><button data-v="0"><img alt="" id="r0">Sophia</button><button data-v="1"><img alt="" id="r1">Enzo</button></div></fieldset>
+<fieldset><legend>Jogadores</legend><div class="op" id="op-modo"><button data-v="1">Contra o jogo</button><button data-v="2">Dois jogadores</button></div></fieldset>
+<fieldset><legend>Lugar</legend><div class="op" id="op-mapa"><button data-v="0">Casa</button><button data-v="1">Quintal</button><button data-v="2">Arraial</button></div></fieldset>
+<fieldset id="cx-nivel"><legend>Dificuldade</legend><div class="op" id="op-nivel"><button data-v="0">Fácil</button><button data-v="1">Médio</button><button data-v="2">Difícil</button></div></fieldset>
+<button class="ir" id="jogar">Jogar</button>
+<p class="dica" id="dica"></p></div></div>
+<div id="hud" hidden><div id="topo"><div class="placa" id="p0" style="--cor:var(--sophia)"><img alt=""><div><b>Sophia</b><span class="num">0</span><small></small><i><u></u></i></div></div><div id="tempo" class="num">1:30</div><div class="placa d" id="p1" style="--cor:var(--enzo)"><img alt=""><div><b>Enzo</b><span class="num">0</span><small></small><i><u></u></i></div></div></div>
+<button class="redondo" id="som" aria-label="Som"></button><button class="redondo" id="pausa" aria-label="Pausar"><svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg></button>
+<div class="toque" id="toque"></div><div class="balao" id="b0"></div><div class="balao" id="b1"></div><div id="grito" role="status"></div></div>
+<div id="aviso" hidden><div><img alt="" id="a-img"><h2 id="a-t"></h2><p id="a-p"></p><dl id="a-d"></dl><button class="ir" id="a-ir"></button><button class="outro" id="a-menu">Voltar ao menu</button></div></div>
+<script type="module" src="jogo.js"></script>
+</body></html>

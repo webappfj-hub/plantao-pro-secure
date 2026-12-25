@@ -20,6 +20,7 @@ import artDamas from '@/assets/jogos2/capa-damas.webp';
 import artCartas from '@/assets/jogos2/capa-paciencia.webp';
 import artCaca from '@/assets/jogos2/capa-caca.webp';
 import artOnca from '@/assets/jogos2/capa-onca.webp';
+import artVassoura from '@/assets/jogos2/capa-vassoura.webp';
 import artPinball from '@/assets/jogos2/capa-pinball.webp';
 import './jogos.css';
 
@@ -27,6 +28,7 @@ const GAMES = [
   { id: 'perseguicao', art: artPerseguicao, name: 'Perseguição', text: 'Corrida de viatura. Ligue a sirene para abrir o trânsito e cerque o carro em fuga.' },
   { id: 'evasao', art: artEvasao, name: 'Evasão', text: 'A pé: pule, deslize, chame apoio e alcance quem fugiu.' },
   { id: 'patrulha', art: artPatrulha, name: 'Patrulha Noturna', text: 'Em primeira pessoa, com seis ferramentas, contra o que anda no escuro.' },
+  { id: 'vassoura', art: artVassoura, name: 'Lá vem a vassoura', text: 'Sophia e Enzo num pega-pega: quem leva a vassourada vira quem corre atrás.' },
   { id: 'damas', art: artDamas, name: 'Damas', text: 'Contra o computador' },
   { id: 'paciencia', art: artCartas, name: 'Paciência', text: 'Naipes do plantão' },
   { id: 'caca', art: artCaca, name: 'Caça-palavras', text: 'Contra o relógio' },
@@ -47,13 +49,15 @@ export function Jogos({ onClose, status, overlay }: { onClose: () => void; statu
         <button type="button" onClick={() => (game ? setId(null) : onClose())}><ArrowLeft size={18} aria-hidden />{game ? 'Jogos' : 'Voltar'}</button>
         <h1>{game?.name ?? 'Jogos do plantão'}{game && <small className="jx-dev">por Franc Denis</small>}</h1>
         {status && <b className="jx-status" role="status">{status}</b>}
-        <button type="button" aria-label={mute ? 'Ligar o som' : 'Desligar o som'} onClick={() => { setMuted(!mute); setMute(!mute); }}>{mute ? <VolumeX size={18} /> : <Volume2 size={18} />}</button>
+        {id !== 'vassoura' && <button type="button" aria-label={mute ? 'Ligar o som' : 'Desligar o som'} onClick={() => { setMuted(!mute); setMute(!mute); }}>{mute ? <VolumeX size={18} /> : <Volume2 size={18} />}</button>}
         <Compartilhar />
         <FullscreenButton />
       </header>
       {id === 'perseguicao' && <Perseguicao />}
       {id === 'evasao' && <Evasao />}
       {id === 'patrulha' && <RondaNoturna open onOpenChange={(v) => { if (!v) setId(null); }} status={status} />}
+      {/* Página própria em public/vassoura, com o seu próprio botão de som */}
+      {id === 'vassoura' && <iframe className="jx-quadro" src="/vassoura/index.html" title="Lá vem a vassoura" onLoad={(e) => e.currentTarget.focus()} />}
       {id === 'damas' && <Damas />}
       {id === 'paciencia' && <Paciencia />}
       {id === 'caca' && <CacaPalavras />}
@@ -62,7 +66,7 @@ export function Jogos({ onClose, status, overlay }: { onClose: () => void; statu
       {!id && (
         <>
           <main className="jl">
-            {([['Ação', 0, 3], ['Mesa', 3, 8]] as const).map(([nome, de, ate]) => (
+            {([['Ação', 0, 4], ['Mesa', 4, 9]] as const).map(([nome, de, ate]) => (
               <section key={nome} data-tipo={nome} aria-label={`Jogos de ${nome.toLowerCase()}`}>
                 {GAMES.slice(de, ate).map((g) => (
                   <button key={g.id} type="button" onClick={() => setId(g.id)}>
