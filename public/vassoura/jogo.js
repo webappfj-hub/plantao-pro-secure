@@ -3,8 +3,11 @@ import { T, LX, LZ, cor, malha, caixa, estrela, vassoura, cenario, bolo, fatia }
 import { personagem, NOMES, CORES } from './gente.js';
 import { criarJogo } from './regras.js';
 const $ = (i) => document.getElementById(i), TODOS = [0, 1, 2], MODOS = ['bolo', 'fatias', 'vassoura'], toca = matchMedia('(pointer: coarse)').matches, calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const op = { jogo: 0, quem: 0, quem2: 1, modo: 1, mapa: 0, nivel: 1, som: 1 }; try { Object.assign(op, JSON.parse(localStorage.getItem('bolo_op') || '{}')); } catch { /* começa no padrão */ }
-const guarda = () => { try { localStorage.setItem('bolo_op', JSON.stringify(op)); } catch { /* vale até fechar */ } };
+// Dois jogos na mesma página: ?jogo=bolo abre o do bolo; sem isso, o da vassoura.
+const BOLO = new URLSearchParams(location.search).get('jogo') === 'bolo', CHAVE = BOLO ? 'bolo_op' : 'vassoura_op';
+const op = { jogo: 0, quem: 0, quem2: 1, modo: 1, mapa: 0, nivel: 1, som: 1 }; try { Object.assign(op, JSON.parse(localStorage.getItem(CHAVE) || '{}')); } catch { /* começa no padrão */ }
+op.jogo = BOLO ? op.jogo % 2 : 2; document.title = $('nome').textContent = BOLO ? 'O bolo é meu!' : 'Lá vem a vassoura'; $('op-jogo').lastElementChild.remove(); $('op-jogo').parentElement.hidden = !BOLO;
+const guarda = () => { try { localStorage.setItem(CHAVE, JSON.stringify(op)); } catch { /* vale até fechar */ } };
 
 /* ---------- Palco ---------- */
 const r = new T.WebGLRenderer({ canvas: $('tela'), antialias: true, powerPreference: 'high-performance' }); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap;

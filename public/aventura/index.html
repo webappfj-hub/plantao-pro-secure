@@ -43,7 +43,7 @@ body[data-pe=true] #paineis{width:100%;height:100%;max-height:480px;aspect-ratio
 body[data-pe=true] .painel{position:relative;inset:auto;width:auto;height:100%;flex:1 1 0;transition:flex-grow .3s,filter .25s;border:1px solid var(--ouro);transform:none;overflow:hidden}body[data-pe=true] .painel img{position:absolute;inset:0;object-position:50% 20%}
 body[data-pe=true] .painel[aria-checked=true]{flex-grow:2.6}body[data-pe=true] .painel b{font-size:14px;padding:.45em .7em}
 body[data-pe=true] .p2{order:0}body[data-pe=true] .p0{order:1}body[data-pe=true] .p1{order:2}
-body[data-pe=true] #pe{grid-template-columns:minmax(0,1fr)}body[data-pe=true] #acoes{display:grid;grid-template-columns:1fr 1fr}body[data-pe=true] #jogar{grid-column:1/-1}body[data-pe=true] #acoes .bt{padding-inline:12px}
+body[data-pe=true] #pe{grid-template-columns:minmax(0,1fr)}body[data-pe=true] #acoes{display:grid;grid-template-columns:1fr 2fr}body[data-pe=true] #acoes .bt{padding-inline:12px}
 
 #mapa{background:var(--noite);padding:calc(18px + var(--st)) calc(22px + var(--sr)) calc(18px + var(--sb)) calc(22px + var(--sl));overflow-y:auto;touch-action:pan-y}
 #mapa header{display:flex;align-items:center;gap:16px;max-width:1160px;margin:0 auto 16px}#mapa h2{flex:1;font-size:clamp(24px,3.4vw,38px)}
@@ -119,7 +119,7 @@ body[data-pe=true] #dir{left:14px;right:14px}body[data-pe=true] #cont{margin-rig
   <button type="button" role="radio" class="painel p2" data-h="2"><img src="arte/h2.webp" alt="Isabela lançando um raio"><b>Isabela</b></button>
  </div>
  <div id="pe"><div id="ficha"><h2 id="hnome"></h2><p id="hdica"></p><div class="at"><div>Vida<u><s id="bhp"></s></u></div><div>Ataque<u><s id="batk"></s></u></div><div>Magia<u><s id="bmag"></s></u></div></div></div>
- <div id="acoes"><a class="bt" id="bbolo" href="../vassoura/index.html">Jogo do bolo</a><button type="button" class="bt" id="bmapa">Fases</button><button type="button" class="bt pri" id="jogar"><span></span><small></small></button></div></div>
+ <div id="acoes"><button type="button" class="bt" id="bmapa">Fases</button><button type="button" class="bt pri" id="jogar"><span></span><small></small></button></div></div>
 </main>
 <section id="mapa" class="telacheia" hidden><header><h2>Escolha a fase</h2><button type="button" class="bt paramenu">Voltar</button></header><div id="lista"></div></section>
 <section id="cena" class="telacheia" hidden><div id="cenaimg"></div><div id="cenabt"><button type="button" class="bt" id="cenapula">Pular história</button></div><div id="fala"><i class="rosto" id="cenarosto"></i><div id="cenanome"></div><p id="cenatexto"></p></div><button type="button" id="cenasegue" aria-label="Continuar" style="position:absolute;inset:0;width:100%;height:100%;z-index:1;outline:0"></button></section>

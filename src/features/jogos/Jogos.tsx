@@ -21,6 +21,8 @@ import artCartas from '@/assets/jogos2/capa-paciencia.webp';
 import artCaca from '@/assets/jogos2/capa-caca.webp';
 import artOnca from '@/assets/jogos2/capa-onca.webp';
 import artAventura from '@/assets/jogos2/capa-aventura.webp';
+import artVassoura from '@/assets/jogos2/capa-vassoura.webp';
+import artBolo from '@/assets/jogos2/capa-bolo.webp';
 import artPinball from '@/assets/jogos2/capa-pinball.webp';
 import './jogos.css';
 
@@ -28,7 +30,9 @@ const GAMES = [
   { id: 'perseguicao', art: artPerseguicao, name: 'Perseguição', text: 'Corrida de viatura. Ligue a sirene para abrir o trânsito e cerque o carro em fuga.' },
   { id: 'evasao', art: artEvasao, name: 'Evasão', text: 'A pé: pule, deslize, chame apoio e alcance quem fugiu.' },
   { id: 'patrulha', art: artPatrulha, name: 'Patrulha Noturna', text: 'Em primeira pessoa, com seis ferramentas, contra o que anda no escuro.' },
-  { id: 'aventura', art: artAventura, name: 'Os Heróis da Aventura', text: 'Sophia, Enzo e Isabela em nove fases contra a Feiticeira e o dragão. Traz também o jogo do bolo.' },
+  { id: 'aventura', art: artAventura, name: 'Os Heróis da Aventura', text: 'Sophia, Enzo e Isabela em nove fases contra a Feiticeira e o dragão.' },
+  { id: 'vassoura', art: artVassoura, name: 'Lá vem a vassoura', text: 'Fuja da vassourada' },
+  { id: 'bolo', art: artBolo, name: 'O bolo é meu!', text: 'Tome o bolo e coma' },
   { id: 'damas', art: artDamas, name: 'Damas', text: 'Contra o computador' },
   { id: 'paciencia', art: artCartas, name: 'Paciência', text: 'Naipes do plantão' },
   { id: 'caca', art: artCaca, name: 'Caça-palavras', text: 'Contra o relógio' },
@@ -36,6 +40,8 @@ const GAMES = [
   { id: 'pinball', art: artPinball, name: 'Pinball do Plantão', text: 'Três bolas, uma RONDA' },
 ] as const;
 type Id = (typeof GAMES)[number]['id'];
+/** Jogos com página própria em public/, cada um com o seu botão de som. */
+const PAGINAS: Record<string, string | undefined> = { aventura: '/aventura/index.html', vassoura: '/vassoura/index.html', bolo: '/vassoura/index.html?jogo=bolo' };
 
 /** Área de jogos. `overlay` abre por cima do gestor de rondas, sem interromper a contagem e os alertas. */
 export function Jogos({ onClose, status, overlay }: { onClose: () => void; status?: string; overlay?: boolean }) {
@@ -49,15 +55,14 @@ export function Jogos({ onClose, status, overlay }: { onClose: () => void; statu
         <button type="button" onClick={() => (game ? setId(null) : onClose())}><ArrowLeft size={18} aria-hidden />{game ? 'Jogos' : 'Voltar'}</button>
         <h1>{game?.name ?? 'Jogos do plantão'}{game && <small className="jx-dev">por Franc Denis</small>}</h1>
         {status && <b className="jx-status" role="status">{status}</b>}
-        {id !== 'aventura' && <button type="button" aria-label={mute ? 'Ligar o som' : 'Desligar o som'} onClick={() => { setMuted(!mute); setMute(!mute); }}>{mute ? <VolumeX size={18} /> : <Volume2 size={18} />}</button>}
+        {!PAGINAS[id ?? ''] && <button type="button" aria-label={mute ? 'Ligar o som' : 'Desligar o som'} onClick={() => { setMuted(!mute); setMute(!mute); }}>{mute ? <VolumeX size={18} /> : <Volume2 size={18} />}</button>}
         <Compartilhar />
         <FullscreenButton />
       </header>
       {id === 'perseguicao' && <Perseguicao />}
       {id === 'evasao' && <Evasao />}
       {id === 'patrulha' && <RondaNoturna open onOpenChange={(v) => { if (!v) setId(null); }} status={status} />}
-      {/* Página própria em public/aventura, com o seu próprio botão de som */}
-      {id === 'aventura' && <iframe className="jx-quadro" src="/aventura/index.html" title="Os Heróis da Aventura" onLoad={(e) => e.currentTarget.focus()} />}
+      {game && PAGINAS[game.id] && <iframe className="jx-quadro" src={PAGINAS[game.id]} title={game.name} onLoad={(e) => e.currentTarget.focus()} />}
       {id === 'damas' && <Damas />}
       {id === 'paciencia' && <Paciencia />}
       {id === 'caca' && <CacaPalavras />}
@@ -66,8 +71,8 @@ export function Jogos({ onClose, status, overlay }: { onClose: () => void; statu
       {!id && (
         <>
           <main className="jl">
-            {([['Ação', 0, 4], ['Mesa', 4, 9]] as const).map(([nome, de, ate]) => (
-              <section key={nome} data-tipo={nome} aria-label={`Jogos de ${nome.toLowerCase()}`}>
+            {([['Ação', 0, 4], ['Mesa', 4, 11]] as const).map(([nome, de, ate]) => (
+              <section key={nome} data-tipo={nome} aria-label={nome === 'Ação' ? 'Jogos de ação' : 'Jogos rápidos'}>
                 {GAMES.slice(de, ate).map((g) => (
                   <button key={g.id} type="button" onClick={() => setId(g.id)}>
                     <img src={g.art} alt="" decoding="async" />

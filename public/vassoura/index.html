@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8">
-<title>O bolo é meu!</title>
+<title>Lá vem a vassoura</title>
 <meta name="robots" content="noindex">
 <meta name="claude:search" content="Jogo em 3D com visual de desenho animado em que Sophia, Enzo e Bela disputam um bolo. Três modalidades: tomar o bolo e fugir comendo, levar fatias ao próprio prato e o pega-pega da vassoura. Três cenários, itens, três dificuldades, um ou dois jogadores, no teclado ou no toque.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -24,7 +24,7 @@ fieldset{border:0;margin:0;padding:0}legend{padding:0;margin-bottom:6px;font-wei
 .op button[aria-pressed=true]{background:var(--creme);color:var(--ink)}
 .op img{display:block;width:100%;height:104px;object-fit:contain;margin:0 auto 2px}
 .ir{background:var(--amarelo);color:var(--ink);font-size:26px;padding:12px 20px;width:100%;box-shadow:0 4px 0 #c98f00}
-.dica{margin:0;font-size:14px;line-height:1.45;color:#e9defc}
+.dica{margin:14px 0 0;font-size:14px;line-height:1.45;color:#e9defc}
 #hud{position:fixed;inset:0;pointer-events:none;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
 #topo{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-width:760px;margin:0 auto}
 .placa{display:flex;align-items:center;gap:8px;background:var(--creme);border-radius:14px;padding:4px 10px 4px 4px;border:3px solid var(--cor);position:relative}
@@ -57,12 +57,11 @@ fieldset{border:0;margin:0;padding:0}legend{padding:0;margin-bottom:6px;font-wei
 @media(max-width:760px){#menu{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(200px,1fr) auto}#menu h1{padding:max(16px,env(safe-area-inset-top)) 0 0 18px;font-size:clamp(34px,11vw,52px)}#painel{grid-column:1;gap:11px;border-radius:22px 22px 0 0;padding:16px 16px max(16px,env(safe-area-inset-bottom));max-height:70dvh;justify-content:flex-start}.op img{height:66px}#topo{gap:5px}.placa{gap:5px;padding:3px 5px 3px 3px;border-width:2px}.placa img{width:34px;height:44px}.placa b{font-size:13px}.placa small{font-size:12px}#tempo{font-size:23px;padding:5px 11px}.placa .num{font-size:19px}}
 @media(max-height:500px){#painel{justify-content:flex-start;gap:9px;padding-block:12px}.op img{height:52px}#menu h1{font-size:40px}#menu{grid-template-columns:minmax(0,1fr) minmax(0,380px);grid-template-rows:1fr}#painel{grid-column:2;border-radius:0;max-height:none}}
 @media(prefers-reduced-motion:reduce){#grito.on{animation-duration:1.4s}}
-#jogar{box-shadow:0 4px 0 #c98f00,0 26px 0 var(--roxo);position:sticky;bottom:0;z-index:2;flex:none}#op-jogo{grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr))}#op-jogo svg{display:block;width:34px;height:34px;margin:0 auto 2px}@media(max-height:500px){#tempo{margin-top:4px;font-size:22px}.placa img{width:40px;height:40px}#meta{top:122px;font-size:15px}}
-.volta{color:var(--creme);text-align:center;padding:11px;font-weight:800;text-underline-offset:3px}.volta:focus-visible{outline:3px solid #fff}
+#jogar{box-shadow:0 4px 0 #c98f00,0 26px 0 var(--roxo);position:sticky;bottom:0;z-index:2;flex:none}#op-jogo{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}#op-jogo svg{display:block;width:34px;height:34px;margin:0 auto 2px}@media(max-height:500px){#tempo{margin-top:4px;font-size:22px}.placa img{width:40px;height:40px}#meta{top:122px;font-size:15px}}
 </style></head>
 <body>
 <canvas id="tela"></canvas>
-<div id="menu"><h1>O bolo é meu!</h1>
+<div id="menu"><h1 id="nome">Lá vem a vassoura</h1>
 <div id="painel">
 <fieldset><legend>Modalidade</legend><div class="op" id="op-jogo"><button data-v="0"><svg viewBox="0 0 34 34" aria-hidden="true"><path d="M5 15h24v13H5z" fill="#f3d489"/><path d="M5 20h24v3H5z" fill="#5a3021"/><path d="M4 15a13 6 0 0 1 26 0v2q-2 4-4 0-2 4-4.5 0-2 4-4.5 0-2 4-4.5 0-2 4-4.5 0-2 4-4 0z" fill="#f25aa0"/><circle cx="17" cy="9" r="3" fill="#e0344a"/></svg>Toma o bolo</button><button data-v="1"><svg viewBox="0 0 34 34" aria-hidden="true"><ellipse cx="17" cy="27" rx="15" ry="4" fill="#fff" stroke="#b9a98a"/><path d="M7 25V14l20-4v13z" fill="#f3d489"/><path d="M7 19.5 27 16v3L7 22.5z" fill="#5a3021"/><path d="m7 14 9-7 11 3-20 6z" fill="#f25aa0"/></svg>Enche o prato</button><button data-v="2"><svg viewBox="0 0 34 34" aria-hidden="true"><path d="M28 4 16 17" stroke="#d98a3d" stroke-width="3" stroke-linecap="round"/><path d="m13 14 7 7-6 10L3 20z" fill="#ffc933"/><path d="m12 15 7 7" stroke="#e0344a" stroke-width="3"/></svg>Vassoura</button></div></fieldset>
 <fieldset><legend id="l-quem">Você joga com</legend><div class="op" id="op-quem"><button data-v="0"><img alt="" id="r0">Sophia</button><button data-v="1"><img alt="" id="r1">Enzo</button><button data-v="2"><img alt="" id="r2">Bela</button></div></fieldset>
@@ -71,7 +70,6 @@ fieldset{border:0;margin:0;padding:0}legend{padding:0;margin-bottom:6px;font-wei
 <fieldset><legend>Lugar</legend><div class="op" id="op-mapa"><button data-v="0">Casa</button><button data-v="1">Quintal</button><button data-v="2">Arraial</button></div></fieldset>
 <fieldset><legend>Dificuldade</legend><div class="op" id="op-nivel"><button data-v="0">Fácil</button><button data-v="1">Médio</button><button data-v="2">Difícil</button></div></fieldset>
 <button class="ir" id="jogar">Jogar</button>
-<a class="volta" href="../aventura/index.html">Voltar para a aventura</a>
 <p class="dica" id="dica"></p></div></div>
 <div id="hud" hidden><div id="topo"><div class="placa" id="p0" style="--cor:var(--sophia)"><img alt=""><div><b>Sophia</b><span class="num">0</span><small></small><i><u></u></i></div></div><div class="placa" id="p1" style="--cor:var(--enzo)"><img alt=""><div><b>Enzo</b><span class="num">0</span><small></small><i><u></u></i></div></div><div class="placa" id="p2" style="--cor:var(--bela)"><img alt=""><div><b>Bela</b><span class="num">0</span><small></small><i><u></u></i></div></div></div><div id="tempo" class="num">1:30</div>
 <button class="redondo" id="som" aria-label="Som"></button><button class="redondo" id="pausa" aria-label="Pausar"><svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg></button>
