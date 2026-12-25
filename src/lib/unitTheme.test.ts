@@ -22,8 +22,13 @@ describe('tema por unidade', () => {
 
 describe('escala por unidade', () => {
   it('Feijó e as demais estão em equipes diferentes', () => {
-    const now = new Date('2026-12-22T04:00:00Z');
-    expect(getDutyTeam(now, 'feijo').team).toBe('BRAVO');
-    expect(getDutyTeam(now, 'acre').team).toBe('CHARLIE');
+    const now = new Date('2026-12-25T00:00:00Z'); // 19h de 24/12 no Acre
+    const amanha = new Date('2026-12-25T12:00:00Z'); // 07h de 25/12, troca de equipe
+    expect(getDutyTeam(now, 'feijo').team).toBe('ALFA');
+    expect(getDutyTeam(amanha, 'feijo').team).toBe('BRAVO');
+    for (const u of UNITS.filter((k) => k.slug !== 'feijo')) {
+      expect(getDutyTeam(now, u.slug).team, u.name).toBe('DELTA');
+      expect(getDutyTeam(amanha, u.slug).team, u.name).toBe('ALFA');
+    }
   });
 });

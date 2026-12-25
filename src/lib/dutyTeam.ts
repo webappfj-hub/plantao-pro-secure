@@ -8,13 +8,13 @@ const DAY = 86_400_000;
 const SHIFT_START_UTC = 12 * 3_600_000; // 07h em Rio Branco = 12h UTC
 const ANCHOR_IDX = Math.floor(Date.UTC(2026, 9, 8) / DAY);
 
-/** O ciclo acima é o do CS Feijó. As demais unidades estão um turno à frente (Feijó Bravo, demais Charlie). */
+/** O ciclo acima é o do CS Feijó. As demais unidades estão um turno atrás: em 24/12/2026, Feijó Alfa e demais Delta. */
 let currentUnit = 'feijo';
 export function setDutyUnit(slug: string) { currentUnit = slug; }
 
 export function getDutyTeam(now: Date, unit: string = currentUnit): { team: TeamKey; next: TeamKey; msToChange: number } {
   const idx = Math.floor((now.getTime() - SHIFT_START_UTC) / DAY);
-  const i = (((idx - ANCHOR_IDX + (unit === 'feijo' ? 0 : 1)) % 4) + 4) % 4;
+  const i = (((idx - ANCHOR_IDX + (unit === 'feijo' ? 0 : -1)) % 4) + 4) % 4;
   return {
     team: DUTY_ORDER[i],
     next: DUTY_ORDER[(i + 1) % 4],
