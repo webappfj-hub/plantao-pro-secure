@@ -1,68 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { ExternalLink } from "lucide-react";
-import { Button } from "@/components/ui/button";
-
-/** Ilustração institucional — duas janelas do navegador em conflito, uma
- * travada por um cadeado. Mesmo idioma visual (gradientes/bisel) dos outros
- * emblemas táticos do app (ver RoundsManager.tsx: useEmblemFx). */
-function DuplicateTabIllustration() {
-  return (
-    <svg viewBox="0 0 160 120" className="h-28 w-36 shrink-0" aria-hidden role="img">
-      <defs>
-        <linearGradient id="dtg-back" x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0%" stopColor="#334155" />
-          <stop offset="100%" stopColor="#0f172a" />
-        </linearGradient>
-        <linearGradient id="dtg-front" x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0%" stopColor="#1e293b" />
-          <stop offset="100%" stopColor="#020617" />
-        </linearGradient>
-        <radialGradient id="dtg-glow" cx="50%" cy="45%" r="60%">
-          <stop offset="0%" stopColor="#f59e0b" stopOpacity="0.55" />
-          <stop offset="100%" stopColor="#f59e0b" stopOpacity="0" />
-        </radialGradient>
-        <linearGradient id="dtg-lock" x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0%" stopColor="#fde68a" />
-          <stop offset="100%" stopColor="#d97706" />
-        </linearGradient>
-      </defs>
-
-      {/* Janela de fundo (aba "fantasma" tentando abrir) */}
-      <g transform="translate(14 8) rotate(-4 60 50)" opacity="0.85">
-        <rect x="0" y="0" width="120" height="86" rx="8" fill="url(#dtg-back)" stroke="#475569" strokeWidth="1.2" />
-        <rect x="0" y="0" width="120" height="16" rx="8" fill="#1e293b" />
-        <circle cx="10" cy="8" r="2.2" fill="#64748b" />
-        <circle cx="18" cy="8" r="2.2" fill="#64748b" />
-        <circle cx="26" cy="8" r="2.2" fill="#64748b" />
-        <rect x="10" y="28" width="70" height="6" rx="3" fill="#475569" />
-        <rect x="10" y="42" width="94" height="5" rx="2.5" fill="#334155" />
-        <rect x="10" y="53" width="94" height="5" rx="2.5" fill="#334155" />
-        <rect x="10" y="64" width="60" height="5" rx="2.5" fill="#334155" />
-      </g>
-
-      {/* Janela ativa (a aba original, em foco) */}
-      <g transform="translate(30 24)">
-        <rect x="0" y="0" width="120" height="86" rx="8" fill="url(#dtg-front)" stroke="#f59e0b" strokeOpacity="0.55" strokeWidth="1.4" />
-        <rect x="0" y="0" width="120" height="16" rx="8" fill="#0b1120" />
-        <circle cx="10" cy="8" r="2.4" fill="#f59e0b" fillOpacity="0.85" />
-        <circle cx="18" cy="8" r="2.4" fill="#f59e0b" fillOpacity="0.55" />
-        <circle cx="26" cy="8" r="2.4" fill="#f59e0b" fillOpacity="0.3" />
-        <rect x="10" y="28" width="70" height="6" rx="3" fill="#f59e0b" fillOpacity="0.7" />
-        <rect x="10" y="42" width="94" height="5" rx="2.5" fill="#334155" />
-        <rect x="10" y="53" width="94" height="5" rx="2.5" fill="#334155" />
-      </g>
-
-      {/* Auréola de alerta + cadeado central, sobre as duas janelas */}
-      <circle cx="80" cy="60" r="34" fill="url(#dtg-glow)" />
-      <g transform="translate(80 60)">
-        <rect x="-13" y="-2" width="26" height="20" rx="4" fill="url(#dtg-lock)" stroke="#78350f" strokeWidth="1.2" />
-        <path d="M-8 -2 V-10 a8 8 0 0 1 16 0 V-2" fill="none" stroke="url(#dtg-lock)" strokeWidth="3.4" strokeLinecap="round" />
-        <circle cx="0" cy="7" r="2.6" fill="#78350f" />
-        <rect x="-1.1" y="8" width="2.2" height="6" rx="1" fill="#78350f" />
-      </g>
-    </svg>
-  );
-}
+import { AppWindow, MonitorCheck } from "lucide-react";
+import fundo from "@/assets/midias/ronda-noturna.webp";
 
 /**
  * SingleTabGuard
@@ -76,6 +14,8 @@ function DuplicateTabIllustration() {
  *  - Usa BroadcastChannel para negociar entre abas do mesmo browser.
  *  - Nova aba envia "ping"; abas existentes respondem "pong".
  *  - Se receber "pong" em <=500ms, esta aba é bloqueada.
+ *  - A aba bloqueada continua perguntando; quando a dona some, ela abre sozinha.
+ *  - "Usar nesta aba" manda "take": a dona se bloqueia e esta recarrega como dona.
  *  - Fallback via localStorage heartbeat (para browsers sem BroadcastChannel).
  */
 
@@ -87,7 +27,32 @@ const HEARTBEAT_STALE_MS = 4000;
 type Msg =
   | { type: "ping"; id: string; ts: number }
   | { type: "pong"; id: string; ts: number }
-  | { type: "focus-request"; id: string };
+  | { type: "focus-request"; id: string }
+  | { type: "take"; id: string };
+
+const enviar = (msg: Msg) => {
+  try {
+    const bc = new BroadcastChannel(CHANNEL);
+    bc.postMessage(msg);
+    setTimeout(() => bc.close(), 200);
+  } catch {
+    /* sem BroadcastChannel não há bloqueio */
+  }
+};
+
+/** O navegador não deixa um site trocar de aba: a dona marca o próprio título para ser achada. */
+const MARCA = "▶ ABERTO AQUI";
+function marcarTitulo() {
+  if (document.title === MARCA) return;
+  const antes = document.title;
+  document.title = MARCA;
+  const volta = () => {
+    if (document.hidden) return;
+    document.removeEventListener("visibilitychange", volta);
+    if (document.title === MARCA) document.title = antes;
+  };
+  document.addEventListener("visibilitychange", volta);
+}
 
 function newTabId() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -96,6 +61,8 @@ function newTabId() {
 export function SingleTabGuard({ children }: { children: React.ReactNode }) {
   const [blocked, setBlocked] = useState(false);
   const [ready, setReady] = useState(false);
+  /** Esta aba era a dona e outra assumiu o lugar. */
+  const [cedida, setCedida] = useState(false);
   // Espelha `blocked` para uso dentro do handler de BroadcastChannel, que é
   // registrado uma única vez (closure fixa). Ler o estado diretamente ali
   // sempre via a versão do primeiro render, fazendo esta instância ecoar
@@ -110,10 +77,13 @@ export function SingleTabGuard({ children }: { children: React.ReactNode }) {
     let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
     let decideTimeout: ReturnType<typeof setTimeout> | null = null;
     let disposed = false;
+    let dona = false;
 
     const markBlocked = () => {
       if (disposed) return;
       blockedRef.current = true;
+      dona = false;
+      if (heartbeatTimer) clearInterval(heartbeatTimer);
       setBlocked(true);
       setReady(true);
       // Uma aba bloqueada nunca deve voltar a responder "pong": ela não é
@@ -130,6 +100,7 @@ export function SingleTabGuard({ children }: { children: React.ReactNode }) {
     const markOwner = () => {
       if (disposed) return;
       blockedRef.current = false;
+      dona = true;
       setBlocked(false);
       setReady(true);
       // Escreve heartbeat inicial imediatamente.
@@ -176,15 +147,21 @@ export function SingleTabGuard({ children }: { children: React.ReactNode }) {
         const msg = ev.data;
         if (!msg || msg.id === myId) return;
         if (msg.type === "ping") {
-          // Alguém está entrando — se somos os donos, respondemos "pong".
-          if (!blockedRef.current && !disposed) {
+          // Alguém está entrando — se somos os donos, respondemos "pong". Duas abas
+          // abrindo juntas: só a mais antiga responde, para não se bloquearem as duas.
+          if (!blockedRef.current && !disposed && (dona || myId < msg.id)) {
             bc?.postMessage({ type: "pong", id: myId, ts: Date.now() } as Msg);
           }
         } else if (msg.type === "pong") {
           // Outra aba já é dona: nós somos o duplicado.
           markBlocked();
           if (decideTimeout) clearTimeout(decideTimeout);
+        } else if (msg.type === "take") {
+          setCedida(true);
+          markBlocked();
+          cleanupHeartbeat();
         } else if (msg.type === "focus-request") {
+          marcarTitulo();
           // Outra aba pediu foco (fluxo raro; principalmente para janela original).
           try {
             window.focus();
@@ -239,8 +216,23 @@ export function SingleTabGuard({ children }: { children: React.ReactNode }) {
         /* ignore */
       }
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Bloqueada: pergunta se a dona ainda existe. Sem resposta por uns 10 s, esta aba abre.
+  useEffect(() => {
+    if (!blocked || typeof BroadcastChannel === "undefined") return;
+    const bc = new BroadcastChannel(CHANNEL);
+    let semResposta = 0;
+    bc.onmessage = (ev: MessageEvent<Msg>) => {
+      if (ev.data?.type === "pong") semResposta = 0;
+    };
+    const t = setInterval(() => {
+      if (semResposta >= 4) { clearInterval(t); window.location.reload(); return; }
+      semResposta += 1;
+      bc.postMessage({ type: "ping", id: "zz-vigia", ts: Date.now() } as Msg);
+    }, 2500);
+    return () => { clearInterval(t); bc.close(); };
+  }, [blocked]);
 
   if (!ready) {
     // Renderiza nada durante a negociação (~500ms) para não iniciar auth/queries
@@ -248,46 +240,39 @@ export function SingleTabGuard({ children }: { children: React.ReactNode }) {
     return null;
   }
 
-  if (blocked) {
-    return (
-      <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/95 p-6 text-slate-100 backdrop-blur-xl">
-        <div className="tactical-cards w-full max-w-md rounded-lg border border-amber-500/40 bg-slate-900/90 p-6 shadow-2xl">
-          <div className="mb-4 flex flex-col items-center text-center">
-            <DuplicateTabIllustration />
-            <h1 className="mt-2 font-mono text-sm uppercase tracking-[0.22em] text-amber-400">
-              Aba duplicada detectada
-            </h1>
-          </div>
-          <p className="mb-2 text-center text-sm leading-relaxed text-slate-300">
-            O <b>Plantão Pro</b> já está aberto em outra aba deste navegador.
-          </p>
-          <p className="mb-5 text-center text-xs leading-relaxed text-slate-400">
-            Para evitar conflitos de sessão e contagens duplicadas de rondas e
-            plantões, o sistema não pode ficar aberto em mais de uma aba ao
-            mesmo tempo. Volte para a aba original — esta aqui fica bloqueada
-            até que ela seja fechada.
-          </p>
-          <Button
-            variant="outline"
-            className="w-full border-amber-500/40 text-amber-300 hover:bg-amber-500/10"
-            onClick={() => {
-              try {
-                const bc = new BroadcastChannel(CHANNEL);
-                bc.postMessage({ type: "focus-request", id: "duplicate" });
-                setTimeout(() => bc.close(), 200);
-              } catch {
-                /* ignore */
-              }
-              window.close();
-            }}
-          >
-            <ExternalLink className="mr-2 h-4 w-4" />
-            Ir para a aba original
-          </Button>
-        </div>
-      </div>
-    );
-  }
+  if (blocked) return <AvisoAba cedida={cedida} />;
 
   return <>{children}</>;
+}
+
+/** Aviso de tela cheia: a foto da ronda de um lado, o recado e as duas saídas do outro. */
+function AvisoAba({ cedida }: { cedida: boolean }) {
+  const [procura, setProcura] = useState(false);
+  const usarAqui = () => {
+    enviar({ type: "take", id: "duplicate" });
+    setTimeout(() => window.location.reload(), 350);
+  };
+  const irParaOutra = () => {
+    enviar({ type: "focus-request", id: "duplicate" });
+    setProcura(true);
+    // Só fecha quando foi o próprio site que abriu esta aba.
+    window.close();
+  };
+  return (
+    <main className="at" role="alertdialog" aria-labelledby="at-titulo" aria-describedby="at-texto">
+      <img src={fundo} alt="" />
+      <div className="at-corpo">
+        <p className="at-marca">Plantão<b>Pro</b></p>
+        <h1 id="at-titulo">{cedida ? "O plantão continua em outra aba" : "O PlantãoPro já está aberto em outra aba"}</h1>
+        <p id="at-texto">Só uma aba funciona por vez, para as rondas não contarem em dobro e a sua sessão não cair.</p>
+        <div className="at-acoes">
+          <button type="button" className="at-usar" onClick={usarAqui}><MonitorCheck size={20} aria-hidden />{cedida ? "Voltar para esta aba" : "Usar nesta aba"}</button>
+          <button type="button" className="at-ir" onClick={irParaOutra}><AppWindow size={20} aria-hidden />Achar a outra aba</button>
+        </div>
+        <p className="at-nota" role="status" data-achar={procura}>
+          {procura ? <>No alto do navegador, procure a aba com o nome <b>{MARCA}</b>.</> : "Ao usar esta, a outra é pausada e o que não foi salvo nela se perde. Se você fechar a outra, esta abre sozinha em alguns segundos."}
+        </p>
+      </div>
+    </main>
+  );
 }
