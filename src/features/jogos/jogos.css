@@ -555,6 +555,8 @@ body:has(.jx-play) { background: #0b0e13; }
 
 /* Jogo que roda em página própria */
 .jx.jx-play:has(.jx-quadro) { display: flex; flex-direction: column; overflow: hidden; } .jx.jx-play:has(.jx-quadro) > header { flex: none; width: 100%; }
+/* No iPhone com o app instalado, o que passa da altura informada pelo sistema é cortado dentro do quadro */
+:root[style*='--tela'] .jx.jx-play:has(.jx-quadro) { height: 100dvh; padding-bottom: 0; }
 .jx-quadro { flex: 1 1 0; min-height: 0; width: 100%; border: 0; border-radius: 12px; background: #9ab4cc; }
 @media (min-width: 901px) and (max-width: 1240px) { .jl [data-tipo='Mesa'] button { padding: 10px; } .jl [data-tipo='Mesa'] b { font-size: .9375rem; } }
 @media (max-width: 900px), (max-height: 539px) { .jl [data-tipo='Ação'] button:last-child { grid-column: 1 / -1; } .jx-quadro { border-radius: 0; } }
