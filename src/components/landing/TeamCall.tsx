@@ -130,14 +130,14 @@ export function TeamCall({ loggedIn, onPick }: { loggedIn: boolean; onPick: (t: 
             data-called={call === t}
             data-open={i === picked % 4}
             data-duty={i === 0}
-            aria-label={`Equipe ${TEAM_NAME[t]}. ${loggedIn ? 'Abrir painel' : 'Entrar'}`}
+            aria-label={`Equipe ${TEAM_NAME[t]}. ${loggedIn ? 'Abrir painel' : 'Ver escala'}`}
             onPointerEnter={(e) => e.pointerType === 'mouse' && order[picked % 4] !== t && pick(i)}
             onFocus={() => order[picked % 4] !== t && pick(i)}
             onClick={() => onPick(t)}
           >
             <img src={TEAM_PHOTO[t]} alt="" />
             <span className="tc-id" aria-hidden><TeamPatch team={t} size={38} />{i === 0 && <span className="tc-badge"><i />De serviço</span>}</span>
-            <span className="tc-name"><b>{TEAM_NAME[t]}</b><small><u>{feira(dayAt(i))}, {dayMonthShort(dayAt(i))}</u>{i === 0 ? 'De serviço até as 07:00' : i === 1 ? 'Próximo plantão, 07:00' : `Daqui a ${i} dias`}</small><em>{loggedIn ? 'Abrir painel' : 'Entrar'}</em></span>
+            <span className="tc-name"><b>{TEAM_NAME[t]}</b><small><u>{feira(dayAt(i))}, {dayMonthShort(dayAt(i))}</u>{i === 0 ? 'De serviço até as 07:00' : i === 1 ? 'Próximo plantão, 07:00' : `Daqui a ${i} dias`}</small><em>{loggedIn ? 'Abrir painel' : 'Ver escala'}</em></span>
           </button>
         ))}
       </div>

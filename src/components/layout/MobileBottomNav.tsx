@@ -50,7 +50,8 @@ export function MobileBottomNav() {
             onClick={(e) => {
               if (locked) {
                 e.preventDefault();
-                navigate(`/?login=1&feature=${encodeURIComponent(item.label)}`);
+                // A escala do mês é aberta a todos; o resto pede a matrícula.
+                navigate(item.label === 'Escala' ? '/?area=escala' : `/?login=1&feature=${encodeURIComponent(item.label)}`);
               }
             }}
             className={cn(

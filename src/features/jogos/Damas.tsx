@@ -44,14 +44,24 @@ export function Damas() {
   const reset = () => { setBoard(newBoard()); setTurn(1); setSel(null); };
   const count = (s: 1 | -1) => board.filter((p) => p * s > 0).length;
 
+  // Barra de cada jogador: nome e as pedras que já capturou.
+  const lado = (s: 1 | -1) => (
+    <div className="dm-lado" data-vez={!over && turn === s}>
+      <b>{s === 1 ? 'Você' : 'Computador'}</b>
+      <span aria-label={`${12 - count(s === 1 ? -1 : 1)} capturadas`}>{Array.from({ length: 12 - count(s === 1 ? -1 : 1) }, (_, i) => <i key={i} data-side={s === 1 ? 'cpu' : 'me'} />)}</span>
+      <strong>{count(s)}</strong>
+    </div>
+  );
+
   return (
-    <div className="jx-game">
+    <div className="jx-game dm" data-rank={depth}>
       <div className="jx-tools">
         <p role="status">{over ? (turn === 1 ? 'O computador venceu.' : 'Você venceu!') : turn === -1 ? 'Computador pensando…' : mine[0]?.taken.length ? 'Sua vez: captura obrigatória' : 'Sua vez'}</p>
         <span>Você {count(1)} × {count(-1)} Computador</span>
         {LEVELS.map(([name, d]) => <button key={name} type="button" aria-pressed={depth === d} onClick={() => setDepth(d)}>{name}</button>)}
         <button type="button" onClick={reset}><RotateCcw size={16} aria-hidden />Nova partida</button>
       </div>
+      {lado(-1)}
       <div className="jx-board" data-rank={depth}>
         {board.map((p, i) => {
           const dark = (Math.floor(i / 8) + i) % 2 === 1;
@@ -64,6 +74,7 @@ export function Damas() {
           );
         })}
       </div>
+      {lado(1)}
     </div>
   );
 }

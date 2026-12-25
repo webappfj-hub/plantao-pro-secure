@@ -11,10 +11,10 @@ import { TEAM_NAME } from '@/components/landing/schedule';
 import { cn } from '@/lib/utils';
 import { TEAM_PHOTO } from '@/components/landing/TeamCall';
 
-interface Shortcut { label: string; icon: LucideIcon; href: string; open?: boolean }
+interface Shortcut { label: string; icon: LucideIcon; href: string; open?: boolean; visitante?: string }
 
 const TOOLS: Shortcut[] = [
-  { label: 'Minha escala', icon: CalendarDays, href: '/agent-panel?tab=plantoes' },
+  { label: 'Minha escala', icon: CalendarDays, href: '/agent-panel?tab=plantoes', visitante: '/?area=escala' },
   { label: 'Banco de horas', icon: Clock, href: '/agent-panel?tab=bh' },
   { label: 'Permutas', icon: ArrowLeftRight, href: '/agent-panel?tab=permutas' },
   { label: 'Chat da equipe', icon: MessageCircle, href: '/agent-panel?tab=chat' },
@@ -38,7 +38,7 @@ export function AgentQuickServicesMenu({ className, variant = 'floating' }: { cl
   const isAuthed = !!user || !!masterSession;
   const duty = getDutyTeam(getServerDate());
   // Visitante vê tudo; o que exige cadastro leva à identificação por matrícula.
-  const go = (s: Shortcut) => navigate(isAuthed || s.open ? s.href : `/?login=1&feature=${encodeURIComponent(s.label)}`);
+  const go = (s: Shortcut) => navigate(isAuthed || s.open ? s.href : s.visitante ?? `/?login=1&feature=${encodeURIComponent(s.label)}`);
 
   return (
     <Sheet>
@@ -61,7 +61,7 @@ export function AgentQuickServicesMenu({ className, variant = 'floating' }: { cl
           <nav className="fd-rows" aria-label="Ferramentas">
             {TOOLS.map((s) => (
               <SheetClose asChild key={s.label}>
-                <button type="button" onClick={() => go(s)}><s.icon size={20} aria-hidden /><span>{s.label}</span>{isAuthed ? <ChevronRight size={17} aria-hidden /> : <Lock size={14} aria-label="Exige matrícula" />}</button>
+                <button type="button" onClick={() => go(s)}><s.icon size={20} aria-hidden /><span>{s.label}</span>{isAuthed || s.visitante ? <ChevronRight size={17} aria-hidden /> : <Lock size={14} aria-label="Exige matrícula" />}</button>
               </SheetClose>
             ))}
           </nav>

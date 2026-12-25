@@ -23,7 +23,7 @@
 /* Direcional: só em telas de toque. Faz do jogo um app de tela fixa, sem rolagem. */
 .jg-pad { display: none; }
 @media (pointer: coarse), (max-width: 760px) {
-  .jg-pad { display: grid; grid-template: ". u ." 64px "l . r" 64px ". d ." 64px / 76px 76px 76px; gap: 6px; justify-content: center; padding: 10px 0 calc(12px + env(safe-area-inset-bottom)); background: hsl(var(--uh) calc(64% * var(--us)) 9%); touch-action: none; }
+  .jg-pad { display: grid; grid-template: ". u ." 48px "l d r" 48px / 68px 68px 68px; gap: 6px; justify-content: center; padding: 6px 0 calc(8px + env(safe-area-inset-bottom)); background: hsl(var(--uh) calc(64% * var(--us)) 9%); touch-action: none; }
   .jg-pad button { display: grid; place-items: center; border-radius: 14px; background: hsl(var(--uh) calc(58% * var(--us)) 24%); color: #fff; touch-action: none; -webkit-touch-callout: none; transition: background-color .08s, transform .08s; }
   .jg-pad button:active { background: var(--ac); color: hsl(var(--uh) calc(61% * var(--us)) 12%); transform: scale(.94); }
 }

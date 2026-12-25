@@ -139,12 +139,11 @@ export default function Index() {
 
 
   const [selectedTeam, setSelectedTeam] = useState<string | null>(null);
-  const [showCpfCheck, setShowCpfCheck] = useState(false);
   // Verificação disparada a partir de um item bloqueado da barra lateral
   // (ex.: "Banco de Horas" sem estar logado) — se a matrícula não for
   // encontrada, mostra aviso discreto em vez de abrir o cadastro, já que
   // a intenção do visitante era acessar a função, não se cadastrar.
-  const [restrictedFeatureLabel, setRestrictedFeatureLabel] = useState<string | null>(null);
+  const [pedido, setPedido] = useState<{ nome: string } | null>(null);
   const [showRegistration, setShowRegistration] = useState(false);
   const [showLogin, setShowLogin] = useState(false);
   const [showMasterLogin, setShowMasterLogin] = useState(false);
@@ -170,9 +169,7 @@ export default function Index() {
   const [adminPassword, setAdminPassword] = useState('');
 
   // CPF check
-  const [checkCpf, setCheckCpf] = useState('');
   const [foundAgent, setFoundAgent] = useState<{ name: string; team: string | null; unit?: string | null } | null>(null);
-  const [isSearchingAgent, setIsSearchingAgent] = useState(false);
   
   // Login form
   const [loginCpf, setLoginCpf] = useState('');
@@ -281,24 +278,15 @@ export default function Index() {
     return () => window.removeEventListener('open-master-login', handler);
   }, []);
 
-  // Chegou de um item bloqueado da barra lateral (visitante clicou em algo
-  // que exige login, em qualquer página do app) — abre direto a tela de
-  // identificação por matrícula, já sabendo qual função motivou o clique.
-  // Depende de `location.search`, não só roda no mount: clicar num item
-  // bloqueado enquanto JÁ está na home só troca a query string (mesma
-  // rota "/"), sem remontar a página — sem essa dependência o diálogo
-  // nunca abria nesse caso.
+  // Item bloqueado, em qualquer página: leva ao campo "Entre com a sua matrícula",
+  // já dizendo qual função motivou o clique. O navigate limpa o endereço também no
+  // roteador; sem isso, trocar de aba trazia o pedido de login de volta.
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     if (params.get('login') !== '1') return;
-    const feature = params.get('feature');
-    setRestrictedFeatureLabel(feature || 'Esta função');
-    setSelectedTeam(null);
-    setCheckCpf('');
-    setFoundAgent(null);
-    setShowCpfCheck(true);
-    window.history.replaceState(null, '', window.location.pathname);
-  }, [location.search]);
+    setPedido({ nome: params.get('feature') || 'esta função' });
+    navigate('/', { replace: true });
+  }, [location.search, navigate]);
 
   useEffect(() => {
     if (isLoading || !user) return;
@@ -438,30 +426,6 @@ export default function Index() {
     }
   }, [formData.cpf]);
 
-  // Smart prefill when dialogs open (no auto-submit, to avoid race conditions)
-  const [prefillAttempted, setPrefillAttempted] = useState(false);
-
-  useEffect(() => {
-    if (!showCpfCheck) {
-      setPrefillAttempted(false);
-      return;
-    }
-
-    if (prefillAttempted) return;
-    const lastCpf = readLastCpf();
-    if (!lastCpf) {
-      setPrefillAttempted(true);
-      return;
-    }
-
-    // Only prefill if user hasn't typed anything yet
-    if (!checkCpf) {
-      setPrefillAttempted(true);
-      // Reuse the existing real-time lookup flow (modo silencioso)
-      handleCpfInputChange(lastCpf, true);
-    }
-  }, [showCpfCheck, prefillAttempted, checkCpf]);
-
   useEffect(() => {
     if (!showLogin) return;
 
@@ -487,93 +451,14 @@ export default function Index() {
   };
 
 
-  const handleTeamClick = (team: string) => {
-    setSelectedTeam(team);
-    setShowCpfCheck(true);
-    setCheckCpf('');
-    setFoundAgent(null);
-  };
-
-  // Real-time CPF search with auto-login for registered agents
-  // `silent` = chamada automática (prefill). Nunca fecha o diálogo nem dispara
-  // o alerta de "equipe incorreta" — evita travar a UI logo após clicar no card
-  // quando o último CPF salvo pertence a outra equipe.
-  const handleCpfInputChange = async (value: string, silent: boolean = false) => {
-    const formatted = value.replace(/\D/g, '').slice(0, 6);
-    setCheckCpf(formatted);
-
-    const cleanCpf = formatted;
-
-    if (cleanCpf.length === 6) {
-      setIsSearchingAgent(true);
-      try {
-        const { data: searchRows } = await (supabase as any)
-          .rpc('lookup_agent_for_login', { _cpf: cleanCpf });
-        const raw = Array.isArray(searchRows) && searchRows.length ? searchRows[0] : null;
-
-        const unitLabel = raw?.unit_name
-          ? (raw.unit_municipality ? `${raw.unit_name} — ${raw.unit_municipality}` : raw.unit_name)
-          : null;
-        const data = raw ? { name: raw.name, team: raw.team, unit: unitLabel } : null;
-
-
-        // Prefill silencioso com CPF de outra equipe → descarta e libera input
-        if (silent && selectedTeam && data && data.team && data.team !== selectedTeam) {
-          setCheckCpf('');
-          setFoundAgent(null);
-          setIsSearchingAgent(false);
-          return;
-        }
-
-        setFoundAgent(data);
-        
-        // Auto-login: If agent exists and belongs to selected team, auto-proceed to login
-        if (data && data.team && (!selectedTeam || data.team === selectedTeam)) {
-          // Small delay to show found status, then auto-proceed
-          setTimeout(() => {
-            setShowCpfCheck(false);
-            setLoginCpf(formatted);
-            setShowLogin(true);
-            toast({
-              title: `Bem-vindo, ${data.name}!`,
-              description: 'Digite sua senha para entrar.',
-              duration: 3000,
-            });
-          }, 800);
-        } else if (!silent && selectedTeam && data && data.team && data.team !== selectedTeam) {
-          // Wrong team - show professional security-style warning via ErrorDialog
-          playSound('access-denied');
-          setShowCpfCheck(false);
-          setErrorDialog({
-            open: true,
-            title: 'ACESSO RESTRITO',
-            message: 'Por protocolo de segurança, o acesso é permitido apenas pela equipe designada. Selecione o card da sua equipe na tela inicial para continuar.',
-            type: 'team',
-            unit: unitLabel || undefined,
-            agentName: data.name,
-            agentTeam: data.team,
-          });
-        }
-      } catch (error) {
-        console.error('Error searching agent:', error);
-        setFoundAgent(null);
-      }
-      setIsSearchingAgent(false);
-    } else {
-      setFoundAgent(null);
-    }
-  };
-
   // Entrada pela página inicial: sem escolher equipe, que vem do cadastro.
   const handleDirectAccess = (matricula: string) => {
-    setRestrictedFeatureLabel(null);
     setSelectedTeam(null);
-    setCheckCpf(matricula);
     void handleCheckCpf(matricula);
   };
 
-  const handleCheckCpf = async (direct?: string) => {
-    const cleanCpf = (direct ?? checkCpf).replace(/\D/g, '');
+  const handleCheckCpf = async (direct: string) => {
+    const cleanCpf = direct.replace(/\D/g, '');
     if (cleanCpf.length !== 6) {
       toast({
         title: 'Matrícula incompleta',
@@ -603,7 +488,6 @@ export default function Index() {
         // 1. Bloqueio por desativação manual
         if (existingAgent.is_active === false) {
           playSound('access-denied');
-          setShowCpfCheck(false);
           setErrorDialog({
             open: true,
             title: 'ACESSO BLOQUEADO',
@@ -616,7 +500,6 @@ export default function Index() {
         // 2. Bloqueio por congelamento
         if (existingAgent.is_frozen === true) {
           playSound('access-denied');
-          setShowCpfCheck(false);
           setErrorDialog({
             open: true,
             title: 'CONTA CONGELADA',
@@ -636,7 +519,6 @@ export default function Index() {
         
         if (licenseStatus === 'expired' || licenseStatus === 'frozen' || isLicenseExpired) {
           playSound('access-denied');
-          setShowCpfCheck(false);
           setErrorDialog({
             open: true,
             title: 'LICENÇA EXPIRADA',
@@ -649,7 +531,6 @@ export default function Index() {
         // 4. Bloqueio por falta de equipe
         if (!existingAgent.team) {
           playSound('access-denied');
-          setShowCpfCheck(false);
           setErrorDialog({
             open: true,
             title: 'CADASTRO INCOMPLETO',
@@ -659,40 +540,16 @@ export default function Index() {
           return;
         }
         
-        // 5. Verificar se pertence à equipe selecionada
-        // (sem equipe escolhida, vale a do cadastro)
-        if (selectedTeam && !direct && existingAgent.team !== selectedTeam) {
-          const unitInfo = (existingAgent as any).unit as { name?: string; municipality?: string } | null;
-          const unitLabel = unitInfo?.name
-            ? (unitInfo.municipality ? `${unitInfo.name} — ${unitInfo.municipality}` : unitInfo.name)
-            : undefined;
-          playSound('access-denied');
-          setShowCpfCheck(false);
-          setErrorDialog({
-            open: true,
-            title: 'ACESSO RESTRITO',
-            message: 'Esta matrícula pertence a outra equipe. Volte à tela inicial e selecione o card correto para entrar — para mudar de equipe, solicite desligamento no seu painel.',
-            type: 'team',
-            unit: unitLabel,
-            agentName: existingAgent.name,
-            agentTeam: existingAgent.team,
-          });
-        } else {
-          // Tudo OK - abrir o diálogo de senha ANTES de fechar o de CPF para
-          // evitar o "flash" preto do overlay do Radix entre um dialog e outro.
-          setLoginCpf(cleanCpf);
-          setSelectedTeam(existingAgent.team);
-          setFoundAgent({ name: existingAgent.name || '', team: existingAgent.team });
-          setShowLogin(true);
-          requestAnimationFrame(() => setShowCpfCheck(false));
-        }
+        // Tudo certo: a equipe vem do cadastro e só falta a senha.
+        setLoginCpf(cleanCpf);
+        setSelectedTeam(existingAgent.team);
+        setFoundAgent({ name: existingAgent.name || '', team: existingAgent.team });
+        setShowLogin(true);
 
       } else {
         // Matrícula que não consta na plataforma: o cadastro é feito por quem
         // administra o sistema, na plataforma e na unidade operacional do agente.
-        setRestrictedFeatureLabel(null);
         playSound('access-denied');
-        setShowCpfCheck(false);
         setErrorDialog({
           open: true,
           title: 'Matrícula não cadastrada',
@@ -1407,14 +1264,11 @@ export default function Index() {
   };
 
   const closeAllDialogs = () => {
-    setShowCpfCheck(false);
     setShowLogin(false);
     setShowRegistration(false);
     setShowMasterLogin(false);
     setShowAdminLogin(false);
     setSelectedTeam(null);
-    setRestrictedFeatureLabel(null);
-    setCheckCpf('');
     setLoginCpf('');
     setLoginPassword('');
     setMasterUsername('');
@@ -1501,7 +1355,7 @@ export default function Index() {
         onOpenPanel={() => navigate(isMaster ? '/master' : isAdmin ? '/admin' : '/agent-panel')}
         onLogout={handleLogout}
         loggingOut={isLoggingOut}
-        onTeamClick={handleTeamClick}
+        pedido={pedido}
         onAccess={handleDirectAccess}
         checking={isCheckingCpf}
         onRestricted={(feature) => navigate(`/?login=1&feature=${encodeURIComponent(feature)}`)}
@@ -1516,70 +1370,6 @@ export default function Index() {
         ) : undefined}
       />
 
-      {/* CPF Check Dialog - Ultra Professional */}
-      <AuthDialog
-        open={showCpfCheck}
-        onOpenChange={(open) => !open && closeAllDialogs()}
-        variant="check"
-        title="Entrar"
-        subtitle={restrictedFeatureLabel ? `Para abrir ${restrictedFeatureLabel}, digite a sua matrícula.` : 'Digite os 6 primeiros números da sua matrícula.'}
-        team={selectedTeam}
-      >
-        <div className="space-y-5">
-          {!foundAgent && (
-            <>
-              <AuthInput
-                value={checkCpf}
-                onChange={(e) => handleCpfInputChange(e.target.value)}
-                placeholder="000000"
-                inputMode="numeric"
-                maxLength={6}
-                variant="centered"
-                icon={<Fingerprint className="h-5 w-5" />}
-                rightIcon={isSearchingAgent ? (
-                  <Loader2 className="h-5 w-5 animate-spin " />
-                ) : undefined}
-              />
-            </>
-          )}
-          
-          {/* Found agent feedback */}
-          <div>
-          {foundAgent && (() => {
-            const wrong = !!foundAgent.team && !!selectedTeam && foundAgent.team !== selectedTeam;
-            return (
-              <div className="fd-id" data-tone={wrong ? 'bad' : 'ok'}>
-                {wrong ? <AlertTriangle size={22} aria-hidden /> : <UserCheck size={22} aria-hidden />}
-                <p>
-                  <b>{wrong ? 'Esta não é a sua equipe' : foundAgent.name}</b>
-                  <span>{wrong ? `O seu cadastro é da equipe ${foundAgent.team}${foundAgent.unit ? `, ${foundAgent.unit}` : ''}.` : foundAgent.team ? `Equipe ${foundAgent.team}` : 'Cadastro encontrado'}</span>
-                </p>
-              </div>
-            );
-          })()}
-
-          {checkCpf.replace(/\D/g, '').length === 6 && !foundAgent && !isSearchingAgent && (
-            <div className="fd-id" data-tone="warn">
-              <AlertTriangle size={22} aria-hidden />
-              <p><b>Matrícula não cadastrada</b><span>Toque em Continuar para fazer o cadastro.</span></p>
-            </div>
-          )}
-          </div>
-
-
-
-          <AuthButton
-            onClick={() => handleCheckCpf()}
-            disabled={isCheckingCpf || checkCpf.replace(/\D/g, '').length !== 6}
-            variant="master"
-            loading={isCheckingCpf}
-            loadingText="Verificando…"
-            icon={foundAgent ? <Lock className="h-5 w-5" /> : <UserCheck className="h-5 w-5" />}
-          >
-            Continuar
-          </AuthButton>
-        </div>
-      </AuthDialog>
 
       {/* Login Dialog - Ultra Professional */}
       <AuthDialog
