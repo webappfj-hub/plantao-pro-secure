@@ -58,6 +58,7 @@ fieldset{border:0;margin:0;padding:0}legend{padding:0;margin-bottom:6px;font-wei
 @media(max-height:500px){#painel{justify-content:flex-start;gap:9px;padding-block:12px}.op img{height:52px}#menu h1{font-size:40px}#menu{grid-template-columns:minmax(0,1fr) minmax(0,380px);grid-template-rows:1fr}#painel{grid-column:2;border-radius:0;max-height:none}}
 @media(prefers-reduced-motion:reduce){#grito.on{animation-duration:1.4s}}
 #jogar{box-shadow:0 4px 0 #c98f00,0 26px 0 var(--roxo);position:sticky;bottom:0;z-index:2;flex:none}#op-jogo{grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr))}#op-jogo svg{display:block;width:34px;height:34px;margin:0 auto 2px}@media(max-height:500px){#tempo{margin-top:4px;font-size:22px}.placa img{width:40px;height:40px}#meta{top:122px;font-size:15px}}
+.volta{color:var(--creme);text-align:center;padding:11px;font-weight:800;text-underline-offset:3px}.volta:focus-visible{outline:3px solid #fff}
 </style></head>
 <body>
 <canvas id="tela"></canvas>
@@ -70,6 +71,7 @@ fieldset{border:0;margin:0;padding:0}legend{padding:0;margin-bottom:6px;font-wei
 <fieldset><legend>Lugar</legend><div class="op" id="op-mapa"><button data-v="0">Casa</button><button data-v="1">Quintal</button><button data-v="2">Arraial</button></div></fieldset>
 <fieldset><legend>Dificuldade</legend><div class="op" id="op-nivel"><button data-v="0">Fácil</button><button data-v="1">Médio</button><button data-v="2">Difícil</button></div></fieldset>
 <button class="ir" id="jogar">Jogar</button>
+<a class="volta" href="../aventura/index.html">Voltar para a aventura</a>
 <p class="dica" id="dica"></p></div></div>
 <div id="hud" hidden><div id="topo"><div class="placa" id="p0" style="--cor:var(--sophia)"><img alt=""><div><b>Sophia</b><span class="num">0</span><small></small><i><u></u></i></div></div><div class="placa" id="p1" style="--cor:var(--enzo)"><img alt=""><div><b>Enzo</b><span class="num">0</span><small></small><i><u></u></i></div></div><div class="placa" id="p2" style="--cor:var(--bela)"><img alt=""><div><b>Bela</b><span class="num">0</span><small></small><i><u></u></i></div></div></div><div id="tempo" class="num">1:30</div>
 <button class="redondo" id="som" aria-label="Som"></button><button class="redondo" id="pausa" aria-label="Pausar"><svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg></button>
