@@ -1,7 +1,7 @@
 import { LiveOnline } from './LiveOnline';
 import { AssinaturaQR } from '@/components/AssinaturaQR';
 import { useSlidingTab } from '@/hooks/useSlidingTab';
-import { useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { CalendarDays, ClipboardList, Gamepad2, Lock, LogIn, LogOut, QrCode, User, Users } from 'lucide-react';
@@ -48,7 +48,8 @@ interface Props {
   onOpenPanel: () => void;
   onLogout: () => void;
   loggingOut: boolean;
-  onTeamClick: (team: string) => void;
+  /** Função bloqueada que o visitante tentou abrir. */
+  pedido?: { nome: string } | null;
   /** Entrada direta pela matrícula; a equipe é reconhecida pelo cadastro. */
   onAccess: (matricula: string) => void;
   checking: boolean;
@@ -70,7 +71,7 @@ export function HomePage(p: Props) {
   const [busca, setBusca] = useSearchParams();
   const area: Area = TABS.find((t) => t.id === busca.get('area'))?.id ?? 'inicio';
   const abrir = (id: Area) => {
-    if (id !== area) setBusca((q) => { const n = new URLSearchParams(q); if (id === 'inicio') n.delete('area'); else n.set('area', id); return n; });
+    if (id !== area) setBusca((q) => { const n = new URLSearchParams(q); n.delete('equipe'); if (id === 'inicio') n.delete('area'); else n.set('area', id); return n; });
     raiz.current?.scrollIntoView({ block: 'start' });
   };
 
@@ -90,11 +91,19 @@ export function HomePage(p: Props) {
     setError('');
     p.onAccess(matricula);
   };
+  const campo = () => window.setTimeout(() => { field.current?.scrollIntoView({ block: 'center' }); field.current?.focus({ preventScroll: true }); }, 80);
   const enter = () => {
     if (p.loggedIn) return p.onOpenPanel();
     abrir('inicio');
-    window.setTimeout(() => field.current?.focus({ preventScroll: true }), 80);
+    campo();
   };
+  useEffect(() => { if (p.pedido) { const t = campo(); return () => window.clearTimeout(t); } }, [p.pedido]);
+  // Visitante que toca na equipe vê a escala dela; login é só pelo campo da matrícula.
+  const verEscala = (t: TeamKey) => {
+    setBusca((q) => { const n = new URLSearchParams(q); n.set('area', 'escala'); n.set('equipe', t); return n; });
+    raiz.current?.scrollIntoView({ block: 'start' });
+  };
+  const pedida = (busca.get('equipe') ?? '') as TeamKey;
 
   const people = metrics.agentsRegistered
     ? `São ${metrics.agentsRegistered} agentes cadastrados${online > 1 ? ` e ${online} pessoas no site agora` : ''}.`
@@ -136,7 +145,7 @@ export function HomePage(p: Props) {
           <img key={unit.slug} src={unit.photo} alt="" className="ph-bg" />
           <div className="ph-wrap">
             <div className="ph-top"><UnitSwitcher variant="hero" /><LiveOnline /></div>
-            <TeamCall loggedIn={p.loggedIn} onPick={(t) => (p.loggedIn ? p.onOpenPanel() : p.onTeamClick(t))} />
+            <TeamCall loggedIn={p.loggedIn} onPick={(t) => (p.loggedIn ? p.onOpenPanel() : verEscala(t))} />
             <div className="ph-quick">
               <div className="ph-box">
               {p.loggedIn ? (
@@ -171,7 +180,7 @@ export function HomePage(p: Props) {
                     <button type="submit" className="ph-btn ph-btn-main" data-ready={matricula.length === 6} disabled={p.checking}>{p.checking ? 'Verificando…' : 'Continuar'}</button>
                   </div>
                   <p id="ph-matricula-note" className={`ph-note${error ? ' ph-err' : ''}`} role={error ? 'alert' : undefined}>
-                    {error || 'Os 6 primeiros números.'}
+                    {error || (p.pedido ? `Para abrir ${p.pedido.nome}, digite os 6 primeiros números.` : 'Os 6 primeiros números.')}
                   </p>
                   {p.quickAccess && <div style={{ marginTop: 22 }}>{p.quickAccess}</div>}
                 </form>
@@ -195,7 +204,7 @@ export function HomePage(p: Props) {
               {TABS.map((x) => <button key={x.id} type="button" role="tab" id={`tab-${x.id}`} aria-selected={area === x.id} aria-controls="ph-panel" onClick={() => abrir(x.id)}>{x.label}</button>)}
             </div>
             <div id="ph-panel" role="tabpanel" aria-labelledby={`tab-${area}`}>
-              {area === 'escala' && <ScaleCalendar key={unit.slug} now={now} initialTeam={TEAM_NAME[mine] ? mine : duty.team} />}
+              {area === 'escala' && <ScaleCalendar key={unit.slug + pedida} now={now} initialTeam={TEAM_NAME[pedida] ? pedida : TEAM_NAME[mine] ? mine : duty.team} />}
               {area === 'codigos' && <RadioCodes />}
               {area === 'unidades' && <><img key={unit.slug} src={unit.photo} alt="" className="ph-scene" /><UnitsRoad people={people} /></>}
             </div>

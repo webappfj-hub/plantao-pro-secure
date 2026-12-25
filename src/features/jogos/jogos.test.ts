@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { gravar, porErros, porTempo } from './plantao';
 import { POINTS, apply as oncaApply, best, moves, start } from './onca';
 import { newTable, release, step } from './pinball';
-import { apply, bestMove, legalMoves, newBoard } from './damas';
+import { apply, bestMove, empate, jogar, legalMoves, newBoard, novaPartida } from './damas';
 import { LEVELS, line, makePuzzle } from './caca';
 
 describe('Damas', () => {
@@ -17,6 +17,38 @@ describe('Damas', () => {
     const m = legalMoves(b, 1);
     expect(m.every((x) => x.taken.length === 2)).toBe(true);
     expect(apply(b, m[0]).filter((p) => p < 0)).toHaveLength(0);
+  });
+});
+describe('Damas: fim de partida', () => {
+  const vazio = () => Array(64).fill(0) as number[];
+  it('a pedra que só passa pela última linha capturando continua pedra', () => {
+    const b = vazio(); b[17] = 1; b[10] = -1; b[12] = -1; // chega à última linha e sai dela
+    const m = legalMoves(b, 1);
+    expect(m).toHaveLength(1);
+    expect(m[0].path).toEqual([3, 21]);
+    expect(apply(b, m[0])[21]).toBe(1);
+  });
+  it('dama contra dama empata em cinco lances de cada lado', () => {
+    const b = vazio(); b[1] = 2; b[62] = -2; b[3] = 0;
+    let p = novaPartida(b);
+    const vai = (from: number, to: number) => { p = jogar(p, { from, path: [to], taken: [] }); };
+    vai(1, 8); vai(62, 55); vai(8, 1); vai(55, 62);
+    expect(empate(p)).toBeNull();
+    vai(1, 8); vai(62, 55); vai(8, 1); vai(55, 62);
+    expect(empate(p)).toMatch(/repetiu/);
+    vai(1, 10); vai(62, 53);
+    expect(empate(p)).toMatch(/cinco lances/);
+  });
+  it('mover pedra ou capturar zera a contagem de lances só de damas', () => {
+    const p = { ...novaPartida(), calmos: 39 };
+    expect(jogar(p, legalMoves(p.board, 1)[0]).calmos).toBe(0);
+  });
+  it('partidas inteiras terminam e as peças conferem', () => {
+    for (let n = 0; n < 6; n++) {
+      let p = novaPartida(), k = 0;
+      for (; k < 400 && !empate(p); k++) { const ms = legalMoves(p.board, p.turn); if (!ms.length) break; p = jogar(p, ms[(k * 7 + n * 3) % ms.length]); expect(p.board.every((v, i) => !!v === !!p.ids[i])).toBe(true); }
+      expect(k).toBeLessThan(400);
+    }
   });
 });
 describe('Caça-palavras', () => {

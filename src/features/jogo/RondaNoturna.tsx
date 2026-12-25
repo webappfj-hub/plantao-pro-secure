@@ -388,7 +388,7 @@ function Pad() {
 /** Proporção da área do mapa: janela menos a barra e, no toque, o direcional. */
 function stageAspect() {
   const touch = window.matchMedia?.('(pointer: coarse), (max-width: 760px)').matches;
-  const pad = touch && window.innerHeight > 520 ? 225 : 0;
+  const pad = touch && window.innerHeight > 520 ? 118 : 0;
   return window.innerWidth / Math.max(200, window.innerHeight - 58 - pad);
 }
 

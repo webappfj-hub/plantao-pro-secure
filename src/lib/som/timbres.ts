@@ -15,6 +15,7 @@ export const TIMBRES = {
   /* ---------- Resultado ---------- */
   no: ({ nota }) => { nota({ f: LA4 / 2, dur: 0.12, vol: 0.4, tipo: 'triangle', corte: 900, ataque: 0.008 }); nota({ f: FA4 / 2, t: 0.1, dur: 0.18, vol: 0.4, tipo: 'triangle', corte: 800, ataque: 0.008 }); },
   target: ({ barra }) => { barra(LA5, 0, 0.3, 0.3); barra(RE6, 0.08, 0.3, 0.5); },
+  dama: ({ barra, sopro }) => { [LA4, RE5, FAS5].forEach((f, n) => barra(f, n * 0.07, 0.3, n === 2 ? 0.9 : 0.4, 0.35)); sopro({ f: 3200, t: 0.14, dur: 0.08, vol: 0.12 }); },
   win: ({ barra, nota }) => { [RE5, FAS5, LA5, RE6].forEach((f, n) => barra(f, n * 0.12, 0.3, n === 3 ? 1.3 : 0.6, 0.4)); [RE4, FAS4, LA4].forEach((f) => nota({ f, t: 0.36, dur: 1.5, vol: 0.1, ataque: 0.06, tipo: 'triangle', corte: 1400, eco: 0.4 })); },
   lose: ({ barra, nota }) => { [LA4, FA4, RE4].forEach((f, n) => barra(f, n * 0.2, 0.3, n === 2 ? 1.2 : 0.6, 0.45)); nota({ f: RE4 / 2, t: 0.4, dur: 1.3, vol: 0.2, ataque: 0.05, eco: 0.3 }); },
   /* ---------- Fliperama ---------- */
