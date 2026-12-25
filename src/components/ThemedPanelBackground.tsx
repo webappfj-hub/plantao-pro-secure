@@ -126,7 +126,7 @@ export const ThemedPanelBackground = forwardRef<HTMLDivElement, ThemedPanelBackg
   }, []);
 
   return (
-    <div ref={ref} className={cn("relative min-h-[100dvh] h-[100dvh] w-full flex flex-col overflow-hidden", className)}>
+    <div ref={ref} className={cn("relative min-h-[var(--tela,100dvh)] h-[var(--tela,100dvh)] w-full flex flex-col overflow-hidden", className)}>
       {/* Base background — single flat layer, no will-change (avoids
           promoting extra compositor layers that cost memory on mobile). */}
       <div

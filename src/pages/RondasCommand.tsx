@@ -41,12 +41,12 @@ export default function RondasCommand() {
   const blocked = !checkingAccess && requireAuth && !isAuthed;
 
   return (
-    // h-[100dvh] flex-col + overflow-y-auto no <main> — o body do site fica
+    // h-[var(--tela,100dvh)] flex-col + overflow-y-auto no <main> — o body do site fica
     // travado em position:fixed/overflow:hidden no mobile (index.html), então
     // toda página fora do AppShell precisa da própria rolagem interna, senão
     // conteúdo abaixo da dobra fica inacessível (era exatamente o bug: a
     // tela "travava" sem dar pra navegar até os controles/formulário).
-    <div className="rounds-command-shell flex h-[100dvh] flex-col overflow-hidden bg-background">
+    <div className="rounds-command-shell flex h-[var(--tela,100dvh)] flex-col overflow-hidden bg-background">
       <img src={ronda} alt="" className="gr-page-bg" />
       <main
         className="gr-page"

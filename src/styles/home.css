@@ -186,7 +186,7 @@ body.home-route { background: hsl(var(--background)) !important; }
 .tc-days [data-on='true'] { background: hsl(var(--foreground)); color: hsl(var(--background)); } .tc-days [data-on='true'] span { color: inherit; }
 .ph-team u { display: block; text-decoration: none; font-size: 1.0625rem; font-weight: 640; color: #fff; } .ph-team u::first-letter { text-transform: uppercase; }
 
-.ph-teams { position: relative; display: flex; gap: 8px; height: clamp(270px, calc(100dvh - 478px), 560px); }
+.ph-teams { position: relative; display: flex; gap: 8px; height: clamp(270px, calc(var(--tela,100dvh) - 478px), 560px); }
 .ph-team { position: relative; flex: 1; min-width: 0; padding: 0; border: 0; border-radius: 10px; overflow: hidden; text-align: left; color: #fff; background: hsl(var(--uh) calc(59% * var(--us)) 20%); cursor: pointer; transition: flex .55s cubic-bezier(.25,.9,.25,1), transform .16s; }
 .ph-team:active { transform: scale(.985); }
 .ph-team[data-open='true'] { flex: 2.5; }
@@ -293,7 +293,7 @@ body.home-route { background: hsl(var(--background)) !important; }
 /* Abertura do app: mosaico de cenas em painéis inclinados.
    0 a 1,3s os painéis abrem; 1,3s a faixa da marca cruza; 2,9s tudo se retira
    e revela a página. A classe .go só entra quando as fotos já carregaram. */
-.sp { position: fixed; inset: 0; z-index: 300; display: grid; place-items: center; overflow: hidden; cursor: pointer; color: #F3F0E9; background: #070A11; }
+.sp { position: fixed; inset: 0 0 var(--fora); z-index: 300; display: grid; place-items: center; overflow: hidden; cursor: pointer; color: #F3F0E9; background: #070A11; }
 .sp.go { animation: sp-out .45s ease-in 2.45s both; }
 .sp-foto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; opacity: 0; }
 .sp.go .sp-foto { animation: sp-foto 2.9s cubic-bezier(.2,.6,.3,1) both; }
@@ -403,7 +403,7 @@ body.home-route { background: hsl(var(--background)) !important; }
 .ph-start .tc-line, .ph-start .tc-change > span:last-child { color: #F3F0E9; }
 
 /* Consulta: a foto da equipe ocupa a faixa inteira e muda com a escolha */
-.ph-consult { position: relative; isolation: isolate; overflow: hidden; overflow: clip; min-height: calc(100dvh - var(--app-header-height)); display: flex; align-items: center; padding-block: 18px 22px; }
+.ph-consult { position: relative; isolation: isolate; overflow: hidden; overflow: clip; min-height: calc(var(--tela,100dvh) - var(--app-header-height)); display: flex; align-items: center; padding-block: 18px 22px; }
 .ph-tabbar { margin-bottom: 16px; }
 .ph-consult::before { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(90deg, hsl(var(--background) / .55), hsl(var(--background) / .3) 40%, hsl(var(--background) / .8)), linear-gradient(0deg, hsl(var(--background)), transparent 34% 78%, hsl(var(--background))); }
 .light-theme .ph-consult::before { background: linear-gradient(90deg, hsl(var(--background) / .94) 20%, hsl(var(--background) / .72)), linear-gradient(0deg, hsl(var(--background)), transparent 30% 80%, hsl(var(--background))); }
@@ -421,7 +421,7 @@ body.home-route { background: hsl(var(--background)) !important; }
 .ph-monthbar { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; } .ph-monthbar strong { font-size: 1.375rem; font-weight: 700; letter-spacing: -0.02em; } .ph-monthbar strong::first-letter { text-transform: uppercase; } .ph-monthbar span { margin: 0 auto 0 12px; color: hsl(var(--muted-foreground)); }
 .ph-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
 .ph-dow { padding: 2px 9px; font-size: .875rem; color: hsl(var(--muted-foreground)); }
-.ph-day { position: relative; display: flex; flex-direction: column; justify-content: space-between; height: clamp(50px, calc((100dvh - 330px) / 6), 84px); padding: 6px 9px; border: 0; border-radius: 6px; background: hsl(var(--muted) / .6); color: inherit; text-align: left; cursor: pointer; overflow: hidden; transition: transform .16s cubic-bezier(.2,.8,.2,1), background-color .25s; }
+.ph-day { position: relative; display: flex; flex-direction: column; justify-content: space-between; height: clamp(50px, calc((var(--tela,100dvh) - 330px) / 6), 84px); padding: 6px 9px; border: 0; border-radius: 6px; background: hsl(var(--muted) / .6); color: inherit; text-align: left; cursor: pointer; overflow: hidden; transition: transform .16s cubic-bezier(.2,.8,.2,1), background-color .25s; }
 .ph-day::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--t); }
 .ph-day b { font-size: 1.0625rem; line-height: 1.1; font-weight: 680; } .ph-day span { font-size: .875rem; line-height: 1.1; color: hsl(var(--muted-foreground)); }
 @media (hover: hover) { .ph-day:hover { transform: translateY(-2px); background: hsl(var(--muted)); } }
@@ -436,7 +436,7 @@ body.home-route { background: hsl(var(--background)) !important; }
 
 /* Unidade no topo da página */
 .ph-start .un-btn { margin-bottom: 10px; }
-.ph-teams { height: clamp(236px, calc(100dvh - 546px), 560px); }
+.ph-teams { height: clamp(236px, calc(var(--tela,100dvh) - 546px), 560px); }
 .ph-tile { min-height: 124px; }
 .ph-head-unit { margin-right: -8px; }
 @media (max-width: 900px) { .ph-head-unit { display: none; } }
@@ -510,7 +510,7 @@ body.home-route { background: hsl(var(--background)) !important; }
   .ph { padding-bottom: calc(62px + env(safe-area-inset-bottom)); }
   .ph-foot { gap: 2px 18px; padding-block: 8px 12px; font-size: .8125rem; } .ph-foot button { padding: 6px 0; } .ph-legal { font-size: .75rem; }
   .ph-qr { margin: 10px 0 0; }
-  .ph-dock { position: fixed; z-index: 45; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(5, 1fr); height: calc(58px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); background: #12161d; border-top: 1px solid rgb(255 255 255 / .14); color: #c9c6bf; box-shadow: 0 -6px 18px rgb(0 0 0 / .35); }
+  .ph-dock { position: fixed; z-index: 45; left: 0; right: 0; bottom: var(--fora); display: grid; grid-template-columns: repeat(5, 1fr); height: calc(58px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); background: #12161d; border-top: 1px solid rgb(255 255 255 / .14); color: #c9c6bf; box-shadow: 0 -6px 18px rgb(0 0 0 / .35); }
   .ph-dock button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; border: 0; background: none; color: inherit; font-size: .6875rem; font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .ph-dock button:active { color: hsl(var(--act)); }
   .ph-dock .ph-dock-main { justify-content: flex-end; padding-bottom: 6px; color: #fff; font-weight: 800; }

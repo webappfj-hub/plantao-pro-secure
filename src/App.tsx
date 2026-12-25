@@ -173,7 +173,7 @@ const App = () => (
 
                 {/* Reconnecting Guard - Shows recovery screen instead of redirecting */}
                 <ReconnectingGuard maxWaitTime={15000}>
-                  <Suspense fallback={<PanelSkeleton className="min-h-[100dvh]" />}>
+                  <Suspense fallback={<PanelSkeleton className="min-h-[var(--tela,100dvh)]" />}>
                     <Routes>
                       {/* Shared shell: Header rendered globally on these routes */}
                       <Route element={<AppShell />}>

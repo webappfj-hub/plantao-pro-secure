@@ -56,7 +56,7 @@
 .ph-start .tc-days [data-on='true'] { background: var(--papel); color: var(--tinta); }
 
 /* Equipes: retrato documental. A cor de cada turma está na braçadeira, não na luz. */
-.ph-teams { height: clamp(236px, calc(100dvh - 612px), 540px); gap: 10px; }
+.ph-teams { height: clamp(236px, calc(var(--tela,100dvh) - 612px), 540px); gap: 10px; }
 .ph-team img { filter: grayscale(.82) contrast(1.04) brightness(.74); }
 .ph-team[data-open='true'] img { filter: saturate(.72) contrast(1.02) brightness(.98); }
 .ph-team[data-duty='true'][data-open='true'] { box-shadow: 0 20px 44px -22px hsl(var(--uh) 80% 3% / .9); }
@@ -160,7 +160,7 @@
 @media (min-width: 1081px) { .ph0-hero > img { width: 56%; } body:has(.pn) :is(.gw, .gw-tab) { top: auto; bottom: 22px; } }
 
 /* Instalar */
-.in { min-height: 100dvh; background: hsl(var(--background)); color: hsl(var(--foreground)); }
+.in { min-height: var(--tela,100dvh); background: hsl(var(--background)); color: hsl(var(--foreground)); }
 .in-wrap { width: 100%; max-width: 1120px; margin-inline: auto; padding: calc(16px + env(safe-area-inset-top)) clamp(20px, 4vw, 48px) 72px; }
 .in-back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 600; } .in-back svg { transition: transform .25s var(--firme); } @media (hover: hover) { .in-back:hover svg { transform: translateX(-4px); } }
 .in-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(260px, .9fr); gap: clamp(32px, 7vw, 104px); align-items: center; padding-top: clamp(20px, 5vh, 56px); }
@@ -189,7 +189,7 @@
 @media (max-width: 800px) { .in-grid { grid-template-columns: minmax(0, 1fr); } .in-phone { grid-row: 2; } .in-os { display: flex; } .in-os button { flex: 1; padding: 0 6px; } .in-go { width: 100%; } }
 
 /* Página não encontrada: o rádio perdeu o canal */
-.nf { display: grid; align-content: center; min-height: 100dvh; padding: 40px clamp(20px, 8vw, 120px); background: hsl(var(--background)); color: hsl(var(--foreground)); }
+.nf { display: grid; align-content: center; min-height: var(--tela,100dvh); padding: 40px clamp(20px, 8vw, 120px); background: hsl(var(--background)); color: hsl(var(--foreground)); }
 .nf-in { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: clamp(28px, 7vw, 96px); align-items: center; width: 100%; max-width: 980px; margin-inline: auto; }
 .nf-radio { width: clamp(130px, 18vw, 210px); height: auto; } .nf-radio { overflow: visible; }
 .nf h1 { font-size: clamp(2rem, 4.6vw, 3.5rem); font-weight: 760; font-stretch: 110%; line-height: 1.04; letter-spacing: -.035em; text-wrap: balance; } .nf p { max-width: 44ch; margin: 14px 0 24px; font-size: 1.125rem; line-height: 1.5; color: hsl(var(--muted-foreground)); overflow-wrap: anywhere; }

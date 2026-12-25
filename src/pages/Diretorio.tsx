@@ -20,7 +20,7 @@ export default function Diretorio() {
   const [scope, setScope] = useState<DirectoryScope>('team');
 
   return (
-    <div className="min-h-[100dvh] bg-background">
+    <div className="min-h-[var(--tela,100dvh)] bg-background">
       <div className="mx-auto w-full max-w-5xl space-y-3 p-3 sm:p-4">
         <div className="flex items-center justify-between gap-2">
           <BackButton />

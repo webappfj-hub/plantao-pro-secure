@@ -130,7 +130,7 @@
 .hud-scope.hud-page-bg::before {
   content: "";
   position: fixed;
-  inset: 0;
+  inset: 0 0 var(--fora);
   z-index: -2;
   background-image: var(--hud-bg-url);
   background-size: cover;
@@ -143,7 +143,7 @@
 .hud-scope.hud-page-bg::after {
   content: "";
   position: fixed;
-  inset: 0;
+  inset: 0 0 var(--fora);
   z-index: -1;
   background:
     radial-gradient(1200px 700px at 20% 0%, rgba(201,168,76,0.12), transparent 60%),

@@ -247,7 +247,7 @@ export function ShiftEditDialog({ open, onOpenChange, shiftDate, shift, agentId,
         }
         onOpenChange(nextOpen);
       }}>
-        <DialogContent className="w-[calc(100vw-1rem)] max-w-md max-h-[calc(100dvh-1rem)] overflow-y-auto bg-slate-900 border-slate-700 text-slate-100 p-4 sm:p-6">
+        <DialogContent className="w-[calc(100vw-1rem)] max-w-md max-h-[calc(var(--tela,100dvh)-1rem)] overflow-y-auto bg-slate-900 border-slate-700 text-slate-100 p-4 sm:p-6">
           <DialogHeader>
             <DialogTitle className="text-primary capitalize">
               {isNew ? 'Cadastrar plantão' : 'Editar plantão'} — {format(shiftDate, "dd/MM/yyyy", { locale: ptBR })}
