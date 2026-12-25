@@ -1,8 +1,15 @@
 // Som do jogo: tudo é gerado na hora (WebAudio), sem arquivo de áudio.
-let C = null, saida, fx, mus, eco, ruido, ligado = true, tema = null, passo = 0, prox = 0, relogio = 0, tensao = 0;
+let C = null, saida, fx, mus, eco, ruido, ligado = true, tema = null, passo = 0, prox = 0, relogio = 0, tensao = 0, mudoEl = null, quieto = false;
 const R = Math.random, nota = (n) => 440 * 2 ** ((n - 69) / 12);
+/** No iPhone, o botão de silencioso corta o WebAudio: avisa que é mídia e, nos aparelhos antigos, mantém um áudio vazio tocando. */
+function destrava() {
+  try { if (navigator.audioSession) { navigator.audioSession.type = 'playback'; return; } } catch { /* segue para o plano B */ }
+  if (!/iP(hone|ad|od)/.test(navigator.userAgent) && !(/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) return;
+  if (!mudoEl) { const n = 8000, b = new Uint8Array(44 + n).fill(128), v = new DataView(b.buffer), s = (p, t) => [...t].forEach((c, i) => { b[p + i] = c.charCodeAt(0); }); s(0, 'RIFF'); v.setUint32(4, 36 + n, true); s(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); s(36, 'data'); v.setUint32(40, n, true); mudoEl = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/wav' }))); mudoEl.loop = true; mudoEl.setAttribute('playsinline', ''); }
+  if (mudoEl.paused) mudoEl.play().catch(() => {});
+}
 export function liga() {
-  if (C) { if (C.state === 'suspended') C.resume(); return; }
+  destrava(); if (C) { if (C.state !== 'running' && !quieto) C.resume().catch(() => {}); return; }
   const A = window.AudioContext || window.webkitAudioContext; if (!A) return; C = new A();
   const lim = C.createDynamicsCompressor(); lim.threshold.value = -16; lim.ratio.value = 5; saida = C.createGain(); saida.gain.value = ligado ? 0.72 : 0; saida.connect(lim).connect(C.destination);
   fx = C.createGain(); fx.gain.value = 0.8; fx.connect(saida); mus = C.createGain(); mus.gain.value = 0.36; mus.connect(saida);
@@ -12,12 +19,15 @@ export function liga() {
   relogio = setInterval(toca, 60);
 }
 export function mudo(v) { ligado = !v; if (saida) saida.gain.setTargetAtTime(v ? 0 : 0.72, C.currentTime, 0.05); }
-export function pausa(v) { if (C) v ? C.suspend() : C.resume(); }
+export function pausa(v) { quieto = v; if (C) v ? C.suspend() : C.resume(); }
 const env = (g, t, a, v, d) => { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); };
 function tom(f, t, d, v, { tipo = 'sine', ate, a = 0.005, dest = fx, filtro, molha = 0, q = 1 } = {}) { const o = C.createOscillator(), g = C.createGain(); o.type = tipo; o.frequency.setValueAtTime(f, t); if (ate) o.frequency.exponentialRampToValueAtTime(ate, t + d); env(g, t, a, v, d); let n = o; if (filtro) { const l = C.createBiquadFilter(); l.type = 'lowpass'; l.frequency.value = filtro; l.Q.value = q; n = o.connect(l); } n.connect(g); g.connect(dest); if (molha) { const m = C.createGain(); m.gain.value = molha; g.connect(m).connect(eco); } o.start(t); o.stop(t + a + d + 0.05); }
 function sopro(t, d, v, { f = 1200, ate, tipo = 'bandpass', q = 1, a = 0.004, dest = fx, molha = 0 } = {}) { const s = C.createBufferSource(), l = C.createBiquadFilter(), g = C.createGain(); s.buffer = ruido; s.loop = true; l.type = tipo; l.frequency.setValueAtTime(f, t); if (ate) l.frequency.exponentialRampToValueAtTime(ate, t + d); l.Q.value = q; env(g, t, a, v, d); s.connect(l).connect(g).connect(dest); if (molha) { const m = C.createGain(); m.gain.value = molha; g.connect(m).connect(eco); } s.start(t, R()); s.stop(t + a + d + 0.05); }
 const E = {
   passo: (t) => { sopro(t, 0.05, 0.07, { f: 500 + R() * 300, tipo: 'lowpass' }); }, pulo: (t) => { sopro(t, 0.16, 0.12, { f: 500, ate: 1500 }); tom(240, t, 0.12, 0.05, { ate: 420 }); }, cai: (t) => { tom(110, t, 0.12, 0.2, { ate: 55 }); sopro(t, 0.1, 0.12, { f: 600, tipo: 'lowpass' }); },
+  carga: (t) => { tom(180, t, 0.34, 0.1, { tipo: 'sawtooth', ate: 420, filtro: 1400, a: 0.05, molha: 0.4 }); tom(720, t, 0.3, 0.05, { ate: 1300, a: 0.05, molha: 0.6 }); },
+  gelo: (t) => { [1760, 2217, 2637].forEach((f, i) => tom(f, t + i * 0.05, 0.5, 0.05, { tipo: 'sine', molha: 0.8 })); sopro(t, 0.3, 0.16, { f: 5200, ate: 2400, q: 2 }); }, esquiva: (t) => { sopro(t, 0.22, 0.24, { f: 700, ate: 2600, q: 1.2 }); },
+  uniao: (t) => { [262, 330, 392, 523, 659, 784].forEach((f, i) => tom(f, t + i * 0.07, 1.4, 0.09, { tipo: 'sawtooth', ate: f * 1.01, filtro: 2600, molha: 0.8 })); sopro(t + 0.4, 1.2, 0.3, { f: 400, ate: 4200, molha: 0.6 }); tom(65, t + 0.45, 1.1, 0.4, { tipo: 'sine', ate: 40 }); },
   flecha: (t) => { sopro(t, 0.2, 0.26, { f: 3200, ate: 900, q: 1.6 }); tom(900, t, 0.09, 0.09, { tipo: 'triangle', ate: 260 }); tom(1500, t, 0.35, 0.035, { molha: 0.6 }); }, chuva: (t) => { for (let i = 0; i < 6; i++) { sopro(t + i * 0.05, 0.2, 0.14, { f: 3600, ate: 1100, q: 2, molha: 0.4 }); tom(1100 + i * 170, t + i * 0.05, 0.3, 0.05, { molha: 0.8 }); } },
   escudo: (t) => { sopro(t, 0.13, 0.22, { f: 700, ate: 300 }); tom(170, t, 0.16, 0.24, { ate: 70 }); }, metal: (t) => { for (const f of [523, 811, 1267, 1930]) tom(f * (0.98 + R() * 0.04), t, 0.4, 0.06, { tipo: 'triangle', molha: 0.4 }); sopro(t, 0.05, 0.2, { f: 4000 }); }, barreira: (t) => { tom(220, t, 0.8, 0.12, { ate: 440, tipo: 'sawtooth', filtro: 1200, a: 0.06, molha: 0.6 }); tom(660, t, 0.9, 0.06, { a: 0.1, molha: 0.8 }); },
   raio: (t) => { for (let i = 0; i < 5; i++) sopro(t + i * 0.028 + R() * 0.01, 0.045, 0.22, { f: 2400 + R() * 3200, q: 3 }); tom(120, t, 0.18, 0.12, { tipo: 'sawtooth', ate: 60, filtro: 1500 }); }, orbe: (t) => { tom(160, t, 1, 0.14, { tipo: 'sawtooth', ate: 90, filtro: 900, a: 0.05, molha: 0.5 }); for (let i = 0; i < 8; i++) sopro(t + i * 0.09, 0.05, 0.1, { f: 3000 + R() * 3000, q: 4 }); },
@@ -29,8 +39,10 @@ const E = {
   rugido: (t) => { for (const [f, d] of [[92, 1.7], [69, 1.9], [138, 1.4]]) tom(f, t, d, 0.24, { tipo: 'sawtooth', ate: f * 0.5, filtro: 760, q: 3, a: 0.16, molha: 0.5 }); sopro(t, 1.5, 0.36, { f: 520, ate: 210, q: 0.7, a: 0.16, molha: 0.5 }); }, fogo: (t) => { sopro(t, 0.5, 0.2, { f: 420, ate: 900, tipo: 'lowpass', a: 0.06 }); sopro(t, 0.4, 0.06, { f: 3500 }); }, impacto: (t) => { tom(95, t, 0.5, 0.42, { ate: 32 }); sopro(t, 0.4, 0.34, { f: 500, ate: 120, tipo: 'lowpass', molha: 0.3 }); }, agua: (t) => { sopro(t, 0.5, 0.28, { f: 1700, ate: 420, molha: 0.3 }); tom(420, t + 0.05, 0.2, 0.09, { ate: 130 }); },
   letra: (t) => { tom(520 + R() * 60, t, 0.025, 0.02, { tipo: 'triangle' }); }, botao: (t) => { tom(620, t, 0.07, 0.08, { tipo: 'triangle', ate: 880 }); }, nega: (t) => { tom(190, t, 0.12, 0.1, { tipo: 'square', filtro: 700, ate: 140 }); }, vitoria: (t) => { [[60, 64, 67], [65, 69, 72], [67, 71, 74], [72, 76, 79, 84]].forEach((a, i) => a.forEach((n) => { tom(nota(n), t + i * 0.24, i === 3 ? 1.8 : 0.32, 0.09, { tipo: 'sawtooth', filtro: 2200, a: 0.02, molha: 0.6 }); })); }, derrota: (t) => { [62, 58, 55, 50].forEach((n, i) => tom(nota(n), t + i * 0.26, 0.8, 0.13, { tipo: 'triangle', molha: 0.7 })); },
 };
+/** Volume de cada efeito, medido para todos ficarem acima da música. */
+const V = { passo: 16, pulo: 15.03, cai: 4.59, gelo: 4.91, esquiva: 16, uniao: 1.13, flecha: 12.23, chuva: 4.63, escudo: 5.78, metal: 8.31, barreira: 3.04, raio: 13.29, orbe: 3.42, bate: 8.24, some: 10.17, dor: 8.54, gema: 3.42, cura: 4.0, ponto: 3.31, troca: 16, quebra: 2.66, maquina: 1.51, porta: 1.03, latido: 9.87, rosna: 2.68, corvo: 7.02, sombra: 10.21, bruxa: 3.75, espinho: 4.07, rugido: 1.22, fogo: 10.97, impacto: 3.0, agua: 5.3, letra: 16, botao: 16, nega: 12.62, vitoria: 2.26, derrota: 2.29, carga: 5.42 };
 const ultimo = {};
-export function som(n, v = 1) { if (!C || !ligado || !E[n] || C.state !== 'running') return; const t = C.currentTime; if (t - (ultimo[n] || -1) < 0.045) return; ultimo[n] = t; fx.gain.setValueAtTime(0.8 * v, t); E[n](t + 0.002); }
+export function som(n, v = 1) { if (!C || !ligado || !E[n] || C.state !== 'running') return; const t = C.currentTime; if (t - (ultimo[n] || -1) < 0.045) return; ultimo[n] = t; const base = fx; fx = C.createGain(); fx.gain.value = v * (V[n] || 1); fx.connect(base); E[n](t + 0.002); fx = base; }
 // Música: acordes, harpa, cordas, melodia e tambores; a batalha acrescenta percussão.
 const TEMAS = {
   menu: { bpm: 76, ac: [[50, 57, 62, 65], [46, 53, 58, 62], [53, 57, 60, 65], [48, 55, 60, 64]], mel: [74, 0, 77, 76, 0, 74, 72, 0, 69, 0, 72, 74, 0, 0, 0, 0], tambor: 0 },
@@ -44,7 +56,7 @@ export function musica(n) { if (tema === TEMAS[n]) return; tema = TEMAS[n] || nu
 export const perigo = (v) => { tensao = v; };
 function toca() {
   if (!tema || !C || C.state !== 'running') return; if (prox < C.currentTime) prox = C.currentTime + 0.05; const s = 60 / tema.bpm / 2;
-  while (prox < C.currentTime + 0.2) {
+  while (prox < C.currentTime + 0.4) {
     const t = prox, i = passo % 16, comp = Math.floor(passo / 8), ac = tema.ac[comp % 4], v = comp % 16 >= 4, tb = Math.max(tema.tambor, tensao ? 1.8 : 0);
     if (passo % 8 === 0) for (const [k, n] of ac.entries()) { const o = C.createOscillator(), g = C.createGain(), l = C.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.value = nota(n) * (1 + (k - 1.5) * 0.0015); l.type = 'lowpass'; l.frequency.value = 620 + tb * 260; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.06, t + s * 2); g.gain.linearRampToValueAtTime(0.0001, t + s * 8.6); o.connect(l).connect(g).connect(mus); o.start(t); o.stop(t + s * 9); }
     tom(nota(ac[[0, 1, 2, 3, 2, 1, 2, 3][passo % 8]] + 12), t, 0.7, 0.085, { tipo: 'triangle', dest: mus }); if (passo % 4 === 0) tom(nota(ac[0] - 12), t, s * 3, 0.17, { tipo: 'triangle', dest: mus });

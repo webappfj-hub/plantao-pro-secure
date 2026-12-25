@@ -72,11 +72,18 @@ const HEROI = {
   enzo: { alt: 1.98, topo: 18, cx: 250, quadril: [262, 392], cint: 400 },
   sophia: { alt: 1.98, topo: 140, cx: 180, quadril: [172, 468], cint: 440 },
   bela: { alt: 1.66, topo: 16, cx: 280, quadril: [272, 420], cint: 420 },
+  agente: { alt: 2.08, topo: 24, cx: 172, quadril: [172, 372], cint: 9999 },
+  bloco: { alt: 1.72, topo: 16, cx: 190 },
 };
 export const criaHeroi = (n, map) => { const b = new Boneco(n, map, HEROI[n]); b.nome = n; b.q = HEROI[n]; b.s = { corre: 0, ar: 0, at: 0, esp: 0, vento: 0 }; return b; };
 /** e = { v (velocidade para a frente), ar, vy, at (0..1 do golpe, <0 parado), esp, plana, festa } */
 export function animaHeroi(b, dt, e) {
-  e.vy ??= 0; const s = b.s, q = b.q, segue = (k, v, r) => { s[k] = mix(s[k], v, 1 - Math.exp(-dt * r)); return s[k]; };
+  e.vy ??= 0;
+  if (b.nome === 'bloco') { // sentado num disco que flutua: inclina para onde vai e sobe e desce de leve
+    const s = b.s, r = 1 - Math.exp(-dt * 9); b.fase += dt * 2.4; s.corre = mix(s.corre, lim(e.v / 5, -1, 1), r); s.at = mix(s.at, e.at >= 0 || e.esp ? 1 : 0, r); const f = b.fase, t = s.corre * 0.16 + lim(e.vy, -8, 8) * -0.008, base = gira(200, 575, t, 0, -26 + sin(f) * 9);
+    b.disco.M = base; b.torso.M = junta(base, gira(170, 560, -s.at * 0.07 + sin(f * 0.8) * 0.01)); const c = b.cabeca.b[0]; b.cabeca.M = junta(b.torso.M, gira(c[0], c[1], -t * 0.6 + sin(f * 0.7) * 0.05 + (e.festa ? sin(f * 5) * 0.18 : 0), 0, e.festa ? -abs(sin(f * 4)) * 14 : 0)); b.grava(); return;
+  }
+  const s = b.s, q = b.q, segue = (k, v, r) => { s[k] = mix(s[k], v, 1 - Math.exp(-dt * r)); return s[k]; };
   const corre = segue('corre', e.ar ? 0 : lim(abs(e.v) / 4.5, 0, 1), 14), ar = segue('ar', e.ar ? 1 : 0, 16), esp = segue('esp', e.esp ? 1 : 0, 14), vento = segue('vento', lim(e.v / 6, -1, 1), 6);
   b.fase += dt * (1.6 + corre * 9.6); const f = b.fase, at = e.at >= 0 ? e.at : -1, golpe = at >= 0 ? sin(PI * Math.min(1, at * 1.25)) : 0, resp = sin(b.fase * 1.1) * (1 - corre);
   const passo = (p, fase, lado) => {
@@ -98,14 +105,14 @@ export function animaHeroi(b, dt, e) {
   } else if (b.nome === 'sophia') {
     const mira = Math.max(golpe, esp, at >= 0 ? 1 : 0), m = segue('at', mira, 26), o = b.bracoA.b[0], t = b.bracoT.b[0], puxa = at >= 0 && at < 0.45 ? at / 0.45 : 0;
     b.bracoA.M = junta(tr, gira(o[0], o[1], mix(-0.62 + bal * 0.22, 0.02 + (e.mira || 0), m) + (e.festa ? 1.3 : 0))); b.bracoT.M = junta(tr, gira(t[0], t[1], mix(0.7 - bal * 0.25, (e.mira || 0) * 0.6, m), -puxa * 14 * m, 0));
-  } else {
+  } else if (b.nome !== 'agente') {
     const o = b.braco1.b[0], x = b.braco2.b[0], m = segue('at', at >= 0 || esp ? 1 : 0, 24); b.braco1.M = junta(tr, gira(o[0], o[1], bal * 0.6 - ar * 0.5 + (e.festa ? -1.6 : 0))); b.braco1.N = junta(b.braco1.M, gira(b.braco1.b[1][0], b.braco1.b[1][1], bal * 0.3));
     b.braco2.M = junta(tr, gira(x[0], x[1], mix(-0.55 - bal * 0.35, -0.12 + golpe * 0.12, m) + (e.festa ? 0.3 : 0))); b.braco2.N = junta(b.braco2.M, gira(b.braco2.b[1][0], b.braco2.b[1][1], mix(-0.3, -0.55, m)));
   }
   const ci = q.cint, so = f * 1.3, cx = c[0], cy = c[1] - 60;
   b.grava((p, x, y) => {
     if (p.id === 'torso' && y > ci) { const h = (y - ci) / 120; return [(-vento * 20 + sin(so + h * 2) * (2 + corre * 5)) * h * h, -ar * 6 * h]; }
-    if (p.id === 'cabeca') { const l = lim((cx - 28 - x) / 90, 0, 1.6) * lim((y - cy + 60) / 100, 0.2, 1.2), k = b.nome === 'enzo' ? 0 : l; return k ? [(-vento * 16 + sin(so + x * 0.03) * (2 + corre * 4)) * k, (sin(so * 1.2 + x * 0.04) * (1.5 + corre * 6) - ar * e.vy * 1.1) * k] : null; }
+    if (p.id === 'cabeca') { const l = lim((cx - 28 - x) / 90, 0, 1.6) * lim((y - cy + 60) / 100, 0.2, 1.2), k = b.nome === 'enzo' || b.nome === 'agente' ? 0 : l; return k ? [(-vento * 16 + sin(so + x * 0.03) * (2 + corre * 4)) * k, (sin(so * 1.2 + x * 0.04) * (1.5 + corre * 6) - ar * e.vy * 1.1) * k] : null; }
     return null;
   });
 }
@@ -130,11 +137,19 @@ export function animaDragao(b, dt, e) {
     return [c * dx + n * dy - dx + rec * 60 * k, -n * dx + c * dy - dy + resp * 4 * baixo + alto * baixo * 0.3];
   });
 }
+export const criaRainha = (m) => new Boneco('rainha', m, { alt: 5.6, topo: 130, cx: 740 });
+/** Vilã final: capa e cajado balançam, asas batem (bate 0..1), braço do cajado reage ao ataque (at). */
+export function animaRainha(b, dt, e) {
+  b.fase += dt * (1.9 + (e.bate || 0) * 5); const f = b.fase, k = 0.12 + (e.bate || 0) * 0.34, a = b.asaE, d = b.asaD, r = a.b[0], q = d.b[0];
+  a.M = gira(r[0], r[1], sin(f) * k); d.M = gira(q[0], q[1], -sin(f) * k); b.tudo.M = gira(740, 420, sin(f * 0.5) * 0.02 + (e.at || 0) * 0.1);
+  b.grava((p, x, y) => { if (p.id !== 'tudo') { const t = abs(x - (p.id === 'asaE' ? r[0] : q[0])) / 620; return [0, sin(f - 0.8 - t * 1.4) * k * 110 * t * t]; } const X = x - 370, Y = y - 140, h = Math.max(0, (Y - 370) / 380), g = Math.max(0, (X - 470) / 200) * suave(200, 340, Y); return [sin(f + h * 3) * 24 * h * h + sin(f * 1.3 + Y * 0.01) * 16 * g, sin(f * 1.4 + X * 0.02) * 7 * h - (e.at || 0) * 38 * suave(200, 40, X) * suave(300, 100, Y) + cos(f + X * 0.02) * 8 * g]; });
+}
 /** Peça única que balança: feiticeira, corvo, boneco de palha e estátua. */
 export function animaSolto(b, tipo, dt, e = {}) {
   b.fase += dt * (tipo === 'corvo' ? 11 : 2.2); const f = b.fase, D = b.d;
   if (tipo === 'corvo') { const c = D.w * 0.42; b.grava((p, x, y) => { const d = abs(x - c) / D.w; return [0, -sin(f - d * 1.2) * d * d * 330 + 6 * sin(f + 1.6)]; }); }
   else if (tipo === 'bruxa') { const o = b.tudo; o.M = gira(330, 330, sin(f * 0.6) * 0.03 + (e.at || 0) * 0.12); b.grava((p, x, y) => { const h = Math.max(0, (y - 370) / 380), g = Math.max(0, (x - 470) / 200) * suave(200, 340, y); return [sin(f + h * 3) * 22 * h * h - (e.v || 0) * 7 * h * h + sin(f * 1.3 + y * 0.01) * 16 * g, sin(f * 1.4 + x * 0.02) * 7 * h - (e.at || 0) * 34 * suave(200, 40, x) * suave(300, 100, y) + cos(f + x * 0.02) * 8 * g]; }); }
+  else if (tipo === 'mago') { b.tudo.M = gira(276, D.pe, sin(f * 0.6) * 0.02 + (e.at || 0) * 0.09); b.grava((p, x, y) => { const h = lim((y - 330) / 260, 0, 1) * lim((690 - y) / 60, 0, 1), m = suave(400, 540, x) * suave(320, 160, y), g = suave(130, 40, x) * suave(300, 150, y); return [sin(f + h * 2.6 + x * 0.006) * 15 * h - (e.v || 0) * 5 * h + (e.at || 0) * 26 * m, sin(f * 1.3) * 7 * m + sin(f * 1.1 + 1) * 8 * g - (e.at || 0) * 12 * m]; }); }
   else { b.tudo.M = gira(D.w / 2, D.pe, e.gira || 0); b.grava(); }
 }
 
