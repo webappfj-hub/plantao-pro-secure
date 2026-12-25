@@ -32,6 +32,9 @@ function captures(b: Board, from: number, pos: number, path: number[], taken: nu
   if (!more && taken.length) out.push({ from, path, taken });
 }
 
+/** Capturas de uma peça, sem comparar com as das outras. */
+export function capturasDe(b: Board, i: number): Move[] { const out: Move[] = []; captures(b, i, i, [], [], out); return out; }
+
 export function legalMoves(b: Board, side: Side): Move[] {
   const jumps: Move[] = [], steps: Move[] = [];
   for (let i = 0; i < 64; i++) {
@@ -86,4 +89,41 @@ export function bestMove(b: Board, side: Side, depth: number): Move | undefined 
     if (v > top) { top = v; best = m; }
   }
   return best;
+}
+
+/** Uma partida: `ids` acompanha cada peça para a tela poder mostrá-la andando. */
+export type Partida = { board: Board; ids: number[]; turn: Side; vistas: string[]; calmos: number; finais: number; ultimo: Move | null };
+const chave = (b: Board, s: Side) => `${s}:${b.join('')}`;
+
+export function novaPartida(board: Board = newBoard(), turn: Side = 1): Partida {
+  return { board, ids: board.map((p, i) => (p ? i + 1 : 0)), turn, vistas: [chave(board, turn)], calmos: 0, finais: 0, ultimo: null };
+}
+
+/** Finais em que a vantagem não basta: uma ou duas damas contra dama, ou contra dama e pedra. */
+function finalCurto(b: Board) {
+  const n = (v: number) => b.filter((p) => p === v).length;
+  const lados = [[n(2), n(1)], [n(-2), n(-1)]].map(([d, p]) => `${d}${p}`).sort().join('-');
+  return ['20-20', '10-20', '11-20', '10-10', '10-11'].includes(lados);
+}
+
+export function jogar(p: Partida, m: Move): Partida {
+  const board = apply(p.board, m), ids = p.ids.slice(), to = m.path[m.path.length - 1], id = ids[m.from], turn = -p.turn as Side;
+  ids[m.from] = 0;
+  for (const t of m.taken) ids[t] = 0;
+  ids[to] = id;
+  const calmo = !m.taken.length && Math.abs(p.board[m.from]) === 2;
+  return {
+    board, ids, turn, ultimo: m,
+    vistas: [...(calmo ? p.vistas : []), chave(board, turn)],
+    calmos: calmo ? p.calmos + 1 : 0,
+    finais: finalCurto(board) ? (m.taken.length ? 0 : p.finais + 1) : 0,
+  };
+}
+
+/** Motivo do empate, ou null. Um lance vale a jogada dos dois lados. */
+export function empate(p: Partida): string | null {
+  if (p.calmos >= 40) return 'Vinte lances só de damas, sem captura.';
+  if (p.finais >= 10) return 'Final de poucas peças: cinco lances sem vencedor.';
+  const agora = p.vistas[p.vistas.length - 1];
+  return p.vistas.filter((v) => v === agora).length >= 3 ? 'A mesma posição se repetiu três vezes.' : null;
 }
