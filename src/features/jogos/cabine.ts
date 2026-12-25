@@ -1,4 +1,4 @@
-import { T, pintar, tex } from './tres';
+import { LEVE, T, pintar, tex } from './tres';
 import type { Mundo } from './mundo3d';
 import type { Obra, Veic } from './transito';
 import { FAIXA } from './transito';
@@ -14,6 +14,8 @@ export interface Painel {
 const CAPO = { caminhonete: 0x15264c, van: 0xdfe3e8, suv: 0x101216 } as const;
 const V = (x: number, y: number, z: number) => new T.Vector3(x, y, z);
 
+/** Nitidez dos desenhos que mudam a toda hora: mandar menos pontos é o que mais alivia o celular. */
+const NIT = LEVE ? 1 : 1.5, GOTA = LEVE ? 0.5 : 1;
 /**
  * Interior da viatura na visão de quem dirige: painel, volante com as mãos, retrovisor, tela e para-brisa.
  * É desenhado por cima da pista, em cena própria, com o olho do motorista na origem.
@@ -69,7 +71,7 @@ export function criarCabine(modelo: keyof typeof CAPO, escuro: boolean, chuva: b
   por(bloco(0.52, 0.13, 0.02, 0.03), cinza, 0.94, -0.52, -0.545, -0.28); por(bloco(0.09, 0.022, 0.012, 0.008), metal, 0.94, -0.478, -0.525, -0.28);
 
   /* Quadro de instrumentos, redesenhado algumas vezes por segundo */
-  const cq = document.createElement('canvas'); cq.width = 1152; cq.height = 396; const xq = cq.getContext('2d')!, tq = new T.CanvasTexture(cq); xq.scale(1.5, 1.5); tq.colorSpace = T.SRGBColorSpace; tq.anisotropy = 8;
+  const cq = document.createElement('canvas'); cq.width = 768 * NIT; cq.height = 264 * NIT; const xq = cq.getContext('2d')!, tq = new T.CanvasTexture(cq); xq.scale(NIT, NIT); tq.colorSpace = T.SRGBColorSpace; tq.anisotropy = 8;
   // Lâmina única de vidro, do motorista ao centro, dobrada na direção de quem dirige
   const DOBRA = 0.34, lamina = new T.CurvePath<T.Vector3>(), pD = V(0.155, 0, 0), fim = V(0.21 + Math.cos(DOBRA) * 0.262, 0, 0.012 + Math.sin(DOBRA) * 0.262), pE = V(0.21, 0, 0.012); lamina.add(new T.LineCurve3(V(-0.172, 0, 0), pD)); lamina.add(new T.QuadraticBezierCurve3(pD, V(0.186, 0, 0), pE)); lamina.add(new T.LineCurve3(pE, fim));
   const placa = (alto: number, sobra: number, fundo: number, raio: number, m: T.Material) => {
@@ -98,7 +100,7 @@ export function criarCabine(modelo: keyof typeof CAPO, escuro: boolean, chuva: b
   const barra = (y: number, v: number, cor: string, nome: string) => { const k = Math.max(0, Math.min(1, v)); xq.fillStyle = '#93a0ad'; xq.font = '600 19px Archivo, Arial, sans-serif'; xq.textAlign = 'left'; xq.fillText(nome, 296, y - 14); xq.textAlign = 'right'; xq.fillStyle = '#e6ebf0'; xq.fillText(`${Math.round(k * 100)}%`, 472, y - 14); xq.fillStyle = '#26303b'; xq.beginPath(); xq.roundRect(296, y, 176, 7, 3.5); xq.fill(); if (k > 0.02) { xq.fillStyle = cor; xq.beginPath(); xq.roundRect(296, y, 176 * k, 7, 3.5); xq.fill(); } };
 
   /* Tela central: radar da pista, com o trânsito e o carro em fuga */
-  const LT = 624, ct = document.createElement('canvas'); ct.width = LT * 1.5; ct.height = 408; const xt = ct.getContext('2d')!, tt = new T.CanvasTexture(ct); xt.scale(1.5, 1.5); tt.colorSpace = T.SRGBColorSpace; tt.anisotropy = 8;
+  const LT = 624, ct = document.createElement('canvas'); ct.width = LT * NIT; ct.height = 272 * NIT; const xt = ct.getContext('2d')!, tt = new T.CanvasTexture(ct); xt.scale(NIT, NIT); tt.colorSpace = T.SRGBColorSpace; tt.anisotropy = 8;
   { const m = pE.clone().add(fim).multiplyScalar(0.5); por(new T.PlaneGeometry(0.2363, 0.103), new T.MeshBasicMaterial({ map: tt, toneMapped: false }), m.x - Math.sin(DOBRA) * 0.0009, 0, m.z + Math.cos(DOBRA) * 0.0009, 0, -DOBRA, 0, quadro); }
 
   /* Volante */
@@ -148,13 +150,13 @@ export function criarCabine(modelo: keyof typeof CAPO, escuro: boolean, chuva: b
     });
     const m = por(new T.PlaneGeometry(1.95, 0.9), new T.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, opacity: 0, color: escuro ? 0x9fb0c6 : 0xffffff }), 0, 0.45, 0.004, 0, 0, 0, vidro); m.renderOrder = 3; return m.material as T.MeshBasicMaterial;
   });
-  const cg = document.createElement('canvas'); cg.width = 768; cg.height = 354; const xg = cg.getContext('2d')!, tg = new T.CanvasTexture(cg), gotas = Array.from({ length: chuva ? 170 : 0 }, () => ({ x: Math.random() * 768, y: Math.random() * 354, r: 1.5 + Math.random() * 3.6, vida: Math.random() }));
-  if (chuva) por(new T.PlaneGeometry(1.95, 0.9), new T.MeshBasicMaterial({ map: tg, transparent: true, depthWrite: false, opacity: 0.8 }), 0, 0.45, 0.002, 0, 0, 0, vidro).renderOrder = 2;
+  const cg = document.createElement('canvas'); cg.width = 768 * GOTA; cg.height = 354 * GOTA; const xg = cg.getContext('2d')!, tg = new T.CanvasTexture(cg), gotas = Array.from({ length: chuva ? 170 : 0 }, () => ({ x: Math.random() * 768, y: Math.random() * 354, r: 1.5 + Math.random() * 3.6, vida: Math.random() }));
+  xg.scale(GOTA, GOTA); if (chuva) por(new T.PlaneGeometry(1.95, 0.9), new T.MeshBasicMaterial({ map: tg, transparent: true, depthWrite: false, opacity: 0.8 }), 0, 0.45, 0.002, 0, 0, 0, vidro).renderOrder = 2;
   const palhetas = [-0.62, 0.12].map((x) => { const g = new T.Group(); g.position.set(x, 0.005, 0.016); por(new T.BoxGeometry(0.008, 0.36, 0.008), liso, 0, 0.18, 0, 0, 0, 0, g); por(new T.BoxGeometry(0.009, 0.52, 0.006), liso, 0.004, 0.36, -0.006, 0, 0, 0, g); vidro.add(g); return g; });
   // Clarão do giroflex no vidro
   const clarao = por(new T.PlaneGeometry(2.1, 0.95), new T.MeshBasicMaterial({ color: 0xff2b22, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false }), 0, 0.47, 0.006, 0, 0, 0, vidro).material as T.MeshBasicMaterial;
 
-  let giro = 0, giroMaos = 0, pinta = 0, limpa = 0, vezEspelho = 0, bal = 0; const luzMao = new T.Color(), corMao = new T.Color();
+  let giro = 0, giroMaos = 0, pinta = 0, molha = 0, fase = 0, limpa = 0, vezEspelho = 0, bal = 0; const luzMao = new T.Color(), corMao = new T.Color();
   return {
     cena, camera,
     mover(p: Painel, dt: number, t: number) {
@@ -167,15 +169,18 @@ export function criarCabine(modelo: keyof typeof CAPO, escuro: boolean, chuva: b
       trincas.forEach((m, i) => { m.opacity += ((p.vida < [72, 46, 22][i] ? 0.85 : 0) - m.opacity) * Math.min(1, dt * 18); });
       // Limpador e gotas
       limpa = chuva ? (limpa + dt * 0.95) % 1 : 0; const ida = chuva ? Math.sin(limpa * Math.PI) ** 1.4 : 0; palhetas.forEach((g) => { g.rotation.z = 1.5 - ida * 1.62; });
-      pinta += dt; if (pinta < 0.05) return; const passo = pinta; pinta = 0;
-      if (chuva) {
+      // Um desenho por vez vai para a placa de vídeo: gotas, instrumentos, gotas, radar.
+      pinta += dt; molha += dt; if (pinta < (LEVE ? 0.045 : 0.025)) return; pinta = 0; fase = (fase + 1) % 4;
+      if (fase % 2 === 0) { if (!chuva) return; const passo = molha; molha = 0;
         for (let i = 0; i < 3; i++) { const g = gotas[Math.floor(Math.random() * gotas.length)]; if (g.vida <= 0) Object.assign(g, { x: Math.random() * 768, y: Math.random() * 354, r: 1.5 + Math.random() * 3.6, vida: 1 }); }
         const ang = 1.5 - ida * 1.62; for (const g of gotas) { if (g.vida <= 0) { if (Math.random() < passo * 1.4) Object.assign(g, { x: Math.random() * 768, y: Math.random() * 354, vida: 1 }); continue; } g.y -= passo * p.vel * 0.7 * (g.r / 4); if (g.y < 0) g.vida = 0; const gx = (g.x / 768 - 0.5) * 1.95, gy = (1 - g.y / 354) * 0.9; for (const q of palhetas) { const dx = gx - q.position.x, d = Math.hypot(dx, gy); if (d < 0.63 && Math.abs(Math.atan2(-dx, gy) - ang) < 0.2) g.vida = 0; } }
-        xg.clearRect(0, 0, 768, 354); for (const g of gotas) { if (g.vida <= 0) continue; xg.fillStyle = 'rgba(12,20,32,.45)'; xg.beginPath(); xg.ellipse(g.x, g.y, g.r, g.r * 1.25, 0, 0, 7); xg.fill(); xg.fillStyle = 'rgba(214,230,250,.75)'; xg.beginPath(); xg.arc(g.x - g.r * 0.2, g.y + g.r * 0.45, g.r * 0.42, 0, 7); xg.fill(); } tg.needsUpdate = true;
+        xg.clearRect(0, 0, 768, 354); for (const g of gotas) { if (g.vida <= 0) continue; xg.fillStyle = 'rgba(12,20,32,.45)'; xg.beginPath(); xg.ellipse(g.x, g.y, g.r, g.r * 1.25, 0, 0, 7); xg.fill(); xg.fillStyle = 'rgba(214,230,250,.75)'; xg.beginPath(); xg.arc(g.x - g.r * 0.2, g.y + g.r * 0.45, g.r * 0.42, 0, 7); xg.fill(); } tg.needsUpdate = true; return;
       }
+      if (fase === 1) {
       const kmh = Math.round(p.vel * 3.6), marcha = p.vel < 0.5 ? 'N' : String(Math.min(6, 1 + Math.floor(kmh / 32))), giroMotor = p.vel < 0.5 ? 0.14 : 0.34 + ((kmh % 32) / 32) * 0.5 + (p.turbo ? 0.12 : 0);
       xq.fillStyle = '#070a0e'; xq.fillRect(0, 0, 768, 264); mostrador(142, giroMotor, giroMotor > 0.86 ? '#ff5b45' : '#4ea8ff', 16, marcha, 'marcha'); mostrador(626, kmh / 220, '#f2b632', 22, String(kmh), 'km/h');
       xq.textAlign = 'center'; xq.fillStyle = p.alvo.d < 15 && !p.corrida ? '#ff5b45' : '#fff'; xq.font = '700 46px Archivo, Arial, sans-serif'; xq.fillText(p.corrida ? `${p.corrida.pos}º` : `${Math.max(0, Math.round(p.alvo.d))} m`, 384, 62); xq.fillStyle = '#9fabb7'; xq.font = '600 22px Archivo, Arial, sans-serif'; xq.fillText(p.corrida ? `volta ${p.corrida.volta} de ${p.corrida.voltas}` : 'até o alvo', 384, 98); barra(154, p.nitro, p.turbo ? '#c9e5ff' : '#4ea8ff', 'Turbo'); barra(208, p.vida / 100, p.vida < 35 ? '#ff5b45' : '#35d07f', 'Viatura'); tq.needsUpdate = true;
+      return; }
       // Radar: a viatura embaixo, a pista subindo
       const C = 212, X = (x: number, z = 0) => C + (x / FAIXA) * 62 * (1 - Math.min(190, Math.max(-20, z)) * 0.0031), Y = (z: number) => 226 - (1 - Math.exp(-Math.max(-24, Math.min(190, z)) / 95)) * 222, beira = (x: number) => { xt.beginPath(); for (let z = -24; z <= 190; z += 12) xt.lineTo(X(x, z), Y(z)); };
       const f = xt.createLinearGradient(0, 0, 0, 272); f.addColorStop(0, '#0b121a'); f.addColorStop(1, '#0f1822'); xt.fillStyle = f; xt.fillRect(0, 0, LT, 272); xt.strokeStyle = 'rgba(120,150,180,.09)'; xt.lineWidth = 1; for (let i = 1; i < 11; i++) { xt.beginPath(); xt.moveTo(i * 40, 0); xt.lineTo(i * 40, 272); xt.moveTo(0, i * 40); xt.lineTo(424, i * 40); xt.stroke(); }
@@ -192,7 +197,7 @@ export function criarCabine(modelo: keyof typeof CAPO, escuro: boolean, chuva: b
     },
     /** Imagem do retrovisor, um quadro a cada três para não pesar. */
     espelho(r: T.WebGLRenderer, pista: T.Scene, mundo: Mundo, x: number) {
-      vezEspelho = (vezEspelho + 1) % 3; if (vezEspelho !== 1) return; atras.position.set(x + 0.1, 1.55, 1.6); atras.lookAt(x + 0.1, 1.25, 30); mundo.olharAtras(true); const sombra = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false; r.setRenderTarget(alvo); r.clear(); r.render(pista, atras); r.setRenderTarget(null); r.shadowMap.autoUpdate = sombra; mundo.olharAtras(false);
+      vezEspelho = (vezEspelho + 1) % (LEVE ? 6 : 3); if (vezEspelho !== 1) return; atras.position.set(x + 0.1, 1.55, 1.6); atras.lookAt(x + 0.1, 1.25, 30); mundo.olharAtras(true); const sombra = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false; r.setRenderTarget(alvo); r.clear(); r.render(pista, atras); r.setRenderTarget(null); r.shadowMap.autoUpdate = sombra; mundo.olharAtras(false);
     },
     fechar() { alvo.dispose(); faixa.geometry.dispose(); cena.environment = null; cena.traverse((o) => { const m = o as T.Mesh; m.geometry?.dispose(); for (const k of ([] as T.Material[]).concat(m.material ?? [])) { (k as T.MeshStandardMaterial).map?.dispose(); k.dispose(); } }); grao.dispose(); escova.dispose(); },
   };

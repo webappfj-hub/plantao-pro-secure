@@ -8,8 +8,6 @@ import motoNaked from '@/assets/jogos2/mt-naked.webp';
 import motoRua from '@/assets/jogos2/mt-rua.webp';
 import motoEletrica from '@/assets/jogos2/mt-eletrica.webp';
 import motoPolicia from '@/assets/jogos2/mt-policia.webp';
-import capaMotos from '@/assets/jogos2/capa-motos.webp';
-import capa from '@/assets/jogos2/capa.webp';
 import { CENARIOS, type CenarioId } from './cenarios';
 import { T, criarPalco, pintar } from './tres';
 import { montarMundo, type Local } from './mundo3d';
@@ -93,6 +91,7 @@ export function Perseguicao() {
   const [modo, setModo] = useState(lerModo), [classe, setClasse] = useState(0), corrida = modo !== 'perseguicao', motos = modo === 'motos', [voltas, setVoltas] = useState<number>(VOLTAS[0]), [marcas, setMarcas] = useState<Marca[]>(() => lerMarcas(chaveMarcas(lerModo(), 0)));
   const trocarModo = (v: Modo) => { setModo(v); setMarcas(lerMarcas(chaveMarcas(v, classe))); try { localStorage.setItem(KEY_MODO, v); } catch { /* vale até fechar */ } };
   const trocarClasse = (i: number) => { setClasse(i); setMarcas(lerMarcas(chaveMarcas(modo, i))); };
+  const [circuito, setCircuito] = useState(0);
   const gasRef = useRef<HTMLDivElement>(null), fogoRef = useRef<HTMLButtonElement>(null), palcoRef = useRef<HTMLDivElement>(null);
   // Mouse: a posição na tela é a posição na pista. Vale até alguém usar as setas.
   const mouse = useRef({ on: false, x: 0, turboAte: 0 });
@@ -118,7 +117,7 @@ export function Perseguicao() {
   trocarSirene.current = () => { const n = (toque + 1) % 3; setToque(n); acao.current.sirene(n); };
   const [carroEscolhido, setCarro] = useState(lerCarro);
   const escolher = (i: number) => { setCarro(i); try { localStorage.setItem(KEY_CARRO, VEICULOS[i].id); } catch { /* vale até fechar */ } };
-  const comecar = (k: number) => { comando.current = { ...SOLTO }; setFim(null); setPronto(false); setToque(0); setLigada(!corrida); mouse.current = { on: false, x: 0, turboAte: 0 }; setFase(k); setRun((r) => r + 1); };
+  const comecar = (k: number) => { comando.current = { ...SOLTO }; setFim(null); setPronto(false); setToque(0); setLigada(!corrida); setCircuito(k); mouse.current = { on: false, x: 0, turboAte: 0 }; setFase(k); setRun((r) => r + 1); };
 
   useEffect(() => {
     if (fase === null) return;
@@ -493,61 +492,64 @@ export function Perseguicao() {
   const vira = (e: React.PointerEvent<HTMLDivElement>, ativo: boolean) => { const b = e.currentTarget.getBoundingClientRect(), dir = e.clientX > b.left + b.width / 2; comando.current.esq = ativo && !dir; comando.current.dir = ativo && dir; e.currentTarget.dataset.lado = ativo ? (dir ? 'dir' : 'esq') : ''; if (ativo) mouse.current.on = false; };
   const Estrelas = ({ n, size = 16 }: { n: number; size?: number }) => <span className="pg-stars" aria-label={`${n} de 3 estrelas`}>{[0, 1, 2].map((i) => <Star key={i} size={size} data-on={i < n} />)}</span>;
 
-  if (fase === null) return (
-    <div className="pg-menu">
-      <img src={motos ? capaMotos : capa} alt={motos ? 'Motos inclinadas disputam a curva no autódromo, com a arquibancada cheia' : 'Viatura em perseguição noturna numa estrada molhada'} />
-      <div>
-        <h2>{motos ? 'Corrida de motos' : corrida ? 'Corrida de carros' : 'Perseguição'}</h2>
-        <fieldset className="pg-modo pg-voltas">
-          <legend>Modo de jogo</legend>
-          {([['perseguicao', 'Perseguição', 'Três fases até algemar quem foge'], ['corrida', 'Carros', 'Na rodovia, contra cinco rivais'], ['motos', 'Motos', 'No autódromo, em quatro classes']] as const).map(([v, nome, dica]) => (
-            <label key={nome} data-on={modo === v}><input type="radio" name="modo" checked={modo === v} onChange={() => trocarModo(v)} /><b>{nome}</b><small>{dica}</small></label>
-          ))}
+  if (fase === null) {
+    const m = MISSOES[circuito], frota = motos ? MOTOS : VEICULOS, qual = motos ? classe : carroEscolhido, v = frota[qual], trocar = motos ? trocarClasse : escolher, pontos = marcas.reduce((t, q) => t + (q ? PONTOS[q.pos - 1] : 0), 0);
+    const nomePista = (k: number) => (motos ? `Autódromo ${MISSOES[k].unidade.replace('CS ', '')}` : MISSOES[k].unidade), faixa = (n: number, de: number, ate: number) => Math.round(28 + ((n - de) / (ate - de)) * 72);
+    const dados: [string, number][] = [['Velocidade', motos ? faixa(MOTOS[classe].esc, 0.5, 1.2) : faixa(VEICULOS[carroEscolhido].extra, -1.4, 2)], ['Curva', faixa(v.giro, 0.75, 1.2)], ['Turbo', faixa(v.nitro, 0.6, 1.45)]];
+    return (
+      <div className="gg">
+        <div className="gg-topo">
+          <div className="gg-modos" role="radiogroup" aria-label="Modo de jogo">
+            {([['perseguicao', 'Perseguição', Siren], ['corrida', 'Corrida de carros', Car], ['motos', 'Corrida de motos', Bike]] as const).map(([k, nome, Icone]) => (
+              <label key={k} data-on={modo === k}><input type="radio" name="modo" checked={modo === k} onChange={() => trocarModo(k)} /><Icone size={18} aria-hidden /><span>{nome}</span></label>
+            ))}
+          </div>
+          <p className="gg-pontos">{corrida ? <><Trophy size={18} aria-hidden /><b>{pontos}</b> de {MISSOES.length * PONTOS[0]} pontos</> : <><Star size={18} aria-hidden /><b>{estrelas.reduce((t, n) => t + (n || 0), 0)}</b> de {MISSOES.length * 3} estrelas</>}</p>
+        </div>
+
+        <section className="gg-palco" aria-label="Veículo escolhido">
+          <img key={m.cena} className="gg-fundo" src={CENARIOS[m.cena].fundo} alt="" />
+          <header><small>{TEMPO[m.cena]}</small><h2>{nomePista(circuito)}</h2><p>{corrida ? `${voltas} voltas contra cinco rivais` : `${m.nome}. Alvo: ${alvoDa(circuito).nome.slice(2)}`}</p></header>
+          <div className="gg-carro" key={v.id}><img src={v.src} alt={v.nome} /></div>
+          <div className="gg-ficha">
+            <div><b>{v.nome}</b><small>{v.dica}</small></div>
+            <dl>{dados.map(([nome, n]) => <div key={nome}><dt>{nome}</dt><dd><i style={{ transform: `scaleX(${n / 100})` }} /><span className="sr-only">{n} de 100</span></dd></div>)}</dl>
+          </div>
+        </section>
+
+        <fieldset className="gg-frota">
+          <legend className="sr-only">{motos ? 'Escolha a classe' : 'Escolha a viatura'}</legend>
+          {frota.map((q, i) => <label key={q.id} data-on={i === qual}><input type="radio" name="veiculo" checked={i === qual} onChange={() => trocar(i)} /><img src={q.src} alt="" /><b>{q.nome}</b></label>)}
         </fieldset>
-        {motos && <fieldset className="pg-carros pg-motos">
-          <legend>Escolha a classe</legend>
-          {MOTOS.map((v, i) => <label key={v.id} data-on={i === classe}><input type="radio" name="moto" checked={i === classe} onChange={() => trocarClasse(i)} /><img src={v.src} alt="" /><b>{v.nome}</b><small>{v.dica}</small></label>)}
-        </fieldset>}
-        {corrida ? <>
-          <p>Você larga em último. Cole atrás de um rival para pegar o vácuo e recarregar o turbo. Sem limite de tempo: vence quem cruzar a linha primeiro.</p>
-          <fieldset className="pg-modo pg-voltas">
-            <legend>Quantidade de voltas</legend>
-            {VOLTAS.map((v) => <label key={v} data-on={voltas === v}><input type="radio" name="voltas" checked={voltas === v} onChange={() => setVoltas(v)} /><b>{v} voltas</b></label>)}
-          </fieldset>
-          <p className="pg-pontos"><Trophy size={18} aria-hidden />Campeonato: <b>{marcas.reduce((t, q) => t + (q ? PONTOS[q.pos - 1] : 0), 0)}</b> de {MISSOES.length * PONTOS[0]} pontos</p>
-        </> : <>
-          <ol className="pg-etapas"><li><b>Aproxime</b><span>Chegue a menos de 50 m. Ele joga tachinhas que furam o pneu.</span></li><li><b>Quebre a defesa</b><span>Acerte os foguetes de perto: de longe ele desvia. Cuidado com o gás.</span></li><li><b>Prenda</b><span>Cole nele ou acerte o último foguete, fugindo das bombas.</span></li></ol>
-          <p className="pg-how">Sem limite de tempo: a missão só acaba se você prender ou a viatura quebrar. A sirene ligada abre o trânsito, mas ele corre mais.</p>
-        </>}
-        <fieldset className="pg-modo">
-          <legend>Aceleração</legend>
-          {([[false, 'Automática', 'Acelera sozinho, você só dirige'], [true, 'Manual', 'Seta para cima ou W acelera, para baixo ou S freia']] as const).map(([v, nome, dica]) => (
-            <label key={nome} data-on={manual === v}><input type="radio" name="aceleracao" checked={manual === v} onChange={() => trocarManual.current(v)} /><b>{nome}</b><small>{dica}</small></label>
-          ))}
-        </fieldset>
-        <dl className="pg-comandos">
-          <div><dt>Mouse</dt><dd>Mova para dirigir. Botão esquerdo {corrida ? 'solta o turbo' : 'lança o foguete'}, direito freia e a roda para cima dá turbo.</dd></div>
-          <div><dt>Teclado</dt><dd>Setas ou A e D viram: toque para corrigir, segure para virar. {manual ? 'Seta para cima acelera, Espaço solta o turbo' : 'Espaço ou seta para cima solta o turbo'}, seta para baixo freia{corrida ? '' : ', F lança o foguete, E liga a sirene'}, C muda a visão.</dd></div>
-          <div><dt>Celular</dt><dd>Deslize o polegar entre as setas da tela.</dd></div>
-        </dl>
-        {!motos && <fieldset className="pg-carros pg-viaturas">
-          <legend>Escolha a viatura</legend>
-          {VEICULOS.map((v, i) => (
-            <label key={v.id} data-on={i === carroEscolhido}>
-              <input type="radio" name="viatura" checked={i === carroEscolhido} onChange={() => escolher(i)} />
-              <img src={v.src} alt="" /><b>{v.nome}</b><small>{v.dica}</small>
+
+        <fieldset className="gg-pistas">
+          <legend>{corrida ? 'Circuito' : 'Missão'}</legend>
+          {MISSOES.map((q, i) => (
+            <label key={q.unidade} data-on={i === circuito}><input type="radio" name="circuito" checked={i === circuito} onChange={() => setCircuito(i)} />
+              <img src={CENARIOS[q.cena].fundo} alt="" /><span><b>{q.unidade.replace('CS ', '')}</b>{corrida ? <small>{marcas[i] ? `${marcas[i]!.pos}º lugar, ${cronometro(marcas[i]!.volta)}` : TEMPO[q.cena]}</small> : <Estrelas n={estrelas[i] ?? 0} size={15} />}</span>
             </label>
           ))}
-        </fieldset>}
+        </fieldset>
+
+        <div className="gg-ajustes">
+          {corrida && <fieldset><legend>Voltas</legend><div>{VOLTAS.map((n) => <label key={n} data-on={voltas === n}><input type="radio" name="voltas" checked={voltas === n} onChange={() => setVoltas(n)} />{n}</label>)}</div></fieldset>}
+          <fieldset><legend>Aceleração</legend><div>{([[false, 'Automática'], [true, 'Manual']] as const).map(([n, nome]) => <label key={nome} data-on={manual === n}><input type="radio" name="aceleracao" checked={manual === n} onChange={() => trocarManual.current(n)} />{nome}</label>)}</div></fieldset>
+        </div>
+        <button type="button" className="gg-ir" onClick={() => comecar(circuito)}>{corrida ? <Flag size={22} aria-hidden /> : <Siren size={22} aria-hidden />}{corrida ? 'Correr' : 'Iniciar perseguição'}</button>
+
+        <div className="gg-ajuda">
+          {corrida
+            ? <ul><li><b>Vácuo</b><span>Você larga em último. Cole atrás de um rival para recarregar o turbo.</span></li><li><b>Vitória</b><span>Sem limite de tempo: vence quem cruzar a linha primeiro.</span></li></ul>
+            : <ul><li><b>1. Aproxime</b><span>Chegue a menos de 50 m. Ele joga tachinhas que furam o pneu.</span></li><li><b>2. Quebre a defesa</b><span>Acerte os foguetes de perto e cuidado com o gás.</span></li><li><b>3. Prenda</b><span>Cole nele ou acerte o último foguete. Só acaba se você prender ou a viatura quebrar.</span></li></ul>}
+          <ul>
+            <li><b>Mouse</b><span>Mova para dirigir. Botão esquerdo {corrida ? 'solta o turbo' : 'lança o foguete'}, direito freia, roda para cima dá turbo.</span></li>
+            <li><b>Teclado</b><span>Setas ou A e D viram, {manual ? 'seta para cima acelera, Espaço solta o turbo' : 'Espaço solta o turbo'}, seta para baixo freia{corrida ? '' : ', F lança o foguete, E liga a sirene'}, C muda a visão.</span></li>
+            <li><b>Celular</b><span>Deslize o polegar entre as setas da tela.</span></li>
+          </ul>
+        </div>
       </div>
-      <ol className="pg-missoes mi-list">{MISSOES.map((m, i) => (
-        <li key={m.unidade}><button type="button" onClick={() => comecar(i)}>
-          <img src={CENARIOS[m.cena].fundo} alt="" />
-          <span><b>{motos ? `Autódromo ${m.unidade.replace('CS ', '')}` : m.unidade}</b><small>{motos ? TEMPO[m.cena] : corrida ? m.nome : `${m.nome}. Alvo: ${alvoDa(i).nome.slice(2)}`}</small></span>{corrida ? <span className="pg-stars pg-marca">{marcas[i] ? `${marcas[i]!.pos}º, ${cronometro(marcas[i]!.volta)}` : 'Não correu'}</span> : <Estrelas n={estrelas[i] ?? 0} />}
-        </button></li>
-      ))}</ol>
-    </div>
-  );
+    );
+  }
 
   return (
     <div className="pg-stage" ref={palcoRef}>

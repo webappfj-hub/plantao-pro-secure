@@ -1,5 +1,5 @@
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { T, pintar } from './tres';
+import { LEVE, T, pintar } from './tres';
 import { aliviar, montado, pinturaCapacete, pinturaCostas, type Postura } from './piloto';
 
 /**
@@ -176,9 +176,9 @@ const PRONTAS = new Map<ModeloMoto, { corpo: Record<Mat, T.BufferGeometry>; roda
 export async function carregarMoto(nome: ModeloMoto, pinturas: Pintura[], pilotos: Parameters<typeof montado>[0][], leve = false, numeros?: string[]) {
   let q = PRONTAS.get(nome); const p = PLANTAS[nome];
   if (!q) { const l = p.pecas(), por = (m: Mat) => { const s = l.filter((k) => k.m === m).map((k) => k.g); return s.length ? junta(s) : new T.BufferGeometry(); }; PRONTAS.set(nome, (q = { corpo: { tinta: por('tinta'), fosco: por('fosco'), metal: por('metal'), luz: por('luz'), vidro: por('vidro') }, rodas: [roda(p.raio, p.larg[0], p.raios, p.discos, p.aro, false, p.faixaPneu), roda(p.raio, p.larg[1], p.raios, 1, p.aro, nome !== 'eletrica', p.faixaPneu)] })); }
-  const gente = await Promise.all(pilotos.map((k) => montado(k, p.postura, leve ? (k.macacao !== undefined ? 0.017 : 0.022) : 0.0095)));
-  const copia = (g: T.BufferGeometry, cel: number) => (leve && g.attributes.position ? aliviar(g, cel) : g.clone()), geo = Object.fromEntries(Object.entries(q.corpo).map(([k, g]) => [k, copia(g, k === 'luz' ? 0.009 : nome === 'esporte' ? 0.012 : 0.014)])) as Record<Mat, T.BufferGeometry>;
-  const rodas = q.rodas.map((o) => ({ fosco: copia(o.fosco, 0.02), metal: copia(o.metal, 0.016), tinta: copia(o.tinta, 0.013) }));
+  const gente = await Promise.all(pilotos.map((k) => montado(k, p.postura, leve ? (LEVE ? 0.026 : k.macacao !== undefined ? 0.017 : 0.022) : LEVE ? 0.014 : 0.0095)));
+  const copia = (g: T.BufferGeometry, cel: number) => (leve && g.attributes.position ? aliviar(g, cel) : g.clone()), geo = Object.fromEntries(Object.entries(q.corpo).map(([k, g]) => [k, copia(g, k === 'luz' ? 0.009 : LEVE ? 0.021 : nome === 'esporte' ? 0.012 : 0.014)])) as Record<Mat, T.BufferGeometry>;
+  const rodas = q.rodas.map((o) => ({ fosco: copia(o.fosco, LEVE ? 0.028 : 0.02), metal: copia(o.metal, LEVE ? 0.024 : 0.016), tinta: copia(o.tinta, LEVE ? 0.019 : 0.013) }));
   const mFosco = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.15 }), mMetal = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.27, metalness: 0.85, envMapIntensity: 1.5 }), mLuz = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, emissive: 0xffffff, emissiveIntensity: 0 });
   mLuz.onBeforeCompile = (s, rd) => { T.Material.prototype.onBeforeCompile.call(mLuz, s, rd); s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor * .8;'); };
   const tintas = pinturas.map((k) => new T.MeshPhysicalMaterial({ color: k.tinta, vertexColors: true, roughness: 0.3, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.3 })), aros = pinturas.map((k) => new T.MeshStandardMaterial({ color: k.aro ?? 0xffffff, vertexColors: !k.aro, roughness: 0.35, metalness: 0.5 })), mGente = pilotos.map((k) => {

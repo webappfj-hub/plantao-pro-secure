@@ -16,18 +16,21 @@ if (!T.ShaderChunk.common.includes('uCurva')) {
 /** Fundo distante: não acompanha a curva. */
 export const semCurva = <M extends T.Material>(m: M) => { m.onBeforeCompile = (s) => { s.uniforms.uCurva = { value: new T.Vector2() }; }; return m; };
 
+/** Celular, tablet ou computador com poucos núcleos: os jogos já começam com menos detalhe. */
+export const LEVE = typeof window !== 'undefined' && (!!window.matchMedia?.('(pointer: coarse)').matches || (navigator.hardwareConcurrency || 8) <= 2);
+
 /** Base 3D dos jogos: renderizador, texturas e personagens articulados. */
 export function criarPalco(cv: HTMLCanvasElement, sombras = true) {
   const r = new T.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' });
-  r.setPixelRatio(Math.min(1.75, devicePixelRatio || 1));
+  r.setPixelRatio(Math.min(LEVE ? 1.3 : 1.75, devicePixelRatio || 1));
   r.toneMapping = T.ACESFilmicToneMapping;
-  r.shadowMap.enabled = sombras; r.shadowMap.type = T.PCFSoftShadowMap;
+  r.shadowMap.enabled = sombras; r.shadowMap.type = LEVE ? T.PCFShadowMap : T.PCFSoftShadowMap;
   const cena = new T.Scene(), camera = new T.PerspectiveCamera(60, 1, 0.05, 260);
   const medir = () => { const b = cv.getBoundingClientRect(); if (!b.width || !b.height) return; r.setSize(b.width, b.height, false); camera.aspect = b.width / b.height; camera.updateProjectionMatrix(); };
   const ro = new ResizeObserver(medir); ro.observe(cv); medir();
-  // Aparelho que não acompanha: baixa a nitidez aos poucos até o movimento ficar liso.
+  // Aparelho que não acompanha: baixa a nitidez aos poucos e, se ainda faltar, tira as sombras.
   let vigia = 0, antes = 0, soma = 0, conta = -45;
-  const vigiar = (t: number) => { vigia = requestAnimationFrame(vigiar); const d = t - antes; antes = t; if (d > 400) { soma = 0; conta = -20; return; } if (++conta <= 0) return; soma += d; if (conta < 50) return; if (soma / conta > 23 && r.getPixelRatio() > 0.8) { r.setPixelRatio(Math.max(0.8, r.getPixelRatio() * 0.82)); medir(); } soma = 0; conta = -10; };
+  const vigiar = (t: number) => { vigia = requestAnimationFrame(vigiar); const d = t - antes; antes = t; if (d > 400) { soma = 0; conta = -20; return; } if (++conta <= 0) return; soma += d; if (conta < 50) return; if (soma / conta > 23) { const q = r.getPixelRatio(); if (q > 0.8) { r.setPixelRatio(Math.max(0.8, q * 0.82)); medir(); } else if (r.shadowMap.enabled) { r.shadowMap.enabled = false; cena.traverse((o) => { if ((o as T.Light).isLight) o.castShadow = false; }); } } soma = 0; conta = -10; };
   vigia = requestAnimationFrame(vigiar);
   const fechar = () => {
     curva.value.set(0, 0);

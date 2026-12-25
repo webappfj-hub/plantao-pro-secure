@@ -11,7 +11,7 @@ import palmeiraImg from '@/assets/jogos2/palmeira.webp';
 import arvoreImg from '@/assets/jogos2/arvore.webp';
 import moitaImg from '@/assets/jogos2/moita.webp';
 import { CENARIOS, type CenarioId } from './cenarios';
-import { T, curva, pintar, semCurva, tex } from './tres';
+import { LEVE, T, curva, pintar, semCurva, tex } from './tres';
 
 export interface Local {
   cena: CenarioId;
@@ -36,7 +36,7 @@ export function montarMundo(cena: T.Scene, r: T.WebGLRenderer, L: Local) {
   cena.background = neblina; cena.fog = new T.Fog(neblina, escuro ? 18 : 34, escuro ? 88 : 112);
   g.add(new T.HemisphereLight(L.cena === 'dia' ? 0xcfe4ff : neblina.clone().lerp(new T.Color(0xffffff), escuro ? 0.4 : 0.6), new T.Color(cn.mato[1]), escuro ? 1.5 : 1.7));
   const sol = new T.DirectionalLight(LUZ[L.cena], escuro ? 1 : 2.9);
-  sol.position.set(-7, 12, 7); sol.castShadow = true; sol.shadow.mapSize.set(1024, 1024); sol.shadow.bias = -0.0006; sol.shadow.normalBias = 0.03;
+  sol.position.set(-7, 12, 7); sol.castShadow = true; sol.shadow.mapSize.setScalar(LEVE ? 512 : 1024); sol.shadow.bias = -0.0006; sol.shadow.normalBias = 0.03;
   Object.assign(sol.shadow.camera, { left: -11, right: 11, top: 18, bottom: -9, near: 1, far: 46 }); sol.target.position.set(0, 0, -6); g.add(sol, sol.target);
 
   const ceu = tex(cn.fundo); ceu.wrapS = T.MirroredRepeatWrapping; ceu.repeat.set(4, 1); ceu.offset.x = rnd();
@@ -113,7 +113,7 @@ export function montarMundo(cena: T.Scene, r: T.WebGLRenderer, L: Local) {
     const brita = pintar(256, 256, (c) => { c.fillStyle = '#a89c84'; c.fillRect(0, 0, 256, 256); for (let i = 0; i < 5200; i++) { const v = 110 + rnd() * 120; c.fillStyle = `rgb(${v},${v * 0.93},${v * 0.78})`; c.fillRect(rnd() * 256, rnd() * 256, 1 + rnd() * 3, 1 + rnd() * 2); } }); brita.wrapS = brita.wrapT = T.RepeatWrapping; brita.repeat.set(2, TRECHO / 3);
     const bm = new T.Mesh(new T.PlaneGeometry(5.4, TRECHO, 2, 60).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ map: brita, bumpMap: brita, bumpScale: 3, roughness: 1 })); bm.position.set(-(L.meia + 3.8), 0.006, -TRECHO / 2); bm.receiveShadow = true; bloco.add(bm);
     // Barreira de pneus em três fiadas, pintada em blocos.
-    const pilha = (n: number) => { const pf: [number, number, number][] = []; for (let q = 0; q < n; q++) for (const [a, y, l] of [[0.225, 0, 0.12], [0.29, 0.035, 0.75], [0.305, 0.095, 1], [0.29, 0.155, 0.75], [0.225, 0.19, 0.12]] as const) pf.push([a, y + q * 0.192, l]); pf.push([0.13, n * 0.192 - 0.01, 0.1]); const g = new T.LatheGeometry(pf.map(([a, y]) => new T.Vector2(a, y)), 12), c = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < c.length / 3; i++) c.fill(pf[i % pf.length][2], i * 3, i * 3 + 3); g.setAttribute('color', new T.BufferAttribute(c, 3)); return g; }, tn = [new T.MeshStandardMaterial({ vertexColors: true, color: 0x24262a, roughness: 0.85 }), new T.MeshStandardMaterial({ vertexColors: true, color: 0xa81c25, roughness: 0.7 }), new T.MeshStandardMaterial({ vertexColors: true, color: 0xcfcfca, roughness: 0.7 })];
+    const pilha = (n: number) => { const pf: [number, number, number][] = []; for (let q = 0; q < n; q++) for (const [a, y, l] of (LEVE ? [[0.235, 0, 0.12], [0.303, 0.095, 1]] : [[0.23, 0, 0.12], [0.3, 0.055, 0.9], [0.3, 0.135, 0.9]]) as [number, number, number][]) pf.push([a, y + q * 0.192, l]); pf.push([0.13, n * 0.192 - 0.01, 0.1]); const g = new T.LatheGeometry(pf.map(([a, y]) => new T.Vector2(a, y)), LEVE ? 6 : 9), c = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < c.length / 3; i++) c.fill(pf[i % pf.length][2], i * 3, i * 3 + 3); g.setAttribute('color', new T.BufferAttribute(c, 3)); return g; }, tn = [new T.MeshStandardMaterial({ vertexColors: true, color: 0x24262a, roughness: 0.85 }), new T.MeshStandardMaterial({ vertexColors: true, color: 0xa81c25, roughness: 0.7 }), new T.MeshStandardMaterial({ vertexColors: true, color: 0xcfcfca, roughness: 0.7 })];
     for (const [n, x] of [[5, -(L.meia + 7)], [4, L.meia + 3.1]]) { const pil: [number, number, number][][] = [[], [], []]; for (let i = 0; i < 190; i++) pil[Math.floor(i / 7) % 4 === 1 ? 1 : Math.floor(i / 7) % 4 === 3 ? 2 : 0].push([x, 0, -((i + 0.5) / 190) * TRECHO]); pil.forEach((l, i) => espalha(pilha(n), tn[i], l)); }
     // Mureta com propaganda da casa.
     for (const [x, ry, n0, h] of [[-(L.meia + 7.7), Math.PI / 2, 0, 1.5], [L.meia + 3.7, -Math.PI / 2, 2, 1.05]] as const) {
