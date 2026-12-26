@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bike, Car, ChevronLeft, ChevronRight, ChevronsUp, Gauge, Eye, Megaphone, Music2, Flag, Footprints, OctagonMinus, Rocket, RotateCcw, Siren, Star, Trophy, Zap } from 'lucide-react';
+import { Bike, Car, ChevronLeft, ChevronRight, ChevronsUp, Gauge, Eye, Megaphone, Music2, Flag, Footprints, OctagonMinus, Minus, Plus, Rocket, RotateCcw, Siren, Star, Trophy, Zap } from 'lucide-react';
 import caminhonete from '@/assets/jogos2/of-caminhonete.webp';
 import van from '@/assets/jogos2/of-van.webp';
 import suv from '@/assets/jogos2/of-suv.webp';
@@ -19,7 +19,9 @@ import { ABORDAGEM, FECHA, criarPrisao } from './prisao3d';
 import { criarCao, prepararCao } from './cao3d';
 import { AGENTES, FUGITIVOS, criarAgente, criarFugitivo } from './personagens';
 import { play } from './sfx';
+import { caixaDe, criarCambio, type Troca } from './cambio';
 import { BEIRA, MOTONETA, FAIXA, guiarTransito, MOTO, novoVeic, sobra, type Obra, type Veic } from './transito';
+import { roncoDe } from './roncos';
 import { SIRENES, criarMotor } from './motor';
 import { CREDITOS, LICENCA } from './creditos';
 import { criarDuelo, LEVANTA, TOMBO, type Lance } from './duelo';
@@ -42,10 +44,10 @@ const MISSOES: { unidade: string; nome: string; cena: CenarioId; lados: Local['l
 ];
 
 const VEICULOS = [
-  { id: 'caminhonete', nome: 'Caminhonete', dica: 'Equilibrada', src: caminhonete, corte: 0.8, lant: 0.48, extra: 0, giro: 1, nitro: 1 },
-  { id: 'van', nome: 'Van de transporte', dica: 'Firme e com mais turbo', src: van, corte: 0.86, lant: 0.56, extra: -0.8, giro: 0.86, nitro: 1.45 },
-  { id: 'suv', nome: 'Utilitário', dica: 'Mais rápido, turbo curto', src: suv, corte: 0.81, lant: 0.455, extra: 1.4, giro: 1.12, nitro: 0.8 },
-  { id: 'moto', nome: 'Moto oficial', dica: 'Passa em qualquer vão', src: motoPolicia, corte: 0, lant: 0, extra: 2, giro: 1.2, nitro: 0.9 },
+  { id: 'caminhonete', nome: 'Caminhonete', dica: 'Equilibrada', src: caminhonete, corte: 0.8, lant: 0.48, extra: 0, giro: 1, nitro: 1, max: 175 },
+  { id: 'van', nome: 'Van de transporte', dica: 'Firme e com mais turbo', src: van, corte: 0.86, lant: 0.56, extra: -0.8, giro: 0.86, nitro: 1.45, max: 155 },
+  { id: 'suv', nome: 'Utilitário', dica: 'Mais rápido, turbo curto', src: suv, corte: 0.81, lant: 0.455, extra: 1.4, giro: 1.12, nitro: 0.8, max: 180 },
+  { id: 'moto', nome: 'Moto oficial', dica: 'Passa em qualquer vão', src: motoPolicia, corte: 0, lant: 0, extra: 2, giro: 1.2, nitro: 0.9, max: 205 },
 ] as const;
 const TEMPO: Record<CenarioId, string> = { noite: 'À noite, com chuva', dia: 'De dia, pista seca', amanhecer: 'Ao amanhecer', rio: 'Ao pôr do sol', cidade: 'Ao entardecer', neblina: 'Manhã de neblina', temporal: 'Temporal, pista molhada', estrelas: 'Noite estrelada', ramal: 'Fim de tarde, terra vermelha', luar: 'Noite de lua' };
 type Modo = 'perseguicao' | 'corrida' | 'motos';
@@ -56,12 +58,13 @@ const alvoDa = (k: number) => ALVOS[k % 3], fugitivoDa = (k: number) => FUGITIVO
 const NA_MOTO: Quem[] = [{ corpo: 'camisa', capacete: 0xc8202a, cores: { camisa: 0xe8e4da, calca: 0x2f3e58 } }, { corpo: 'moletom', capacete: 0x17181a, cores: { moletom: 0x2f3d2c, bermuda: 0x3b3f47 } }, { corpo: 'camisa', capacete: 0xf1f0ec, cores: { camisa: 0xd97a2b, calca: 0x23252b } }];
 const NA_MOTONETA: Quem[] = [{ corpo: 'moletom', altura: 0.97, capacete: 0xffc22e, cores: { moletom: 0x2f6fb8, bermuda: 0x23252b } }, { corpo: 'camisa', capacete: 0xf1f0ec, cores: { camisa: 0x2f6a58, calca: 0x6b5f4c } }, { corpo: 'moletom', altura: 0.95, capacete: 0xe0508a, cores: { moletom: 0xe9e4dc, bermuda: 0x3c4a66 } }, { corpo: 'camisa', altura: 0.96, capacete: 0x2fae7a, cores: { camisa: 0xb23a48, calca: 0x2b3448 } }];
 
-const KEY = 'plantaopro_perseguicao_v1', KEY_CARRO = 'plantaopro_perseguicao_carro', KEY_VISAO = 'plantaopro_perseguicao_visao', KEY_ACELERA = 'plantaopro_perseguicao_aceleracao', KEY_CORRIDA = 'plantaopro_corrida_v2', KEY_MODO = 'plantaopro_perseguicao_modo';
+const KEY = 'plantaopro_perseguicao_v1', KEY_CARRO = 'plantaopro_perseguicao_carro', KEY_VISAO = 'plantaopro_perseguicao_visao', KEY_ACELERA = 'plantaopro_perseguicao_aceleracao', KEY_CAMBIO = 'plantaopro_perseguicao_cambio', KEY_CORRIDA = 'plantaopro_corrida_v2', KEY_MODO = 'plantaopro_perseguicao_modo';
 const chaveMarcas = (modo: Modo, classe: number) => `${KEY_CORRIDA}_${(modo === 'motos' ? MOTOS : CARROS)[classe].id}`;
 type Marca = { pos: number; volta: number } | null;
 const lerMarcas = (chave: string): Marca[] => { try { return JSON.parse(localStorage.getItem(chave) || '[]'); } catch { return []; } };
 const lerModo = (): Modo => { try { const v = localStorage.getItem(KEY_MODO); return v === 'corrida' || v === 'motos' ? v : 'perseguicao'; } catch { return 'perseguicao'; } };
 const lerManual = () => { try { return localStorage.getItem(KEY_ACELERA) === 'manual'; } catch { return false; } };
+const lerCambio = () => { try { return localStorage.getItem(KEY_CAMBIO) === 'manual'; } catch { return false; } };
 const lerDentro = () => { try { return localStorage.getItem(KEY_VISAO) !== 'fora'; } catch { return true; } };
 const ler = (): number[] => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } };
 const lerCarro = () => { try { return Math.max(0, VEICULOS.findIndex((v) => v.id === localStorage.getItem(KEY_CARRO))); } catch { return 0; } };
@@ -83,6 +86,8 @@ const TINTAS = {
 const transitoDe = (k: number) => ({ pequeno: (['compacto', 'superesportivo'] as const)[k % 2], maior: (['crossover', 'kombi'] as const)[k % 2], pesado: (['caminhao', 'onibus'] as const)[k % 2], beira: (['biz', 'eletrica', 'gts'] as const)[k % 3] });
 const linearDe = (hex: number): [number, number, number] => { const c = new T.Color(hex); return [c.r, c.g, c.b]; };
 
+/** Alavanca de câmbio em H. */
+const Alavanca = () => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M5 7v10M12 7v10M19 7v5H5" /><circle cx="5" cy="4.6" r="1.9" /><circle cx="12" cy="4.6" r="1.9" /><circle cx="19" cy="4.6" r="1.9" /><circle cx="5" cy="19.4" r="1.9" /><circle cx="12" cy="19.4" r="1.9" /></svg>;
 /** Trecho do aro do conta-giros, de 0 a 1. */
 const arco = (a: number, b: number) => { const p = (u: number) => { const q = ((-210 + u * 240) * Math.PI) / 180; return `${(80 + Math.cos(q) * 71).toFixed(2)} ${(80 + Math.sin(q) * 71).toFixed(2)}`; }; return `M${p(a)}A71 71 0 ${b - a > 0.75 ? 1 : 0} 1 ${p(b)}`; };
 
@@ -115,6 +120,10 @@ export function Perseguicao() {
   const [manual, setManual] = useState(lerManual), manualRef = useRef(manual); manualRef.current = manual;
   const trocarManual = useRef((_: boolean) => {});
   trocarManual.current = (v) => { setManual(v); manualRef.current = v; comando.current = { ...comando.current, gas: false, nitro: false, freio: false }; try { localStorage.setItem(KEY_ACELERA, v ? 'manual' : 'automatica'); } catch { /* vale até fechar */ } };
+  // Câmbio automático ou manual: no manual, quem dirige sobe e reduz as marchas pelo giro do motor.
+  const [cambio, setCambio] = useState(lerCambio), cambioRef = useRef(cambio); cambioRef.current = cambio;
+  const trocarCambio = useRef((_: boolean) => {}), marchaRef = useRef((_: 1 | -1) => {});
+  trocarCambio.current = (v) => { setCambio(v); cambioRef.current = v; try { localStorage.setItem(KEY_CAMBIO, v ? 'manual' : 'automatico'); } catch { /* vale até fechar */ } };
   const trocarVisao = useRef(() => {});
   trocarVisao.current = () => { setDentro(!dentro); try { localStorage.setItem(KEY_VISAO, dentro ? 'fora' : 'dentro'); } catch { /* vale até fechar */ } };
   const trocarSirene = useRef(() => {});
@@ -132,9 +141,9 @@ export function Perseguicao() {
     const { r, cena, camera } = palco;
     const mundo = montarMundo(cena, r, { cena: m.cena, chao: prova?.tema === 'trilha' ? 'terra' : 'asfalto', meia: MEIA, lados: m.lados, rodovia: !corrida, autodromo: prova?.tema === 'gp', tema: prova?.tema, brasil: prova?.brasil, prova: prova?.unidade.toUpperCase(), nome: m.unidade.replace('CS ', '') }), { cn, escuro } = mundo;
     const semReflexo = reflexos(r, cena, escuro ? 0.42 : 0.62), cabine = duas ? null : criarCabine(cr0 ? 'corrida' : (ve.id as (typeof VEICULOS)[0 | 1 | 2]['id']), escuro, !!cn.chuva, m.unidade, cr0?.cores[pintura].hex); if (cabine) { cabine.cena.environment = cena.environment; cabine.cena.environmentIntensity = escuro ? 0.16 : 0.45; }
-    const motor = criarMotor(comp?.som ?? (duas ? 1.5 : 1), comp?.forca);
+    const motor = criarMotor(ve.id);
     type Rodante = Omit<Carro, 'rodas'> & { rodas: { e: T.Object3D; w: T.Object3D; frente: boolean }[]; quem?: T.Mesh | null; painel?: ((k: Leitura) => void) | null; chutar?: (lado: number) => void; postura?: Postura; pender?: (lado: number, baixo: number) => void; corrente?: { anda: (d: number, raio: number) => void } | null };
-    let bracos: Bracos | null = null, gas = 0, aperta2 = 0, troca = 0, marchaAntes = 1;
+    let bracos: Bracos | null = null, chama: T.Sprite | null = null, gas = 0, aperta2 = 0, troca = 0, marchaAntes = 1;
     let vivo = true, eu: Rodante | null = null, alvoC: Rodante | null = null;
     // Quem aparece na abordagem: agente, parceiro, quem fugia e o cão.
     let gente: { agente: Awaited<ReturnType<typeof criarAgente>>; parceiro: Awaited<ReturnType<typeof criarAgente>>; fuga: Awaited<ReturnType<typeof criarFugitivo>>; cao: ReturnType<typeof criarCao>; prisao: ReturnType<typeof criarPrisao> } | null = null;
@@ -163,7 +172,7 @@ export function Perseguicao() {
       duas ? carregarBracos(mt0 && !motoneta ? 0xc98f08 : mt0 ? 0x1d2a44 : 0x101f42).then((b) => { if (vivo) bracos = b; else b.fechar(); }).catch(() => undefined) : cabine?.pronta,
     ]).then(([a, dasEquipes, civis, am, mr, el, povo]) => {
       if (!vivo) return;
-      eu = a.novo() as Rodante; cena.add(eu.no); if (bracos) { bracos.material.envMapIntensity = escuro ? 0.35 : 0.8; eu.casca.add((bracos as Bracos).no); } if (!corrida) { alvoC = (am ?? civis![alvo.tipo === 'popular' ? 1 : 0]).novo(alvo.tipo === 'popular' ? 1 : 0) as Rodante; cena.add(alvoC.no); }
+      eu = a.novo() as Rodante; cena.add(eu.no); if (roncoDe(ve.id).tipo === 'queima') { chama = new T.Sprite(new T.SpriteMaterial({ map: eu.brilho, color: 0xff8a2a, blending: T.AdditiveBlending, depthWrite: false })); chama.position.set(duas ? 0.16 : 0.52, duas ? 0.42 : 0.34, eu.h.L / 2 - (duas ? 0.12 : 0.02)); chama.visible = false; eu.casca.add(chama); } if (bracos) { bracos.material.envMapIntensity = escuro ? 0.35 : 0.8; eu.casca.add((bracos as Bracos).no); } if (!corrida) { alvoC = (am ?? civis![alvo.tipo === 'popular' ? 1 : 0]).novo(alvo.tipo === 'popular' ? 1 : 0) as Rodante; cena.add(alvoC.no); }
       // Gente na beira da estrada, do lado de fora da defensa.
       if (povo) { const mg = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }); [[-1, -18, 0], [-1, -18.9, 1], [1, -47, 2], [1, -63, 0], [1, -63.8, 1], [-1, -97, 2]].forEach(([s, z, q], i) => { const o = new T.Mesh(povo[q], mg); o.position.set(s * (MEIA + 1.9 + (i % 3) * 0.25), 0, z); o.rotation.y = s * (Math.PI / 2) + (i % 2 ? 0.5 : -0.4); o.castShadow = true; mundo.encostar(o); }); }
       if (!corrida) {
@@ -215,7 +224,18 @@ export function Perseguicao() {
     /** Finas seguidas e a janela para emendar a próxima; carga da derrapagem e o embalo que ela solta. */
     let serie = 0, serieT = 0, maiorSerie = 0, desliza = 0, carga = 0, embalo = 0;
     let x = 0, vx = 0, vel = 0, vida = 100, nitro = 1, tempo = 0, andou = 0, tremor = 0, curva = 0, alvoCurva = 0, acabou = false, largada = 3.2, contagem = 4;
-    let placar = 0, rpm = 0.2;
+    let placar = 0, estouro = 0, corteT = 0, avisoQuente = false, rodaT = 0;
+    const cx = criarCambio(ve.id);
+    /** Troca na mão, com o resultado de cada tentativa. */
+    marchaRef.current = (s) => {
+      if (!cambioRef.current || acabou || largada > 0 || prende > 0 || algema >= 0 || chegou > 0 || duelo?.tombo) return;
+      const alto = cx.giro > 0.78, topoT = m.vel + ve.extra + 15 * esc, r: Troca = s > 0 ? cx.sobe() : cx.desce(vel, topoT);
+      if (r === 'perfeita') { vel += 1.3 * esc; nitro = Math.min(1, nitro + 0.05); estouro = 0.16; motor.estalo(); navigator.vibrate?.(18); dizer('Troca perfeita: +5% de turbo', 'bom'); }
+      else if (r === 'subiu') { if (alto) { estouro = 0.12; motor.estalo(0.7); } navigator.vibrate?.(10); }
+      else if (r === 'reduziu') { if (vel > cx.limite * 0.6 && topoT) motor.estalo(0.5); navigator.vibrate?.(10); }
+      else if (r === 'alta') { motor.arranha(); navigator.vibrate?.(60); dizer('Rápido demais para reduzir: freie antes', 'alerta'); }
+      else if (r === 'direta') dizer('Este veículo não tem marcha');
+    };
     let camX = 0, rolagem = 0, rolagemV = 0, salto = 0, saltoV = 0, sirene = !corrida, protege = 0, raspa = 0, sai = 0, giroE = 0;
     let deita2 = 0, empina = 0, inclina = 0, inclinaF = 0, algema = -1, proxBike = 60, leme = 0, furo = 0, puxa = 1, giraF = 0, chegou = 0, voltaAntes = 1, inicioVolta = 0, melhorVolta = 0, posAntes = 6, colado = 0, motivo = '';
     let prox = 8, proxObra = 420 + Math.random() * 200, proxBonus = 260, cerco = 0, prende = 0, recado = 0, avisouPerto = false, semBuzina = 0;
@@ -232,6 +252,9 @@ export function Perseguicao() {
       else if (k === 'arrowdown' || k === 's') comando.current.freio = v;
       else if (k === 'h' || k === 'b') { if (v && !e.repeat) acao.current.buzina(); }
       else if (k === 'e') { if (v && !e.repeat) acao.current.alternar(); }
+      else if (cambioRef.current && (k === 'x' || (corrida && k === 'e') || k === 'pageup')) { if (v && !e.repeat) marchaRef.current(1); }
+      else if (cambioRef.current && (k === 'z' || (corrida && k === 'q') || k === 'pagedown')) { if (v && !e.repeat) marchaRef.current(-1); }
+      else if (k === 'g') { if (v && !e.repeat) { trocarCambio.current(!cambioRef.current); dizer(cambioRef.current ? 'Câmbio manual: Z reduz, X sobe' : 'Câmbio automático'); } }
       else if (k === 'f' || k === 'x' || k === 'control') { if (v && !e.repeat) acao.current.foguete(); }
       else if (k === 'm') { if (v && !e.repeat) { trocarManual.current(!manualRef.current); dizer(manualRef.current ? 'Aceleração manual: segure para acelerar' : 'Aceleração automática'); } }
       else if (k === 'c' || k === 'v') { if (v && !e.repeat) trocarVisao.current(); }
@@ -249,7 +272,7 @@ export function Perseguicao() {
     const mexe = (e: PointerEvent) => { if (e.pointerType !== 'mouse') return; const b = palcoEl.getBoundingClientRect(), nx = Math.max(-1, Math.min(1, ((e.clientX - b.left) / b.width) * 2 - 1)); if (!mouse.current.on && Math.abs(e.movementX) + Math.abs(e.movementY) < 2) return; mouse.current.on = naTela(e); mouse.current.x = nx; };
     const aperta = (e: PointerEvent) => { if (e.pointerType !== 'mouse' || !naTela(e)) return; e.preventDefault(); if (e.button === 2) comando.current.freio = true; else if (e.button === 0) { if (corrida && !motos) comando.current.nitro = true; else acao.current.foguete(); } };
     const larga = (e: PointerEvent) => { if (e.pointerType !== 'mouse') return; if (e.button === 2) comando.current.freio = false; else if (e.button === 0 && corrida) comando.current.nitro = false; };
-    const roda = (e: WheelEvent) => { e.preventDefault(); if (e.deltaY < 0) mouse.current.turboAte = performance.now() + 700; else mouse.current.turboAte = 0; }, menu = (e: Event) => e.preventDefault(), saiu = () => { mouse.current.on = false; };
+    const roda = (e: WheelEvent) => { e.preventDefault(); if (cambioRef.current && cx.marchas > 1) { const agora = performance.now(); if (agora > rodaT && Math.abs(e.deltaY) > 3) { rodaT = agora + 180; marchaRef.current(e.deltaY < 0 ? 1 : -1); } return; } if (e.deltaY < 0) mouse.current.turboAte = performance.now() + 700; else mouse.current.turboAte = 0; }, menu = (e: Event) => e.preventDefault(), saiu = () => { mouse.current.on = false; };
     palcoEl.addEventListener('pointermove', mexe); palcoEl.addEventListener('pointerdown', aperta); window.addEventListener('pointerup', larga); palcoEl.addEventListener('wheel', roda, { passive: false }); palcoEl.addEventListener('contextmenu', menu); palcoEl.addEventListener('pointerleave', saiu);
 
     acao.current = {
@@ -320,7 +343,7 @@ export function Perseguicao() {
       if (largada > 0) {
         largada -= dt; const n = Math.ceil(largada);
         if (n < contagem) { contagem = n; motor.bip(n <= 0); }
-        motor.atualizar(0.12 + Math.max(0, Math.sin(largada * 7)) * 0.1, false, 0); if (largada <= 0) vel = 14 * esc; return;
+        cx.parado(0.2 + Math.abs(Math.sin(largada * 7)) * 0.3); motor.atualizar(0.12 + Math.max(0, Math.sin(largada * 7)) * 0.1, false, 0, 0, cx); if (largada <= 0) vel = (cambioRef.current && cx.marchas > 1 ? 8 : 14) * esc; return;
       }
       semBuzina -= dt; protege -= dt; tremor = Math.max(0, tremor - dt);
       if (recado > 0) { recado -= dt; if (recado <= 0 && recadoRef.current) recadoRef.current.dataset.on = 'false'; }
@@ -345,7 +368,14 @@ export function Perseguicao() {
       desliza += ((deriva ? Math.sign(leme) : 0) - desliza) * Math.min(1, dt * (deriva ? 6 : 8));
       if (deriva) { const antes = carga; carga = Math.min(1, carga + dt * 0.95); if (carga >= 0.45 && antes < 0.45) dizer('Derrapando: solte o freio para embalar', 'bom'); if (Math.random() < dt * 22) faisca(-Math.sign(leme), 2); }
       else if (carga > 0) { if (carga >= 0.45 && !c.freio) { embalo = 0.5 + carga * 0.9; nitro = Math.min(1, nitro + carga * 0.24); play('target'); dizer(carga > 0.95 ? 'Embalo máximo' : 'Embalo', 'bom'); } carga = 0; }
-      vel += ((deriva ? topo * 0.84 : c.freio ? 15 * esc : topo + ((turbo ? 15 : 0) + (embalo > 0 ? 9 : 0) - (fora ? 9 : 0) - (furo > 0 ? 9 : 0)) * esc) - vel) * Math.min(1, dt * (solto && !deriva ? 0 : deriva ? 0.7 : c.freio ? 1.9 : embalo > 0 ? 1.8 : turbo ? 1.1 : 0.75));
+      const naMao = cambioRef.current && cx.marchas > 1, buscaT = deriva ? topo * 0.84 : topo; if (caido) cx.primeira();
+      cx.passo(dt, { vel, topo: topo + 15 * esc, acelera: !c.freio && !solto, freia: c.freio, manual: naMao });
+      const puxaM = naMao && !c.freio && !deriva && vel < buscaT + 20 ? cx.forca : c.freio && naMao && !deriva ? 1 + cx.giro * 0.18 : 1;
+      vel += ((deriva ? topo * 0.84 : c.freio ? 15 * esc : topo + ((turbo ? 15 : 0) + (embalo > 0 ? 9 : 0) - (fora ? 9 : 0) - (furo > 0 ? 9 : 0)) * esc) - vel) * Math.min(1, dt * (solto && !deriva ? 0 : deriva ? 0.7 : c.freio ? 1.9 : embalo > 0 ? 1.8 : turbo ? 1.1 : 0.75) * puxaM);
+      // Passou do limite da marcha: o próprio motor segura. No corte, o escapamento estala.
+      if (naMao && !caido && vel > cx.limite) vel += (cx.limite - vel) * Math.min(1, dt * 3);
+      if (cx.corta) { corteT -= dt; if (corteT <= 0) { corteT = 0.13 + Math.random() * 0.1; estouro = 0.07; motor.estalo(0.55); } } estouro = Math.max(0, estouro - dt);
+      if (cx.quente !== avisoQuente) { avisoQuente = cx.quente; dizer(cx.quente ? 'Motor quente: suba a marcha ou alivie' : 'Motor frio de novo', cx.quente ? 'alerta' : 'bom'); }
       // No manual, sem acelerador o motor segura o carro, e o freio leva até parar.
       if (solto && !deriva) vel = Math.max(0, vel - (c.freio ? 17 : 2.4 + vel * 0.06) * dt);
       // Tombo: a moto escorrega até parar, quem pilota levanta e volta com um instante de proteção.
@@ -362,7 +392,7 @@ export function Perseguicao() {
       if (!duas) vx += (leme * 10.6 * (1 + Math.abs(desliza) * 0.22) * ve.giro * pega * (caido ? 0 : 1) - vx) * Math.min(1, dt * (tecla || rato ? 6.8 : 8.5) * (cn.chuva ? 0.75 : 1));
       if (duas) {
         // Moto vira deitando: o guidão pede uma inclinação, ela chega aos poucos, e é ela que leva a moto para o lado.
-        const maxima = mt0?.forca === 0 || mt0?.id === 'eletrica' ? 0.62 : 0.84;
+        const maxima = mt0?.categoria === 'Bicicletas' ? 0.62 : 0.84;
         deita2 += (leme * maxima * pega * (caido ? 0 : 1) - deita2) * Math.min(1, dt * 6.4 * ve.giro * (cn.chuva ? 0.8 : 1) * (c.freio ? 1.15 : 1));
         vx += (Math.tan(deita2) * (9.2 / Math.tan(maxima)) * ve.giro * (1 + Math.abs(desliza) * 0.22) - vx) * Math.min(1, dt * 11);
       }
@@ -429,7 +459,7 @@ export function Perseguicao() {
       const noCerco = f.d < 15; cerco = Math.max(0, Math.min(1, cerco + (noCerco && combate!.etapa > 1 ? dt / (sirene ? 2.8 : 5) : -dt * 0.22)));
       if (f.d < 45 && !avisouPerto) { avisouPerto = true;  }
       }
-      motor.atualizar(Math.min(0.999, vel / (m.vel + 18)), turbo, fora ? 0.6 : Math.abs(vx) > 7 ? (Math.abs(vx) - 7) * 0.4 : 0, c.freio && vel > 19 ? 1 : 0);
+      motor.atualizar(Math.min(0.999, vel / (m.vel + 18)), turbo, fora ? 0.6 : Math.abs(vx) > 7 ? (Math.abs(vx) - 7) * 0.4 : 0, c.freio && vel > 19 ? 1 : 0, cx);
       if (corrida) return;
       if (vida <= 0) terminar(false, `A viatura parou na fase ${combate!.etapa} de 3. Pegue o reparo verde quando o dano subir.`);
       // Na fase 2 o cerco vale como um acerto: ele perde a defesa e arranca. Na fase 3, prende.
@@ -446,7 +476,7 @@ export function Perseguicao() {
       if (eu) {
         eu.no.visible = !cab; if (eu.quem) { eu.quem.visible = algema < 0 || !gente; eu.quem.geometry.setDrawRange(0, naCabine ? eu.quem.geometry.userData.frente : Infinity); for (const o of eu.quem.children) o.visible = !naCabine; }
         if (duas) {
-          const mc = 1 + Math.floor((vel * 3.6) / (32 * esc)); if (mc !== marchaAntes) { marchaAntes = mc; troca = 1; } troca = Math.max(0, troca - dt * 4.5); gas += ((freia || !vai ? 0 : turbo ? 1 : 0.6) - gas) * Math.min(1, dt * 9); aperta2 += ((freia ? 1 : 0) - aperta2) * Math.min(1, dt * 12);
+          const mc = cx.marcha; if (mc !== marchaAntes) { marchaAntes = mc; troca = 1; } troca = Math.max(0, troca - dt * 4.5); gas += ((freia || !vai ? 0 : turbo ? 1 : 0.6) - gas) * Math.min(1, dt * 9); aperta2 += ((freia ? 1 : 0) - aperta2) * Math.min(1, dt * 12);
           eu.pender?.(-inclina * 0.3, (turbo ? 0.1 : freia ? -0.03 : 0.02) * Math.min(1, vel / 20)); if (bracos) { bracos.no.visible = naCabine; if (naCabine && eu.postura) guiar(bracos, eu.postura, { gas, freio: aperta2, troca: Math.sin(troca * Math.PI), pende: inclina, salto: salto * 0.0015 + Math.sin(t / 60) * 0.0012 * Math.min(1, vel / 20) }); }
         }
         giroE += (-vx * 0.021 - curva * 0.04 - (vai && !fimCena ? desliza * (duas ? 0.2 : 0.36) : 0) - giroE) * Math.min(1, dt * 9); eu.no.position.set(x, 0, 0); eu.no.rotation.y = giroE;
@@ -455,6 +485,8 @@ export function Perseguicao() {
         empina += ((!vai || duelo?.tombo ? 0 : freia && vel > 8 ? -0.05 : turbo ? 0.13 * Math.max(0, 1 - Math.abs(inclina) * 2) : embalo > 0 ? 0.05 : troca * 0.018) - empina) * Math.min(1, dt * (empina > 0.03 && !turbo ? 7 : 4.5));
         eu.casca.rotation.set(duas ? empina : freia && vel > 3 ? -0.026 : turbo ? 0.02 : 0, 0, duas ? inclina : -rolagem * 0.05); eu.casca.position.y = (duas ? 0.7 * Math.abs(Math.sin(empina)) : 0) + 0.2 * deita(duelo?.tombo ?? 0) + Math.sin(andou * 0.9) * 0.008 * Math.min(1, vel / 20) + salto * 0.002;
         if (duelo) { const q = deita(duelo.tombo); if (q) { inclina = -duelo.ladoTombo * 1.32 * q; eu.casca.rotation.z = inclina; eu.no.rotation.y += duelo.ladoTombo * -0.9 * q; for (const k of eu.rodas) k.e.visible = true; } eu.chutar?.(duelo.chute > 0 ? duelo.ladoChute : 0); }
+        // Chama do escapamento: troca em giro alto e corte de injeção.
+        if (chama) { chama.visible = estouro > 0 && !naCabine; if (chama.visible) { chama.scale.set(0.34 + Math.random() * 0.2, 0.3 + Math.random() * 0.16, 1); chama.material.opacity = 0.75 + Math.random() * 0.25; } }
         gira(eu, vai ? vel : 0, -vx * 0.032);
         eu.lanternas.forEach((l) => { l.material.opacity = freia ? 1 : 0.4; l.scale.setScalar((freia ? 1.2 : 0.5) * (duas ? 0.45 : 1)); });
         flashes.forEach(({ f: s, m: mt, cor }, i) => { const on = sirene && (i ? bate === 2 || bate === 0 : bate === 1 || bate === 3); s.material.opacity = on ? 0.95 : 0; s.scale.setScalar((on ? 2.1 : 0.6) * (duas ? 0.55 : 1)); mt.color.copy(cor).multiplyScalar(on ? 1.9 : 0.28); });
@@ -499,13 +531,13 @@ export function Perseguicao() {
       if (naCabine && !cab) { const o = (eu!.quem!.geometry.userData.olhos as T.Vector3).clone(); eu!.no.updateMatrixWorld(true); eu!.casca.localToWorld(o); cam.copy(o); cam.y += (retrato ? 0.16 : 0.04) + salto * 0.002; cam.z += retrato ? 0.72 : 0.34; olhar.set(cam.x + vx * 0.3 + curva * 1.5, cam.y - (retrato ? 6.6 : 7.4) - (freia ? 0.4 : 0), cam.z - 20); }
       else if (naCabine) { const alto = van ? 1.95 : cr0?.olho ?? 1.5; cam.set(x - 0.36 - rolagem * 0.012, alto + salto * 0.003 + Math.sin(andou * 0.9) * 0.006 * Math.min(1, vel / 20), -0.2 + (turbo ? 0.04 : freia ? -0.07 : 0)); olhar.set(cam.x + vx * 0.42 + curva * 1.5, cam.y - 2.1 - (freia ? 0.35 : 0) + (turbo ? 0.15 : 0), -20.2); }
       camera.position.copy(cam);
-      const treme = tremor * (naCabine ? 0.16 : 0.5) + (vai && !fimCena ? Math.max(0, vel - m.vel) * (naCabine ? 0.0005 : 0.0016) : 0); if (treme > 0) { camera.position.x += (Math.random() - 0.5) * treme; camera.position.y += (Math.random() - 0.5) * treme * 0.6; }
+      const treme = tremor * (naCabine ? 0.16 : 0.5) + (vai && !fimCena && (cx.corta || cx.afoga) ? (naCabine ? 0.007 : 0.028) : 0) + (vai && !fimCena ? Math.max(0, vel - m.vel) * (naCabine ? 0.0005 : 0.0016) : 0); if (treme > 0) { camera.position.x += (Math.random() - 0.5) * treme; camera.position.y += (Math.random() - 0.5) * treme * 0.6; }
       camera.lookAt(olhar); if (vai && !fimCena) camera.rotation.z += duas ? inclina * (naCabine ? 0.5 : 0.2) : -vx * (naCabine ? 0.0022 : 0.0034) - curva * 0.012;
       const pressa = vai && !fimCena ? Math.min(1, vel / (m.vel + 18)) ** 2 : 0; // a sensação de velocidade cresce aos poucos, não só no turbo
       const fov = algema >= 0 ? (retrato ? 58 : 44) : naCabine ? (retrato ? 80 : cab ? 62 : 74) + (turbo ? 7 : 0) + pressa * 4 : (retrato ? 64 : 53) + (turbo ? 13 : embalo > 0 ? 8 : 0) + pressa * 9; if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3.2); camera.updateProjectionMatrix(); }
-      const kmh = vai ? Math.round(vel * 3.6) : 0, mc = Math.min(6, 1 + Math.floor(kmh / (32 * esc))), alvoRpm = vai ? 0.3 + Math.min(0.66, ((kmh - (mc - 1) * 32 * esc) / ((mc === 6 ? 110 : 32) * esc)) * 0.6) + (turbo ? 0.05 : 0) : 0.2 + Math.abs(Math.sin(largada * 7)) * 0.25; rpm += (alvoRpm - rpm) * Math.min(1, dt * 12);
+      const kmh = vai ? Math.round((vel / (m.vel + ve.extra + 15 * esc)) * ve.max) : 0, mc = cx.marcha, rpm = Math.min(1, cx.giro + (cx.corta ? -Math.random() * 0.07 : cx.afoga ? Math.sin(t / 24) * 0.012 : 0));
       if (cab) {
-        cabine!.mover({ metros: andou, marcha: mc, giro: rpm, volta: leme, vx, vel: vai ? vel : 0, topo: m.vel + 18, nitro, vida, sirene, bate, turbo, freia, x, alvo: { x: f.x, d: f.d }, corrida: corrida ? { pos: posicao(rivais, andou), ...naVolta(andou, voltas), voltas } : undefined, carros: corrida ? rivais : carros, obras, cerco, salto, rolagem, tremor, aspecto: camera.aspect, fov: camera.fov }, dt, t);
+        cabine!.mover({ metros: andou, marcha: mc, giro: rpm, mil: cx.mil, kmh, volta: leme, vx, vel: vai ? vel : 0, topo: m.vel + 18, nitro, vida, sirene, bate, turbo, freia, x, alvo: { x: f.x, d: f.d }, corrida: corrida ? { pos: posicao(rivais, andou), ...naVolta(andou, voltas), voltas } : undefined, carros: corrida ? rivais : carros, obras, cerco, salto, rolagem, tremor, aspecto: camera.aspect, fov: camera.fov }, dt, t);
         cabine!.espelho(r, cena, mundo, x);
       }
       r.render(cena, camera);
@@ -520,8 +552,14 @@ export function Perseguicao() {
         const noMapa = (k: string, u: number) => { const e = partes[k]; if (!e) return; const n = tracadoMapa.length, i = Math.floor(u * n) % n, [a, b] = tracadoMapa[i], [c, d] = tracadoMapa[(i + 1) % n], w = (u * n) % 1; e.setAttribute('transform', `translate(${(a + (c - a) * w).toFixed(2)} ${(b + (d - b) * w).toFixed(2)})`); }; noMapa('eu', parte); rivais.forEach((o, i) => noMapa(`r${i}`, naVolta(o.s, voltas).parte));
         if (t - placar > 250) { placar = t; const seg = (q?: Rival) => (q ? Math.abs(q.s - andou) / Math.max(12, vel) : 0), af = [...rivais].sort((a, b) => a.s - b.s), fr = af.find((q) => q.s > andou), tr = af.filter((q) => q.s <= andou).pop(); por('vao', fr ? `+${seg(fr).toFixed(1)} s` : `−${seg(tr).toFixed(1)} s`); if (partes.vao) partes.vao.dataset.lider = String(!fr); const linhas = [...rivais.map((o, i) => ({ nome: o.nome, s: o.s, css: EQUIPES[i].css })), { nome: 'Você', s: andou, css: '#ffc93c' }].sort((a, b) => b.s - a.s); linhas.forEach((l, i) => { const e = partes[`l${i}`]; if (!e) return; const d = (l.s - andou) / Math.max(12, vel); e.dataset.eu = String(l.nome === 'Você'); e.dataset.perto = String(Math.abs(i - linhas.findIndex((q) => q.nome === 'Você')) < 2); e.style.setProperty('--cor', l.css); const txt = `${i + 1} ${l.nome}|${l.nome === 'Você' ? '' : `${d > 0 ? '−' : '+'}${Math.abs(d).toFixed(1)}`}`; if (e.dataset.t !== txt) { e.dataset.t = txt; const [a, b] = txt.split('|'); e.children[0].textContent = a; e.children[1].textContent = b; } }); } }
       if (duelo) { if (partes.equil) { partes.equil.style.transform = `scaleX(${duelo.equil})`; partes.equil.dataset.pouco = String(duelo.equil < 0.5); } const bt = fogoRef.current; if (bt) { bt.dataset.on = String(duelo.recarga <= 0 && !duelo.tombo); bt.dataset.perto = String(!!duelo.vizinho(rivais, x)); } }
-      if (duas && naCabine) eu?.painel?.({ vel: kmh, giro: rpm, marcha: vai ? mc : 0, tanque: nitro, metros: andou, aviso: corrida ? `${posicao(rivais, andou)}º` : `${Math.round(vida)}%`, turbo, freio: freia });
-      por('dano', `${Math.round(vida)}%`); por('kmh', String(kmh)); por('marcha', vai ? String(mc) : 'N');
+      if (duas && naCabine) eu?.painel?.({ mil: cx.mil, vel: kmh, giro: rpm, marcha: vai ? mc : 0, tanque: nitro, metros: andou, aviso: corrida ? `${posicao(rivais, andou)}º` : `${Math.round(vida)}%`, turbo, freio: freia });
+      por('dano', `${Math.round(vida)}%`); por('kmh', String(kmh)); por('marcha', !vai ? 'N' : cx.marchas < 2 ? 'D' : String(mc));
+      if (partes.troca) {
+        const naMao = cambioRef.current && cx.marchas > 1, sinal = !vai || fimCena ? '' : cx.quente ? 'quente' : cx.corta ? 'corte' : cx.dica > 0 ? 'suba' : cx.dica < 0 ? 'reduza' : '', q = partes.troca;
+        if (q.dataset.sinal !== sinal) { q.dataset.sinal = sinal; if (palcoRef.current) palcoRef.current.dataset.dica = sinal === 'corte' || sinal === 'quente' ? 'suba' : sinal; }
+        por('mc', !vai ? 'N' : cx.marchas < 2 ? 'D' : `${mc}ª`); por('rpm', `${(Math.round((rpm * cx.mil * 1000) / 100) * 100).toLocaleString('pt-BR')} rpm`); por('dica', sinal === 'quente' ? 'Motor quente' : sinal === 'corte' ? 'No limite: suba' : sinal === 'suba' ? 'Suba a marcha' : sinal === 'reduza' ? 'Reduza a marcha' : cx.marchas < 2 ? 'Tração direta' : naMao ? 'Câmbio manual' : 'Automático');
+        partes.leds.style.clipPath = `inset(0 ${(100 - Math.ceil(rpm * 14) / 14 * 100).toFixed(1)}% 0 0)`; partes.calor.style.transform = `scaleX(${cx.calor.toFixed(3)})`;
+      }
       if (partes.agulha) { partes.agulha.style.transform = `rotate(${-120 + rpm * 240}deg)`; partes.agulha.parentElement!.dataset.alto = String(rpm > 0.86); } if (partes.nitro) partes.nitro.style.transform = `scaleX(${nitro})`; if (partes.vida) partes.vida.style.transform = `scaleX(${vida / 100})`;
       if (partes.alvo) partes.alvo.style.left = `${Math.max(3, Math.min(97, 8 + (f.d / 200) * 89))}%`; if (partes.cerco) { partes.cerco.parentElement!.dataset.on = String(cerco > 0.01 && !acabou); partes.cerco.style.transform = `scaleX(${cerco})`; }
       if (palcoRef.current) palcoRef.current.dataset.cena = String(algema >= 0);
@@ -535,7 +573,7 @@ export function Perseguicao() {
       quadro = requestAnimationFrame(loop);
     };
     quadro = requestAnimationFrame(loop);
-    return () => { vivo = false; cancelAnimationFrame(quadro); semReflexo(); cabine?.fechar(); bracos?.fechar(); mundo.fim(); palco.fechar(); motor.parar(); acao.current = { buzina: () => {}, sirene: () => {}, alternar: () => {}, foguete: () => {} }; palcoEl.removeEventListener('pointermove', mexe); palcoEl.removeEventListener('pointerdown', aperta); window.removeEventListener('pointerup', larga); palcoEl.removeEventListener('wheel', roda); palcoEl.removeEventListener('contextmenu', menu); palcoEl.removeEventListener('pointerleave', saiu); window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', soltar); document.removeEventListener('visibilitychange', oculto); };
+    return () => { marchaRef.current = () => {}; vivo = false; cancelAnimationFrame(quadro); semReflexo(); cabine?.fechar(); bracos?.fechar(); mundo.fim(); palco.fechar(); motor.parar(); acao.current = { buzina: () => {}, sirene: () => {}, alternar: () => {}, foguete: () => {} }; palcoEl.removeEventListener('pointermove', mexe); palcoEl.removeEventListener('pointerdown', aperta); window.removeEventListener('pointerup', larga); palcoEl.removeEventListener('wheel', roda); palcoEl.removeEventListener('contextmenu', menu); palcoEl.removeEventListener('pointerleave', saiu); window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', soltar); document.removeEventListener('visibilitychange', oculto); };
     // O carro só muda no menu; `run` reinicia a pista.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fase, run]);
@@ -554,7 +592,7 @@ export function Perseguicao() {
   if (fase === null) {
     const lista = corrida ? PROVAS : MISSOES, m = lista[circuito], comps = motos ? MOTOS : CARROS, frota: { id: string; nome: string; dica: string; src: string; giro: number; nitro: number }[] = corrida ? comps.map((q, i) => ({ ...q, src: fotoDe(q.id, i === classe ? pintura : 0) })) : [...VEICULOS], qual = corrida ? classe : carroEscolhido, v = frota[qual], trocar = corrida ? trocarClasse : escolher, pontos = marcas.reduce((t, q) => t + (q ? PONTOS[q.pos - 1] : 0), 0);
     const faixa = (n: number, de: number, ate: number) => Math.round(28 + ((n - de) / (ate - de)) * 72);
-    const dados: [string, number][] = [['Velocidade', corrida ? faixa(comps[classe].esc, 0.5, 1.26) : faixa(VEICULOS[carroEscolhido].extra, -1.4, 2)], ['Curva', faixa(v.giro, 0.75, 1.2)], ['Turbo', faixa(v.nitro, 0.6, 1.45)]];
+    const dados: [string, number, string?][] = [['Velocidade', corrida ? faixa(comps[classe].max, 0, 330) : faixa(VEICULOS[carroEscolhido].max, 60, 215), `${corrida ? comps[classe].max : VEICULOS[carroEscolhido].max} km/h`], ['Curva', faixa(v.giro, 0.75, 1.2)], ['Turbo', faixa(v.nitro, 0.6, 1.45)]];
     return (
       <div className="gg">
         <div className="gg-topo">
@@ -571,9 +609,9 @@ export function Perseguicao() {
           <header><small>{corrida ? m.nome : TEMPO[m.cena]}</small><h2>{m.unidade}</h2><p>{corrida ? `${voltas} voltas contra cinco rivais` : `${m.nome}. Alvo: ${alvoDa(circuito).nome.slice(2)}`}</p></header>
           <div className="gg-carro" key={v.src}><img src={v.src} alt={v.nome} /></div>
           <div className="gg-ficha">
-            <div><b>{v.nome}</b><small>{v.dica}</small></div>
+            <div><b>{v.nome}</b><small>{v.dica}{corrida ? `. Categoria: ${comps[classe].categoria}` : ''}</small></div>
             {corrida && <fieldset className="gg-cores"><legend className="sr-only">Cor</legend>{comps[classe].cores.map((q, i) => <label key={q.nome} data-on={i === pintura} title={q.nome}><input type="radio" name="pintura" checked={i === pintura} onChange={() => setPintura(i)} /><i style={{ background: `#${q.hex.toString(16).padStart(6, '0')}` }} /><span className="sr-only">{q.nome}</span></label>)}</fieldset>}
-            <dl>{dados.map(([nome, n]) => <div key={nome}><dt>{nome}</dt><dd><i style={{ transform: `scaleX(${n / 100})` }} /><span className="sr-only">{n} de 100</span></dd></div>)}</dl>
+            <dl>{dados.map(([nome, n, valor]) => <div key={nome}><dt>{valor ?? nome}{valor && <span className="sr-only"> de velocidade máxima</span>}</dt><dd><i style={{ transform: `scaleX(${n / 100})` }} /><span className="sr-only">{n} de 100</span></dd></div>)}</dl>
           </div>
         </section>
 
@@ -593,7 +631,8 @@ export function Perseguicao() {
 
         <div className="gg-ajustes">
           {corrida && <fieldset><legend>Voltas</legend><div>{VOLTAS.map((n) => <label key={n} data-on={voltas === n}><input type="radio" name="voltas" checked={voltas === n} onChange={() => setVoltas(n)} />{n}</label>)}</div></fieldset>}
-          <fieldset><legend>Aceleração</legend><div>{([[false, 'Automática'], [true, 'Manual']] as const).map(([n, nome]) => <label key={nome} data-on={manual === n}><input type="radio" name="aceleracao" checked={manual === n} onChange={() => trocarManual.current(n)} />{nome}</label>)}</div></fieldset>
+          <fieldset><legend>Aceleração</legend><div>{([[false, 'Auto'], [true, 'Manual']] as const).map(([n, nome]) => <label key={nome} data-on={manual === n}><input type="radio" name="aceleracao" checked={manual === n} onChange={() => trocarManual.current(n)} />{nome}</label>)}</div></fieldset>
+          <fieldset disabled={caixaDe(v.id).marchas < 2}><legend>{caixaDe(v.id).marchas < 2 ? 'Câmbio: sem marcha' : `Câmbio de ${caixaDe(v.id).marchas} marchas`}</legend><div>{([[false, 'Auto'], [true, 'Manual']] as const).map(([n, nome]) => <label key={nome} data-on={cambio === n}><input type="radio" name="cambio" checked={cambio === n} onChange={() => trocarCambio.current(n)} />{nome}</label>)}</div></fieldset>
         </div>
         <button type="button" className="gg-ir" onClick={() => comecar(circuito)}>{corrida ? <Flag size={22} aria-hidden /> : <Siren size={22} aria-hidden />}{corrida ? 'Correr' : 'Iniciar perseguição'}</button>
 
@@ -603,8 +642,9 @@ export function Perseguicao() {
             : <ul><li><b>1. Aproxime</b><span>Chegue a menos de 50 m. Ele joga tachinhas que furam o pneu.</span></li><li><b>2. Quebre a defesa</b><span>Acerte os foguetes de perto e cuidado com o gás.</span></li><li><b>3. Prenda</b><span>Cole nele ou acerte o último foguete. Só acaba se você prender ou a viatura quebrar.</span></li></ul>}
           <ul><li><b>Derrapagem</b><span>Vire segurando o freio. Ao soltar, o veículo sai embalado e ganha turbo.</span></li>{!corrida && <li><b>Finas</b><span>Passe rente aos carros, um atrás do outro: cada fina seguida rende mais turbo.</span></li>}</ul>
           <ul>
-            <li><b>Mouse</b><span>Mova para dirigir. Botão esquerdo {motos ? 'empurra o rival' : corrida ? 'solta o turbo' : 'lança o foguete'}, direito freia, roda para cima dá turbo.</span></li>
+            <li><b>Mouse</b><span>Mova para dirigir. Botão esquerdo {motos ? 'empurra o rival' : corrida ? 'solta o turbo' : 'lança o foguete'}, direito freia, {cambio ? 'a roda troca as marchas' : 'roda para cima dá turbo'}.</span></li>
             <li><b>Teclado</b><span>Setas ou A e D viram, {manual ? 'seta para cima acelera, Espaço solta o turbo' : 'Espaço solta o turbo'}, seta para baixo freia{motos ? ', F empurra o rival' : corrida ? '' : ', F lança o foguete, E liga a sirene'}, C muda a visão.</span></li>
+            {cambio && <li><b>Marchas</b><span>X sobe e Z reduz, ou a roda do mouse. No celular, os botões + e −. Suba quando a barra ficar vermelha: na hora certa rende turbo. Forçar no limite esquenta o motor, e marcha alta em baixa velocidade engasga.</span></li>}
             <li><b>Celular</b><span>Deslize o polegar entre as setas da tela.</span></li>
           </ul>
         </div>
@@ -617,6 +657,7 @@ export function Perseguicao() {
     );
   }
 
+  const caixa = caixaDe(corrida ? (motos ? MOTOS : CARROS)[classe].id : VEICULOS[carroEscolhido].id), escala = caixa.mil || 10, naMao = cambio && caixa.marchas > 1;
   return (
     <div className="pg-stage" ref={palcoRef}>
       <canvas key={run} ref={canvas} aria-label="Pista: a viatura segue o veículo em fuga" />
@@ -647,10 +688,11 @@ export function Perseguicao() {
         </>}
         {!corrida && <div className="pc-serie" data-k="serie" data-on="false"><b data-k="finas" /><span>Finas seguidas</span><i><u data-k="janela" /></i></div>}
         <div className="pc-deriva" data-k="deriva" data-on="false"><span>Derrapagem</span><i><u data-k="carga" /></i></div>
+        {caixa.marchas > 0 && <div className="pc-troca" data-k="troca" data-sinal=""><i><u data-k="leds" /></i><p><b data-k="mc" /><span data-k="rpm" /><em data-k="dica" /></p><s><u data-k="calor" /></s></div>}
         <div className="pc-painel">
           <svg viewBox="0 0 160 160" aria-hidden>
             <circle cx="80" cy="80" r="77" /><path className="pc-aro" d={arco(0, 0.8)} /><path className="pc-aro pc-quente" d={arco(0.8, 1)} />
-            {Array.from({ length: 11 }, (_, i) => { const a = ((-210 + i * 24) * Math.PI) / 180; return <g key={i} data-alto={i > 7}><line x1={80 + Math.cos(a) * 68} y1={80 + Math.sin(a) * 68} x2={80 + Math.cos(a) * 60} y2={80 + Math.sin(a) * 60} /><text x={80 + Math.cos(a) * 50} y={80 + Math.sin(a) * 50}>{i}</text></g>; })}
+            {Array.from({ length: escala + 1 }, (_, i) => { const a = ((-210 + (i * 240) / escala) * Math.PI) / 180; return <g key={i} data-alto={i > escala * 0.78}><line x1={80 + Math.cos(a) * 68} y1={80 + Math.sin(a) * 68} x2={80 + Math.cos(a) * 60} y2={80 + Math.sin(a) * 60} /><text x={80 + Math.cos(a) * 50} y={80 + Math.sin(a) * 50}>{i}</text></g>; })}
             <polygon data-k="agulha" points="78.6,80 80,13 81.4,80" />
           </svg>
           <b data-k="kmh" /><small>km/h</small><em data-k="marcha" /><i className="pc-nitro"><u data-k="nitro" /></i>
@@ -662,10 +704,12 @@ export function Perseguicao() {
           <div className="pg-leme" role="group" aria-label="Direção" onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); vira(e, true); }} onPointerMove={(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) vira(e, true); }} onPointerUp={(e) => vira(e, false)} onPointerCancel={(e) => vira(e, false)} onLostPointerCapture={(e) => vira(e, false)} onContextMenu={(e) => e.preventDefault()}>
             <button type="button" tabIndex={-1} aria-label="Virar para a esquerda"><ChevronLeft size={38} /></button><button type="button" tabIndex={-1} aria-label="Virar para a direita"><ChevronRight size={38} /></button>
           </div>
+          {naMao && <div className="pg-marcha" role="group" aria-label="Marchas">{([[1, 'Subir a marcha', Plus], [-1, 'Reduzir a marcha', Minus]] as const).map(([s, nome, Icone]) => <button key={s} type="button" data-s={s} aria-label={nome} onPointerDown={(e) => { e.preventDefault(); marchaRef.current(s); }} onClick={(e) => { if (e.detail === 0) marchaRef.current(s); }} onContextMenu={(e) => e.preventDefault()}><Icone size={30} /></button>)}</div>}
           {!corrida && <button type="button" ref={fogoRef} className="pg-fogo" aria-label="Lançar foguete" onPointerDown={(e) => { e.preventDefault(); acao.current.foguete(); }} onClick={(e) => { if (e.detail === 0) acao.current.foguete(); }} onContextMenu={(e) => e.preventDefault()}><Rocket size={34} /><b>3</b></button>}
           {motos && <button type="button" ref={fogoRef} className="pg-fogo pg-chute" aria-label="Empurrar o rival ao lado" onPointerDown={(e) => { e.preventDefault(); acao.current.foguete(); }} onClick={(e) => { if (e.detail === 0) acao.current.foguete(); }} onContextMenu={(e) => e.preventDefault()}><Footprints size={34} /></button>}
           <div className="pg-mini">
-            <button type="button" aria-label={manual ? 'Aceleração manual. Trocar para automática' : 'Aceleração automática. Trocar para manual'} onPointerDown={(e) => { e.preventDefault(); trocarManual.current(!manual); }} onClick={(e) => { if (e.detail === 0) trocarManual.current(!manual); }} onContextMenu={(e) => e.preventDefault()}><Gauge size={21} /><small>{manual ? 'Manual' : 'Auto'}</small></button>
+            <button type="button" aria-label={manual ? 'Aceleração manual. Trocar para automática' : 'Aceleração automática. Trocar para manual'} onPointerDown={(e) => { e.preventDefault(); trocarManual.current(!manual); }} onClick={(e) => { if (e.detail === 0) trocarManual.current(!manual); }} onContextMenu={(e) => e.preventDefault()}><Gauge size={21} /><small>{manual ? 'Gás mão' : 'Gás auto'}</small></button>
+            {caixa.marchas > 1 && <button type="button" aria-label={cambio ? 'Câmbio manual. Trocar para automático' : 'Câmbio automático. Trocar para manual'} onPointerDown={(e) => { e.preventDefault(); trocarCambio.current(!cambio); }} onClick={(e) => { if (e.detail === 0) trocarCambio.current(!cambio); }} onContextMenu={(e) => e.preventDefault()}><Alavanca /><small>{cambio ? 'Câmbio M' : 'Câmbio A'}</small></button>}
             {<button type="button" aria-label={dentro ? 'Ver de fora' : 'Ver como quem dirige'} onPointerDown={(e) => { e.preventDefault(); trocarVisao.current(); }} onClick={(e) => { if (e.detail === 0) trocarVisao.current(); }} onContextMenu={(e) => e.preventDefault()}><Eye size={22} /><small>{dentro ? 'Dentro' : 'Fora'}</small></button>}
             <button type="button" aria-label="Buzinar" onPointerDown={() => acao.current.buzina()} onContextMenu={(e) => e.preventDefault()}><Megaphone size={22} /></button>
             {!corrida && <>

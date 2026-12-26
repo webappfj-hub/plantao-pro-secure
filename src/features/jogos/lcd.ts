@@ -1,6 +1,6 @@
 /** Painel digital: barra de giro em gomos, velocidade em sete segmentos, combustível, hodômetro e marcha. Desenhado em 768 × 352. */
 export const LCD = [768, 352] as const;
-export interface Leitura { vel: number; /** Giro do motor, de 0 a 1. */ giro: number; /** 0 mostra N. */ marcha: number; /** Turbo guardado, no lugar do combustível, de 0 a 1. */ tanque: number; /** Metros rodados. */ metros: number; /** Texto livre ao lado da marcha: posição, volta ou estado da viatura. */ aviso: string; turbo?: boolean; freio?: boolean }
+export interface Leitura { vel: number; /** Giro do motor, de 0 a 1. */ giro: number; /** 0 mostra N. */ marcha: number; /** Fim da escala, em milhares de rpm. */ mil?: number; /** Turbo guardado, no lugar do combustível, de 0 a 1. */ tanque: number; /** Metros rodados. */ metros: number; /** Texto livre ao lado da marcha: posição, volta ou estado da viatura. */ aviso: string; turbo?: boolean; freio?: boolean }
 
 const VAZIO = 'rgba(150,175,215,.07)', BRANCO = '#e8edff', VERMELHO = '#ff2f25', VERDE = '#3ee04a';
 /** Segmentos acesos de cada algarismo, na ordem a b c d e f g. */
@@ -26,8 +26,8 @@ export function desenharLcd(c: CanvasRenderingContext2D, k: Leitura, azul = '#2f
   c.fillStyle = '#04060a'; c.fillRect(0, 0, ...LCD); c.lineJoin = 'round'; c.textBaseline = 'middle';
   const N = 25, cheio = Math.round(Math.max(0, Math.min(1, k.giro)) * N);
   for (let i = 0; i < N; i++) { const quente = i >= N * 0.86; c.globalAlpha = i < cheio ? 1 : 0.13; c.fillStyle = quente ? VERMELHO : azul; gomo(c, (i + 0.09) / N, (i + 0.91) / N, 12, 52); }
-  c.globalAlpha = 1; for (let i = 0; i < 10; i++) { c.fillStyle = i > 7 ? VERMELHO : azul; gomo(c, (i + 0.04) / 10, (i + 0.96) / 10, 0, 6); }
-  c.textAlign = 'center'; c.font = 'italic 800 25px Archivo, Arial, sans-serif'; for (let i = 0; i <= 10; i++) { const [x, y] = ponto(i / 10, -21); c.fillStyle = i > 8 ? VERMELHO : BRANCO; c.fillText(String(i), x, y); }
+  c.globalAlpha = 1; const M = k.mil || 10; for (let i = 0; i < M; i++) { c.fillStyle = i + 0.5 > M * 0.8 ? VERMELHO : azul; gomo(c, (i + 0.04) / M, (i + 0.96) / M, 0, 6); }
+  c.textAlign = 'center'; c.font = 'italic 800 25px Archivo, Arial, sans-serif'; for (let i = 0; i <= M; i++) { const [x, y] = ponto(i / M, -21); c.fillStyle = i > M * 0.82 ? VERMELHO : BRANCO; c.fillText(String(i), x, y); }
   c.textAlign = 'right'; c.fillStyle = '#aab6d2'; c.font = '700 15px Archivo, Arial, sans-serif'; c.fillText('x1000 r/min', 742, 98);
   // Tanque: gomos brancos e a reserva em vermelho.
   const g = Math.ceil(k.tanque * 7); for (let i = 0; i < 7; i++) { const y = 246 - i * 15, w = 30 + i * 2.4; c.globalAlpha = i < g ? 1 : 0.14; c.fillStyle = i ? (k.turbo ? '#9fd0ff' : BRANCO) : VERMELHO; c.fillRect(170 - w / 2 + 18, y, w, 11); } c.globalAlpha = 1;
