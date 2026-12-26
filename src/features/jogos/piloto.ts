@@ -92,7 +92,7 @@ function fundir(p: Pessoa, k: Quem, guidao?: V3, esquerda = guidao) {
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(N, 3)); g.setAttribute('color', new T.BufferAttribute(C, 3)); g.setIndex(m.geometry.index!.clone()); l.push(g);
   });
   if (roupa) { // Corcova do macacão, que emenda no capacete
-    const g = new T.SphereGeometry(1, 18, 14), m = new T.Matrix4().makeBasis(new T.Vector3(1, 0, 0), roupa.eixo, roupa.costas), c2 = roupa.H.clone().lerp(roupa.N, 0.9).addScaledVector(roupa.costas, 0.085); g.scale(0.068, 0.125, 0.05).applyMatrix4(m).translate(c2.x, c2.y, c2.z); g.deleteAttribute('uv'); const n = g.attributes.position.count, C = new Float32Array(n * 3); for (let i = 0; i < n; i++) C.set([1, 1, 0], i * 3); g.setAttribute('color', new T.BufferAttribute(C, 3)); l.push(g);
+    const g = new T.SphereGeometry(1, 18, 14), m = new T.Matrix4().makeBasis(new T.Vector3(1, 0, 0), roupa.eixo, roupa.costas), c2 = roupa.H.clone().lerp(roupa.N, 0.9).addScaledVector(roupa.costas, 0.07); g.scale(0.06, 0.1, 0.04).applyMatrix4(m).translate(c2.x, c2.y, c2.z); g.deleteAttribute('uv'); const n = g.attributes.position.count, C = new Float32Array(n * 3); for (let i = 0; i < n; i++) C.set([1, 1, 0], i * 3); g.setAttribute('color', new T.BufferAttribute(C, 3)); l.push(g);
   }
   if (guidao) for (const s of [-1, 1]) { // Punho fechado no guidão, com o pulso virado para o antebraço
     const g = maoFechada(), q = g.attributes.position, n = q.count, C = g.attributes.color, m = p.osso(s < 0 ? 'LeftHand' : 'RightHand')!.getWorldPosition(new T.Vector3()), ld = s < 0 ? esquerda! : guidao, alvo = new T.Vector3(s * (ld[0] - 0.055), ld[1], ld[2] + 0.012), d = m.sub(alvo), giro = Math.atan2(-d.y, d.z) - 0.64, abre = Math.atan2(d.x, Math.max(0.05, d.z)) * 0.6;
@@ -106,12 +106,16 @@ export async function montado(k: Quem, po: Postura, cel = 0, chute = false) {
   const p = (await base(CORPOS[k.corpo])).novo(), e = k.altura ?? 1; p.no.scale.setScalar(e); p.pose(0, 0, 1, 0); p.no.updateMatrixWorld(true);
   const q = p.osso('Hips')!.getWorldPosition(new T.Vector3()); p.no.position.set(po.banco[0] - q.x, po.banco[1] + 0.085 * e - q.y, po.banco[2] - q.z);
   p.girar('Hips', -po.tronco * 0.4); p.girar('Spine', -po.tronco * 0.45); p.girar('Spine1', -po.tronco * 0.45); p.girar('Neck', po.tronco * 0.7); p.girar('Head', po.tronco * 0.45); p.no.updateMatrixWorld(true);
+  // A pose de descanso é meio torcida: alinha quadril, ombros e cabeça com a moto, cada um no mundo.
+  const reto = (osso: string, a: string, b: string) => { const o = p.osso(osso)!, l = p.osso(b)!.getWorldPosition(new T.Vector3()).sub(p.osso(a)!.getWorldPosition(new T.Vector3())).normalize(), pai = o.parent!.getWorldQuaternion(new T.Quaternion()), w = new T.Quaternion().setFromUnitVectors(l, new T.Vector3(Math.sign(l.x), 0, 0)); o.quaternion.premultiply(pai.clone().invert().multiply(w).multiply(pai)); p.no.updateMatrixWorld(true); };
+  const prumo = (osso: string, a: string, b: string) => { const o = p.osso(osso)!, l = p.osso(b)!.getWorldPosition(new T.Vector3()).sub(p.osso(a)!.getWorldPosition(new T.Vector3())), pai = o.parent!.getWorldQuaternion(new T.Quaternion()), w = new T.Quaternion().setFromUnitVectors(l.clone().normalize(), new T.Vector3(0, l.y, l.z).normalize()); o.quaternion.premultiply(pai.clone().invert().multiply(w).multiply(pai)); p.no.updateMatrixWorld(true); };
+  reto('Hips', 'LeftUpLeg', 'RightUpLeg'); prumo('Spine', 'Hips', 'Neck'); reto('Spine1', 'LeftArm', 'RightArm'); prumo('Neck', 'Neck', 'Head'); { const c = p.osso('Hips')!.getWorldPosition(new T.Vector3()); p.no.position.x += po.banco[0] - c.x; p.no.updateMatrixWorld(true); }
   for (const [s, n] of [[-1, 'Left'], [1, 'Right']] as const) {
     // Empurrão: a perna direita estica para o lado, com a sola na frente.
     if (chute && s > 0) { dobrar(p, `${n}UpLeg`, `${n}Leg`, `${n}Foot`, new T.Vector3(0.95, po.banco[1] - 0.12, po.banco[2] - 0.18), new T.Vector3(0.3, 0.6, -1)); p.mirar(`${n}Foot`, `${n}ToeBase`, new T.Vector3(1.0, po.banco[1] + 0.05, po.banco[2] - 0.2)); }
     else { dobrar(p, `${n}UpLeg`, `${n}Leg`, `${n}Foot`, new T.Vector3(s * (po.pe[0] + 0.02), po.pe[1] + 0.1, po.pe[2] + 0.07), new T.Vector3(s * 0.32, 0.25, -1));
     p.mirar(`${n}Foot`, `${n}ToeBase`, new T.Vector3(s * (po.pe[0] + 0.03), po.pe[1] + 0.02, po.pe[2] - 0.09)); }
-    const mao = (s < 0 && po.maoE) || po.mao; dobrar(p, `${n}Arm`, `${n}ForeArm`, `${n}Hand`, new T.Vector3(s * (mao[0] - 0.035), mao[1] + 0.045, mao[2] + 0.085), new T.Vector3(s * 0.8, -0.65, 0.35));
+    const mao = (s < 0 && po.maoE) || po.mao; dobrar(p, `${n}Arm`, `${n}ForeArm`, `${n}Hand`, new T.Vector3(s * (mao[0] - 0.035), mao[1] + 0.045, mao[2] + 0.085), new T.Vector3(s * 0.62, -0.85, 0.3));
   }
   const todo = fundir(p, k, po.mao, po.maoE), cab = p.osso('Head')!.getWorldPosition(new T.Vector3()), olhos = p.osso('Head')!.getWorldPosition(new T.Vector3()).add(new T.Vector3(0, 0.075, -0.05)), g = cel ? aliviar(todo, cel, k.macacao === undefined) : todo; g.userData.olhos = olhos;
   // Na visão de quem pilota os braços são outros (veja `bracos.ts`); daqui só aparece a perna que empurra.

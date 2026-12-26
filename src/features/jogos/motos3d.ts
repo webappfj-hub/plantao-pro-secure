@@ -1,6 +1,7 @@
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LEVE, T, pintar } from './tres';
 import { montado, pinturaCapacete, pinturaCostas, type Postura } from './piloto';
+import { criarCorrente, type Volta } from './corrente';
 import { desenharCiclo, desenharLcd, LCD, type Leitura } from './lcd';
 import { lataria, real } from './reais';
 
@@ -9,16 +10,16 @@ export type ModeloMoto = 'cb650' | 'naked' | 'bros' | 'titan' | 'biz' | 'eletric
 type V3 = [number, number, number];
 
 /** Onde o piloto encosta, onde ficam a lanterna, a placa e, nas de corrida, o mostrador (centro, inclinação e largura). */
-interface Planta { postura: Postura; placa: [number, number]; lanterna: V3; giro?: [number, number]; visor?: [V3, number, number] }
+interface Planta { postura: Postura; placa: [number, number]; lanterna: V3; giro?: [number, number]; visor?: [V3, number, number]; /** Transmissão por corrente, à esquerda nas motos e à direita na bicicleta. */ corrente?: Volta }
 const PLANTAS: Record<ModeloMoto, Planta> = {
-  cb650: { postura: { banco: [0, 0.82, 0.24], mao: [0.345, 1.15, -0.29], pe: [0.2, 0.37, 0.22], tronco: 0.3 }, placa: [0.72, 0.95], lanterna: [0, 0.9, 0.86], visor: [[0, 1.19, -0.4], -0.85, 0.13] },
-  naked: { postura: { banco: [0, 0.84, 0.2], mao: [0.385, 1.02, -0.37], pe: [0.2, 0.37, 0.24], tronco: 0.38 }, placa: [0.72, 0.96], lanterna: [0, 0.99, 0.78], visor: [[0, 1.08, -0.42], -0.85, 0.12] },
-  bros: { postura: { banco: [0, 0.94, 0.24], mao: [0.35, 1.17, -0.16], pe: [0.19, 0.4, 0.14], tronco: 0.12 }, placa: [0.68, 0.98], lanterna: [0, 0.9, 1.0], visor: [[0, 1.17, -0.27], -0.8, 0.12] },
-  titan: { postura: { banco: [0, 0.8, 0.24], mao: [0.35, 1.03, -0.26], pe: [0.2, 0.3, 0.08], tronco: 0.14 }, placa: [0.62, 0.95], lanterna: [0, 0.78, 0.94], visor: [[0, 1.07, -0.36], -0.8, 0.12] },
+  cb650: { postura: { banco: [0, 0.82, 0.24], mao: [0.345, 1.15, -0.29], pe: [0.2, 0.37, 0.22], tronco: 0.56 }, placa: [0.72, 0.95], lanterna: [0, 0.9, 0.86], visor: [[0, 1.19, -0.4], -0.85, 0.13], corrente: { pinhao: [0.1, 0.4, 0.05], coroa: [0.748, 0.317, 0.123], x: -0.108, cor: 0xd8b04a } },
+  naked: { postura: { banco: [0, 0.84, 0.2], mao: [0.385, 1.02, -0.37], pe: [0.2, 0.37, 0.24], tronco: 0.64 }, placa: [0.72, 0.96], lanterna: [0, 0.99, 0.78], visor: [[0, 1.08, -0.42], -0.85, 0.12], corrente: { pinhao: [0.1, 0.36, 0.045], coroa: [0.72, 0.325, 0.105], x: -0.05 } },
+  bros: { postura: { banco: [0, 0.94, 0.24], mao: [0.35, 1.17, -0.16], pe: [0.19, 0.4, 0.14], tronco: 0.34 }, placa: [0.68, 0.98], lanterna: [0, 0.9, 1.0], visor: [[0, 1.17, -0.27], -0.8, 0.12], corrente: { pinhao: [0.12, 0.43, 0.045], coroa: [0.682, 0.349, 0.125], x: -0.052 } },
+  titan: { postura: { banco: [0, 0.8, 0.24], mao: [0.35, 1.03, -0.26], pe: [0.2, 0.3, 0.08], tronco: 0.42 }, placa: [0.62, 0.95], lanterna: [0, 0.78, 0.94], visor: [[0, 1.07, -0.36], -0.8, 0.12], corrente: { pinhao: [0.12, 0.385, 0.045], coroa: [0.645, 0.308, 0.088], x: -0.056 } },
   biz: { postura: { banco: [0, 0.82, 0.26], mao: [0.29, 1.0, -0.29], pe: [0.19, 0.25, 0.02], tronco: 0.08 }, placa: [0.5, 0.9], lanterna: [0, 0.7, 0.9], visor: [[0, 1.075, -0.29], -0.7, 0.11] },
   eletrica: { postura: { banco: [0, 0.86, 0.27], mao: [0.28, 1.13, -0.33], pe: [0.13, 0.3, 0.02], tronco: 0.1 }, placa: [0.5, 0.86], lanterna: [0, 0.58, 0.82], visor: [[0, 1.215, -0.33], -0.7, 0.09] },
   gts: { postura: { banco: [0, 0.73, 0.2], mao: [0.31, 0.95, -0.29], pe: [0.13, 0.34, -0.08], tronco: 0.05 }, placa: [0.5, 0.72], lanterna: [0, 0.54, 0.68], visor: [[0, 1.0, -0.34], -0.7, 0.12] },
-  mtb: { postura: { banco: [0, 0.84, 0.24], mao: [0.29, 0.945, -0.43], pe: [0.14, 0.3, 0.14], tronco: 0.42 }, placa: [0.5, 0.86], lanterna: [0, 0.72, 0.36], visor: [[0, 0.985, -0.41], -0.8, 0.07] },
+  mtb: { postura: { banco: [0, 0.84, 0.24], mao: [0.29, 0.945, -0.43], pe: [0.14, 0.3, 0.14], tronco: 0.42 }, placa: [0.5, 0.86], lanterna: [0, 0.72, 0.36], visor: [[0, 0.985, -0.41], -0.8, 0.07], corrente: { pinhao: [0.158, 0.303, 0.088], coroa: [0.547, 0.353, 0.04], x: 0.056, fina: true } },
   policia: { postura: { banco: [0, 0.8, 0.18], mao: [0.39, 1.15, -0.33], pe: [0.2, 0.34, 0.12], tronco: 0.14 }, placa: [0.6, 0.98], lanterna: [0, 0.74, 0.88], giro: [1.42, 0.92] },
 };
 /** Tubos de um guidão numa malha só. */
@@ -29,7 +30,7 @@ export type Pintura = { tinta: number };
 export async function carregarMoto(nome: ModeloMoto, pinturas: Pintura[], pilotos: Parameters<typeof montado>[0][], leve = false, briga = false) {
   const q = await real(nome), p = PLANTAS[nome], d = q.d;
   const malhaDe = (k: (typeof pilotos)[number]) => leve ? (LEVE ? 0.026 : k.macacao !== undefined ? 0.017 : 0.022) : LEVE ? 0.014 : 0.0095, gente = await Promise.all(pilotos.map((k) => montado(k, p.postura, malhaDe(k)))), chutes = briga ? await Promise.all(pilotos.map((k) => montado(k, p.postura, malhaDe(k), true))) : [];
-  const geo = { corpo: q.corpo.clone(), vidro: q.vidro?.clone() }, rodas = q.rodas.map((g) => g.clone()), tintas = pinturas.map((k) => lataria(q, k.tinta)), mRoda = lataria(q, null, 1), mGente = pilotos.map((k) => {
+  const geo = { corpo: q.corpo.clone(), vidro: q.vidro?.clone() }, rodas = q.rodas.map((g) => g.clone()), tintas = pinturas.map((k) => lataria(q, k.tinta, 1.55)), mRoda = lataria(q, null, 1.7), mGente = pilotos.map((k) => {
     const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: k.macacao !== undefined ? 0.46 : 0.78 }); if (k.macacao === undefined) return m;
     // Macacão: a cor chega como distância até o recorte, e a borda é traçada no pixel, reta e com filete branco.
     m.customProgramCacheKey = () => 'macacao'; m.onBeforeCompile = (s, rd) => { T.Material.prototype.onBeforeCompile.call(m, s, rd); s.uniforms.uEquipe = { value: new T.Color(k.macacao) }; s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform vec3 uEquipe;\nvoid main() {').replace('#include <color_fragment>', 'float bd = vColor.r * .2 - .1, af = fwidth(bd) + .0004; vec3 co = mix(vec3(.014, .015, .018), vec3(.8), smoothstep(-af, af, bd)); co = mix(co, uEquipe, smoothstep(-af, af, bd - .017)); diffuseColor.rgb = co * vColor.g;'); }; return m;
@@ -60,6 +61,7 @@ export async function carregarMoto(nome: ModeloMoto, pinturas: Pintura[], piloto
     let pose = 0; const chutar = (lado: number) => { if (!quem || !chute || lado === pose) return; pose = lado; quem.geometry = lado ? chute : gente[i % gente.length]; quem.scale.x = lado < 0 ? -1 : 1; for (const o of quem.children) if (o.name === 'dorsal') o.visible = !lado; };
     const eixo = d.rodas.map(([x, y, z], k) => { const e = new T.Group(), w: T.Object3D = poe(rodas[k], mRoda, e); e.position.set(x, y, z); casca.add(e); return { e, w, frente: false }; });
     const l = new T.Sprite(new T.SpriteMaterial({ map: brilho, color: 0xff2a1c, blending: T.AdditiveBlending, depthWrite: false, opacity: 0.6 })); l.position.set(p.lanterna[0], p.lanterna[1], p.lanterna[2] + 0.05); l.scale.setScalar(0.3); casca.add(l);
+    const corrente = p.corrente && !leve ? criarCorrente(p.corrente) : null; if (corrente) casca.add(corrente.no);
     // Mostrador do piloto: só na moto de quem joga, redesenhado poucas vezes por segundo.
     let painel: ((k: Leitura) => void) | null = null;
     if (p.visor && !leve) {
@@ -69,6 +71,6 @@ export async function carregarMoto(nome: ModeloMoto, pinturas: Pintura[], piloto
       painel = (k) => { const chave = `${Math.round(k.vel)}|${Math.round(k.giro * 25)}|${k.marcha}|${k.aviso}|${Math.ceil(k.tanque * 7)}|${k.turbo}|${k.freio}`; if (chave === velha) return; velha = chave; if (nome === 'mtb') desenharCiclo(c, k); else desenharLcd(c, k, cor); tl.needsUpdate = true; };
       painel({ vel: 0, giro: 0, marcha: 0, tanque: 1, metros: 0, aviso: '' });
     }
-    return { no, casca, rodas: eixo, lanternas: [l], h, brilho, quem, painel, chutar, postura: p.postura, pender: (lado: number, baixo: number) => { const u = pendes[i % Math.max(1, pendes.length)]; if (u) u.value.set(lado, baixo); } };
+    return { no, casca, rodas: eixo, lanternas: [l], h, corrente, brilho, quem, painel, chutar, postura: p.postura, pender: (lado: number, baixo: number) => { const u = pendes[i % Math.max(1, pendes.length)]; if (u) u.value.set(lado, baixo); } };
   } };
 }
