@@ -2,6 +2,7 @@ import { LEVE, T, pintar, tex } from './tres';
 import type { Mundo } from './mundo3d';
 import type { Obra, Veic } from './transito';
 import { FAIXA } from './transito';
+import { desenharLcd, LCD } from './lcd';
 import { carregarBracos, type Bracos } from './bracos';
 
 /** O que a cabine precisa saber do carro a cada quadro. */
@@ -9,9 +10,10 @@ export interface Painel {
   volta: number; vx: number; vel: number; topo: number; nitro: number; vida: number; sirene: boolean; bate: number; turbo: boolean; freia: boolean;
   x: number; alvo: { x: number; d: number }; carros: Veic[]; obras: Obra[]; cerco: number; salto: number; rolagem: number; tremor: number; aspecto: number; fov: number;
   /** Na corrida, as telas mostram posição e volta em vez do alvo. */
+  metros?: number; marcha: number; /** Giro do motor, de 0 a 1. */ giro: number;
   corrida?: { pos: number; volta: number; voltas: number };
 }
-const CAPO = { caminhonete: 0x15264c, van: 0xdfe3e8, suv: 0x101216 } as const;
+const CAPO = { caminhonete: 0x15264c, van: 0xdfe3e8, suv: 0x101216, corrida: 0x1f56c4 } as const;
 const V = (x: number, y: number, z: number) => new T.Vector3(x, y, z);
 
 /** Nitidez dos desenhos que mudam a toda hora: mandar menos pontos é o que mais alivia o celular. */
@@ -20,7 +22,8 @@ const NIT = LEVE ? 1 : 1.5, GOTA = LEVE ? 0.5 : 1;
  * Interior da viatura na visão de quem dirige: painel, volante com as mãos, retrovisor, tela e para-brisa.
  * É desenhado por cima da pista, em cena própria, com o olho do motorista na origem.
  */
-export function criarCabine(modelo: keyof typeof CAPO, escuro: boolean, chuva: boolean, unidade: string) {
+export function criarCabine(modelo: keyof typeof CAPO, escuro: boolean, chuva: boolean, unidade: string, corCapo?: number) {
+  const prova = modelo === 'corrida';
   const cena = new T.Scene(), camera = new T.PerspectiveCamera(62, 1, 0.03, 12), corpo = new T.Group(); cena.add(corpo);
   const mat = (cor: number, r = 0.7, m = 0) => new T.MeshStandardMaterial({ color: cor, roughness: r, metalness: m });
   // Grão de couro: cada ponto mede a distância até a borda entre dois gominhos.
@@ -64,7 +67,7 @@ export function criarCabine(modelo: keyof typeof CAPO, escuro: boolean, chuva: b
   }
   // Console central: comandos do ar, botões da sirene, câmbio e porta-copos
   { const g = new T.Group(); g.position.set(0.38, -0.5, -0.525); g.rotation.x = -0.42; corpo.add(g); por(bloco(0.26, 0.13, 0.03, 0.018), liso, 0, 0, 0, 0, 0, 0, g); for (const q of [-1, 1]) { por(new T.CylinderGeometry(0.024, 0.026, 0.022, 30).rotateX(Math.PI / 2), preto, q * 0.09, 0.024, 0.024, 0, 0, 0, g); por(new T.TorusGeometry(0.0245, 0.0022, 8, 32), metal, q * 0.09, 0.024, 0.034, 0, 0, 0, g); por(new T.BoxGeometry(0.003, 0.014, 0.002), linha, q * 0.09, 0.034, 0.036, 0, 0, 0, g); }
-    const nomes = ['SIRENE', 'GIRO', 'ALTO', 'RÁDIO'], cores = ['#ff6a58', '#6fb7ff', '#e9eef4', '#e9eef4']; nomes.forEach((n, i) => { const t = pintar(96, 64, (c) => { c.fillStyle = '#171b20'; c.fillRect(0, 0, 96, 64); c.fillStyle = cores[i]; c.fillRect(30, 12, 36, 5); c.font = '700 19px Archivo, Arial, sans-serif'; c.textAlign = 'center'; c.fillText(n, 48, 45); }); por(bloco(0.044, 0.026, 0.012, 0.004), preto, -0.072 + i * 0.048, -0.04, 0.018, 0, 0, 0, g); por(new T.PlaneGeometry(0.04, 0.0225), new T.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: escuro ? 0.55 : 0.2, roughness: 0.5 }), -0.072 + i * 0.048, -0.04, 0.0245, 0, 0, 0, g); });
+    const nomes = prova ? ['FAROL', 'BOX', 'ABS', 'RÁDIO'] : ['SIRENE', 'GIRO', 'ALTO', 'RÁDIO'], cores = ['#ff6a58', '#6fb7ff', '#e9eef4', '#e9eef4']; nomes.forEach((n, i) => { const t = pintar(96, 64, (c) => { c.fillStyle = '#171b20'; c.fillRect(0, 0, 96, 64); c.fillStyle = cores[i]; c.fillRect(30, 12, 36, 5); c.font = '700 19px Archivo, Arial, sans-serif'; c.textAlign = 'center'; c.fillText(n, 48, 45); }); por(bloco(0.044, 0.026, 0.012, 0.004), preto, -0.072 + i * 0.048, -0.04, 0.018, 0, 0, 0, g); por(new T.PlaneGeometry(0.04, 0.0225), new T.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: escuro ? 0.55 : 0.2, roughness: 0.5 }), -0.072 + i * 0.048, -0.04, 0.0245, 0, 0, 0, g); });
     por(bloco(0.05, 0.02, 0.012, 0.004), mat(0xb3202a, 0.4), 0, 0.024, 0.018, 0, 0, 0, g);
     por(bloco(0.3, 0.52, 0.2, 0.04), claro, 0.38, -0.73, -0.24, Math.PI / 2); por(bloco(0.2, 0.42, 0.02, 0.03), liso, 0.38, -0.62, -0.26, Math.PI / 2); por(new T.ConeGeometry(0.05, 0.09, 24, 1, true), preto, 0.38, -0.575, -0.31); por(new T.CylinderGeometry(0.008, 0.009, 0.1, 14), metal, 0.38, -0.52, -0.315, 0.15); por(new T.SphereGeometry(0.029, 24, 18).scale(1, 1.25, 1.1), preto, 0.38, -0.455, -0.305); por(new T.TorusGeometry(0.021, 0.003, 8, 26), metal, 0.38, -0.482, -0.309, Math.PI / 2); }
   // Porta-luvas e friso do passageiro
@@ -118,11 +121,11 @@ export function criarCabine(modelo: keyof typeof CAPO, escuro: boolean, chuva: b
     for (const q of [-1, 1]) { const t2 = pintar(192, 96, (c) => { c.fillStyle = '#0b0e11'; c.fillRect(0, 0, 192, 96); c.fillStyle = '#d7dee5'; c.strokeStyle = '#d7dee5'; c.lineWidth = 5; c.lineCap = 'round'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 40px Archivo, Arial, sans-serif'; if (q < 0) { c.fillText('+', 48, 50); c.fillText('−', 144, 50); } else { c.beginPath(); c.moveTo(54, 34); c.lineTo(38, 48); c.lineTo(54, 62); c.moveTo(138, 34); c.lineTo(154, 48); c.lineTo(138, 62); c.stroke(); } c.fillStyle = '#2b333b'; c.fillRect(95, 16, 2, 64); }); por(bloco(0.052, 0.027, 0.006, 0.008), liso, q * 0.098, 0.004, 0.005, 0, 0, 0, volante); por(new T.PlaneGeometry(0.044, 0.02), new T.MeshStandardMaterial({ map: t2, emissive: 0xffffff, emissiveMap: t2, emissiveIntensity: escuro ? 0.5 : 0.12, roughness: 0.4 }), q * 0.098, 0.004, 0.0084, 0, 0, 0, volante); }
     por(bloco(0.03, 0.11, 0.01, 0.006), acetinado, 0, -0.118, -0.006, 0, 0, 0, volante);
   }
-  { const e = pintar(192, 192, (c) => { c.scale(1.5, 1.5); const s = () => { c.beginPath(); c.moveTo(64, 8); c.quadraticCurveTo(90, 24, 114, 24); c.quadraticCurveTo(114, 92, 64, 121); c.quadraticCurveTo(14, 92, 14, 24); c.quadraticCurveTo(38, 24, 64, 8); }; const g = c.createLinearGradient(20, 0, 108, 120); g.addColorStop(0, '#f0d48a'); g.addColorStop(0.5, '#b98f35'); g.addColorStop(1, '#8a6622'); s(); c.fillStyle = g; c.fill(); c.save(); c.translate(64, 64); c.scale(0.82, 0.82); c.translate(-64, -64); s(); c.fillStyle = '#14223a'; c.fill(); c.restore(); c.fillStyle = g; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, d = i % 2 ? 10 : 25; c.lineTo(64 + Math.cos(a) * d, 60 + Math.sin(a) * d); } c.fill(); }); e.anisotropy = 8; por(new T.PlaneGeometry(0.036, 0.036), new T.MeshStandardMaterial({ map: e, transparent: true, roughness: 0.35, metalness: 0.4 }), 0, -0.004, 0.0212, 0, 0, 0, volante); }
+  if (!prova) { const e = pintar(192, 192, (c) => { c.scale(1.5, 1.5); const s = () => { c.beginPath(); c.moveTo(64, 8); c.quadraticCurveTo(90, 24, 114, 24); c.quadraticCurveTo(114, 92, 64, 121); c.quadraticCurveTo(14, 92, 14, 24); c.quadraticCurveTo(38, 24, 64, 8); }; const g = c.createLinearGradient(20, 0, 108, 120); g.addColorStop(0, '#f0d48a'); g.addColorStop(0.5, '#b98f35'); g.addColorStop(1, '#8a6622'); s(); c.fillStyle = g; c.fill(); c.save(); c.translate(64, 64); c.scale(0.82, 0.82); c.translate(-64, -64); s(); c.fillStyle = '#14223a'; c.fill(); c.restore(); c.fillStyle = g; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, d = i % 2 ? 10 : 25; c.lineTo(64 + Math.cos(a) * d, 60 + Math.sin(a) * d); } c.fill(); }); e.anisotropy = 8; por(new T.PlaneGeometry(0.036, 0.036), new T.MeshStandardMaterial({ map: e, transparent: true, roughness: 0.35, metalness: 0.4 }), 0, -0.004, 0.0212, 0, 0, 0, volante); }
 
   /* Braços: mangas e luvas de verdade, presas ao aro. Entram assim que o arquivo chega. */
   let bracos: Bracos | null = null, fechada = false, marchaAntes = 1, toque = 0; eixo.updateMatrixWorld(true); const noEixo = eixo.matrixWorld.clone().invert(), ombros = [-1, 1].map((q) => V(q * 0.2, -0.3, 0.05));
-  const pronta = carregarBracos(0x101f42).then((b) => { if (fechada) { b.fechar(); return; } bracos = b; eixo.add(b.no); b.material.envMapIntensity = escuro ? 0.35 : 0.8; }).catch(() => { /* sem os braços, o volante continua funcionando */ });
+  const pronta = carregarBracos(prova ? 0x8d1218 : 0x101f42).then((b) => { if (fechada) { b.fechar(); return; } bracos = b; eixo.add(b.no); b.material.envMapIntensity = escuro ? 0.35 : 0.8; }).catch(() => { /* sem os braços, o volante continua funcionando */ });
   /** As mãos acompanham o aro; o cotovelo do lado de fora da curva sobe e o outro desce. */
   const segura = (g: number, dt: number, marcha: number, balanco: number) => {
     if (!bracos) return; if (marcha !== marchaAntes) { marchaAntes = marcha; toque = 0.26; } toque = Math.max(0, toque - dt); const t = Math.sin(Math.min(1, toque / 0.26) * Math.PI);
@@ -142,7 +145,7 @@ export function criarCabine(modelo: keyof typeof CAPO, escuro: boolean, chuva: b
   const faixa = por(new T.PlaneGeometry(1.95, 0.12), new T.MeshBasicMaterial({ color: 0x0a1622, transparent: true, opacity: 0.55, depthWrite: false }), 0.38, 0.36, -0.55, 0.75);
 
   /* Capô: chapa curva com vinco, na cor da viatura */
-  { const g = new T.PlaneGeometry(1.66, 1.35, 40, 24).rotateX(-Math.PI / 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const u = p.getX(i) / 0.83, w = (0.675 - p.getZ(i)) / 1.35; p.setY(i, -0.085 * u ** 4 - 0.13 * w ** 3 + 0.016 * T.MathUtils.smoothstep(0.075 - Math.abs(Math.abs(u) - 0.52), 0, 0.06)); } g.computeVertexNormals(); const van = modelo === 'van'; por(g, new T.MeshPhysicalMaterial({ color: CAPO[modelo], roughness: 0.36, metalness: 0.15, clearcoat: 1, clearcoatRoughness: 0.06, side: T.DoubleSide }), 0.38, van ? -0.5 : -0.292, -1.92); }
+  { const g = new T.PlaneGeometry(1.66, 1.35, 40, 24).rotateX(-Math.PI / 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const u = p.getX(i) / 0.83, w = (0.675 - p.getZ(i)) / 1.35; p.setY(i, -0.085 * u ** 4 - 0.13 * w ** 3 + 0.016 * T.MathUtils.smoothstep(0.075 - Math.abs(Math.abs(u) - 0.52), 0, 0.06)); } g.computeVertexNormals(); const van = modelo === 'van'; por(g, new T.MeshPhysicalMaterial({ color: corCapo ?? CAPO[modelo], roughness: 0.36, metalness: 0.15, clearcoat: 1, clearcoatRoughness: 0.06, side: T.DoubleSide }), 0.38, van ? -0.5 : -0.292, -1.92); }
 
   /* Retrovisor com a imagem de verdade de quem vem atrás */
   const alvo = new T.WebGLRenderTarget(384, 112, { samples: 0 }), atras = new T.PerspectiveCamera(24, 384 / 112, 0.3, 95), retro = new T.Group(); corpo.add(retro);
@@ -171,7 +174,7 @@ export function criarCabine(modelo: keyof typeof CAPO, escuro: boolean, chuva: b
       const retrato = p.aspecto < 1; camera.aspect = p.aspecto; camera.fov = p.fov; camera.updateProjectionMatrix(); camera.rotation.x = retrato ? -0.105 : -0.14; retro.scale.setScalar(retrato ? 0.8 : 1); retro.position.set(retrato ? 0.085 : 0.31, retrato ? 0.17 : 0.15, -0.56); retro.rotation.set(0.12, retrato ? -0.16 : -0.42, 0);
       // O corpo do motorista sente a curva, a freada e o buraco; a cabine se mexe em volta dele.
       bal += ((p.freia ? 0.012 : p.turbo ? -0.012 : 0) - bal) * Math.min(1, dt * 6); const viva = Math.min(1, p.vel / 30), tr = p.tremor * 0.02; corpo.position.set(p.rolagem * 0.007 + (Math.random() - 0.5) * tr, p.salto * -0.0012 + Math.sin(t / 47) * 0.0009 * viva + (Math.random() - 0.5) * tr, bal); corpo.rotation.set(0, -p.vx * 0.0035, p.rolagem * 0.006);
-      giro += (-(p.volta * 0.5 + p.vx * 0.035) - giro) * Math.min(1, dt * 8); volante.rotation.z = giro + Math.sin(t / 60) * 0.004 * viva; segura(volante.rotation.z, dt, 1 + Math.floor((p.vel * 3.6) / 32), p.salto * 0.0006 + Math.sin(t / 420) * 0.002 - (p.freia ? 0.012 : 0)); corpo.updateMatrixWorld(true);
+      giro += (-(p.volta * 0.5 + p.vx * 0.035) - giro) * Math.min(1, dt * 8); volante.rotation.z = giro + Math.sin(t / 60) * 0.004 * viva; segura(volante.rotation.z, dt, p.marcha, p.salto * 0.0006 + Math.sin(t / 420) * 0.002 - (p.freia ? 0.012 : 0)); corpo.updateMatrixWorld(true);
       const v = p.sirene && p.bate % 2 === 1, a = p.sirene && p.bate % 2 === 0, forca = escuro ? 2.6 : 1.6; luzes[0].intensity = v ? forca : 0; luzes[1].intensity = a ? forca * 1.4 : 0; clarao.color.set(v ? 0xff2b22 : 0x2a6bff); clarao.opacity = p.sirene ? (escuro ? 0.035 : 0.016) : 0;
       trincas.forEach((m, i) => { m.opacity += ((p.vida < [72, 46, 22][i] ? 0.85 : 0) - m.opacity) * Math.min(1, dt * 18); });
       // Limpador e gotas
@@ -184,7 +187,13 @@ export function criarCabine(modelo: keyof typeof CAPO, escuro: boolean, chuva: b
         xg.clearRect(0, 0, 768, 354); for (const g of gotas) { if (g.vida <= 0) continue; xg.fillStyle = 'rgba(12,20,32,.45)'; xg.beginPath(); xg.ellipse(g.x, g.y, g.r, g.r * 1.25, 0, 0, 7); xg.fill(); xg.fillStyle = 'rgba(214,230,250,.75)'; xg.beginPath(); xg.arc(g.x - g.r * 0.2, g.y + g.r * 0.45, g.r * 0.42, 0, 7); xg.fill(); } tg.needsUpdate = true; return;
       }
       if (fase === 1) {
-      const kmh = Math.round(p.vel * 3.6), marcha = p.vel < 0.5 ? 'N' : String(Math.min(6, 1 + Math.floor(kmh / 32))), giroMotor = p.vel < 0.5 ? 0.14 : 0.34 + ((kmh % 32) / 32) * 0.5 + (p.turbo ? 0.12 : 0);
+      const kmh = Math.round(p.vel * 3.6), marcha = p.vel < 0.5 ? 'N' : String(p.marcha), giroMotor = p.giro;
+      if (p.corrida) {
+        // Painel digital no meio, posição e volta dos lados.
+        const e = 264 / LCD[1]; xq.fillStyle = '#04060a'; xq.fillRect(0, 0, 768, 264); xq.save(); xq.translate(96, 0); xq.scale(e, e); desenharLcd(xq, { vel: kmh, giro: giroMotor, marcha: marcha === 'N' ? 0 : +marcha, tanque: p.nitro, metros: p.metros ?? 0, aviso: '', turbo: p.turbo, freio: p.freia }); xq.restore();
+        xq.textAlign = 'center'; xq.textBaseline = 'middle'; for (const [x, nome, v, de] of [[54, 'POS', p.corrida.pos, 6], [714, 'VOLTA', p.corrida.volta, p.corrida.voltas]] as const) { xq.fillStyle = '#93a0ad'; xq.font = '700 20px Archivo, Arial, sans-serif'; xq.fillText(nome, x, 78); xq.fillStyle = '#fff'; xq.font = '850 66px Archivo, Arial, sans-serif'; xq.fillText(String(v), x, 130); xq.fillStyle = '#93a0ad'; xq.font = '700 22px Archivo, Arial, sans-serif'; xq.fillText(`de ${de}`, x, 182); }
+        tq.needsUpdate = true; return;
+      }
       xq.fillStyle = '#070a0e'; xq.fillRect(0, 0, 768, 264); mostrador(142, giroMotor, giroMotor > 0.86 ? '#ff5b45' : '#4ea8ff', 16, marcha, 'marcha'); mostrador(626, kmh / 220, '#f2b632', 22, String(kmh), 'km/h');
       xq.textAlign = 'center'; xq.fillStyle = p.alvo.d < 15 && !p.corrida ? '#ff5b45' : '#fff'; xq.font = '700 46px Archivo, Arial, sans-serif'; xq.fillText(p.corrida ? `${p.corrida.pos}º` : `${Math.max(0, Math.round(p.alvo.d))} m`, 384, 62); xq.fillStyle = '#9fabb7'; xq.font = '600 22px Archivo, Arial, sans-serif'; xq.fillText(p.corrida ? `volta ${p.corrida.volta} de ${p.corrida.voltas}` : 'até o alvo', 384, 98); barra(154, p.nitro, p.turbo ? '#c9e5ff' : '#4ea8ff', 'Turbo'); barra(208, p.vida / 100, p.vida < 35 ? '#ff5b45' : '#35d07f', 'Viatura'); tq.needsUpdate = true;
       return; }
@@ -200,7 +209,7 @@ export function criarCabine(modelo: keyof typeof CAPO, escuro: boolean, chuva: b
       xt.fillStyle = '#0a0f15'; xt.fillRect(424, 0, LT - 424, 272); xt.fillStyle = '#26303b'; xt.fillRect(424, 0, 1.5, 272); xt.textAlign = 'left'; xt.textBaseline = 'alphabetic'; const rotulo = (s: string, y: number) => { xt.fillStyle = '#93a0ad'; xt.font = '600 19px Archivo, Arial, sans-serif'; xt.fillText(s, 446, y, 164); };
       rotulo(p.corrida ? 'Rival mais perto' : 'Distância do alvo', 40); xt.fillStyle = p.alvo.d < 15 && !p.corrida ? '#ff6a58' : '#fff'; xt.font = '700 50px Archivo, Arial, sans-serif'; xt.fillText(`${Math.max(0, Math.round(p.alvo.d))} m`, 444, 90, 168);
       rotulo(p.corrida ? 'Prova' : 'Sirene', 138); const liga = p.sirene && !p.corrida; xt.fillStyle = liga ? (p.bate % 2 ? '#ff4b3c' : '#4ea8ff') : '#3b4753'; xt.beginPath(); xt.arc(453, 159, 7, 0, 7); xt.fill(); xt.fillStyle = '#e6ebf0'; xt.font = '700 24px Archivo, Arial, sans-serif'; xt.fillText(p.corrida ? `Volta ${p.corrida.volta}` : p.sirene ? 'Ligada' : 'Desligada', 470, 167, 140);
-      rotulo('Unidade', 214); xt.fillStyle = '#e6ebf0'; xt.font = '700 24px Archivo, Arial, sans-serif'; xt.fillText(unidade.replace('CS ', ''), 446, 244, 164); tt.needsUpdate = true;
+      rotulo(p.corrida ? 'Pista' : 'Unidade', 214); xt.fillStyle = '#e6ebf0'; xt.font = '700 24px Archivo, Arial, sans-serif'; xt.fillText(unidade.replace('CS ', ''), 446, 244, 164); tt.needsUpdate = true;
     },
     /** Imagem do retrovisor, um quadro a cada três para não pesar. */
     espelho(r: T.WebGLRenderer, pista: T.Scene, mundo: Mundo, x: number) {
