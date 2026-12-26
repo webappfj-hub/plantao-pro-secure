@@ -10,7 +10,7 @@ export interface Painel {
   volta: number; vx: number; vel: number; topo: number; nitro: number; vida: number; sirene: boolean; bate: number; turbo: boolean; freia: boolean;
   x: number; alvo: { x: number; d: number }; carros: Veic[]; obras: Obra[]; cerco: number; salto: number; rolagem: number; tremor: number; aspecto: number; fov: number;
   /** Na corrida, as telas mostram posição e volta em vez do alvo. */
-  metros?: number; marcha: number; /** Giro do motor, de 0 a 1. */ giro: number;
+  metros?: number; marcha: number; /** Giro do motor, de 0 a 1. */ giro: number; mil?: number; kmh?: number;
   corrida?: { pos: number; volta: number; voltas: number };
 }
 const CAPO = { caminhonete: 0x15264c, van: 0xdfe3e8, suv: 0x101216, corrida: 0x1f56c4 } as const;
@@ -187,14 +187,14 @@ export function criarCabine(modelo: keyof typeof CAPO, escuro: boolean, chuva: b
         xg.clearRect(0, 0, 768, 354); for (const g of gotas) { if (g.vida <= 0) continue; xg.fillStyle = 'rgba(12,20,32,.45)'; xg.beginPath(); xg.ellipse(g.x, g.y, g.r, g.r * 1.25, 0, 0, 7); xg.fill(); xg.fillStyle = 'rgba(214,230,250,.75)'; xg.beginPath(); xg.arc(g.x - g.r * 0.2, g.y + g.r * 0.45, g.r * 0.42, 0, 7); xg.fill(); } tg.needsUpdate = true; return;
       }
       if (fase === 1) {
-      const kmh = Math.round(p.vel * 3.6), marcha = p.vel < 0.5 ? 'N' : String(p.marcha), giroMotor = p.giro;
+      const kmh = p.kmh ?? Math.round(p.vel * 3.6), marcha = p.vel < 0.5 ? 'N' : String(p.marcha), giroMotor = p.giro;
       if (p.corrida) {
         // Painel digital no meio, posição e volta dos lados.
-        const e = 264 / LCD[1]; xq.fillStyle = '#04060a'; xq.fillRect(0, 0, 768, 264); xq.save(); xq.translate(96, 0); xq.scale(e, e); desenharLcd(xq, { vel: kmh, giro: giroMotor, marcha: marcha === 'N' ? 0 : +marcha, tanque: p.nitro, metros: p.metros ?? 0, aviso: '', turbo: p.turbo, freio: p.freia }); xq.restore();
+        const e = 264 / LCD[1]; xq.fillStyle = '#04060a'; xq.fillRect(0, 0, 768, 264); xq.save(); xq.translate(96, 0); xq.scale(e, e); desenharLcd(xq, { mil: p.mil, vel: kmh, giro: giroMotor, marcha: marcha === 'N' ? 0 : +marcha, tanque: p.nitro, metros: p.metros ?? 0, aviso: '', turbo: p.turbo, freio: p.freia }); xq.restore();
         xq.textAlign = 'center'; xq.textBaseline = 'middle'; for (const [x, nome, v, de] of [[54, 'POS', p.corrida.pos, 6], [714, 'VOLTA', p.corrida.volta, p.corrida.voltas]] as const) { xq.fillStyle = '#93a0ad'; xq.font = '700 20px Archivo, Arial, sans-serif'; xq.fillText(nome, x, 78); xq.fillStyle = '#fff'; xq.font = '850 66px Archivo, Arial, sans-serif'; xq.fillText(String(v), x, 130); xq.fillStyle = '#93a0ad'; xq.font = '700 22px Archivo, Arial, sans-serif'; xq.fillText(`de ${de}`, x, 182); }
         tq.needsUpdate = true; return;
       }
-      xq.fillStyle = '#070a0e'; xq.fillRect(0, 0, 768, 264); mostrador(142, giroMotor, giroMotor > 0.86 ? '#ff5b45' : '#4ea8ff', 16, marcha, 'marcha'); mostrador(626, kmh / 220, '#f2b632', 22, String(kmh), 'km/h');
+      xq.fillStyle = '#070a0e'; xq.fillRect(0, 0, 768, 264); mostrador(142, giroMotor, giroMotor > 0.86 ? '#ff5b45' : '#4ea8ff', 16, marcha, 'marcha'); mostrador(626, kmh / 330, '#f2b632', 22, String(kmh), 'km/h');
       xq.textAlign = 'center'; xq.fillStyle = p.alvo.d < 15 && !p.corrida ? '#ff5b45' : '#fff'; xq.font = '700 46px Archivo, Arial, sans-serif'; xq.fillText(p.corrida ? `${p.corrida.pos}º` : `${Math.max(0, Math.round(p.alvo.d))} m`, 384, 62); xq.fillStyle = '#9fabb7'; xq.font = '600 22px Archivo, Arial, sans-serif'; xq.fillText(p.corrida ? `volta ${p.corrida.volta} de ${p.corrida.voltas}` : 'até o alvo', 384, 98); barra(154, p.nitro, p.turbo ? '#c9e5ff' : '#4ea8ff', 'Turbo'); barra(208, p.vida / 100, p.vida < 35 ? '#ff5b45' : '#35d07f', 'Viatura'); tq.needsUpdate = true;
       return; }
       // Radar: a viatura embaixo, a pista subindo

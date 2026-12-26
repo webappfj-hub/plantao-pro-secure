@@ -9,27 +9,27 @@ const foto = (id: string, i: number) => FOTOS[`/src/assets/jogos2/ve-${id}-${i}.
 
 export interface Cor { nome: string; hex: number }
 /** Veículo de corrida. `esc` é a velocidade da classe: os rivais escolhidos correm no mesmo ritmo. */
-export interface Competidor<M extends string> { id: M; nome: string; dica: string; esc: number; extra: number; giro: number; nitro: number; som: number; /** Volume do motor: elétrico é baixo, bicicleta não tem. */ forca: number; cores: Cor[]; rivais: M[]; /** Altura dos olhos de quem dirige o carro, em metros. */ olho?: number; /** Roupa comum em vez de macacão. */ passeio?: boolean }
+export interface Competidor<M extends string> { id: M; nome: string; dica: string; esc: number; extra: number; giro: number; nitro: number; /** Velocidade máxima com turbo, em km/h: é o que o velocímetro mostra. */ max: number; /** Só corre com quem é da mesma categoria. */ categoria: string; cores: Cor[]; rivais: M[]; /** Altura dos olhos de quem dirige o carro, em metros. */ olho?: number; /** Roupa comum em vez de macacão. */ passeio?: boolean }
 const cor = (nome: string, hex: number): Cor => ({ nome, hex });
 
 export const CARROS: Competidor<Modelo>[] = [
-  { id: 'gt3', nome: 'GT3 de pista', dica: 'Asa grande, cola no chão', esc: 1.22, extra: 0, giro: 1.2, nitro: 1, som: 1.25, forca: 1.15, olho: 1.24, cores: [cor('Azul de equipe', 0x1f56c4), cor('Verde', 0x138a4a)], rivais: ['superesportivo', 'serie3'] },
-  { id: 'superesportivo', nome: 'Superesportivo', dica: 'Motor central, o mais rápido', esc: 1.26, extra: 0, giro: 1.14, nitro: 1.1, som: 1.45, forca: 1.1, olho: 1.16, cores: [cor('Azul-turquesa', 0x0d8fae), cor('Laranja', 0xe2620c)], rivais: ['gt3', 'serie3'] },
-  { id: 'serie3', nome: 'Sedã esportivo', dica: 'Tração traseira, gosta de derrapar', esc: 1.12, extra: 0, giro: 1.08, nitro: 1.05, som: 1.1, forca: 1, olho: 1.36, cores: [cor('Branco', 0xe9ecef), cor('Preto', 0x08090a)], rivais: ['superesportivo', 'crossover'] },
-  { id: 'crossover', nome: 'SUV compacto', dica: 'Alto e equilibrado', esc: 0.98, extra: 0, giro: 0.98, nitro: 1.15, som: 1, forca: 0.9, cores: [cor('Azul', 0x0f5fc4), cor('Cinza', 0x767d85)], rivais: ['popular', 'compacto'] },
-  { id: 'popular', nome: 'Hatch popular', dica: 'Leve, disputa no detalhe', esc: 0.92, extra: 0, giro: 1.05, nitro: 1.2, som: 1.05, forca: 0.9, cores: [cor('Prata', 0xc9ced2), cor('Preto', 0x16181b)], rivais: ['compacto', 'crossover'] },
-  { id: 'compacto', nome: 'Compacto aventureiro', dica: 'Teto preto, cabe em qualquer vão', esc: 0.88, extra: 0, giro: 1.12, nitro: 1.25, som: 1.12, forca: 0.85, cores: [cor('Vermelho', 0xc8141c), cor('Amarelo', 0xe5ab10)], rivais: ['popular', 'crossover'] },
+  { id: 'gt3', nome: 'GT3 de pista', dica: 'Asa grande, cola no chão', esc: 1.5, max: 285, categoria: 'Pista', extra: 0, giro: 1.2, nitro: 1, olho: 1.24, cores: [cor('Azul de equipe', 0x1f56c4), cor('Verde', 0x138a4a)], rivais: ['superesportivo'] },
+  { id: 'superesportivo', nome: 'Superesportivo', dica: 'Motor central, o mais rápido', esc: 1.6, max: 320, categoria: 'Pista', extra: 0, giro: 1.14, nitro: 1.1, olho: 1.16, cores: [cor('Azul-turquesa', 0x0d8fae), cor('Laranja', 0xe2620c)], rivais: ['gt3'] },
+  { id: 'serie3', nome: 'Sedã esportivo', dica: 'Tração traseira, gosta de derrapar', esc: 1.36, max: 250, categoria: 'Sedã esportivo', extra: 0, giro: 1.08, nitro: 1.05, olho: 1.36, cores: [cor('Branco', 0xe9ecef), cor('Preto', 0x08090a)], rivais: [] },
+  { id: 'crossover', nome: 'SUV compacto', dica: 'Alto e equilibrado', esc: 1.02, max: 195, categoria: 'Passeio', extra: 0, giro: 0.98, nitro: 1.15, cores: [cor('Azul', 0x0f5fc4), cor('Cinza', 0x767d85)], rivais: ['popular', 'compacto'] },
+  { id: 'popular', nome: 'Hatch popular', dica: 'Leve, disputa no detalhe', esc: 1.06, max: 205, categoria: 'Passeio', extra: 0, giro: 1.05, nitro: 1.2, cores: [cor('Prata', 0xc9ced2), cor('Preto', 0x16181b)], rivais: ['compacto', 'crossover'] },
+  { id: 'compacto', nome: 'Compacto aventureiro', dica: 'Teto preto, cabe em qualquer vão', esc: 0.98, max: 180, categoria: 'Passeio', extra: 0, giro: 1.12, nitro: 1.25, cores: [cor('Vermelho', 0xc8141c), cor('Amarelo', 0xe5ab10)], rivais: ['popular', 'crossover'] },
 ];
 
 export const MOTOS: Competidor<ModeloMoto>[] = [
-  { id: 'naked', nome: 'Naked 750', dica: 'Arranca forte e freia melhor', esc: 1.2, extra: 0, giro: 1.12, nitro: 1.05, som: 1.75, forca: 1, cores: [cor('Amarela', 0xe8b400), cor('Branca', 0xeceef0)], rivais: ['cb650', 'titan'] },
-  { id: 'cb650', nome: 'Naked 650', dica: 'Farol redondo, equilibrada', esc: 1.14, extra: 0, giro: 1.14, nitro: 1, som: 1.85, forca: 1, cores: [cor('Vermelha', 0xb5101a), cor('Preta', 0x17191d)], rivais: ['naked', 'bros'] },
-  { id: 'bros', nome: 'Trail 160', dica: 'Alta e estreita, feita para a trilha', esc: 0.94, extra: 0, giro: 1.2, nitro: 1.15, som: 1.3, forca: 0.95, cores: [cor('Branca', 0xf1f3f5), cor('Vermelha', 0xb3141c)], rivais: ['titan', 'cb650'] },
-  { id: 'titan', nome: 'Urbana 160', dica: 'Leve e fácil no dia a dia', esc: 0.9, extra: 0, giro: 1.16, nitro: 1.1, som: 1.4, forca: 0.95, cores: [cor('Cinza', 0x59616a), cor('Preta', 0x17191d)], rivais: ['bros', 'biz'] },
-  { id: 'biz', nome: 'Motoneta 125', dica: 'Econômica, briga no vácuo', esc: 0.76, extra: 0, giro: 1.08, nitro: 1.3, som: 1.6, forca: 0.8, passeio: true, cores: [cor('Branca', 0xf0efe9), cor('Bege', 0xb9a488)], rivais: ['titan', 'gts'] },
-  { id: 'gts', nome: 'Elétrica de carga', dica: 'Silenciosa, com cesto e bagageiro', esc: 0.6, extra: 0, giro: 1.04, nitro: 1.4, som: 3.2, forca: 0.35, passeio: true, cores: [cor('Verde e preta', 0x2ea04c), cor('Azul e preta', 0x2a6fd0)], rivais: ['eletrica', 'biz'] },
-  { id: 'eletrica', nome: 'Bicicleta elétrica', dica: 'Motor ajuda, você pedala', esc: 0.56, extra: 0, giro: 1.12, nitro: 1.35, som: 3.6, forca: 0.28, passeio: true, cores: [cor('Vermelha', 0xc01722), cor('Branca', 0xeceef0)], rivais: ['mtb', 'gts'] },
-  { id: 'mtb', nome: 'Bicicleta de trilha', dica: 'Só pernas e fôlego', esc: 0.54, extra: 0, giro: 1.2, nitro: 1.45, som: 1, forca: 0, passeio: true, cores: [cor('Preta e verde', 0x2aa84a), cor('Vermelha', 0xc8202a)], rivais: ['eletrica', 'gts'] },
+  { id: 'naked', nome: 'Naked 750', dica: 'Arranca forte e freia melhor', esc: 1.34, max: 230, categoria: 'Esportivas', extra: 0, giro: 1.12, nitro: 1.05, cores: [cor('Amarela', 0xe8b400), cor('Branca', 0xeceef0)], rivais: ['cb650'] },
+  { id: 'cb650', nome: 'Naked 650', dica: 'Farol redondo, equilibrada', esc: 1.28, max: 215, categoria: 'Esportivas', extra: 0, giro: 1.14, nitro: 1, cores: [cor('Vermelha', 0xb5101a), cor('Preta', 0x17191d)], rivais: ['naked'] },
+  { id: 'bros', nome: 'Trail 160', dica: 'Alta e estreita, feita para a trilha', esc: 0.94, max: 120, categoria: '160 cc', extra: 0, giro: 1.2, nitro: 1.15, cores: [cor('Branca', 0xf1f3f5), cor('Vermelha', 0xb3141c)], rivais: ['titan'] },
+  { id: 'titan', nome: 'Urbana 160', dica: 'Leve e fácil no dia a dia', esc: 0.92, max: 115, categoria: '160 cc', extra: 0, giro: 1.16, nitro: 1.1, cores: [cor('Cinza', 0x59616a), cor('Preta', 0x17191d)], rivais: ['bros'] },
+  { id: 'biz', nome: 'Motoneta 125', dica: 'Econômica, disputa no vácuo', esc: 0.76, max: 95, categoria: 'Motonetas', extra: 0, giro: 1.08, nitro: 1.3, passeio: true, cores: [cor('Branca', 0xf0efe9), cor('Bege', 0xb9a488)], rivais: [] },
+  { id: 'gts', nome: 'Elétrica de carga', dica: 'Silenciosa, com cesto e bagageiro', esc: 0.6, max: 60, categoria: 'Elétricas', extra: 0, giro: 1.04, nitro: 1.4, passeio: true, cores: [cor('Verde e preta', 0x2ea04c), cor('Azul e preta', 0x2a6fd0)], rivais: [] },
+  { id: 'eletrica', nome: 'Bicicleta elétrica', dica: 'Motor ajuda, você pedala', esc: 0.56, max: 38, categoria: 'Bicicletas', extra: 0, giro: 1.12, nitro: 1.35, passeio: true, cores: [cor('Vermelha', 0xc01722), cor('Branca', 0xeceef0)], rivais: ['mtb'] },
+  { id: 'mtb', nome: 'Bicicleta de trilha', dica: 'Só pernas e fôlego', esc: 0.54, max: 42, categoria: 'Bicicletas', extra: 0, giro: 1.2, nitro: 1.45, passeio: true, cores: [cor('Preta e verde', 0x2aa84a), cor('Vermelha', 0xc8202a)], rivais: ['eletrica'] },
 ];
 const PAISAGENS = import.meta.glob<string>('/src/assets/jogos2/pi-*.webp', { eager: true, import: 'default' });
 /** Foto de cada pista, tirada do próprio jogo. */
