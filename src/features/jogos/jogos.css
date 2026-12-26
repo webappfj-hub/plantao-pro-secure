@@ -620,3 +620,4 @@ body:has(.jx-play) { background: #0b0e13; }
 .gg .gg-ajustes { flex-wrap: wrap; } .gg-ajustes fieldset { min-width: 0; } .gg-ajustes legend { white-space: nowrap; } .gg-ajustes label { white-space: nowrap; }
 .gg .gg-ajustes { gap: 8px; } .gg .gg-ajustes label { padding: 0 7px; } .gg-ajustes legend { font-size: .75rem; }
 @media (max-width: 700px) and (orientation: portrait) { .pc-hud:not(:has(.pc-rota)) ~ .pc-recado { top: 36%; } }
+.pg-stage:has(.pc-rota):has(.pc-troca) .pg-aviso { top: 224px; } @media (orientation: landscape) and (max-height: 480px) { .pg-stage:has(.pc-rota):has(.pc-troca) .pg-aviso { top: 176px; } }
