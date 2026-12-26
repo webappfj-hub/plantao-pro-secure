@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
-import { BookOpen, Crown, LockOpen, RotateCcw, Scale } from 'lucide-react';
+import { BookOpen, Crown, LockOpen, Monitor, RotateCcw, Scale, Users } from 'lucide-react';
 import { play as sfx } from './sfx';
 import { bestMove, capturasDe, empate, jogar, legalMoves, novaPartida, type Move, type Side } from './damas';
 
@@ -30,6 +30,10 @@ export function Damas() {
   const [anda, setAnda] = useState<{ m: Move; k: number } | null>(null);
   const [aviso, setAviso] = useState('');
   const [regras, setRegras] = useState(false);
+  // Adversário: computador ou um colega no mesmo aparelho. A escolha abre junto com o jogo.
+  const [dupla, setDupla] = useState(false);
+  const [escolhe, setEscolhe] = useState(true);
+  const [comecou, setComecou] = useState(false);
   const [depth, setDepth] = useState<number>(4);
   // Livre: qualquer peça anda e capturar é escolha. Oficial: regra brasileira.
   const [livre, setLivre] = useState(true);
@@ -41,7 +45,7 @@ export function Damas() {
   const moves = useMemo(() => legalMoves(board, turn, livre), [board, turn, livre]);
   const igual = useMemo(() => empate(jogo), [jogo]);
   const fim = !moves.length ? (turn === 1 ? 'perdeu' : 'venceu') : igual ? 'empate' : null;
-  const meu = turn === 1 && !fim && !anda;
+  const meu = (dupla || turn === 1) && !escolhe && !fim && !anda;
   const mine = meu ? moves : [];
   const captura = !livre && (mine[0]?.taken.length ?? 0) > 0;
   const opcoes = mine.filter((m) => m.from === sel && trilha.every((q, k) => m.path[k] === q));
@@ -51,10 +55,10 @@ export function Damas() {
 
   // Computador: pensa depois que a peça do jogador parou.
   useEffect(() => {
-    if (turn !== -1 || fim || anda) return;
+    if (dupla || escolhe || turn !== -1 || fim || anda) return;
     const t = window.setTimeout(() => { const m = bestMove(board, -1, depth, livre); if (m) iniciar(m, 0); }, 420);
     return () => window.clearTimeout(t);
-  }, [turn, board, depth, livre, fim, anda]);
+  }, [turn, board, depth, livre, fim, anda, dupla, escolhe]);
 
   // Cada salto dura um passo; no último, o lance vale no tabuleiro.
   useEffect(() => {
@@ -69,7 +73,7 @@ export function Damas() {
     return () => window.clearTimeout(t);
   }, [anda, jogo, board]);
 
-  useEffect(() => { if (fim) sfx(fim === 'venceu' ? 'win' : fim === 'perdeu' ? 'lose' : 'target'); }, [fim]);
+  useEffect(() => { if (fim) sfx(fim === 'empate' ? 'target' : fim === 'venceu' || dupla ? 'win' : 'lose'); }, [fim, dupla]);
 
   function iniciar(m: Move, k: number) { sfx(m.taken.length ? 'take' : 'move'); vibra(m.taken.length ? 18 : 8); setAviso(''); setAnda({ m, k }); }
 
@@ -84,7 +88,7 @@ export function Damas() {
     if (trilha.length) return; // peça tocada, peça jogada: a sequência vai até o fim
     if (mine.some((x) => x.from === i)) { sfx('place'); setSel(i); setAviso(''); return; }
     setSel(null);
-    if (board[i] > 0) {
+    if (board[i] * turn > 0) {
       sfx('no');
       setAviso(!captura ? 'Esta peça está sem saída.' : capturasDe(board, i).length ? 'Outra peça captura mais: jogue com a marcada.' : 'Captura obrigatória: jogue com a peça marcada.');
     }
@@ -121,13 +125,16 @@ export function Damas() {
     if (alvos.has(i)) tap(i); else { sfx('no'); setAviso('Solte em uma das casas verdes.'); }
   };
   const reset = () => { setJogo(novaPartida()); setSel(null); setTrilha([]); setAnda(null); setAviso(''); setRegras(false); setPuxa(null); dedo.current = null; };
+  const comeca = (d: boolean) => { reset(); setDupla(d); setEscolhe(false); setComecou(true); sfx('place'); };
   const trocaModo = () => { setLivre(!livre); if (!anda) { setSel(null); setTrilha([]); } setAviso(''); sfx('place'); };
   const nivel = LEVELS.findIndex(([, d]) => d === depth);
   const count = (s: Side) => board.filter((p) => p * s > 0).length;
 
   const maior = mine[0]?.taken.length ?? 0;
-  const status = fim ? { venceu: 'Você venceu', perdeu: 'O computador venceu', empate: 'Empate' }[fim]
-    : aviso || (turn === -1 ? 'Computador jogando…' : livre ? (mine.some((m) => m.taken.length) ? 'Sua vez: dá para capturar' : 'Sua vez') : maior > 1 ? `Captura obrigatória: ${maior} peças` : maior ? 'Captura obrigatória' : 'Sua vez');
+  const nome = (s: Side) => (dupla ? (s === 1 ? 'Jogador 1' : 'Jogador 2') : s === 1 ? 'Você' : 'Computador');
+  const vez = dupla ? `Vez do ${nome(turn)}` : 'Sua vez';
+  const status = escolhe && !comecou ? 'Escolha o adversário' : fim === 'empate' ? 'Empate' : fim ? (dupla ? `${nome(fim === 'venceu' ? 1 : -1)} venceu` : fim === 'venceu' ? 'Você venceu' : 'O computador venceu')
+    : aviso || (!dupla && turn === -1 ? 'Computador jogando…' : livre ? (mine.some((m) => m.taken.length) ? `${vez}: dá para capturar` : vez) : maior ? `${dupla ? `${nome(turn)}: c` : 'C'}aptura obrigatória${maior > 1 ? `, ${maior} peças` : ''}` : vez);
 
   // Onde cada peça aparece agora, contando a sequência em andamento.
   const caminho = anda ? anda.m.path.slice(0, anda.k + 1) : trilha;
@@ -145,7 +152,7 @@ export function Damas() {
     const pegas = 12 - count(s === 1 ? -1 : 1);
     return (
       <div className="dm-lado" data-vez={!fim && turn === s}>
-        <b>{s === 1 ? 'Você' : 'Computador'}</b>
+        <b>{nome(s)}</b>
         <span role="img" aria-label={`${pegas} capturadas`}>{Array.from({ length: pegas }, (_, i) => <i key={i} data-side={s === 1 ? 'cpu' : 'me'} />)}</span>
         <strong>{count(s)}</strong>
       </div>
@@ -153,14 +160,15 @@ export function Damas() {
   };
 
   return (
-    <div className="jx-game dm" data-rank={depth}>
+    <div className="jx-game dm" data-rank={depth} data-dupla={dupla}>
       <div className="jx-tools">
         <p role="status" data-aviso={!!aviso}>{status}</p>
-        {LEVELS.map(([name, d]) => <button key={name} type="button" className="dm-nivel" aria-pressed={depth === d} onClick={() => setDepth(d)}>{name}</button>)}
-        <button type="button" className="dm-ciclo" onClick={() => setDepth(LEVELS[(nivel + 1) % 3][1])} aria-label={`Nível ${LEVELS[nivel][0]}. Tocar para mudar`}><small>Nível</small>{LEVELS[nivel][0]}</button>
+        {!dupla && LEVELS.map(([name, d]) => <button key={name} type="button" className="dm-nivel" aria-pressed={depth === d} onClick={() => setDepth(d)}>{name}</button>)}
+        {dupla ? <button type="button" className="dm-acao" onClick={() => setEscolhe(true)}><Users size={16} aria-hidden />Em dupla</button>
+          : <button type="button" className="dm-ciclo" onClick={() => setDepth(LEVELS[(nivel + 1) % 3][1])} aria-label={`Nível ${LEVELS[nivel][0]}. Tocar para mudar`}><small>Nível</small>{LEVELS[nivel][0]}</button>}
         <button type="button" className="dm-acao dm-modo" aria-pressed={livre} onClick={trocaModo} aria-label={livre ? 'Movimento livre ligado' : 'Regra oficial ligada'}>{livre ? <LockOpen size={16} aria-hidden /> : <Scale size={16} aria-hidden />}{livre ? 'Livre' : 'Oficial'}</button>
         <button type="button" className="dm-acao" aria-expanded={regras} onClick={() => setRegras(!regras)}><BookOpen size={16} aria-hidden />Regras</button>
-        <button type="button" className="dm-acao" onClick={reset}><RotateCcw size={16} aria-hidden />Nova<span className="dm-longo">&nbsp;partida</span></button>
+        <button type="button" className="dm-acao" onClick={() => { setRegras(false); setEscolhe(true); }}><RotateCcw size={16} aria-hidden />Nova<span className="dm-longo">&nbsp;partida</span></button>
       </div>
       {lado(-1)}
       <div className="jx-board" data-rank={depth} data-abalo={!!anda && anda.m.taken.length > 1 && anda.k > 0} onPointerDown={segura} onPointerMove={arrasta} onPointerUp={larga} onPointerCancel={larga}>
@@ -168,7 +176,7 @@ export function Damas() {
           const r = Math.floor(i / 8), c = i % 8, dark = (r + c) % 2 === 1;
           return (
             <button key={i} data-i={i} type="button" className="jx-sq" data-dark={dark} data-sel={sel === i && !anda} data-can={mine.some((m) => m.from === i)} data-target={alvos.has(i)} data-rastro={rastro.has(i)} disabled={!dark} onClick={() => { if (semClique.current) { semClique.current = false; return; } tap(i); }}
-              aria-label={`Casa ${casa(i)}${p ? `, ${Math.abs(p) === 2 ? 'dama' : 'pedra'} ${p > 0 ? 'sua' : 'do computador'}` : ''}`}>
+              aria-label={`Casa ${casa(i)}${p ? `, ${Math.abs(p) === 2 ? 'dama' : 'pedra'} ${dupla ? `do ${nome(p > 0 ? 1 : -1)}` : p > 0 ? 'sua' : 'do computador'}` : ''}`}>
               {c === 0 && <small className="dm-num" aria-hidden>{8 - r}</small>}{r === 7 && <small className="dm-letra" aria-hidden>{'abcdefgh'[c]}</small>}
             </button>
           );
@@ -188,10 +196,22 @@ export function Damas() {
         {parar && <button type="button" className="dm-parar" onClick={() => iniciar(parar, trilha.length - 1)}>Parar aqui</button>}
         {fim && !anda && (
           <div className="jx-end dm-fim" role="alertdialog" aria-label={status} data-fim={fim}>
-            {fim === 'venceu' && <div className="dm-festa" aria-hidden>{Array.from({ length: 18 }, (_, i) => <i key={i} style={{ '--i': i } as CSSProperties} />)}</div>}
+            {(fim === 'venceu' || (dupla && fim !== 'empate')) && <div className="dm-festa" aria-hidden>{Array.from({ length: 18 }, (_, i) => <i key={i} style={{ '--i': i } as CSSProperties} />)}</div>}
             <h2>{status}</h2>
-            <p>{fim === 'empate' ? igual : fim === 'venceu' ? `O computador ficou sem lances. Restaram ${count(1)} peças suas.` : 'Você ficou sem lances.'}</p>
+            <p>{fim === 'empate' ? igual : dupla ? `${nome(turn)} ficou sem lances. Restaram ${count(turn === 1 ? -1 : 1)} peças de quem venceu.` : fim === 'venceu' ? `O computador ficou sem lances. Restaram ${count(1)} peças suas.` : 'Você ficou sem lances.'}</p>
             <button type="button" onClick={reset}>Jogar de novo</button>
+            <button type="button" className="dm-outro" onClick={() => setEscolhe(true)}>Trocar adversário</button>
+          </div>
+        )}
+        {escolhe && (
+          <div className="jx-end dm-escolhe" role="dialog" aria-label="Nova partida">
+            <h2>Contra quem você vai jogar?</h2>
+            <div className="dm-rivais">
+              <button type="button" onClick={() => comeca(false)}><Monitor size={30} aria-hidden /><b>Computador</b><small>Nível {LEVELS[nivel][0]}</small></button>
+              <button type="button" onClick={() => comeca(true)}><Users size={30} aria-hidden /><b>Outro jogador</b><small>No mesmo aparelho</small></button>
+            </div>
+            <div className="dm-forca" role="group" aria-label="Nível do computador">{LEVELS.map(([name, d]) => <button key={name} type="button" aria-pressed={depth === d} onClick={() => { setDepth(d); sfx('place'); }}>{name}</button>)}</div>
+            {comecou && !fim && <button type="button" className="dm-outro" onClick={() => setEscolhe(false)}>Continuar a partida</button>}
           </div>
         )}
         {regras && (
@@ -203,7 +223,7 @@ export function Damas() {
               <li><b>Dama</b> anda e captura a qualquer distância na diagonal.</li>
               <li><b>Capturar é escolha sua</b>, e você para a sequência quando quiser.</li>
               <li><b>Vira dama</b> a pedra que termina o lance na última linha.</li>
-              <li>O computador joga com as mesmas regras. Para a regra brasileira, toque em <b>Livre</b> e mude para <b>Oficial</b>.</li>
+              <li>Os dois lados jogam com as mesmas regras. Para a regra brasileira, toque em <b>Livre</b> e mude para <b>Oficial</b>.</li>
             </ul> : <ul>
               <li><b>Pedra</b> anda uma casa para a frente, na diagonal, e captura para a frente e para trás.</li>
               <li><b>Dama</b> anda e captura a qualquer distância na diagonal.</li>
