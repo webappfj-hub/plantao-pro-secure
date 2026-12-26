@@ -3,15 +3,10 @@ import { Bike, Car, ChevronLeft, ChevronRight, ChevronsUp, Gauge, Eye, Megaphone
 import caminhonete from '@/assets/jogos2/of-caminhonete.webp';
 import van from '@/assets/jogos2/of-van.webp';
 import suv from '@/assets/jogos2/of-suv.webp';
-import motoEsporte from '@/assets/jogos2/mt-esporte.webp';
-import motoNaked from '@/assets/jogos2/mt-naked.webp';
-import motoCross from '@/assets/jogos2/mt-cross.webp';
-import motoClassica from '@/assets/jogos2/mt-classica.webp';
-import motoTrail from '@/assets/jogos2/mt-trail.webp';
-import motoRua from '@/assets/jogos2/mt-rua.webp';
-import motoScooter from '@/assets/jogos2/mt-scooter.webp';
 import motoPolicia from '@/assets/jogos2/mt-policia.webp';
 import { CENARIOS, type CenarioId } from './cenarios';
+import { CARROS, fotoDe, MOTOS, paisagem, PROVAS } from './garagem';
+import type { Leitura } from './lcd';
 import { LEVE, T, criarPalco, pintar } from './tres';
 import { montarMundo, type Local } from './mundo3d';
 import { carregarCarro, reflexos, type Carro, type Modelo } from './carros3d';
@@ -30,7 +25,7 @@ import { CREDITOS, LICENCA } from './creditos';
 import { criarDuelo, LEVANTA, TOMBO, type Lance } from './duelo';
 import { criarCombate, MUNICAO, type Evento } from './combate';
 import { criarEfeitos } from './efeitos3d';
-import { cronometro, EQUIPES, guiarRivais, largar, LINHA, naVolta, PONTOS, posicao, relogio, tabela, tracado, VOLTA, VOLTAS, type Rival } from './circuito';
+import { cronometro, EQUIPES, guiarRivais, largar, LINHA, mapa, naVolta, PONTOS, posicao, relogio, tabela, tracado, VOLTA, VOLTAS, type Rival } from './circuito';
 
 /** Uma missão por unidade socioeducativa do Acre e duas estradas, cada uma com cenário próprio. */
 const MISSOES: { unidade: string; nome: string; cena: CenarioId; lados: Local['lados']; transito: number; vel: number; curva: number }[] = [
@@ -52,27 +47,17 @@ const VEICULOS = [
   { id: 'suv', nome: 'Utilitário', dica: 'Mais rápido, turbo curto', src: suv, corte: 0.81, lant: 0.455, extra: 1.4, giro: 1.12, nitro: 0.8 },
   { id: 'moto', nome: 'Moto oficial', dica: 'Passa em qualquer vão', src: motoPolicia, corte: 0, lant: 0, extra: 2, giro: 1.2, nitro: 0.9 },
 ] as const;
-/** Motos de corrida. `esc` é a velocidade em relação aos carros; todos correm na mesma classe. */
-const MOTOS: { id: ModeloMoto; nome: string; dica: string; src: string; esc: number; extra: number; giro: number; nitro: number; som: number }[] = [
-  { id: 'esporte', nome: 'Esportiva', dica: 'Carenada de pista, a mais rápida', src: motoEsporte, esc: 1.2, extra: 0, giro: 1.14, nitro: 1, som: 1.9 },
-  { id: 'naked', nome: 'Naked 1000', dica: 'Quatro cilindros, arranca forte', src: motoNaked, esc: 1.16, extra: 0, giro: 1.1, nitro: 1.05, som: 1.75 },
-  { id: 'cross', nome: 'Crossover 750', dica: 'Estável e equilibrada', src: motoCross, esc: 1.08, extra: 0, giro: 1.13, nitro: 0.95, som: 1.5 },
-  { id: 'classica', nome: 'Clássica 750', dica: 'Quatro escapes, pesada nas curvas', src: motoClassica, esc: 1.04, extra: 0, giro: 1.03, nitro: 1.2, som: 1.55 },
-  { id: 'trail', nome: 'Trail 125', dica: 'Alta e estreita, muda de lado num instante', src: motoTrail, esc: 0.92, extra: 0, giro: 1.2, nitro: 1.15, som: 1.3 },
-  { id: 'rua', nome: 'Urbana 125', dica: 'Baixa cilindrada, leve e fácil', src: motoRua, esc: 0.88, extra: 0, giro: 1.18, nitro: 1.1, som: 1.4 },
-  { id: 'scooter', nome: 'Motoneta', dica: 'Devagar, disputa no detalhe', src: motoScooter, esc: 0.7, extra: 0, giro: 1.06, nitro: 1.3, som: 1.7 },
-];
 const TEMPO: Record<CenarioId, string> = { noite: 'À noite, com chuva', dia: 'De dia, pista seca', amanhecer: 'Ao amanhecer', rio: 'Ao pôr do sol', cidade: 'Ao entardecer', neblina: 'Manhã de neblina', temporal: 'Temporal, pista molhada', estrelas: 'Noite estrelada', ramal: 'Fim de tarde, terra vermelha', luar: 'Noite de lua' };
 type Modo = 'perseguicao' | 'corrida' | 'motos';
 /** Quem foge muda a cada missão. */
-const ALVOS = [{ tipo: 'sedan', nome: 'o sedã vermelho' }, { tipo: 'moto', nome: 'a moto preta' }, { tipo: 'hatch', nome: 'o hatch vermelho' }] as const;
+const ALVOS = [{ tipo: 'serie3', nome: 'o sedã vermelho' }, { tipo: 'moto', nome: 'a moto amarela' }, { tipo: 'popular', nome: 'o hatch preto' }] as const;
 const alvoDa = (k: number) => ALVOS[k % 3], fugitivoDa = (k: number) => FUGITIVOS[[0, 3, 5, 1, 4, 2][k % 6]];
 /** Gente do trânsito: adultos na moto e na motoneta. Todos de capacete. */
 const NA_MOTO: Quem[] = [{ corpo: 'camisa', capacete: 0xc8202a, cores: { camisa: 0xe8e4da, calca: 0x2f3e58 } }, { corpo: 'moletom', capacete: 0x17181a, cores: { moletom: 0x2f3d2c, bermuda: 0x3b3f47 } }, { corpo: 'camisa', capacete: 0xf1f0ec, cores: { camisa: 0xd97a2b, calca: 0x23252b } }];
 const NA_MOTONETA: Quem[] = [{ corpo: 'moletom', altura: 0.97, capacete: 0xffc22e, cores: { moletom: 0x2f6fb8, bermuda: 0x23252b } }, { corpo: 'camisa', capacete: 0xf1f0ec, cores: { camisa: 0x2f6a58, calca: 0x6b5f4c } }, { corpo: 'moletom', altura: 0.95, capacete: 0xe0508a, cores: { moletom: 0xe9e4dc, bermuda: 0x3c4a66 } }, { corpo: 'camisa', altura: 0.96, capacete: 0x2fae7a, cores: { camisa: 0xb23a48, calca: 0x2b3448 } }];
 
-const KEY = 'plantaopro_perseguicao_v1', KEY_CARRO = 'plantaopro_perseguicao_carro', KEY_VISAO = 'plantaopro_perseguicao_visao', KEY_ACELERA = 'plantaopro_perseguicao_aceleracao', KEY_CORRIDA = 'plantaopro_corrida_v1', KEY_MODO = 'plantaopro_perseguicao_modo';
-const chaveMarcas = (modo: Modo, classe: number) => (modo === 'motos' ? `${KEY_CORRIDA}_${MOTOS[classe].id}` : KEY_CORRIDA);
+const KEY = 'plantaopro_perseguicao_v1', KEY_CARRO = 'plantaopro_perseguicao_carro', KEY_VISAO = 'plantaopro_perseguicao_visao', KEY_ACELERA = 'plantaopro_perseguicao_aceleracao', KEY_CORRIDA = 'plantaopro_corrida_v2', KEY_MODO = 'plantaopro_perseguicao_modo';
+const chaveMarcas = (modo: Modo, classe: number) => `${KEY_CORRIDA}_${(modo === 'motos' ? MOTOS : CARROS)[classe].id}`;
 type Marca = { pos: number; volta: number } | null;
 const lerMarcas = (chave: string): Marca[] => { try { return JSON.parse(localStorage.getItem(chave) || '[]'); } catch { return []; } };
 const lerModo = (): Modo => { try { const v = localStorage.getItem(KEY_MODO); return v === 'corrida' || v === 'motos' ? v : 'perseguicao'; } catch { return 'perseguicao'; } };
@@ -89,18 +74,17 @@ const MEIA = 7.4; // três faixas e dois acostamentos
 const LIMITE = 7; // a defensa
 /** Pinturas do trânsito, multiplicadas pela luz da lataria. */
 const TINTAS = {
-  sedan: [[0.09, 0.1, 0.12], [0.86, 0.87, 0.88], [0.05, 0.13, 0.36]],
-  hatch: [null, [0.05, 0.16, 0.38], [0.6, 0.52, 0.38], [0.08, 0.085, 0.095], [0.42, 0.05, 0.05], [0.07, 0.2, 0.15]],
-  caminhao: [null, [0.9, 0.9, 0.9], [0.1, 0.24, 0.52]], onibus: [null],
-  fusca: [null, [0.62, 0.55, 0.4], [0.5, 0.07, 0.05]], cupe: [null, [0.5, 0.05, 0.05], [0.07, 0.075, 0.085]], renegade: [null, [0.09, 0.1, 0.11], [0.55, 0.14, 0.04]],
-  tucson: [null, [0.7, 0.71, 0.73], [0.07, 0.075, 0.085]], kombi: [null, [0.8, 0.78, 0.7]],
+  serie3: [[0.09, 0.1, 0.12], [0.82, 0.83, 0.85], [0.05, 0.13, 0.36]],
+  popular: [[0.6, 0.62, 0.64], [0.02, 0.022, 0.026], [0.42, 0.05, 0.05]],
+  compacto: [null, [0.8, 0.81, 0.82], [0.72, 0.36, 0.01]], crossover: [null, [0.09, 0.1, 0.11], [0.42, 0.44, 0.46]], superesportivo: [null, [0.72, 0.16, 0.01], [0.07, 0.075, 0.085]],
+  caminhao: [null, [0.9, 0.9, 0.9], [0.1, 0.24, 0.52]], onibus: [null], kombi: [null, [0.8, 0.78, 0.7]],
 } satisfies Partial<Record<Modelo, ([number, number, number] | null)[]>>;
 /** Trânsito de cada missão: além do hatch e do sedã, um carro pequeno, um maior e um pesado, que se revezam. */
-const transitoDe = (k: number) => ({ pequeno: (['fusca', 'renegade', 'cupe'] as const)[k % 3], maior: (['kombi', 'tucson'] as const)[k % 2], pesado: (['caminhao', 'onibus'] as const)[k % 2] });
-/** Carros dos rivais, na ordem das equipes. */
-const DOS_RIVAIS: Modelo[] = LEVE ? ['sedan', 'cupe'] : ['cupe', 'hatch', 'sedan', 'fusca', 'tucson'];
-/** Com quais motos cada classe divide a pista. */
-const RIVAIS_MOTO: Record<string, ModeloMoto[]> = { esporte: ['naked', 'cross'], naked: ['esporte', 'cross'], cross: ['naked', 'classica'], classica: ['cross', 'naked'], trail: ['rua', 'classica'], rua: ['trail', 'scooter'], scooter: ['rua', 'trail'] };
+const transitoDe = (k: number) => ({ pequeno: (['compacto', 'superesportivo'] as const)[k % 2], maior: (['crossover', 'kombi'] as const)[k % 2], pesado: (['caminhao', 'onibus'] as const)[k % 2], beira: (['biz', 'eletrica', 'gts'] as const)[k % 3] });
+const linearDe = (hex: number): [number, number, number] => { const c = new T.Color(hex); return [c.r, c.g, c.b]; };
+
+/** Trecho do aro do conta-giros, de 0 a 1. */
+const arco = (a: number, b: number) => { const p = (u: number) => { const q = ((-210 + u * 240) * Math.PI) / 180; return `${(80 + Math.cos(q) * 71).toFixed(2)} ${(80 + Math.sin(q) * 71).toFixed(2)}`; }; return `M${p(a)}A71 71 0 ${b - a > 0.75 ? 1 : 0} 1 ${p(b)}`; };
 
 export function Perseguicao() {
   const [fase, setFase] = useState<number | null>(null);
@@ -108,9 +92,9 @@ export function Perseguicao() {
   const [fim, setFim] = useState<Fim | null>(null);
   const [estrelas, setEstrelas] = useState<number[]>(ler);
   // Perseguição (três fases) ou corrida (voltas contra cinco rivais).
-  const [modo, setModo] = useState(lerModo), [classe, setClasse] = useState(0), corrida = modo !== 'perseguicao', motos = modo === 'motos', [voltas, setVoltas] = useState<number>(VOLTAS[0]), [marcas, setMarcas] = useState<Marca[]>(() => lerMarcas(chaveMarcas(lerModo(), 0)));
-  const trocarModo = (v: Modo) => { setModo(v); setMarcas(lerMarcas(chaveMarcas(v, classe))); try { localStorage.setItem(KEY_MODO, v); } catch { /* vale até fechar */ } };
-  const trocarClasse = (i: number) => { setClasse(i); setMarcas(lerMarcas(chaveMarcas(modo, i))); };
+  const [modo, setModo] = useState(lerModo), [classe, setClasse] = useState(0), [pintura, setPintura] = useState(0), corrida = modo !== 'perseguicao', motos = modo === 'motos', [voltas, setVoltas] = useState<number>(VOLTAS[0]), [marcas, setMarcas] = useState<Marca[]>(() => lerMarcas(chaveMarcas(lerModo(), 0)));
+  const trocarModo = (v: Modo) => { setModo(v); setClasse(0); setPintura(0); setMarcas(lerMarcas(chaveMarcas(v, 0))); try { localStorage.setItem(KEY_MODO, v); } catch { /* vale até fechar */ } };
+  const trocarClasse = (i: number) => { setClasse(i); setPintura(0); setMarcas(lerMarcas(chaveMarcas(modo, i))); };
   const [circuito, setCircuito] = useState(0);
   const gasRef = useRef<HTMLDivElement>(null), fogoRef = useRef<HTMLButtonElement>(null), palcoRef = useRef<HTMLDivElement>(null);
   // Mouse: a posição na tela é a posição na pista. Vale até alguém usar as setas.
@@ -142,14 +126,14 @@ export function Perseguicao() {
   useEffect(() => {
     if (fase === null) return;
     const cv = canvas.current!;
-    const mt0 = motos ? MOTOS[classe] : null, esc = mt0?.esc ?? 1, ve = mt0 ?? VEICULOS[carroEscolhido], duas = ve.id === 'moto' || !!mt0, m = { ...MISSOES[fase], vel: MISSOES[fase].vel * esc, curva: MISSOES[fase].curva * (motos ? 1.35 : 1) }, alvo = alvoDa(fase), alvoMoto = !corrida && alvo.tipo === 'moto';
+    const mt0 = motos ? MOTOS[classe] : null, cr0 = modo === 'corrida' ? CARROS[classe] : null, comp = mt0 ?? cr0, esc = comp?.esc ?? 1, ve = comp ?? VEICULOS[carroEscolhido], duas = ve.id === 'moto' || !!mt0, prova = corrida ? PROVAS[fase] : null, base = prova ?? MISSOES[fase], m = { ...base, vel: base.vel * esc, curva: base.curva * (motos ? 1.35 : 1) }, alvo = alvoDa(fase), alvoMoto = !corrida && alvo.tipo === 'moto';
     let palco: ReturnType<typeof criarPalco>;
     try { palco = criarPalco(cv); } catch { setErro(true); return; }
     const { r, cena, camera } = palco;
-    const mundo = montarMundo(cena, r, { cena: m.cena, chao: 'asfalto', meia: MEIA, lados: motos ? 'mata' : m.lados, rodovia: !motos, autodromo: motos, nome: m.unidade.replace('CS ', '') }), { cn, escuro } = mundo;
-    const semReflexo = reflexos(r, cena, escuro ? 0.42 : 0.62), cabine = duas ? null : criarCabine(ve.id as (typeof VEICULOS)[0 | 1 | 2]['id'], escuro, !!cn.chuva, m.unidade); if (cabine) { cabine.cena.environment = cena.environment; cabine.cena.environmentIntensity = escuro ? 0.16 : 0.45; }
-    const motor = criarMotor(mt0?.som ?? (duas ? 1.5 : 1));
-    type Rodante = Omit<Carro, 'rodas'> & { rodas: { e: T.Object3D; w: T.Object3D; frente: boolean }[]; quem?: T.Mesh | null; painel?: ((vel: number, giro: number, marcha: number, pos: string) => void) | null; chutar?: (lado: number) => void; postura?: Postura; pender?: (lado: number, baixo: number) => void };
+    const mundo = montarMundo(cena, r, { cena: m.cena, chao: prova?.tema === 'trilha' ? 'terra' : 'asfalto', meia: MEIA, lados: m.lados, rodovia: !corrida, autodromo: prova?.tema === 'gp', tema: prova?.tema, brasil: prova?.brasil, prova: prova?.unidade.toUpperCase(), nome: m.unidade.replace('CS ', '') }), { cn, escuro } = mundo;
+    const semReflexo = reflexos(r, cena, escuro ? 0.42 : 0.62), cabine = duas ? null : criarCabine(cr0 ? 'corrida' : (ve.id as (typeof VEICULOS)[0 | 1 | 2]['id']), escuro, !!cn.chuva, m.unidade, cr0?.cores[pintura].hex); if (cabine) { cabine.cena.environment = cena.environment; cabine.cena.environmentIntensity = escuro ? 0.16 : 0.45; }
+    const motor = criarMotor(comp?.som ?? (duas ? 1.5 : 1), comp?.forca);
+    type Rodante = Omit<Carro, 'rodas'> & { rodas: { e: T.Object3D; w: T.Object3D; frente: boolean }[]; quem?: T.Mesh | null; painel?: ((k: Leitura) => void) | null; chutar?: (lado: number) => void; postura?: Postura; pender?: (lado: number, baixo: number) => void };
     let bracos: Bracos | null = null, gas = 0, aperta2 = 0, troca = 0, marchaAntes = 1;
     let vivo = true, eu: Rodante | null = null, alvoC: Rodante | null = null;
     // Quem aparece na abordagem: agente, parceiro, quem fugia e o cão.
@@ -162,27 +146,27 @@ export function Perseguicao() {
     const farol = new T.SpotLight(0xfff2d8, escuro ? (motos ? 260 : 520) : 0, 80, 0.46, 0.85, 1.45); cena.add(farol, farol.target);
     const flashes: { f: T.Sprite; l: T.Mesh; m: T.MeshBasicMaterial; cor: T.Color }[] = [], piscas: T.Sprite[][][] = [];
     const linear = (q: [number, number, number]) => new T.Color(...q).getHex(), vf = fugitivoDa(fase);
-    const daVez = transitoDe(fase), equipes = EQUIPES.map((q) => q.cor), motoneta = mt0?.id === 'scooter';
+    const daVez = transitoDe(fase), equipes = EQUIPES.map((q) => q.cor), motoneta = !!mt0?.passeio, corMinha = comp?.cores[pintura].hex ?? 0xffffff, tracadoMapa = corrida ? mapa(fase) : [];
     const piloto = (cor: number, nome: string, numero: string, i: number): Quem => ({ corpo: 'camisa', capacete: cor, nome, numero, ...(motoneta ? { cores: { camisa: cor, calca: [0x17191e, 0x23252b, 0x2b2320][i % 3], tenis: 0x111214 } } : { macacao: cor }) });
     // Rivais em motos diferentes: cada modelo traz só os pilotos que vão nele.
-    const deRivais = async () => { const l: ModeloMoto[] = [mt0!.id, ...RIVAIS_MOTO[mt0!.id].slice(0, LEVE ? 1 : 2)], n = l.length, q = await Promise.all(l.map((id, k) => { const meus = EQUIPES.filter((_, i) => i % n === k); return carregarMoto(id, meus.map((e) => ({ tinta: linear(e.cor) })), meus.map((e, i) => piloto(linear(e.cor), e.nome, e.numero, i)), true, true); })); return EQUIPES.map((_, i) => q[i % n].novo(Math.floor(i / n)) as Rodante); };
-    const dosCarros = async () => { const q = await Promise.all(DOS_RIVAIS.map((id) => carregarCarro(id, equipes))); return EQUIPES.map((_, i) => q[i % q.length].novo(i) as Rodante); };
+    const deRivais = async () => { const l: ModeloMoto[] = [mt0!.id, ...mt0!.rivais.slice(0, LEVE ? 1 : 2)], n = l.length, q = await Promise.all(l.map((id, k) => { const meus = EQUIPES.filter((_, i) => i % n === k); return carregarMoto(id, meus.map((e) => ({ tinta: linear(e.cor) })), meus.map((e, i) => piloto(linear(e.cor), e.nome, e.numero, i)), true, true); })); return EQUIPES.map((_, i) => q[i % n].novo(Math.floor(i / n)) as Rodante); };
+    const dosCarros = async () => { const q = await Promise.all([cr0!.id, ...cr0!.rivais.slice(0, LEVE ? 1 : 2)].map((id) => carregarCarro(id, equipes, EQUIPES.map((e) => e.numero)))); return EQUIPES.map((_, i) => q[i % q.length].novo(i) as Rodante); };
     void Promise.all([
-      mt0 ? carregarMoto(mt0.id, [{ tinta: 0xe8a90c }], [motoneta ? { corpo: 'agente', capacete: 0xffc22e, cores: { calca: 0x17191e, camisa: 0x17191e } } : { corpo: 'camisa', capacete: 0xffc22e, risco: 0x15171b, macacao: 0xe8a90c, nome: 'Agente', numero: '10' }], false, true) : duas ? carregarMoto('policia', [{ tinta: 0x24406e }], [{ corpo: 'agente', capacete: 0xf1f3f5 }]) : carregarCarro(ve.id as Modelo),
+      mt0 ? carregarMoto(mt0.id, [{ tinta: corMinha }], [motoneta ? { corpo: 'camisa', capacete: 0xffc22e, cores: { camisa: 0x1d2a44, calca: 0x23262c, tenis: 0xe8e8e4 } } : { corpo: 'camisa', capacete: 0xffc22e, risco: 0x15171b, macacao: 0xe8a90c, nome: 'Agente', numero: '10' }], false, true) : duas ? carregarMoto('policia', [{ tinta: 0x24406e }], [{ corpo: 'agente', capacete: 0xf1f3f5 }]) : carregarCarro(ve.id as Modelo, cr0 ? [cr0.id === 'gt3' && pintura === 0 ? null : linearDe(corMinha)] : undefined, ['1']),
       motos ? deRivais() : corrida ? dosCarros() : null,
-      corrida ? null : Promise.all([carregarCarro('sedan', [null, ...TINTAS.sedan]), carregarCarro('hatch', TINTAS.hatch), carregarCarro(daVez.pequeno, TINTAS[daVez.pequeno]), carregarCarro(daVez.maior, TINTAS[daVez.maior]), carregarCarro(daVez.pesado, TINTAS[daVez.pesado])]),
-      alvoMoto ? carregarMoto('naked', [{ tinta: 0x15171b }], [{ corpo: vf.m ? 'camisa' : 'moletom', capacete: 0x0e0f12, cores: vf.c }]) : null,
-      corrida ? null : carregarMoto('rua', [{ tinta: 0xb3141c }, { tinta: 0x1a1c20 }, { tinta: 0x1c4fa8 }], NA_MOTO, true), corrida ? null : carregarMoto('scooter', [{ tinta: 0x2fae7a }, { tinta: 0xf1f0ec }, { tinta: 0x3a78c8 }, { tinta: 0xd97a2b }], NA_MOTONETA, true),
-      motos ? null : Promise.all(([{ corpo: 'camisa' }, { corpo: 'moletom', altura: 0.9 }, { corpo: 'camisa', cores: { camisa: 0xffc22e, calca: 0x23252b } }] as Quem[]).map((q) => emPe(q))),
+      corrida ? null : Promise.all([carregarCarro('serie3', [[0.42, 0.02, 0.02], ...TINTAS.serie3]), carregarCarro('popular', TINTAS.popular), carregarCarro(daVez.pequeno, TINTAS[daVez.pequeno]), carregarCarro(daVez.maior, TINTAS[daVez.maior]), carregarCarro(daVez.pesado, TINTAS[daVez.pesado])]),
+      alvoMoto ? carregarMoto('naked', [{ tinta: 0xe8b400 }], [{ corpo: vf.m ? 'camisa' : 'moletom', capacete: 0x0e0f12, cores: vf.c }]) : null,
+      corrida ? null : carregarMoto('titan', [{ tinta: 0xb3141c }, { tinta: 0x59616a }, { tinta: 0x1a1c20 }], NA_MOTO, true), corrida ? null : carregarMoto(daVez.beira, [{ tinta: 0xc01722 }, { tinta: 0xf1f0ec }, { tinta: 0x3a78c8 }, { tinta: 0x2fae7a }], NA_MOTONETA, true),
+      corrida ? null : Promise.all(([{ corpo: 'camisa' }, { corpo: 'moletom', altura: 0.9 }, { corpo: 'camisa', cores: { camisa: 0xffc22e, calca: 0x23252b } }] as Quem[]).map((q) => emPe(q))),
       corrida ? null : new Promise((ok) => { setTimeout(() => ok(prepararCao()), 0); }),
       // Braços de quem dirige; sem eles o jogo abre do mesmo jeito.
-      duas ? carregarBracos(mt0 && !motoneta ? 0xc98f08 : 0x101f42).then((b) => { if (vivo) bracos = b; else b.fechar(); }).catch(() => undefined) : cabine?.pronta,
+      duas ? carregarBracos(mt0 && !motoneta ? 0xc98f08 : mt0 ? 0x1d2a44 : 0x101f42).then((b) => { if (vivo) bracos = b; else b.fechar(); }).catch(() => undefined) : cabine?.pronta,
     ]).then(([a, dasEquipes, civis, am, mr, el, povo]) => {
       if (!vivo) return;
-      eu = a.novo() as Rodante; cena.add(eu.no); if (bracos) { bracos.material.envMapIntensity = escuro ? 0.35 : 0.8; eu.casca.add((bracos as Bracos).no); } if (!corrida) { alvoC = (am ?? civis![alvo.tipo === 'hatch' ? 1 : 0]).novo(alvo.tipo === 'hatch' ? 4 : 0) as Rodante; cena.add(alvoC.no); }
+      eu = a.novo() as Rodante; cena.add(eu.no); if (bracos) { bracos.material.envMapIntensity = escuro ? 0.35 : 0.8; eu.casca.add((bracos as Bracos).no); } if (!corrida) { alvoC = (am ?? civis![alvo.tipo === 'popular' ? 1 : 0]).novo(alvo.tipo === 'popular' ? 1 : 0) as Rodante; cena.add(alvoC.no); }
       // Gente na beira da estrada, do lado de fora da defensa.
       if (povo) { const mg = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }); [[-1, -18, 0], [-1, -18.9, 1], [1, -47, 2], [1, -63, 0], [1, -63.8, 1], [-1, -97, 2]].forEach(([s, z, q], i) => { const o = new T.Mesh(povo[q], mg); o.position.set(s * (MEIA + 1.9 + (i % 3) * 0.25), 0, z); o.rotation.y = s * (Math.PI / 2) + (i % 2 ? 0.5 : -0.4); o.castShadow = true; mundo.encostar(o); }); }
-      if (!motos) {
+      if (!corrida) {
       const placa = pintar(320, 110, (x) => { x.fillStyle = '#eef0f3'; x.fillRect(0, 0, 320, 110); x.strokeStyle = '#12203f'; x.lineWidth = 6; x.strokeRect(5, 5, 310, 100); x.fillStyle = '#12203f'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '850 58px Archivo, Arial, sans-serif'; x.fillText((/^CS /.test(m.unidade) ? m.unidade : 'Socioeducativo').toUpperCase(), 160, 58, 290); });
       const pl = new T.Mesh(new T.PlaneGeometry(0.46, 0.158), new T.MeshStandardMaterial({ map: placa, roughness: 0.5 })); pl.position.set(0, a.h.placa[0], a.h.placa[1]); if (duas) pl.scale.setScalar(0.5); eu.casca.add(pl); const [gy, gz] = a.h.giro;
       for (const [sx, hex] of [[-0.4, 0xff2b22], [0.4, 0x2a6bff]] as const) {
@@ -231,7 +215,7 @@ export function Perseguicao() {
     /** Finas seguidas e a janela para emendar a próxima; carga da derrapagem e o embalo que ela solta. */
     let serie = 0, serieT = 0, maiorSerie = 0, desliza = 0, carga = 0, embalo = 0;
     let x = 0, vx = 0, vel = 0, vida = 100, nitro = 1, tempo = 0, andou = 0, tremor = 0, curva = 0, alvoCurva = 0, acabou = false, largada = 3.2, contagem = 4;
-    let placar = 0;
+    let placar = 0, rpm = 0.2;
     let camX = 0, rolagem = 0, rolagemV = 0, salto = 0, saltoV = 0, sirene = !corrida, protege = 0, raspa = 0, sai = 0, giroE = 0;
     let inclina = 0, inclinaF = 0, algema = -1, proxBike = 60, leme = 0, furo = 0, puxa = 1, giraF = 0, chegou = 0, voltaAntes = 1, inicioVolta = 0, melhorVolta = 0, posAntes = 6, colado = 0, motivo = '';
     let prox = 8, proxObra = 420 + Math.random() * 200, proxBonus = 260, cerco = 0, prende = 0, recado = 0, avisouPerto = false, semBuzina = 0;
@@ -301,7 +285,7 @@ export function Perseguicao() {
     /** Bandeirada: guarda a posição e a melhor volta e mostra a tabela. */
     const bandeirada = () => {
       acabou = true; motor.parar(); const linhas = tabela(rivais, tempo, fimS), pos = 1 + linhas.findIndex((l) => l.eu), antes = lerMarcas(chaveMarcas(modo, classe)), velha = antes[fase], recorde = !velha || melhorVolta < velha.volta;
-      const novas = Array.from({ length: MISSOES.length }, (_, i) => antes[i] ?? null); novas[fase] = { pos: Math.min(pos, velha?.pos ?? 6), volta: recorde ? melhorVolta : velha!.volta }; setMarcas(novas); try { localStorage.setItem(chaveMarcas(modo, classe), JSON.stringify(novas)); } catch { /* vale até fechar */ }
+      const novas = Array.from({ length: PROVAS.length }, (_, i) => antes[i] ?? null); novas[fase] = { pos: Math.min(pos, velha?.pos ?? 6), volta: recorde ? melhorVolta : velha!.volta }; setMarcas(novas); try { localStorage.setItem(chaveMarcas(modo, classe), JSON.stringify(novas)); } catch { /* vale até fechar */ }
       play(pos <= 3 ? 'win' : 'lose'); setFim({ venceu: pos <= 3, estrelas: Math.max(0, 4 - pos), motivo: `${pos}º lugar, ${PONTOS[pos - 1]} pontos no campeonato.${duelo?.derrubados ? ` ${duelo.derrubados} derrubado${duelo.derrubados > 1 ? 's' : ''}.` : ''}`, corrida: { linhas, volta: melhorVolta, recorde } });
     };
     const reagir = (ev: Evento[]) => {
@@ -389,7 +373,7 @@ export function Perseguicao() {
       }
       // Motonetas passam devagar, sempre rente à defensa.
       proxBike -= vel * dt; if (!corrida && proxBike <= 0) { proxBike = 110 + Math.random() * 130; const s = Math.random() < 0.7 ? 1 : -1, n = Math.random() < 0.35 ? 2 : 1; for (let i = 0; i < n; i++) { const o = novoVeic(150 + i * 4.5, 0, 6.5 + Math.random() * 1.5 - i * 0.2, MOTONETA, Math.floor(Math.random() * 4)); o.x = o.alvoX = s * BEIRA; carros.push(o); } }
-      proxObra -= vel * dt; if (fase > 0 && !motos && proxObra <= 0 && obras.length < 2) { proxObra = 520 - fase * 26 + Math.random() * 260; const q = (Math.random() < 0.5 ? -1 : 1) * (Math.random() < 0.3 ? 0 : 1) * FAIXA; if (!carros.some((o) => o.z > 135 && Math.abs(o.x - q) < 2)) { obras.push({ z: 165, x: q, batida: false }); const i = obras.length - 1; canteiros[i].cones.forEach((k) => { k.rotation.set(0, 0, 0); k.position.y = 0; }); dizer(`Obra na faixa ${q < -1 ? 'da esquerda' : q > 1 ? 'da direita' : 'do meio'}`, 'alerta'); } }
+      proxObra -= vel * dt; if (fase > 0 && !corrida && proxObra <= 0 && obras.length < 2) { proxObra = 520 - fase * 26 + Math.random() * 260; const q = (Math.random() < 0.5 ? -1 : 1) * (Math.random() < 0.3 ? 0 : 1) * FAIXA; if (!carros.some((o) => o.z > 135 && Math.abs(o.x - q) < 2)) { obras.push({ z: 165, x: q, batida: false }); const i = obras.length - 1; canteiros[i].cones.forEach((k) => { k.rotation.set(0, 0, 0); k.position.y = 0; }); dizer(`Obra na faixa ${q < -1 ? 'da esquerda' : q > 1 ? 'da direita' : 'do meio'}`, 'alerta'); } }
       proxBonus -= vel * dt; if (proxBonus <= 0) { proxBonus = 330 + Math.random() * 200; const b = bonus[vida < 60 && Math.random() < 0.7 ? 1 : 0]; if (b.z < -10) { b.z = 150; b.x = (Math.floor(Math.random() * 3) - 1) * FAIXA; } }
       for (const [i, b] of bonus.entries()) { if (b.z < -10) continue; b.z -= vel * dt; if (Math.abs(b.z) < 2.4 && Math.abs(b.x - x) < 1.7) { b.z = -99; play('target'); if (i) { vida = Math.min(100, vida + 25); dizer('Reparo: +25%', 'bom'); } else { nitro = Math.min(1, nitro + 0.5); dizer('Turbo recarregado', 'bom'); } } }
 
@@ -446,14 +430,14 @@ export function Perseguicao() {
     const partes = hud.current ? Object.fromEntries(Array.from(hud.current.querySelectorAll<HTMLElement>('[data-k]')).map((e) => [e.dataset.k!, e])) : {};
     const por = (k: string, t: string) => { const e = partes[k]; if (e && e.textContent !== t) e.textContent = t; };
     const desenhar = (t: number, dt: number) => {
-      const retrato = camera.aspect < 1, bate = Math.floor(t / 110) % 4, vai = largada <= 0, fimCena = prende > 0 || algema >= 0 || chegou > 0 || (acabou && (corrida || vida > 0)), naCabine = dentroRef.current && ve.id !== 'scooter' && largada < 0.75 && !fimCena && !!eu, cab = naCabine && !!cabine;
+      const retrato = camera.aspect < 1, bate = Math.floor(t / 110) % 4, vai = largada <= 0, fimCena = prende > 0 || algema >= 0 || chegou > 0 || (acabou && (corrida || vida > 0)), naCabine = dentroRef.current && largada < 0.75 && !fimCena && !!eu, cab = naCabine && !!cabine;
       const turbo = vai && !fimCena && (comando.current.nitro || performance.now() < mouse.current.turboAte) && nitro > 0.02 && !comando.current.freio, freia = (comando.current.freio && vai) || fimCena;
       mundo.mover(andou, camX, t, fimCena ? 0 : curva * 0.0011);
       const gira = (c: Rodante, v: number, dir = 0) => { for (const k of c.rodas) { k.w.rotation.x -= (v * dt) / c.h.raio; if (k.frente) k.e.rotation.y = dir; } };
       if (eu) {
         eu.no.visible = !cab; if (eu.quem) { eu.quem.visible = algema < 0 || !gente; eu.quem.geometry.setDrawRange(0, naCabine ? eu.quem.geometry.userData.frente : Infinity); for (const o of eu.quem.children) o.visible = !naCabine; }
         if (duas) {
-          const mc = 1 + Math.floor((vel * 3.6) / 32); if (mc !== marchaAntes) { marchaAntes = mc; troca = 1; } troca = Math.max(0, troca - dt * 4.5); gas += ((freia || !vai ? 0 : turbo ? 1 : 0.6) - gas) * Math.min(1, dt * 9); aperta2 += ((freia ? 1 : 0) - aperta2) * Math.min(1, dt * 12);
+          const mc = 1 + Math.floor((vel * 3.6) / (32 * esc)); if (mc !== marchaAntes) { marchaAntes = mc; troca = 1; } troca = Math.max(0, troca - dt * 4.5); gas += ((freia || !vai ? 0 : turbo ? 1 : 0.6) - gas) * Math.min(1, dt * 9); aperta2 += ((freia ? 1 : 0) - aperta2) * Math.min(1, dt * 12);
           eu.pender?.(-inclina * 0.2, (turbo ? 0.07 : freia ? -0.03 : 0.02) * Math.min(1, vel / 20)); if (bracos) { bracos.no.visible = naCabine; if (naCabine && eu.postura) guiar(bracos, eu.postura, { gas, freio: aperta2, troca: Math.sin(troca * Math.PI), pende: inclina, salto: salto * 0.0015 + Math.sin(t / 60) * 0.0012 * Math.min(1, vel / 20) }); }
         }
         giroE += (-vx * 0.021 - curva * 0.04 - (vai && !fimCena ? desliza * (duas ? 0.2 : 0.36) : 0) - giroE) * Math.min(1, dt * 9); eu.no.position.set(x, 0, 0); eu.no.rotation.y = giroE;
@@ -502,14 +486,15 @@ export function Perseguicao() {
       else { pCam.set(camX, (van ? 3.2 : duas ? 1.95 : 2.35) + (retrato ? 1 : 0), dist); pOl.set(camX * 0.9 + vx * 0.13, van ? 1.5 : duas ? 1.05 : 1.25, -13); }
       const q = 1 - Math.exp(-dt * (vai && !fimCena ? 7 : 3.2)); cam.lerp(pCam, q); olhar.lerp(pOl, q);
       if (naCabine && !cab) { const o = (eu!.quem!.geometry.userData.olhos as T.Vector3).clone(); eu!.no.updateMatrixWorld(true); eu!.casca.localToWorld(o); cam.copy(o); cam.y += (retrato ? 0.16 : 0.04) + salto * 0.002; cam.z += retrato ? 0.72 : 0.34; olhar.set(cam.x + vx * 0.3 + curva * 1.5, cam.y - (retrato ? 6.6 : 7.4) - (freia ? 0.4 : 0), cam.z - 20); }
-      else if (naCabine) { const alto = van ? 1.95 : 1.5; cam.set(x - 0.36 - rolagem * 0.012, alto + salto * 0.003 + Math.sin(andou * 0.9) * 0.006 * Math.min(1, vel / 20), -0.2 + (turbo ? 0.04 : freia ? -0.07 : 0)); olhar.set(cam.x + vx * 0.42 + curva * 1.5, cam.y - 2.1 - (freia ? 0.35 : 0) + (turbo ? 0.15 : 0), -20.2); }
+      else if (naCabine) { const alto = van ? 1.95 : cr0?.olho ?? 1.5; cam.set(x - 0.36 - rolagem * 0.012, alto + salto * 0.003 + Math.sin(andou * 0.9) * 0.006 * Math.min(1, vel / 20), -0.2 + (turbo ? 0.04 : freia ? -0.07 : 0)); olhar.set(cam.x + vx * 0.42 + curva * 1.5, cam.y - 2.1 - (freia ? 0.35 : 0) + (turbo ? 0.15 : 0), -20.2); }
       camera.position.copy(cam);
       const treme = tremor * (naCabine ? 0.16 : 0.5) + (vai && !fimCena ? Math.max(0, vel - m.vel) * (naCabine ? 0.0005 : 0.0016) : 0); if (treme > 0) { camera.position.x += (Math.random() - 0.5) * treme; camera.position.y += (Math.random() - 0.5) * treme * 0.6; }
       camera.lookAt(olhar); if (vai && !fimCena) camera.rotation.z += duas ? inclina * (naCabine ? 0.55 : 0.16) : -vx * (naCabine ? 0.0022 : 0.0034) - curva * 0.012;
       const pressa = vai && !fimCena ? Math.min(1, vel / (m.vel + 18)) ** 2 : 0; // a sensação de velocidade cresce aos poucos, não só no turbo
       const fov = algema >= 0 ? (retrato ? 58 : 44) : naCabine ? (retrato ? 80 : cab ? 62 : 74) + (turbo ? 7 : 0) + pressa * 4 : (retrato ? 64 : 53) + (turbo ? 13 : embalo > 0 ? 8 : 0) + pressa * 9; if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3.2); camera.updateProjectionMatrix(); }
+      const kmh = vai ? Math.round(vel * 3.6) : 0, mc = Math.min(6, 1 + Math.floor(kmh / (32 * esc))), alvoRpm = vai ? 0.3 + Math.min(0.66, ((kmh - (mc - 1) * 32 * esc) / ((mc === 6 ? 110 : 32) * esc)) * 0.6) + (turbo ? 0.05 : 0) : 0.2 + Math.abs(Math.sin(largada * 7)) * 0.25; rpm += (alvoRpm - rpm) * Math.min(1, dt * 12);
       if (cab) {
-        cabine!.mover({ volta: leme, vx, vel: vai ? vel : 0, topo: m.vel + 18, nitro, vida, sirene, bate, turbo, freia, x, alvo: { x: f.x, d: f.d }, corrida: corrida ? { pos: posicao(rivais, andou), ...naVolta(andou, voltas), voltas } : undefined, carros: corrida ? rivais : carros, obras, cerco, salto, rolagem, tremor, aspecto: camera.aspect, fov: camera.fov }, dt, t);
+        cabine!.mover({ metros: andou, marcha: mc, giro: rpm, volta: leme, vx, vel: vai ? vel : 0, topo: m.vel + 18, nitro, vida, sirene, bate, turbo, freia, x, alvo: { x: f.x, d: f.d }, corrida: corrida ? { pos: posicao(rivais, andou), ...naVolta(andou, voltas), voltas } : undefined, carros: corrida ? rivais : carros, obras, cerco, salto, rolagem, tremor, aspecto: camera.aspect, fov: camera.fov }, dt, t);
         cabine!.espelho(r, cena, mundo, x);
       }
       r.render(cena, camera);
@@ -518,14 +503,15 @@ export function Perseguicao() {
       const n = Math.ceil(largada), txt = largada > 0 ? `${n > 3 ? 3 : n}|${m.unidade}` : largada > -0.8 ? (corrida ? `Vai|${voltas} voltas` : `Vai|Fase 1: alcance ${alvo.nome}`) : '';
       if (largada <= 0 && largada > -1) largada -= dt;
       const av = aviso.current; if (av && av.dataset.t !== txt) { av.dataset.t = txt; const [a, b] = txt.split('|'); av.replaceChildren(); if (a) { const h = document.createElement('b'), p = document.createElement('span'); h.textContent = a; p.textContent = b; av.append(h, p); } }
-      const kmh = vai ? Math.round(vel * 3.6) : 0; por('dist', `${Math.max(0, Math.round(f.d))} m`); por('tempo', relogio(tempo)); por('municao', String(combate ? Math.floor(combate.municao) : ''));
+      por('dist', `${Math.max(0, Math.round(f.d))} m`); por('tempo', relogio(tempo)); por('municao', String(combate ? Math.floor(combate.municao) : ''));
       if (combate) { por('fase', `Fase ${combate.etapa} de 3`); por('meta', combate.etapa === 1 ? 'Chegue a menos de 50 m' : combate.etapa === 2 ? `Acerte ${combate.resta} foguete${combate.resta > 1 ? 's' : ''}` : 'Prenda: cole nele ou acerte mais um'); if (partes.defesa) { const p = combate.etapa === 3 ? 0 : combate.resta / combate.defesa; partes.defesa.style.transform = `scaleX(${p})`; } const bt = fogoRef.current; if (bt) { bt.dataset.on = String(combate.municao >= 1); bt.style.setProperty('--carga', String(combate.municao >= MUNICAO ? 1 : combate.municao % 1)); const n = bt.querySelector('b')!, s = String(Math.floor(combate.municao)); if (n.textContent !== s) n.textContent = s; } }
-      else { const { volta, parte } = naVolta(andou, voltas), pos = posicao(rivais, andou); por('pos', `${pos}º`); por('volta', `Volta ${volta} de ${voltas}`); por('melhor', melhorVolta ? cronometro(melhorVolta) : '–'); if (partes.eu) partes.eu.style.left = `${parte * 100}%`; rivais.forEach((o, i) => { const q = partes[`r${i}`]; if (q) q.style.left = `${naVolta(o.s, voltas).parte * 100}%`; });
-        if (t - placar > 250) { placar = t; const linhas = [...rivais.map((o, i) => ({ nome: o.nome, s: o.s, css: EQUIPES[i].css })), { nome: 'Você', s: andou, css: '#ffc93c' }].sort((a, b) => b.s - a.s); linhas.forEach((l, i) => { const e = partes[`l${i}`]; if (!e) return; const d = (l.s - andou) / Math.max(12, vel); e.dataset.eu = String(l.nome === 'Você'); e.dataset.perto = String(Math.abs(i - linhas.findIndex((q) => q.nome === 'Você')) < 2); e.style.setProperty('--cor', l.css); const txt = `${i + 1} ${l.nome}|${l.nome === 'Você' ? '' : `${d > 0 ? '−' : '+'}${Math.abs(d).toFixed(1)}`}`; if (e.dataset.t !== txt) { e.dataset.t = txt; const [a, b] = txt.split('|'); e.children[0].textContent = a; e.children[1].textContent = b; } }); } }
+      else { const { volta, parte } = naVolta(andou, voltas), pos = posicao(rivais, andou); por('pos', String(pos)); por('volta', String(volta)); por('melhor', melhorVolta ? cronometro(melhorVolta) : '–');
+        const noMapa = (k: string, u: number) => { const e = partes[k]; if (!e) return; const n = tracadoMapa.length, i = Math.floor(u * n) % n, [a, b] = tracadoMapa[i], [c, d] = tracadoMapa[(i + 1) % n], w = (u * n) % 1; e.setAttribute('transform', `translate(${(a + (c - a) * w).toFixed(2)} ${(b + (d - b) * w).toFixed(2)})`); }; noMapa('eu', parte); rivais.forEach((o, i) => noMapa(`r${i}`, naVolta(o.s, voltas).parte));
+        if (t - placar > 250) { placar = t; const seg = (q?: Rival) => (q ? Math.abs(q.s - andou) / Math.max(12, vel) : 0), af = [...rivais].sort((a, b) => a.s - b.s), fr = af.find((q) => q.s > andou), tr = af.filter((q) => q.s <= andou).pop(); por('vao', fr ? `+${seg(fr).toFixed(1)} s` : `−${seg(tr).toFixed(1)} s`); if (partes.vao) partes.vao.dataset.lider = String(!fr); const linhas = [...rivais.map((o, i) => ({ nome: o.nome, s: o.s, css: EQUIPES[i].css })), { nome: 'Você', s: andou, css: '#ffc93c' }].sort((a, b) => b.s - a.s); linhas.forEach((l, i) => { const e = partes[`l${i}`]; if (!e) return; const d = (l.s - andou) / Math.max(12, vel); e.dataset.eu = String(l.nome === 'Você'); e.dataset.perto = String(Math.abs(i - linhas.findIndex((q) => q.nome === 'Você')) < 2); e.style.setProperty('--cor', l.css); const txt = `${i + 1} ${l.nome}|${l.nome === 'Você' ? '' : `${d > 0 ? '−' : '+'}${Math.abs(d).toFixed(1)}`}`; if (e.dataset.t !== txt) { e.dataset.t = txt; const [a, b] = txt.split('|'); e.children[0].textContent = a; e.children[1].textContent = b; } }); } }
       if (duelo) { if (partes.equil) { partes.equil.style.transform = `scaleX(${duelo.equil})`; partes.equil.dataset.pouco = String(duelo.equil < 0.5); } const bt = fogoRef.current; if (bt) { bt.dataset.on = String(duelo.recarga <= 0 && !duelo.tombo); bt.dataset.perto = String(!!duelo.vizinho(rivais, x)); } }
-      if (duas && naCabine) { const mc = Math.min(6, 1 + Math.floor(kmh / 32)); eu?.painel?.(kmh, vai ? 0.28 + Math.min(0.72, ((kmh - (mc - 1) * 32) / (mc === 6 ? 110 : 32)) * 0.72) : 0.2, vai ? mc : 0, corrida ? `${posicao(rivais, andou)}º` : `${Math.round(vida)}%`); }
-      por('dano', `${Math.round(vida)}%`); por('kmh', String(kmh)); por('marcha', vai ? String(Math.min(6, 1 + Math.floor(kmh / 32))) : 'N');
-      if (partes.arco) partes.arco.style.strokeDashoffset = String(100 - Math.min(100, kmh / (2.1 * esc))); if (partes.nitro) partes.nitro.style.transform = `scaleX(${nitro})`; if (partes.vida) partes.vida.style.transform = `scaleX(${vida / 100})`;
+      if (duas && naCabine) eu?.painel?.({ vel: kmh, giro: rpm, marcha: vai ? mc : 0, tanque: nitro, metros: andou, aviso: corrida ? `${posicao(rivais, andou)}º` : `${Math.round(vida)}%`, turbo, freio: freia });
+      por('dano', `${Math.round(vida)}%`); por('kmh', String(kmh)); por('marcha', vai ? String(mc) : 'N');
+      if (partes.agulha) { partes.agulha.style.transform = `rotate(${-120 + rpm * 240}deg)`; partes.agulha.parentElement!.dataset.alto = String(rpm > 0.86); } if (partes.nitro) partes.nitro.style.transform = `scaleX(${nitro})`; if (partes.vida) partes.vida.style.transform = `scaleX(${vida / 100})`;
       if (partes.alvo) partes.alvo.style.left = `${Math.max(3, Math.min(97, 8 + (f.d / 200) * 89))}%`; if (partes.cerco) { partes.cerco.parentElement!.dataset.on = String(cerco > 0.01 && !acabou); partes.cerco.style.transform = `scaleX(${cerco})`; }
       if (palcoRef.current) palcoRef.current.dataset.cena = String(algema >= 0);
       if (hud.current) { hud.current.dataset.turbo = String(turbo || embalo > 0); hud.current.dataset.mostrador = String(duas && naCabine && !!eu?.painel); hud.current.style.setProperty('--pressa', (turbo || embalo > 0 ? 1 : Math.max(0, pressa - 0.35) * 0.9).toFixed(2)); if (partes.serie) { const on = serie > 0 && !corrida; partes.serie.dataset.on = String(on); if (on) { por('finas', `×${serie}`); partes.janela.style.transform = `scaleX(${Math.max(0, serieT / 4.2)})`; } } if (partes.deriva) { partes.deriva.dataset.on = String(carga > 0.05); partes.deriva.dataset.cheia = String(carga >= 0.45); partes.carga.style.transform = `scaleX(${carga})`; } hud.current.dataset.cabine = String(cab); hud.current.dataset.pouco = String(!corrida && vida < 30); }
@@ -555,9 +541,9 @@ export function Perseguicao() {
   const Estrelas = ({ n, size = 16 }: { n: number; size?: number }) => <span className="pg-stars" aria-label={`${n} de 3 estrelas`}>{[0, 1, 2].map((i) => <Star key={i} size={size} data-on={i < n} />)}</span>;
 
   if (fase === null) {
-    const m = MISSOES[circuito], frota = motos ? MOTOS : VEICULOS, qual = motos ? classe : carroEscolhido, v = frota[qual], trocar = motos ? trocarClasse : escolher, pontos = marcas.reduce((t, q) => t + (q ? PONTOS[q.pos - 1] : 0), 0);
-    const nomePista = (k: number) => (motos ? `Autódromo ${MISSOES[k].unidade.replace('CS ', '')}` : MISSOES[k].unidade), faixa = (n: number, de: number, ate: number) => Math.round(28 + ((n - de) / (ate - de)) * 72);
-    const dados: [string, number][] = [['Velocidade', motos ? faixa(MOTOS[classe].esc, 0.5, 1.2) : faixa(VEICULOS[carroEscolhido].extra, -1.4, 2)], ['Curva', faixa(v.giro, 0.75, 1.2)], ['Turbo', faixa(v.nitro, 0.6, 1.45)]];
+    const lista = corrida ? PROVAS : MISSOES, m = lista[circuito], comps = motos ? MOTOS : CARROS, frota: { id: string; nome: string; dica: string; src: string; giro: number; nitro: number }[] = corrida ? comps.map((q, i) => ({ ...q, src: fotoDe(q.id, i === classe ? pintura : 0) })) : [...VEICULOS], qual = corrida ? classe : carroEscolhido, v = frota[qual], trocar = corrida ? trocarClasse : escolher, pontos = marcas.reduce((t, q) => t + (q ? PONTOS[q.pos - 1] : 0), 0);
+    const faixa = (n: number, de: number, ate: number) => Math.round(28 + ((n - de) / (ate - de)) * 72);
+    const dados: [string, number][] = [['Velocidade', corrida ? faixa(comps[classe].esc, 0.5, 1.26) : faixa(VEICULOS[carroEscolhido].extra, -1.4, 2)], ['Curva', faixa(v.giro, 0.75, 1.2)], ['Turbo', faixa(v.nitro, 0.6, 1.45)]];
     return (
       <div className="gg">
         <div className="gg-topo">
@@ -566,29 +552,30 @@ export function Perseguicao() {
               <label key={k} data-on={modo === k}><input type="radio" name="modo" checked={modo === k} onChange={() => trocarModo(k)} /><Icone size={18} aria-hidden /><span>{nome}</span></label>
             ))}
           </div>
-          <p className="gg-pontos">{corrida ? <><Trophy size={18} aria-hidden /><b>{pontos}</b> de {MISSOES.length * PONTOS[0]} pontos</> : <><Star size={18} aria-hidden /><b>{estrelas.reduce((t, n) => t + (n || 0), 0)}</b> de {MISSOES.length * 3} estrelas</>}</p>
+          <p className="gg-pontos">{corrida ? <><Trophy size={18} aria-hidden /><b>{pontos}</b> de {PROVAS.length * PONTOS[0]} pontos</> : <><Star size={18} aria-hidden /><b>{estrelas.reduce((t, n) => t + (n || 0), 0)}</b> de {MISSOES.length * 3} estrelas</>}</p>
         </div>
 
         <section className="gg-palco" aria-label="Veículo escolhido">
-          <img key={m.cena} className="gg-fundo" src={CENARIOS[m.cena].fundo} alt="" />
-          <header><small>{TEMPO[m.cena]}</small><h2>{nomePista(circuito)}</h2><p>{corrida ? `${voltas} voltas contra cinco rivais` : `${m.nome}. Alvo: ${alvoDa(circuito).nome.slice(2)}`}</p></header>
-          <div className="gg-carro" key={v.id}><img src={v.src} alt={v.nome} /></div>
+          <img key={`${modo}${circuito}`} className="gg-fundo" src={corrida ? paisagem(circuito) : CENARIOS[m.cena].fundo} alt="" />
+          <header><small>{corrida ? m.nome : TEMPO[m.cena]}</small><h2>{m.unidade}</h2><p>{corrida ? `${voltas} voltas contra cinco rivais` : `${m.nome}. Alvo: ${alvoDa(circuito).nome.slice(2)}`}</p></header>
+          <div className="gg-carro" key={v.src}><img src={v.src} alt={v.nome} /></div>
           <div className="gg-ficha">
             <div><b>{v.nome}</b><small>{v.dica}</small></div>
+            {corrida && <fieldset className="gg-cores"><legend className="sr-only">Cor</legend>{comps[classe].cores.map((q, i) => <label key={q.nome} data-on={i === pintura} title={q.nome}><input type="radio" name="pintura" checked={i === pintura} onChange={() => setPintura(i)} /><i style={{ background: `#${q.hex.toString(16).padStart(6, '0')}` }} /><span className="sr-only">{q.nome}</span></label>)}</fieldset>}
             <dl>{dados.map(([nome, n]) => <div key={nome}><dt>{nome}</dt><dd><i style={{ transform: `scaleX(${n / 100})` }} /><span className="sr-only">{n} de 100</span></dd></div>)}</dl>
           </div>
         </section>
 
         <fieldset className="gg-frota">
-          <legend className="sr-only">{motos ? 'Escolha a classe' : 'Escolha a viatura'}</legend>
+          <legend className="sr-only">{motos ? 'Escolha a moto ou a bicicleta' : corrida ? 'Escolha o carro' : 'Escolha a viatura'}</legend>
           {frota.map((q, i) => <label key={q.id} data-on={i === qual}><input type="radio" name="veiculo" checked={i === qual} onChange={() => trocar(i)} /><img src={q.src} alt="" /><b>{q.nome}</b></label>)}
         </fieldset>
 
         <fieldset className="gg-pistas">
           <legend>{corrida ? 'Circuito' : 'Missão'}</legend>
-          {MISSOES.map((q, i) => (
+          {lista.map((q, i) => (
             <label key={q.unidade} data-on={i === circuito}><input type="radio" name="circuito" checked={i === circuito} onChange={() => setCircuito(i)} />
-              <img src={CENARIOS[q.cena].fundo} alt="" /><span><b>{q.unidade.replace('CS ', '')}</b>{corrida ? <small>{marcas[i] ? `${marcas[i]!.pos}º lugar, ${cronometro(marcas[i]!.volta)}` : TEMPO[q.cena]}</small> : <Estrelas n={estrelas[i] ?? 0} size={15} />}</span>
+              <img src={corrida ? paisagem(i) : CENARIOS[q.cena].fundo} alt="" /><span><b>{q.unidade.replace('CS ', '')}</b>{corrida ? <small>{marcas[i] ? `${marcas[i]!.pos}º lugar, ${cronometro(marcas[i]!.volta)}` : q.nome}</small> : <Estrelas n={estrelas[i] ?? 0} size={15} />}</span>
             </label>
           ))}
         </fieldset>
@@ -624,28 +611,37 @@ export function Perseguicao() {
       <canvas key={run} ref={canvas} aria-label="Pista: a viatura segue o veículo em fuga" />
       <div className="pc-gas" ref={gasRef} aria-hidden />
       <div className="pg-aviso" ref={aviso} aria-live="polite" />
-      {(!pronto || erro) && <div className="pg-carrega" role="status">{erro ? 'Este aparelho não conseguiu abrir o jogo em 3D.' : motos ? 'Preparando as motos…' : 'Preparando a viatura…'}</div>}
+      {(!pronto || erro) && <div className="pg-carrega" role="status">{erro ? 'Este aparelho não conseguiu abrir o jogo em 3D.' : motos ? 'Preparando as motos…' : corrida ? 'Preparando os carros…' : 'Preparando a viatura…'}</div>}
       <div className="pc-hud" ref={hud}>
         <div className="pc-linhas" aria-hidden />
-        <div className="pc-topo">
-          <span className="pc-tempo">Tempo<b data-k="tempo" /></span>
-          {corrida ? <>
-            <div className="pc-rota pc-pista">{EQUIPES.map((q, i) => <i key={q.nome} className="pc-rival" data-k={`r${i}`} style={{ background: q.css }} />)}<i data-k="eu">{motos ? <Bike size={15} aria-hidden /> : <Car size={14} aria-hidden />}</i><Flag size={18} aria-hidden /><b data-k="volta" /></div>
-            <span className="pc-dano">Melhor volta<b data-k="melhor" /></span>
-            {motos && <div className="pc-equil"><span>Equilíbrio</span><i><u data-k="equil" /></i></div>}
-          </> : <>
+        {corrida ? <>
+          <div className="pc-tabela">
+            <dl><div><dt>Pos</dt><dd><b data-k="pos" />/6</dd></div><div><dt>Volta</dt><dd><b data-k="volta" />/{voltas}</dd></div></dl>
+            <p>Melhor volta<b data-k="melhor" /></p><p>Tempo<b data-k="tempo" /></p>
+            <ol>{[0, 1, 2, 3, 4, 5].map((i) => <li key={i} data-k={`l${i}`}><span /><small /></li>)}</ol>
+          </div>
+          <div className="pc-mapa">
+            <svg viewBox="0 0 100 100" role="img" aria-label="Mapa da pista"><polygon points={mapa(fase).map((q) => q.map((n) => n.toFixed(1)).join()).join(' ')} /><polygon points={mapa(fase).map((q) => q.map((n) => n.toFixed(1)).join()).join(' ')} />{EQUIPES.map((q, i) => <circle key={q.nome} data-k={`r${i}`} r="3.4" fill={q.css} />)}<circle data-k="eu" r="4.8" /></svg>
+            <b data-k="vao" />
+          </div>
+          {motos && <div className="pc-equil"><span>Equilíbrio</span><i><u data-k="equil" /></i></div>}
+        </> : <>
+          <div className="pc-topo">
+            <span className="pc-tempo">Tempo<b data-k="tempo" /></span>
             <div className="pc-rota"><i><Siren size={14} aria-hidden /></i><i className="pc-alvo" data-k="alvo">{alvoDa(fase).tipo === 'moto' ? <Bike size={15} aria-hidden /> : <Car size={14} aria-hidden />}</i><b data-k="dist" /></div>
             <span className="pc-dano">Viatura<b data-k="dano" /><i><u data-k="vida" /></i></span>
-          </>}
-        </div>
-        {corrida ? <div className="pc-tabela"><b data-k="pos" /><ol>{[0, 1, 2, 3, 4, 5].map((i) => <li key={i} data-k={`l${i}`}><span /><small /></li>)}</ol></div> : <>
+          </div>
           <div className="pc-fase"><b data-k="fase" /><span data-k="meta" /><i><u data-k="defesa" /></i></div>
           <div className="pc-cerco" data-on="false"><span>Fechando o cerco</span><i><u data-k="cerco" /></i></div>
         </>}
         {!corrida && <div className="pc-serie" data-k="serie" data-on="false"><b data-k="finas" /><span>Finas seguidas</span><i><u data-k="janela" /></i></div>}
         <div className="pc-deriva" data-k="deriva" data-on="false"><span>Derrapagem</span><i><u data-k="carga" /></i></div>
         <div className="pc-painel">
-          <svg viewBox="0 0 120 92" aria-hidden><path pathLength={100} d="M18 86A48 48 0 1 1 102 86" /><path pathLength={100} data-k="arco" d="M18 86A48 48 0 1 1 102 86" /></svg>
+          <svg viewBox="0 0 160 160" aria-hidden>
+            <circle cx="80" cy="80" r="77" /><path className="pc-aro" d={arco(0, 0.8)} /><path className="pc-aro pc-quente" d={arco(0.8, 1)} />
+            {Array.from({ length: 11 }, (_, i) => { const a = ((-210 + i * 24) * Math.PI) / 180; return <g key={i} data-alto={i > 7}><line x1={80 + Math.cos(a) * 68} y1={80 + Math.sin(a) * 68} x2={80 + Math.cos(a) * 60} y2={80 + Math.sin(a) * 60} /><text x={80 + Math.cos(a) * 50} y={80 + Math.sin(a) * 50}>{i}</text></g>; })}
+            <polygon data-k="agulha" points="78.6,80 80,13 81.4,80" />
+          </svg>
           <b data-k="kmh" /><small>km/h</small><em data-k="marcha" /><i className="pc-nitro"><u data-k="nitro" /></i>
         </div>
       </div>
@@ -659,7 +655,7 @@ export function Perseguicao() {
           {motos && <button type="button" ref={fogoRef} className="pg-fogo pg-chute" aria-label="Empurrar o rival ao lado" onPointerDown={(e) => { e.preventDefault(); acao.current.foguete(); }} onClick={(e) => { if (e.detail === 0) acao.current.foguete(); }} onContextMenu={(e) => e.preventDefault()}><Footprints size={34} /></button>}
           <div className="pg-mini">
             <button type="button" aria-label={manual ? 'Aceleração manual. Trocar para automática' : 'Aceleração automática. Trocar para manual'} onPointerDown={(e) => { e.preventDefault(); trocarManual.current(!manual); }} onClick={(e) => { if (e.detail === 0) trocarManual.current(!manual); }} onContextMenu={(e) => e.preventDefault()}><Gauge size={21} /><small>{manual ? 'Manual' : 'Auto'}</small></button>
-            {!(motos && MOTOS[classe].id === 'scooter') && <button type="button" aria-label={dentro ? 'Ver de fora' : 'Ver como quem dirige'} onPointerDown={(e) => { e.preventDefault(); trocarVisao.current(); }} onClick={(e) => { if (e.detail === 0) trocarVisao.current(); }} onContextMenu={(e) => e.preventDefault()}><Eye size={22} /><small>{dentro ? 'Dentro' : 'Fora'}</small></button>}
+            {<button type="button" aria-label={dentro ? 'Ver de fora' : 'Ver como quem dirige'} onPointerDown={(e) => { e.preventDefault(); trocarVisao.current(); }} onClick={(e) => { if (e.detail === 0) trocarVisao.current(); }} onContextMenu={(e) => e.preventDefault()}><Eye size={22} /><small>{dentro ? 'Dentro' : 'Fora'}</small></button>}
             <button type="button" aria-label="Buzinar" onPointerDown={() => acao.current.buzina()} onContextMenu={(e) => e.preventDefault()}><Megaphone size={22} /></button>
             {!corrida && <>
             <button type="button" aria-label={`Trocar o toque da sirene. Agora: ${SIRENES[toque]}`} onPointerDown={(e) => { e.preventDefault(); trocarSirene.current(); }} onClick={(e) => { if (e.detail === 0) trocarSirene.current(); }} onContextMenu={(e) => e.preventDefault()}><Music2 size={20} /><small>{['Longa', 'Rápida', '2 tons'][toque]}</small></button>
@@ -678,7 +674,7 @@ export function Perseguicao() {
             <h2>{fim.corrida ? (fim.corrida.linhas[0].eu ? 'Vitória' : fim.venceu ? 'No pódio' : 'Fim da corrida') : fim.venceu ? 'Missão completa' : 'Fim da missão'}</h2>
             <p>{fim.motivo}</p>
             {fim.corrida && <><ol className="pc-final">{fim.corrida.linhas.map((l, i) => <li key={l.nome} data-eu={l.eu}><b>{i + 1}º</b><span>{l.nome}</span><em>{cronometro(l.tempo)}</em></li>)}</ol><p>Melhor volta: {cronometro(fim.corrida.volta)}{fim.corrida.recorde ? ', novo recorde' : ''}</p></>}
-            {fim.venceu && fase < MISSOES.length - 1 && <button type="button" autoFocus onClick={() => comecar(fase + 1)}>{corrida ? 'Próximo circuito' : 'Próxima missão'}</button>}
+            {fim.venceu && fase < (corrida ? PROVAS : MISSOES).length - 1 && <button type="button" autoFocus onClick={() => comecar(fase + 1)}>{corrida ? 'Próximo circuito' : 'Próxima missão'}</button>}
             <button type="button" onClick={() => comecar(fase)}><RotateCcw size={18} aria-hidden />Repetir</button>
             <button type="button" onClick={() => setFase(null)}>{corrida ? 'Ver circuitos' : 'Ver missões'}</button>
           </div>

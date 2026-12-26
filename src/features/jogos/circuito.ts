@@ -44,5 +44,12 @@ export const posicao = (rivais: Rival[], s: number) => 1 + rivais.filter((r) => 
 export const tabela = (rivais: Rival[], tempo: number, fimS: number) => [{ nome: 'Você', tempo, eu: true }, ...rivais.map((r) => ({ nome: r.nome, tempo: r.fim ?? tempo + Math.max(0.1, (fimS - r.s) / Math.max(12, r.ritmo)), eu: false }))].sort((a, b) => a.tempo - b.tempo);
 /** A curva do traçado: igual em toda volta, para dar para aprender a pista. */
 export const tracado = (s: number, nivel: number) => { const a = ((s - LINHA) / VOLTA) * Math.PI * 2; return 0.62 * Math.sin(a * 2 + nivel) + 0.42 * Math.sin(a * 5 + nivel * 2.1) + 0.25 * Math.sin(a * 9 + 1); };
+/** Desenho da pista para o mapa: segue as mesmas curvas de `tracado` e fecha em si mesmo. Pontos de 0 a 100. */
+export function mapa(nivel: number, n = 160) {
+  const p: [number, number][] = []; let x = 0, y = 0, a = 0;
+  for (let i = 0; i < n; i++) { p.push([x, y]); a += ((Math.PI * 2) / n) * (1 + tracado(LINHA + ((i + 0.5) / n) * VOLTA, nivel) * 1.9); x += Math.cos(a); y += Math.sin(a); }
+  const q = p.map(([u, v], i): [number, number] => [u - (x * i) / n, v - (y * i) / n]), xs = q.map((k) => k[0]), ys = q.map((k) => k[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, h = Math.max(...ys) - y0, e = 84 / Math.max(w, h);
+  return q.map(([u, v]): [number, number] => [50 + (u - x0 - w / 2) * e, 50 + (v - y0 - h / 2) * e]);
+}
 export const relogio = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 export const cronometro = (s: number) => `${relogio(s)},${Math.floor((s % 1) * 10)}`;

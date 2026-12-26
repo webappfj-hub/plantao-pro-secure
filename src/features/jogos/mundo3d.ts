@@ -1,4 +1,3 @@
-import publicoImg from '@/assets/jogos2/publico.webp';
 import { DO_AUTOR, outdoor, QUANTOS } from './cartazes';
 import asfaltoImg from '@/assets/jogos3d/asfalto.webp';
 import terraImg from '@/assets/jogos3d/terra.webp';
@@ -11,6 +10,7 @@ import palmeiraImg from '@/assets/jogos2/palmeira.webp';
 import arvoreImg from '@/assets/jogos2/arvore.webp';
 import moitaImg from '@/assets/jogos2/moita.webp';
 import { CENARIOS, type Cenario, type CenarioId } from './cenarios';
+import { autodromoExtra, litoral, neon, plateia, rua, trilha, zebras, type Canteiro, type Tema } from './pistas3d';
 import { LEVE, T, curva, pintar, semCurva, tex } from './tres';
 
 export interface Local {
@@ -22,6 +22,12 @@ export interface Local {
   rodovia?: boolean;
   /** Pista de corrida: zebras, brita, barreira de pneus, arquibancada e alambrado no lugar da estrada. */
   autodromo?: boolean;
+  /** Lugar de corrida: troca a estrada pela decoração da pista. */
+  tema?: Tema;
+  /** Zebra verde e amarela. */
+  brasil?: boolean;
+  /** Texto do portal e do telão. */
+  prova?: string;
   /** Nome da cidade nas placas. */
   nome?: string;
 }
@@ -43,9 +49,10 @@ export function montarMundo(cena: T.Scene, r: T.WebGLRenderer, L: Local) {
   const altoCeu = 131, horizonte = new T.Mesh(new T.CylinderGeometry(150, 150, altoCeu, 48, 1, true), semCurva(new T.MeshBasicMaterial({ map: ceu, side: T.BackSide, fog: false, toneMapped: false })));
   horizonte.position.y = altoCeu / 2 - 4.5; horizonte.rotation.y = Math.PI / 4; g.add(horizonte);
 
+  const { tema } = L;
   // Relevo: o terreno sobe longe da via. Repete a cada trecho, por isso só usa ondas inteiras.
-  const relevo = L.lados === 'mata' || L.lados === 'vila', pe = L.meia + (L.autodromo ? 26 : L.lados === 'vila' ? 20 : 7), f1 = rnd() * 6, f2 = rnd() * 6, w1 = (Math.PI * 2) / TRECHO;
-  const altura = (x: number, z: number) => { if (!relevo) return 0; const k = Math.min(1, Math.max(0, (Math.abs(x) - pe) / 30)), s = x > 0 ? 1.7 : 0; return k * k * (3 - 2 * k) * (4.6 + 2.6 * Math.sin(z * w1 + f1 + s) + 1.7 * Math.sin(z * w1 * 3 + f2 + s * 2) + Math.sin(z * w1 * 5 + x * 0.2)); };
+  const relevo = L.lados === 'mata' || L.lados === 'vila', pe = L.meia + (L.autodromo ? 26 : tema === 'litoral' ? 11 : tema === 'trilha' ? 5 : L.lados === 'vila' ? 20 : 7), f1 = rnd() * 6, f2 = rnd() * 6, w1 = (Math.PI * 2) / TRECHO;
+  const altura = (x: number, z: number) => { if (!relevo || (tema === 'litoral' && x < 0)) return 0; const k = Math.min(1, Math.max(0, (Math.abs(x) - pe) / 30)), s = x > 0 ? 1.7 : 0; return k * k * (3 - 2 * k) * (4.6 + 2.6 * Math.sin(z * w1 + f1 + s) + 1.7 * Math.sin(z * w1 * 3 + f2 + s * 2) + Math.sin(z * w1 * 5 + x * 0.2)); };
   if (relevo) for (const [raio, alt, mistura] of [[140, 17, 0.34], [128, 10, 0.5]]) {
     const n = 160, v: number[] = [], ix: number[] = []; for (let i = 0; i <= n; i++) { const a = (i / n) * Math.PI * 2, h = alt * (0.5 + 0.28 * Math.sin(a * 5 + raio) + 0.16 * Math.sin(a * 13 + 1) + 0.07 * Math.sin(a * 41)); v.push(Math.cos(a) * raio, -6, Math.sin(a) * raio, Math.cos(a) * raio, h, Math.sin(a) * raio); if (i < n) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); }
     const gm = new T.BufferGeometry(); gm.setAttribute('position', new T.Float32BufferAttribute(v, 3)); gm.setIndex(ix);
@@ -68,7 +75,7 @@ export function montarMundo(cena: T.Scene, r: T.WebGLRenderer, L: Local) {
     borda.colorSpace = T.NoColorSpace; borda.wrapS = borda.wrapT = T.RepeatWrapping; borda.repeat.set(1, (TRECHO * 1.2) / 18);
     faixa(terraImg, L.meia * 2 + 2, 3.7, 0, { alphaMap: borda, transparent: true, roughness: cn.chuva ? 0.6 : 0.95 }); rolar.push({ t: borda, m: 18 });
   } else if (L.chao === 'asfalto') {
-    if (!L.rodovia && !L.autodromo) for (const s of [-1, 1]) { faixa(pisoImg, 2.2, 1.6, 0.14, { color: escuro ? 0xb9b7b4 : 0xd8d4cc }, s * (L.meia + 1.22)); }
+    if (!L.rodovia && !L.autodromo && tema !== 'litoral') for (const s of [-1, 1]) { if (tema) faixa(pisoImg, 5.4, 1.8, 0.006, { color: escuro ? 0x8f9199 : 0xcfcac0 }, s * (L.meia + 4.4)); else faixa(pisoImg, 2.2, 1.6, 0.14, { color: escuro ? 0xb9b7b4 : 0xd8d4cc }, s * (L.meia + 1.22)); }
     faixa(asfaltoImg, L.meia * 2, 3.9, 0, { roughness: cn.chuva ? 0.24 : 0.88, metalness: cn.chuva ? 0.12 : 0, bumpScale: cn.chuva ? 0.7 : 1.4, color: cn.noite < 0.5 ? 0xb4b4b6 : 0xa9abb2 });
   }
 
@@ -84,16 +91,21 @@ export function montarMundo(cena: T.Scene, r: T.WebGLRenderer, L: Local) {
       espalha(chaoP(0.16, 5), branco, seg(24).flatMap((z) => [-1, 1].map((s): [number, number, number] => [s * 5.3, 0.012, z])));
       espalha(new T.BoxGeometry(0.06, 0.32, 4.02), metal, seg(30).flatMap((z) => [-1, 1].map((s): [number, number, number] => [s * (L.meia + 0.9), 0.62, z])));
       espalha(new T.BoxGeometry(0.12, 0.75, 0.12), metal, seg(30).flatMap((z) => [-1, 1].map((s): [number, number, number] => [s * (L.meia + 0.97), 0.37, z + 2])));
-    } else if (!L.autodromo) espalha(chaoP(0.13, 2.6), new T.MeshStandardMaterial({ color: 0xe0b23c, roughness: 0.7 }), seg(20).map((z) => [0, 0.012, z]));
+    } else if (!L.autodromo && !tema) espalha(chaoP(0.13, 2.6), new T.MeshStandardMaterial({ color: 0xe0b23c, roughness: 0.7 }), seg(20).map((z) => [0, 0.012, z]));
   }
-  if (L.autodromo) autodromo();
-  if ((L.chao === 'asfalto' && !L.autodromo) || L.lados === 'vila') {
-    const p = new T.CylinderGeometry(0.07, 0.11, 7, 8), n = seg(5).flatMap((z, i) => [[(i % 2 ? 1 : -1) * (L.meia + 1.7), z]] as [number, number][]);
+  const canteiro: Canteiro = { bloco, espalha, meia: L.meia, escuro, chuva: cn.chuva, trecho: TRECHO, brasil: L.brasil, prova: L.prova ?? 'GRANDE PRÊMIO', metal, branco };
+  let agua: T.Texture | null = null;
+  if (L.autodromo) { autodromo(); autodromoExtra(canteiro); }
+  if (tema === 'litoral') agua = litoral(canteiro); else if (tema === 'rua') rua(canteiro); else if (tema === 'trilha') trilha(canteiro);
+  // À noite a cidade tem letreiros, na corrida e na perseguição.
+  const avenida = L.lados === 'cidade' && escuro && L.chao === 'asfalto'; if (avenida) neon(canteiro, tema === 'neon');
+  if (tema !== 'litoral' && tema !== 'trilha' && ((L.chao === 'asfalto' && !L.autodromo) || L.lados === 'vila')) {
+    const p = new T.CylinderGeometry(0.07, 0.11, 7, 8), n = seg(5).flatMap((z, i) => [[(i % 2 ? 1 : -1) * (L.meia + (tema ? 3.3 : 1.7)), z]] as [number, number][]);
     espalha(p, metal, n.map(([x, z]) => [x, 3.5, z])); espalha(new T.BoxGeometry(1.5, 0.1, 0.2), metal, n.map(([x, z]) => [x - Math.sign(x) * 0.7, 6.95, z]));
     const luz = pintar(64, 64, (c) => { const q = c.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, 'rgba(255,236,190,1)'); q.addColorStop(0.2, 'rgba(255,205,120,.6)'); q.addColorStop(1, 'rgba(255,180,80,0)'); c.fillStyle = q; c.fillRect(0, 0, 64, 64); });
     if (cn.noite > 0.4) for (const [x, z] of n) { const s = new T.Sprite(new T.SpriteMaterial({ map: luz, blending: T.AdditiveBlending, depthWrite: false })); s.scale.setScalar(2.6); s.position.set(x - Math.sign(x) * 1.3, 6.85, z); bloco.add(s); const m = new T.Mesh(chaoP(8, 9), new T.MeshBasicMaterial({ map: luz, transparent: true, opacity: 0.3, blending: T.AdditiveBlending, depthWrite: false })); m.position.set(x - Math.sign(x) * 1.6, 0.03, z); bloco.add(m); }
   }
-  if (relevo) for (const s of [-1, 1]) {
+  if (relevo) for (const s of tema === 'litoral' ? [1] : [-1, 1]) {
     const nx = 12, nz = 40, v: number[] = [], uv: number[] = [], ix: number[] = [], larg = 52;
     for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const x = s * (pe - 0.5 + (i / nx) * larg), z = -(j / nz) * TRECHO; v.push(x, altura(x, z) - 0.035, z); uv.push(x / 3.2, -z / 3.2); if (i < nx && j < nz) { const a = j * (nx + 1) + i, b = a + nx + 1; if (s > 0) ix.push(a, a + 1, b, a + 1, b + 1, b); else ix.push(a, b, a + 1, a + 1, b, b + 1); } }
     const gm = new T.BufferGeometry(); gm.setAttribute('position', new T.Float32BufferAttribute(v, 3)); gm.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); gm.setIndex(ix); gm.computeVertexNormals();
@@ -101,11 +113,7 @@ export function montarMundo(cena: T.Scene, r: T.WebGLRenderer, L: Local) {
   }
   // Autódromo: um lado com arquibancada cheia, o outro com brita e alambrado.
   function autodromo() {
-    const zebra = pintar(64, 256, (c) => { for (let i = 0; i < 4; i++) { c.fillStyle = i % 2 ? '#f1f0ec' : '#c8202a'; c.fillRect(0, i * 64, 64, 64); } for (let i = 0; i < 500; i++) { c.fillStyle = `rgba(20,20,22,${rnd() * 0.16})`; c.fillRect(rnd() * 64, rnd() * 256, 1 + rnd() * 2, 6 + rnd() * 22); } }); zebra.wrapT = T.RepeatWrapping; zebra.repeat.set(1, TRECHO / 6);
-    for (const s of [-1, 1]) {
-      const k = new T.Mesh(new T.PlaneGeometry(1.05, TRECHO, 6, 60).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ map: zebra, roughness: 0.6 })), p = k.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, Math.cos((p.getX(i) / 1.05) * Math.PI) * 0.055 + 0.012); k.geometry.computeVertexNormals(); k.position.set(s * (L.meia + 0.45), 0, -TRECHO / 2); k.receiveShadow = true; bloco.add(k);
-      espalha(chaoP(0.13, 5.02), branco, seg(24).map((z) => [s * (L.meia - 0.16), 0.013, z]));
-    }
+    zebras(canteiro);
     // Marcas de pneu na linha ideal.
     const marca = pintar(128, 512, (c) => { for (let i = 0; i < 26; i++) { const x = 20 + rnd() * 88; c.strokeStyle = `rgba(8,8,10,${0.1 + rnd() * 0.2})`; c.lineWidth = 3 + rnd() * 5; c.beginPath(); c.moveTo(x, -10); c.bezierCurveTo(x + rnd() * 30 - 15, 170, x + rnd() * 30 - 15, 340, x, 522); c.stroke(); } }); marca.wrapT = T.RepeatWrapping; marca.repeat.set(1, 4);
     const mp = new T.Mesh(new T.PlaneGeometry(6.4, TRECHO, 1, 60).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: marca, transparent: true, depthWrite: false })); mp.position.set(0.4, 0.01, -TRECHO / 2); bloco.add(mp);
@@ -124,28 +132,28 @@ export function montarMundo(cena: T.Scene, r: T.WebGLRenderer, L: Local) {
     const tela = pintar(64, 64, (c) => { c.strokeStyle = 'rgba(205,212,222,.85)'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(0, 0); c.lineTo(64, 64); c.moveTo(64, 0); c.lineTo(0, 64); c.stroke(); }); tela.wrapS = tela.wrapT = T.RepeatWrapping; tela.repeat.set(TRECHO / 0.7, 4);
     for (const s of [-1, 1]) { const x = s < 0 ? -(L.meia + 7.7) : L.meia + 3.7, y0 = s < 0 ? 1.5 : 1.05, f = new T.Mesh(new T.PlaneGeometry(TRECHO, 2.6, 60, 1), new T.MeshLambertMaterial({ map: tela, transparent: true, opacity: 0.6, side: T.DoubleSide, depthWrite: false })); f.rotation.y = Math.PI / 2; f.position.set(x, y0 + 1.3, -TRECHO / 2); bloco.add(f); espalha(new T.CylinderGeometry(0.045, 0.045, 2.7, 7), metal, seg(24).map((z) => [x, y0 + 1.3, z])); }
     // Arquibancada coberta com público.
-    const xa = L.meia + 7.4, deg = new T.MeshStandardMaterial({ color: 0x9aa0a8, roughness: 0.9 }), lona = new T.MeshStandardMaterial({ color: 0xf1f2f4, roughness: 0.6, side: T.DoubleSide, emissive: escuro ? 0x8894a8 : 0, emissiveIntensity: 0.25 }), gP: number[] = [], gU: number[] = [], gC: number[] = [], gN: number[] = [], gI: number[] = [];
+    const xa = L.meia + 7.4, deg = new T.MeshStandardMaterial({ color: 0x9aa0a8, roughness: 0.9 }), lona = new T.MeshStandardMaterial({ color: 0xf1f2f4, roughness: 0.6, side: T.DoubleSide, emissive: escuro ? 0x8894a8 : 0, emissiveIntensity: 0.25 }), gente: [number, number, number, number][] = [];
     for (const z0 of [-34, -92]) {
       for (let f = 0; f < 7; f++) { const b = new T.Mesh(new T.BoxGeometry(0.95, 0.9 + f * 0.48, 38, 1, 1, 16), deg); b.position.set(xa + f * 0.95, (0.9 + f * 0.48) / 2, z0); b.receiveShadow = true; bloco.add(b); 
         // Gente de pé, em recortes virados para quem chega pela reta
-        for (let i = 0; i < 58; i++) { if (rnd() < 0.12) continue; const px = xa + f * 0.95 + (rnd() - 0.5) * 0.2, py = 0.9 + f * 0.48, pz = z0 - 18.5 + i * 0.645 + (rnd() - 0.5) * 0.22, k = 0.9 + rnd() * 0.16, lw = 0.54 * k, lh = 2.13 * k, a = 0.75 + rnd() * 0.3, n = Math.floor(rnd() * 16), cu = (n % 8) / 8, cv = 1 - Math.floor(n / 8) / 2, luz = (0.72 + rnd() * 0.34) * (1 - f * 0.035), b0 = gP.length / 3, vira = rnd() < 0.5; for (const [u, v] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { gP.push(px + Math.sin(a) * lw * u, py + lh * v, pz + Math.cos(a) * lw * u); gU.push(cu + ((vira ? -u : u) * 0.49 + 0.5) / 8, cv - (1 - v * 0.985) / 2); gC.push(luz, luz, luz); gN.push(-0.55, 0.75, 0.35); } gI.push(b0, b0 + 1, b0 + 2, b0, b0 + 2, b0 + 3); } }
+        for (let i = 0; i < 58; i++) if (rnd() > 0.12) gente.push([xa + f * 0.95 + (rnd() - 0.5) * 0.2, 0.9 + f * 0.48, z0 - 18.5 + i * 0.645 + (rnd() - 0.5) * 0.22, 1 - f * 0.035]); }
       const te = new T.Mesh(new T.BoxGeometry(9.6, 0.12, 39, 1, 1, 16), lona); te.position.set(xa + 3, 7.6, z0); te.rotation.z = 0.12; te.castShadow = true; bloco.add(te); espalha(new T.CylinderGeometry(0.09, 0.09, 7.8, 9), metal, [-18, -6, 6, 18].flatMap((dz) => [[xa + 6.6, 3.9, z0 + dz]] as [number, number, number][]));
       const nome = new T.Mesh(new T.PlaneGeometry(30, 1.1, 12, 1), new T.MeshBasicMaterial({ toneMapped: false, map: pintar(1500, 56, (c) => { c.fillStyle = '#10131a'; c.fillRect(0, 0, 1500, 56); c.fillStyle = '#ffc93c'; c.font = '900 40px Archivo, Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(`AUTÓDROMO ${(L.nome ?? '').toUpperCase()}`, 750, 30, 1440); }) })); nome.rotation.y = -Math.PI / 2; nome.position.set(xa - 1.85, 7.1, z0); bloco.add(nome);
     }
-    const gente = new T.BufferGeometry(); for (const [n, l, k] of [['position', gP, 3], ['uv', gU, 2], ['color', gC, 3], ['normal', gN, 3]] as const) gente.setAttribute(n, new T.Float32BufferAttribute(l, k)); gente.setIndex(gI); const mg = new T.MeshLambertMaterial({ map: tex(publicoImg), vertexColors: true, alphaTest: 0.45, side: T.DoubleSide, color: escuro ? 0x9aa6bc : 0xffffff }), torcida = new T.Mesh(gente, mg); torcida.frustumCulled = false; bloco.add(torcida);
+    bloco.add(plateia(gente, escuro));
     // Placas de distância e torres de luz.
     for (const [t, z] of [['150', -30], ['100', -52], ['50', -74]] as const) { const p = new T.Mesh(new T.BoxGeometry(0.95, 0.75, 0.06), [branco, branco, branco, branco, new T.MeshStandardMaterial({ roughness: 0.6, map: pintar(190, 150, (c) => { c.fillStyle = '#f1f0ec'; c.fillRect(0, 0, 190, 150); c.fillStyle = '#10131a'; c.font = '900 92px Archivo, Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, 95, 82, 176); }) }), branco]); p.position.set(-(L.meia + 2), 1.15, z); bloco.add(p); espalha(new T.CylinderGeometry(0.035, 0.035, 1.2, 7), metal, [[-(L.meia + 2), 0.5, z - 0.05]]); }
     espalha(new T.CylinderGeometry(0.12, 0.2, 13, 10), metal, [-14, -74].map((z) => [-(L.meia + 9), 6.5, z])); espalha(new T.BoxGeometry(0.3, 1.1, 2.6), new T.MeshStandardMaterial({ color: 0xdfe4ea, emissive: 0xfff2d8, emissiveIntensity: escuro ? 2.4 : 0.1 }), [-14, -74].map((z) => [-(L.meia + 8.8), 13, z]));
   }
   // Capim alto na beira, para a via não terminar em linha reta.
-  if (L.lados !== 'cidade') {
+  if (L.lados !== 'cidade' && tema !== 'rua') {
     const fio = pintar(256, 128, (c) => { for (let i = 0; i < 90; i++) { const x = 14 + rnd() * 228, h = 40 + rnd() * 80, d = (rnd() - 0.5) * 46, v = 70 + rnd() * 80; c.strokeStyle = `rgb(${v * 0.86},${v},${v * 0.42})`; c.lineWidth = 2 + rnd() * 2.4; c.beginPath(); c.moveTo(x, 128); c.quadraticCurveTo(x + d * 0.2, 128 - h * 0.6, x + d, 128 - h); c.stroke(); } });
     const mt = new T.MeshLambertMaterial({ map: fio, alphaTest: 0.35, side: T.DoubleSide, color: new T.Color(verde).multiplyScalar(escuro ? 1.1 : 1.5) }), itens: [number, number, number, number, number][] = [];
-    for (let i = 0; i < 210; i++) { const s = rnd() < 0.5 ? -1 : 1; if (L.lados === 'muro' && s < 0 && rnd() < 0.5) continue; const x = s * (L.meia + (L.autodromo ? 9 : L.rodovia ? 1.2 : L.chao === 'terra' ? 0.7 : 2.6) + rnd() ** 2 * 9), e = 0.6 + rnd() * 0.8; itens.push([x, 0.27 * e + altura(x, 0), -rnd() * TRECHO, rnd() * 3, e]); }
+    for (let i = 0; i < 210; i++) { const s = tema === 'litoral' || rnd() < 0.5 ? 1 : -1; if (L.lados === 'muro' && s < 0 && rnd() < 0.5) continue; const x = s * (L.meia + (L.autodromo || tema === 'litoral' ? 9 : L.rodovia ? 1.2 : L.chao === 'terra' ? 0.7 : 2.6) + rnd() ** 2 * 9), e = 0.6 + rnd() * 0.8; itens.push([x, 0.27 * e + altura(x, 0), -rnd() * TRECHO, rnd() * 3, e]); }
     espalha(new T.PlaneGeometry(1.2, 0.6), mt, itens);
   }
   // Rede elétrica com fios em curva.
-  if (L.lados !== 'cidade' && !L.autodromo) {
+  if (L.lados !== 'cidade' && !L.autodromo && !tema) {
     const lado = L.meia + (L.rodovia ? 4.4 : 3.4), zs = seg(4), conc = new T.MeshStandardMaterial({ color: 0x8b8a86, roughness: 0.95 });
     espalha(new T.CylinderGeometry(0.1, 0.17, 8.6, 9), conc, zs.map((z) => [lado, 4.3, z]), true); espalha(new T.BoxGeometry(1.9, 0.12, 0.12), conc, zs.map((z) => [lado, 8, z]));
     const fios: number[] = []; for (const z of zs) for (const dx of [-0.85, 0, 0.85]) for (let k = 0; k < 10; k++) for (const q of [k, k + 1]) { const u = q / 10; fios.push(lado + dx, 8.1 - Math.sin(u * Math.PI) * 0.75, z - u * (TRECHO / 4)); }
@@ -171,18 +179,18 @@ export function montarMundo(cena: T.Scene, r: T.WebGLRenderer, L: Local) {
     const telha = new T.MeshStandardMaterial({ color: 0x9a4d30, roughness: 0.9 });
     for (const s of [-1, 1]) { if (L.lados === 'muro' && s < 0) continue; for (let z = -4; z > -TRECHO + 4;) { const w = cid ? 9 + rnd() * 6 : 6.5 + rnd() * 2.5, h = cid ? 8 + rnd() * 16 : 3.1, d = cid ? 9 : 6; if (rnd() < (cid ? 0.9 : 0.72)) { const m = mats[Math.floor(rnd() * mats.length)]; if (cid) { const b = new T.BoxGeometry(d, h, w), uv = b.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * Math.max(1, Math.round(w / 9)), uv.getY(i) * Math.max(1, Math.round(h / 8))); const p = new T.Mesh(b, m); p.position.set(s * (L.meia + 3 + d / 2), h / 2, z - w / 2); bloco.add(p); } else { const bx = new T.BoxGeometry(d, h, w), uq = bx.attributes.uv, qx = rnd() < 0.5 ? 0 : 0.5, qy = rnd() < 0.5 ? 0 : 0.5; for (let i = 0; i < uq.count; i++) uq.setXY(i, qx + 0.004 + uq.getX(i) * 0.492, qy + 0.006 + uq.getY(i) * 0.488); const p = new T.Mesh(bx, m), x = s * (L.meia + 5.5 + rnd() * 2 + d / 2); p.position.set(x, h / 2, z - w / 2); const f = new T.Shape([new T.Vector2(-d / 2 - 0.6, 0), new T.Vector2(d / 2 + 0.6, 0), new T.Vector2(0, 1.7)]), te = new T.Mesh(new T.ExtrudeGeometry(f, { depth: w + 0.8, bevelEnabled: false }), telha); te.position.set(x, h, z - w - 0.4); bloco.add(p, te); } } z -= w + (cid ? 1 + rnd() * 3 : 3 + rnd() * 5); } }
   };
-  if (L.lados === 'cidade') predios(true); if (L.lados === 'vila' || (L.lados === 'muro' && L.chao === 'asfalto')) predios(false);
+  if (L.lados === 'cidade' && !avenida) predios(true); if ((L.lados === 'vila' && !tema) || (L.lados === 'muro' && L.chao === 'asfalto')) predios(false);
   if (L.lados === 'muro') { const t = tex(paredeImg, TRECHO / 4, 1), m = new T.Mesh(new T.PlaneGeometry(TRECHO, 4.2, 60, 1), new T.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 1.5, roughness: 0.9 })); m.rotation.y = Math.PI / 2; m.position.set(-L.meia - 3.6, 2.1, -TRECHO / 2); bloco.add(m); espalha(new T.CylinderGeometry(0.16, 0.16, 4.02, 7).rotateX(Math.PI / 2), metal, seg(30).map((z) => [-L.meia - 3.6, 4.35, z])); }
   // Outdoors na beira da estrada e assinatura do desenvolvedor.
   const placas: { x: number; z: number }[] = [];
-  if (!L.autodromo) { const cid = L.lados === 'cidade', la = cid ? 3.4 : 6.6, al = cid ? 1.9 : 3.3, n0 = Math.floor(rnd() * QUANTOS);
+  if (!L.autodromo && !tema) { const cid = L.lados === 'cidade', la = cid ? 3.4 : 6.6, al = cid ? 1.9 : 3.3, n0 = Math.floor(rnd() * QUANTOS);
     [[-1, 0.22, n0], [1, 0.52, DO_AUTOR], [-1, 0.82, n0 + 2]].forEach(([s, k, n]) => { const z = -TRECHO * k, muro = L.lados === 'muro' && s < 0, o = outdoor(n, muro ? 5.6 : la, muro ? 2.8 : al, muro ? 3.7 : cid ? 5.6 : 7.6, escuro), x = s * (L.meia + (muro ? 3.5 : cid ? 1.9 : s > 0 ? 9 : 6.2)); o.position.set(x, 0, z); o.rotation.y = muro ? Math.PI / 2 : -s * 0.3; bloco.add(o); if (!cid && !muro) placas.push({ x, z }); }); }
   // Vegetação em cartões cruzados.
-  const mata = L.lados === 'mata' ? 3.1 : L.lados === 'cidade' ? 0.22 : 1.3;
+  const mata = tema === 'rua' || tema === 'neon' ? 0 : tema === 'litoral' ? 1.6 : L.lados === 'mata' ? 3.1 : L.lados === 'cidade' ? 0.22 : 1.3;
   ([[palmeiraImg, 7.5, 0.55, 34], [arvoreImg, 7.4, 0.78, 44], [moitaImg, 1.5, 1.25, 60]] as const).forEach(([src, alt, prop, qtd], tipo) => {
     const mat = new T.MeshLambertMaterial({ map: tex(src), alphaTest: 0.45, side: T.DoubleSide }); mat.color.set(1, 0.92, 0.68).multiplyScalar(1.4 + cn.claro * 1.1 + (escuro ? 1 : 0.6));
     const itens: [number, number, number, number, number][] = [];
-    for (let i = 0; i < qtd * mata; i++) { const s = rnd() < 0.5 ? -1 : 1; if (L.lados === 'muro' && s < 0) continue; const longe = L.lados === 'cidade' ? 1.9 : L.autodromo ? 24 : L.lados === 'mata' ? (tipo === 2 ? 1.4 : 3) : 13, x = s * (L.meia + longe + (L.rodovia ? 1.5 : 0) + rnd() ** 1.6 * (L.lados === 'cidade' ? 0.4 : 36)), e = 0.62 + rnd() * 0.8, ry = rnd() * 3, z = -rnd() * TRECHO; if (tipo < 2 && placas.some((o) => z > o.z - 3 && z < o.z + 26 && Math.abs(x) < Math.abs(o.x) + 5 && x * o.x > 0)) continue; for (const q of [0, 1.57]) itens.push([x, (alt * e) / 2 - 0.08 + altura(x, z), z, ry + q, e]); }
+    for (let i = 0; i < qtd * mata; i++) { const s = tema === 'litoral' || rnd() < 0.5 ? 1 : -1; if (L.lados === 'muro' && s < 0) continue; const longe = L.lados === 'cidade' ? 1.9 : L.autodromo ? 24 : tema === 'litoral' ? 11 : tema === 'trilha' ? 6 : L.lados === 'mata' ? (tipo === 2 ? 1.4 : 3) : 13, x = s * (L.meia + longe + (L.rodovia ? 1.5 : 0) + rnd() ** 1.6 * (L.lados === 'cidade' ? 0.4 : 36)), e = 0.62 + rnd() * 0.8, ry = rnd() * 3, z = -rnd() * TRECHO; if (tipo < 2 && placas.some((o) => z > o.z - 3 && z < o.z + 26 && Math.abs(x) < Math.abs(o.x) + 5 && x * o.x > 0)) continue; for (const q of [0, 1.57]) itens.push([x, (alt * e) / 2 - 0.08 + altura(x, z), z, ry + q, e]); }
     espalha(new T.PlaneGeometry(alt * prop, alt), mat, itens);
     // Cada árvore com seu tom: mata de verdade não é uma cor só.
     const im = bloco.children[bloco.children.length - 1] as T.InstancedMesh, tom = new T.Color(); if (im?.isInstancedMesh && itens.length) for (let i = 0; i < itens.length; i += 2) { const v = 0.55 + rnd() * 0.5; tom.setRGB(v * (0.92 + rnd() * 0.3), v, v * (0.75 + rnd() * 0.25)); im.setColorAt(i, tom); if (i + 1 < itens.length) im.setColorAt(i + 1, tom); }
@@ -201,6 +209,7 @@ export function montarMundo(cena: T.Scene, r: T.WebGLRenderer, L: Local) {
       const z = andou % TRECHO; bloco.position.z = z + 14; outro.position.z = z + 14 - TRECHO;
       horizonte.position.x = x; horizonte.rotation.y = Math.PI / 4 - dobra * 60;
       sol.position.x = x - 7; sol.target.position.x = x;
+      if (agua) agua.offset.x = t / 90000;
       if (chuva) { chuva.position.y = -((t / 1000) * 13) % 4.5; chuva.position.x = x * 0.6; }
       curva.value.set(dobra, 0.00013);
     },

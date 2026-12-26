@@ -84,7 +84,7 @@ export function Evasao() {
     // Carros parados na rua, para o lugar parecer habitado.
     let parados: Awaited<ReturnType<typeof carregarCarro>>[] = [];
     const decorar = () => { const l = locais[pegos % locais.length]; if (!parados.length || l.chao !== 'asfalto') return; for (let i = 0; i < 5; i++) { const c = parados[i % parados.length].novo(i), s = i % 2 ? 1 : -1; c.lanternas.forEach((q) => { q.visible = false; }); c.no.position.set(s * (l.meia + 0.55), 0.06, -10 - i * 22 - Math.random() * 8); if (s < 0) c.no.rotation.y = Math.PI; mundo.encostar(c.no); } };
-    void Promise.all(([['hatch', 'fusca'], ['renegade', 'kombi'], ['sedan', 'hatch']] as const)[fase % 3].map((q) => carregarCarro(q, [null, [0.2, 0.34, 0.62], [0.26, 0.28, 0.31], [0.86, 0.8, 0.66]]))).then((c) => { if (vivo) { parados = c; decorar(); } }).catch(() => {});
+    void Promise.all(([['popular', 'compacto'], ['crossover', 'kombi'], ['serie3', 'popular']] as const)[fase % 3].map((q) => carregarCarro(q, [null, [0.2, 0.34, 0.62], [0.26, 0.28, 0.31], [0.86, 0.8, 0.66]]))).then((c) => { if (vivo) { parados = c; decorar(); } }).catch(() => {});
     const acender = () => { escuro = mundo.escuro; lanterna.intensity = escuro ? 90 : 0; }; acender();
 
     // Obstáculos de verdade, em volume.

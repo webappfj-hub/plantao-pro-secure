@@ -6,8 +6,8 @@ const SIR = 0.05;
 export const SIRENES = ['Contínua', 'Rápida', 'Dois tons', 'Desligada'] as const;
 
 /** Som da perseguição: motor com marchas, sirene de três toques com eco, freio, buzina, trânsito e rádio. O motor é a base; o resto fica por cima sem encobrir. */
-/** `timbre` acima de 1 deixa o ronco mais agudo: moto gira mais que carro. */
-export function criarMotor(timbre = 1) {
+/** `timbre` acima de 1 deixa o ronco mais agudo: moto gira mais que carro. `forca` baixa é motor elétrico; zero é bicicleta. */
+export function criarMotor(timbre = 1, forca = 1) {
   const m = mixer();
   if (!m) return { atualizar: () => {}, batida: () => {}, bip: () => {}, buzina: () => {}, passagem: () => {}, sirene: () => {}, radio: () => {}, parar: () => {} };
   const { ctx, out, eco: sala, ruido } = m;
@@ -59,7 +59,7 @@ export function criarMotor(timbre = 1) {
       if (!fontes.length) return;
       alvo(geral.gain, isMuted() || document.hidden ? 0 : 1, 0.05);
       const marcha = Math.min(3, Math.floor(v * 4)), giro = Math.min(1, v * 4 - marcha);
-      if (marcha !== marchaAntes) { if (marcha > marchaAntes) soar(m, 'marcha', 1, 1, geral); marchaAntes = marcha; }
+      if (marcha !== marchaAntes) { if (marcha > marchaAntes && forca > 0.5) soar(m, 'marcha', 1, 1, geral); marchaAntes = marcha; }
       const t = ctx.currentTime, w = t % 1000;
       const freq = toque === 0 ? 620 + 760 * Math.sin(((w * 0.27) % 1) * Math.PI) ** 0.7 : toque === 1 ? 700 + 850 * (1 - ((w * 3.6) % 1)) : (w * 1.7) % 1 < 0.5 ? 960 : 700;
       alvo(s1.frequency, freq, toque === 2 ? 0.004 : 0.015); alvo(s2.frequency, freq * 1.007, toque === 2 ? 0.004 : 0.015);
@@ -70,7 +70,7 @@ export function criarMotor(timbre = 1) {
       const f = (48 + marcha * 9 + giro * 46) * timbre;
       alvo(o1.frequency, f); alvo(o2.frequency, f * 1.012); alvo(o3.frequency, f / 2); alvo(lfo.frequency, f / 2);
       alvo(passa.frequency, 220 + f * 4 + (comTurbo ? 500 : 0));
-      alvo(volMotor.gain, 0.012 + v * 0.009);
+      alvo(volMotor.gain, (0.012 + v * 0.009) * forca);
       alvo(vento.g.gain, v * v * 0.025); alvo(vento.filtro.frequency, 300 + v * 900);
       alvo(pneu.g.gain, derrapa * 0.05, 0.06);
       alvo(turbo.g.gain, comTurbo ? 0.022 : 0, 0.2);

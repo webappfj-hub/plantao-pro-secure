@@ -1,0 +1,52 @@
+import type { Modelo } from './carros3d';
+import type { CenarioId } from './cenarios';
+import type { Local } from './mundo3d';
+import type { ModeloMoto } from './motos3d';
+
+/** Fotos do menu, tiradas dos próprios modelos do jogo: `ve-<id>-<cor>.webp`. */
+const FOTOS = import.meta.glob<string>('/src/assets/jogos2/ve-*.webp', { eager: true, import: 'default' });
+const foto = (id: string, i: number) => FOTOS[`/src/assets/jogos2/ve-${id}-${i}.webp`];
+
+export interface Cor { nome: string; hex: number }
+/** Veículo de corrida. `esc` é a velocidade da classe: os rivais escolhidos correm no mesmo ritmo. */
+export interface Competidor<M extends string> { id: M; nome: string; dica: string; esc: number; extra: number; giro: number; nitro: number; som: number; /** Volume do motor: elétrico é baixo, bicicleta não tem. */ forca: number; cores: Cor[]; rivais: M[]; /** Altura dos olhos de quem dirige o carro, em metros. */ olho?: number; /** Roupa comum em vez de macacão. */ passeio?: boolean }
+const cor = (nome: string, hex: number): Cor => ({ nome, hex });
+
+export const CARROS: Competidor<Modelo>[] = [
+  { id: 'gt3', nome: 'GT3 de pista', dica: 'Asa grande, cola no chão', esc: 1.22, extra: 0, giro: 1.2, nitro: 1, som: 1.25, forca: 1.15, olho: 1.24, cores: [cor('Azul de equipe', 0x1f56c4), cor('Verde', 0x138a4a)], rivais: ['superesportivo', 'serie3'] },
+  { id: 'superesportivo', nome: 'Superesportivo', dica: 'Motor central, o mais rápido', esc: 1.26, extra: 0, giro: 1.14, nitro: 1.1, som: 1.45, forca: 1.1, olho: 1.16, cores: [cor('Azul-turquesa', 0x0d8fae), cor('Laranja', 0xe2620c)], rivais: ['gt3', 'serie3'] },
+  { id: 'serie3', nome: 'Sedã esportivo', dica: 'Tração traseira, gosta de derrapar', esc: 1.12, extra: 0, giro: 1.08, nitro: 1.05, som: 1.1, forca: 1, olho: 1.36, cores: [cor('Branco', 0xe9ecef), cor('Preto', 0x08090a)], rivais: ['superesportivo', 'crossover'] },
+  { id: 'crossover', nome: 'SUV compacto', dica: 'Alto e equilibrado', esc: 0.98, extra: 0, giro: 0.98, nitro: 1.15, som: 1, forca: 0.9, cores: [cor('Azul', 0x0f5fc4), cor('Cinza', 0x767d85)], rivais: ['popular', 'compacto'] },
+  { id: 'popular', nome: 'Hatch popular', dica: 'Leve, disputa no detalhe', esc: 0.92, extra: 0, giro: 1.05, nitro: 1.2, som: 1.05, forca: 0.9, cores: [cor('Prata', 0xc9ced2), cor('Preto', 0x16181b)], rivais: ['compacto', 'crossover'] },
+  { id: 'compacto', nome: 'Compacto aventureiro', dica: 'Teto preto, cabe em qualquer vão', esc: 0.88, extra: 0, giro: 1.12, nitro: 1.25, som: 1.12, forca: 0.85, cores: [cor('Vermelho', 0xc8141c), cor('Amarelo', 0xe5ab10)], rivais: ['popular', 'crossover'] },
+];
+
+export const MOTOS: Competidor<ModeloMoto>[] = [
+  { id: 'naked', nome: 'Naked 750', dica: 'Arranca forte e freia melhor', esc: 1.2, extra: 0, giro: 1.12, nitro: 1.05, som: 1.75, forca: 1, cores: [cor('Amarela', 0xe8b400), cor('Branca', 0xeceef0)], rivais: ['cb650', 'titan'] },
+  { id: 'cb650', nome: 'Naked 650', dica: 'Farol redondo, equilibrada', esc: 1.14, extra: 0, giro: 1.14, nitro: 1, som: 1.85, forca: 1, cores: [cor('Vermelha', 0xb5101a), cor('Preta', 0x17191d)], rivais: ['naked', 'bros'] },
+  { id: 'bros', nome: 'Trail 160', dica: 'Alta e estreita, feita para a trilha', esc: 0.94, extra: 0, giro: 1.2, nitro: 1.15, som: 1.3, forca: 0.95, cores: [cor('Branca', 0xf1f3f5), cor('Vermelha', 0xb3141c)], rivais: ['titan', 'cb650'] },
+  { id: 'titan', nome: 'Urbana 160', dica: 'Leve e fácil no dia a dia', esc: 0.9, extra: 0, giro: 1.16, nitro: 1.1, som: 1.4, forca: 0.95, cores: [cor('Cinza', 0x59616a), cor('Preta', 0x17191d)], rivais: ['bros', 'biz'] },
+  { id: 'biz', nome: 'Motoneta 125', dica: 'Econômica, briga no vácuo', esc: 0.76, extra: 0, giro: 1.08, nitro: 1.3, som: 1.6, forca: 0.8, passeio: true, cores: [cor('Branca', 0xf0efe9), cor('Bege', 0xb9a488)], rivais: ['titan', 'gts'] },
+  { id: 'gts', nome: 'Elétrica de carga', dica: 'Silenciosa, com cesto e bagageiro', esc: 0.6, extra: 0, giro: 1.04, nitro: 1.4, som: 3.2, forca: 0.35, passeio: true, cores: [cor('Verde e preta', 0x2ea04c), cor('Azul e preta', 0x2a6fd0)], rivais: ['eletrica', 'biz'] },
+  { id: 'eletrica', nome: 'Bicicleta elétrica', dica: 'Motor ajuda, você pedala', esc: 0.56, extra: 0, giro: 1.12, nitro: 1.35, som: 3.6, forca: 0.28, passeio: true, cores: [cor('Vermelha', 0xc01722), cor('Branca', 0xeceef0)], rivais: ['mtb', 'gts'] },
+  { id: 'mtb', nome: 'Bicicleta de trilha', dica: 'Só pernas e fôlego', esc: 0.54, extra: 0, giro: 1.2, nitro: 1.45, som: 1, forca: 0, passeio: true, cores: [cor('Preta e verde', 0x2aa84a), cor('Vermelha', 0xc8202a)], rivais: ['eletrica', 'gts'] },
+];
+const PAISAGENS = import.meta.glob<string>('/src/assets/jogos2/pi-*.webp', { eager: true, import: 'default' });
+/** Foto de cada pista, tirada do próprio jogo. */
+export const paisagem = (i: number) => PAISAGENS[`/src/assets/jogos2/pi-${i}.webp`];
+export const fotoDe = (id: string, i: number) => foto(id, i);
+
+/** Provas do campeonato, uma por lugar. */
+export interface Prova { unidade: string; nome: string; cena: CenarioId; lados: Local['lados']; tema: NonNullable<Local['tema']>; brasil?: boolean; transito: number; vel: number; curva: number }
+export const PROVAS: Prova[] = [
+  { unidade: 'Grande Prêmio', nome: 'Autódromo de dia', cena: 'dia', lados: 'mata', tema: 'gp', transito: 1, vel: 34, curva: 0.6 },
+  { unidade: 'Costa Azul', nome: 'Pista à beira-mar', cena: 'dia', lados: 'mata', tema: 'litoral', transito: 1, vel: 35, curva: 0.8 },
+  { unidade: 'Rua em Festa', nome: 'Centro da cidade fechado', cena: 'dia', lados: 'vila', tema: 'rua', transito: 1, vel: 35, curva: 0.75 },
+  { unidade: 'Trilha da Mata', nome: 'Barro e mata fechada', cena: 'amanhecer', lados: 'mata', tema: 'trilha', transito: 1, vel: 35, curva: 1.05 },
+  { unidade: 'Avenida Neon', nome: 'Centro à noite', cena: 'luar', lados: 'cidade', tema: 'neon', transito: 1, vel: 37, curva: 0.75 },
+  { unidade: 'Pôr do Sol', nome: 'Autódromo no fim da tarde', cena: 'rio', lados: 'mata', tema: 'gp', transito: 1, vel: 38, curva: 0.95 },
+  { unidade: 'Costa Molhada', nome: 'Chuva à beira-mar', cena: 'temporal', lados: 'mata', tema: 'litoral', transito: 1, vel: 39, curva: 1 },
+  { unidade: 'Verde e Amarelo', nome: 'Autódromo de zebra brasileira', cena: 'ramal', lados: 'mata', tema: 'gp', brasil: true, transito: 1, vel: 40, curva: 1.15 },
+  { unidade: 'Neon na Chuva', nome: 'Avenida molhada', cena: 'noite', lados: 'cidade', tema: 'neon', transito: 1, vel: 41, curva: 1.05 },
+  { unidade: 'Final Noturna', nome: 'Autódromo sob os refletores', cena: 'estrelas', lados: 'mata', tema: 'gp', transito: 1, vel: 42, curva: 1.3 },
+];
