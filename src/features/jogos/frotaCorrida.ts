@@ -1,7 +1,7 @@
 import type * as Tres from 'three';
 import { carregarCarro, type Modelo } from './carros3d';
 import { EQUIPES } from './circuito';
-import type { CARROS, MOTOS } from './garagem';
+import { type CARROS, modelosRivais, MOTOS } from './garagem';
 import { carregarMoto, type ModeloMoto } from './motos3d';
 import type { Quem } from './piloto';
 import { LEVE, pintar, T } from './tres';
@@ -21,10 +21,10 @@ export const carregarMeu = (e: Escolha, segundo = false, quem = segundo ? 'Jogad
 };
 /** Rivais em modelos diferentes da mesma categoria: cada modelo traz só os pilotos que vão nele. */
 export async function carregarRivais(e: Escolha) {
-  if (!e.moto) { const q = await Promise.all(([e.q.id, ...e.q.rivais.slice(0, LEVE ? 1 : 2)] as Modelo[]).map((id) => carregarCarro(id, EQUIPES.map((k) => k.cor), EQUIPES.map((k) => k.numero)))); return EQUIPES.map((_, i) => q[i % q.length].novo(i)); }
-  const passeio = !!e.q.passeio, l: ModeloMoto[] = [e.q.id, ...e.q.rivais.slice(0, LEVE ? 1 : 2)], n = l.length;
+  if (!e.moto) { const q = await Promise.all((modelosRivais(e.q, LEVE) as Modelo[]).map((id) => carregarCarro(id, EQUIPES.map((k) => k.cor), EQUIPES.map((k) => k.numero)))); return EQUIPES.map((_, i) => q[i % q.length].novo(i)); }
+  const passeio = !!e.q.passeio, l = modelosRivais(e.q, LEVE) as ModeloMoto[], n = l.length;
   const piloto = (cor: number, nome: string, numero: string, i: number): Quem => ({ corpo: 'camisa', capacete: cor, nome, numero, ...(passeio ? { cores: { camisa: cor, calca: [0x17191e, 0x23252b, 0x2b2320][i % 3], tenis: 0x111214 } } : { macacao: cor }) });
-  const q = await Promise.all(l.map((id, k) => { const meus = EQUIPES.filter((_, i) => i % n === k); return carregarMoto(id, meus.map((o) => ({ tinta: linear(o.cor) })), meus.map((o, i) => piloto(linear(o.cor), o.nome, o.numero, i)), true, true); }));
+  const q = await Promise.all(l.map((id, k) => { const meus = EQUIPES.filter((_, i) => i % n === k); return carregarMoto(id, meus.map((o) => ({ tinta: linear(o.cor) })), meus.map((o, i) => piloto(linear(o.cor), MOTOS.find((m) => m.id === id)!.nome, o.numero, i)), true, true); }));
   return EQUIPES.map((_, i) => q[i % n].novo(Math.floor(i / n)));
 }
 /** Plaquinha com o nome, em cima do veículo. */

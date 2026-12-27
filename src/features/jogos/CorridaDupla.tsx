@@ -6,7 +6,7 @@ import { cronometro, DIFICULDADE, EQUIPES, guiarRivais, largar, LINHA, mapa, naV
 import { contato, criarDisputa, rodopio } from './disputa';
 import { criarDuelo, LEVANTA, TOMBO, type Lance } from './duelo';
 import { carregarMeu, carregarRivais, criarPortico, etiqueta, type Escolha } from './frotaCorrida';
-import { PROVAS } from './garagem';
+import { CARROS, CIDADE, MOTOS, nomesRivais, PROVAS } from './garagem';
 import { criarMotor } from './motor';
 import { criarPista } from './pista';
 import { distancia, emVoltas, julgar, tempoFora, volteia, voltasDe } from './derrota';
@@ -36,11 +36,11 @@ export function CorridaDupla({ fase, voltas, nivel, escolhas, nomes, aoFim, chil
     const { r, cena } = palco, q1 = escolhas[0].q, esc = q1.esc, vel = prova.vel * esc, curvatura = prova.curva * (motos ? 1.35 : 1), fimS = LINHA + VOLTA * voltas;
     // Categorias diferentes correm no mesmo ritmo, e o velocímetro mostra o mesmo para os dois.
     const misto = q1.categoria !== escolhas[1].q.categoria, maximo = (q: { max: number }) => (misto ? q1.max : q.max);
-    const mundo = montarMundo(cena, r, { cena: prova.cena, chao: prova.tema === 'trilha' ? 'terra' : 'asfalto', meia: MEIA, lados: prova.lados, rodovia: false, autodromo: prova.tema === 'gp', tema: prova.tema, brasil: prova.brasil, prova: prova.unidade.toUpperCase(), nome: prova.unidade, cidade: prova.cidade }), { cn, escuro } = mundo;
+    const mundo = montarMundo(cena, r, { cena: prova.cena, chao: prova.tema === 'trilha' ? 'terra' : 'asfalto', meia: MEIA, lados: prova.lados, rodovia: false, autodromo: prova.tema === 'gp', tema: prova.tema, brasil: prova.brasil, prova: prova.unidade.toUpperCase(), nome: prova.unidade, cidade: CIDADE }), { cn, escuro } = mundo;
     const semReflexo = reflexos(r, cena, escuro ? 0.42 : 0.62), portico = criarPortico(MEIA, prova.unidade); cena.add(portico);
     const enche = new T.DirectionalLight(escuro ? 0xa9c0ff : 0xffffff, (escuro ? 0.8 : 1.1) * (motos ? 1.7 : 1)); enche.position.set(3, motos ? 3.4 : 5, 12); cena.add(enche);
     const farol = new T.SpotLight(0xfff2d8, escuro ? (motos ? 260 : 520) : 0, 80, 0.46, 0.85, 1.45); cena.add(farol, farol.target);
-    const rivais = largar(vel, fase, DIFICULDADE[nivel].ritmo), disputa = motos ? null : criarDisputa(nivel);
+    const rivais = largar(vel, fase, DIFICULDADE[nivel].ritmo, nomesRivais(motos ? MOTOS : CARROS, q1, LEVE)), disputa = motos ? null : criarDisputa(nivel);
     const J = escolhas.map((e, i) => ({
       i, nome: nomes[i], ve: e.q, motor: criarMotor(e.q.id, { pan: i ? -0.55 : 0.55, volume: 0.75 }), cx: criarCambio(e.q.id), duelo: motos ? criarDuelo(fase) : null, camera: new T.PerspectiveCamera(56, 1, 0.05, 260), cam: new T.Vector3(i ? 4 : -4, 1.4, 6), olhar: new T.Vector3(0, 1, -4), camX: 0, giro: 0, inclina: 0, empina: 0, tremor: 0, recado: 0, pos: 6 + i, volta: 1, inicio: 0, melhor: 0, colado: 0, visto: 0, /** Perdeu: saiu da corrida e só assiste. */ fora: false, parado: 0, levou: 0,
       p: criarPiloto({ vel, esc, giro: e.q.giro, nitro: e.q.nitro, duas: motos, maxima: e.q.categoria === 'Bicicletas' ? 0.62 : 0.84, chuva: !!cn.chuva, x: i ? 1.8 : -1.8, curvaDe: (s) => tracado(s, fase) * curvatura }), no: null as Rodante | null,
@@ -52,7 +52,7 @@ export function CorridaDupla({ fase, voltas, nivel, escolhas, nomes, aoFim, chil
     void Promise.all([carregarMeu(escolhas[0], false, nomes[0]), carregarMeu(escolhas[1], true, nomes[1]), carregarRivais(escolhas[0])]).then(([a, b, rs]) => {
       if (!vivo) return;
       [a, b].forEach((m, i) => { const c = m.novo() as Rodante; c.no.add(etiqueta(nomes[i], CSS[i])); cena.add(c.no); J[i].no = c; });
-      rs.forEach((c, i) => { c.no.add(etiqueta(EQUIPES[i].nome, EQUIPES[i].css)); cena.add(c.no); frota.push(c as Rodante); });
+      rs.forEach((c, i) => { c.no.add(etiqueta(rivais[i].nome, EQUIPES[i].css)); cena.add(c.no); frota.push(c as Rodante); });
       carregou = true; antes = performance.now(); setPronto(true);
     }).catch(() => { if (vivo) setErro(true); });
 
@@ -229,7 +229,7 @@ export function CorridaDupla({ fase, voltas, nivel, escolhas, nomes, aoFim, chil
           </div>}
         </section>
       ))}
-      <svg className="pd-mapa" viewBox="0 0 100 100" role="img" aria-label="Mapa da pista"><polygon points={traco} /><polygon points={traco} />{EQUIPES.map((q, i) => <circle key={q.nome} data-m={`r${i}`} r="3" fill={q.css} />)}{[1, 0].map((i) => <circle key={i} data-m={`j${i}`} r="5.4" fill={CSS[i]} />)}</svg>
+      <svg className="pd-mapa" viewBox="0 0 100 100" role="img" aria-label="Mapa da pista"><polygon points={traco} /><polygon points={traco} />{EQUIPES.map((q, i) => <circle key={q.numero} data-m={`r${i}`} r="3" fill={q.css} />)}{[1, 0].map((i) => <circle key={i} data-m={`j${i}`} r="5.4" fill={CSS[i]} />)}</svg>
       {children}
     </div>
   );

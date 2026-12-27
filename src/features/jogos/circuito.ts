@@ -4,16 +4,17 @@ import { FAIXA, novoVeic, type Obra, type Veic } from './transito';
 /** Corrida em circuito: voltas, rivais e classificação. Distâncias em metros. */
 export const VOLTA = 1400, LINHA = 46, PONTOS = [10, 7, 5, 3, 2, 1], VOLTAS = [3, 5, 8] as const;
 export interface Rival extends Veic { nome: string; s: number; ritmo: number; jeito: number; arranca: number; tonto: number; fim: number | null; /** Nas motos: equilíbrio, tempo caído, ameaça armada e chute no ar. */ equil: number; queda: number; ladoQueda: number; mira: number; descanso: number; imune: number; chute: number; ladoChute: number; /** Segundos que ainda passa caçando quem joga, para emparelhar e empurrar. */ caca: number; /** Segundos rodando depois de uma pancada, e para que lado. */ roda: number; ladoRoda: number }
-export const EQUIPES: { nome: string; cor: [number, number, number]; css: string; numero: string }[] = [
-  { nome: 'Juruá', cor: [0.62, 0.03, 0.03], css: '#e5483f', numero: '27' }, { nome: 'Purus', cor: [0.03, 0.3, 0.13], css: '#3fbf72', numero: '64' }, { nome: 'Aquiri', cor: [0.8, 0.42, 0.02], css: '#f2a531', numero: '8' },
-  { nome: 'Feijó', cor: [0.8, 0.82, 0.84], css: '#e8ebee', numero: '33' }, { nome: 'Brasiléia', cor: [0.04, 0.2, 0.55], css: '#5b93f5', numero: '91' },
+/** Pintura e número dos cinco rivais. O nome vem do veículo em que cada um corre. */
+export const EQUIPES: { cor: [number, number, number]; css: string; numero: string }[] = [
+  { cor: [0.62, 0.03, 0.03], css: '#e5483f', numero: '27' }, { cor: [0.03, 0.3, 0.13], css: '#3fbf72', numero: '64' }, { cor: [0.8, 0.42, 0.02], css: '#f2a531', numero: '8' },
+  { cor: [0.8, 0.82, 0.84], css: '#e8ebee', numero: '33' }, { cor: [0.04, 0.2, 0.55], css: '#5b93f5', numero: '91' },
 ];
 
 /** O grid sai em duas filas; a viatura larga por último, no metro 0. */
 export const DIFICULDADE = [{ nome: 'Fácil', ritmo: -1.7 }, { nome: 'Médio', ritmo: 0 }, { nome: 'Difícil', ritmo: 1.7 }] as const;
-export const largar = (vel: number, nivel: number, ajuste = 0): Rival[] => EQUIPES.map(({ nome }, i) => {
+export const largar = (vel: number, nivel: number, ajuste = 0, nomes: string[] = []): Rival[] => EQUIPES.map(({ numero }, i) => {
   const x = i % 2 ? -1 : 1, r = novoVeic(8 + i * 7, x, 0, i % 2, i);
-  return { ...r, nome, s: 8 + i * 7, ritmo: vel + (i * 0.85 - 0.6 + nivel * 0.12 + ajuste) * Math.min(1, vel / 34), jeito: i * 1.7, arranca: 0, tonto: 0, fim: null, equil: 1, queda: 0, ladoQueda: 1, mira: 0, descanso: 2 + i, imune: 0, chute: 0, ladoChute: 1, caca: 0, roda: 0, ladoRoda: 1 };
+  return { ...r, nome: nomes[i] ?? `Rival ${numero}`, s: 8 + i * 7, ritmo: vel + (i * 0.85 - 0.6 + nivel * 0.12 + ajuste) * Math.min(1, vel / 34), jeito: i * 1.7, arranca: 0, tonto: 0, fim: null, equil: 1, queda: 0, ladoQueda: 1, mira: 0, descanso: 2 + i, imune: 0, chute: 0, ladoChute: 1, caca: 0, roda: 0, ladoRoda: 1 };
 });
 
 /** Distância na pista sem contar as voltas inteiras. Igual a `volteia`, aqui para não criar dependência em círculo. */

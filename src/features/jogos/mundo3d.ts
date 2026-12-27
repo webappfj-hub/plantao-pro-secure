@@ -1,4 +1,4 @@
-import { DO_AUTOR, outdoor, placaCidade, QUANTOS } from './cartazes';
+import { DO_AUTOR, outdoor, patrocinio, placaCidade, QUANTOS, totem } from './cartazes';
 import asfaltoImg from '@/assets/jogos3d/asfalto.webp';
 import terraImg from '@/assets/jogos3d/terra.webp';
 import gramaImg from '@/assets/jogos3d/grama.webp';
@@ -128,7 +128,7 @@ export function montarMundo(cena: T.Scene, r: T.WebGLRenderer, L: Local) {
     // Mureta com propaganda da casa.
     for (const [x, ry, n0, h] of [[-(L.meia + 7.7), Math.PI / 2, 0, 1.5], [L.meia + 3.7, -Math.PI / 2, 2, 1.05]] as const) {
       const conc = new T.Mesh(new T.BoxGeometry(0.3, h, TRECHO, 1, 1, 60), new T.MeshStandardMaterial({ color: 0xb9bcc0, roughness: 0.9 })); conc.position.set(x, h / 2, -TRECHO / 2); conc.castShadow = true; bloco.add(conc);
-      for (let i = 0; i < 6; i++) { const cores = ['#ffc22e', '#14285a', '#c8202a', '#f1f0ec', '#0b6b3f', '#10131a'], textos = ['PLANTÃOPRO', 'ESCALA NA PALMA DA MÃO', 'GESTOR DE RONDAS', 'ACPLANTAO.ONLINE', 'POR FRANC DENIS', 'JOGOS PLANTÃOPRO'], k = (i + n0) % 6, claro = k === 0 || k === 3, w = 13, m = new T.MeshStandardMaterial({ roughness: 0.6, map: pintar(1040, Math.round(80 * h), (c) => { c.fillStyle = cores[k]; c.fillRect(0, 0, 1040, 130); c.fillStyle = claro ? '#10131a' : '#fff'; c.font = `900 ${Math.round(h * 50)}px Archivo, Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(textos[k], 520, h * 41, 980); }) }), p = new T.Mesh(new T.PlaneGeometry(w, h - 0.12, 8, 1), m); if (escuro) { m.emissive.set(0xffffff); m.emissiveMap = m.map; m.emissiveIntensity = 0.35; } p.rotation.y = ry; p.position.set(x - Math.sign(x) * 0.16, h / 2, -10 - i * 20); bloco.add(p); }
+      for (let i = 0; i < 6; i++) { const cores = ['#ffc22e', '#14285a', '#c8202a', '#f1f0ec', '#0b6b3f', '#10131a'], textos = ["FRANC D'NIS", 'PLANTÃOPRO', "PATROCÍNIO FRANC D'NIS", 'ACPLANTAO.ONLINE', 'POR FRANC DENIS', 'JOGOS PLANTÃOPRO'], k = (i + n0) % 6, claro = k === 0 || k === 3, w = 13, m = new T.MeshStandardMaterial({ roughness: 0.6, map: pintar(1040, Math.round(80 * h), (c) => { c.fillStyle = cores[k]; c.fillRect(0, 0, 1040, 130); c.fillStyle = claro ? '#10131a' : '#fff'; c.font = `900 ${Math.round(h * 50)}px Archivo, Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(textos[k], 520, h * 41, 980); }) }), p = new T.Mesh(new T.PlaneGeometry(w, h - 0.12, 8, 1), m); if (escuro) { m.emissive.set(0xffffff); m.emissiveMap = m.map; m.emissiveIntensity = 0.35; } p.rotation.y = ry; p.position.set(x - Math.sign(x) * 0.16, h / 2, -10 - i * 20); bloco.add(p); }
     }
     // Alambrado sobre a mureta.
     const tela = pintar(64, 64, (c) => { c.strokeStyle = 'rgba(205,212,222,.85)'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(0, 0); c.lineTo(64, 64); c.moveTo(64, 0); c.lineTo(0, 64); c.stroke(); }); tela.wrapS = tela.wrapT = T.RepeatWrapping; tela.repeat.set(TRECHO / 0.7, 4);
@@ -187,6 +187,9 @@ export function montarMundo(cena: T.Scene, r: T.WebGLRenderer, L: Local) {
   const placas: { x: number; z: number }[] = [];
   if (!L.autodromo && !tema) { const cid = L.lados === 'cidade', la = cid ? 3.4 : 6.6, al = cid ? 1.9 : 3.3, n0 = Math.floor(rnd() * QUANTOS);
     [[-1, 0.22, n0], [1, 0.52, DO_AUTOR], [-1, 0.82, n0 + 2]].forEach(([s, k, n]) => { const z = -TRECHO * k, muro = L.lados === 'muro' && s < 0, o = outdoor(n, muro ? 5.6 : la, muro ? 2.8 : al, muro ? 3.7 : cid ? 5.6 : 7.6, escuro), x = s * (L.meia + (muro ? 3.5 : cid ? 1.9 : s > 0 ? 9 : 6.2)); o.position.set(x, 0, z); o.rotation.y = muro ? Math.PI / 2 : -s * 0.3; bloco.add(o); if (!cid && !muro) placas.push({ x, z }); }); }
+  // Nas corridas, os outdoors são do patrocinador, dentro do que cada pista deixa à vista.
+  if (L.prova) { const [x, larg, alto, topo] = L.autodromo ? [9.8, 8, 4, 8.4] : tema === 'litoral' ? [6.4, 7, 3.5, 6.6] : tema === 'trilha' ? [2.6, 4.6, 2.3, 5] : [4.2, 4.6, 2.3, 7];
+    ([[-1, 0.13, 0], [L.autodromo ? -1 : 1, 0.6, 1]] as const).forEach(([s, k, n]) => { const o = outdoor(n, larg, alto, topo, escuro, patrocinio), z = -TRECHO * k; o.position.set(s * (L.meia + x), 0, z); o.rotation.y = -s * 0.3; bloco.add(o); placas.push({ x: s * (L.meia + x), z }); }); }
   // Vegetação em cartões cruzados.
   const mata = tema === 'rua' || tema === 'neon' ? 0 : tema === 'litoral' ? 1.6 : L.lados === 'mata' ? 3.1 : L.lados === 'cidade' ? 0.22 : 1.3;
   ([[palmeiraImg, 7.5, 0.55, 34], [arvoreImg, 7.4, 0.78, 44], [moitaImg, 1.5, 1.25, 60]] as const).forEach(([src, alt, prop, qtd], tipo) => {
@@ -200,6 +203,7 @@ export function montarMundo(cena: T.Scene, r: T.WebGLRenderer, L: Local) {
   const outro = bloco.clone(); g.add(bloco, outro);
   // Bem-vindo à cidade: uma placa grande de cada lado, em pontos diferentes, que volta de tempos em tempos e não a cada trecho.
   const boas = L.cidade ? [1, -1].filter((s) => !(L.lados === 'muro' && s < 0)).map((s) => { const p = placaCidade(L.cidade!, escuro); p.position.x = s * (L.meia + (L.autodromo ? 4.6 : L.lados === 'cidade' || tema === 'rua' || tema === 'neon' ? 1.9 : 3)); p.rotation.y = -s * 0.24; p.scale.setScalar(L.meia < 5 ? 0.62 : 1); g.add(p); return { p, onde: s > 0 ? 95 : 95 + PASSO_PLACA / 2 }; }) : [];
+  if (L.prova) { const p = totem(escuro); p.position.x = -(L.meia + (L.autodromo ? 3.4 : 1.8)); p.rotation.y = 0.2; g.add(p); boas.push({ p, onde: 235 }); }
   let chuva: T.LineSegments | null = null;
   if (cn.chuva) { const a: number[] = []; for (let i = 0; i < 700; i++) { const x = (rnd() - 0.5) * 24, y = rnd() * 9, z = -rnd() * 26 + 6; a.push(x, y, z, x + 0.03, y + 0.38, z); } chuva = new T.LineSegments(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(a, 3)), new T.LineBasicMaterial({ color: 0xaec4e6, transparent: true, opacity: 0.28 })); chuva.frustumCulled = false; g.add(chuva); }
 
