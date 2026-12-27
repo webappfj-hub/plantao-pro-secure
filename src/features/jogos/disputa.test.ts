@@ -9,8 +9,8 @@ const ACELERA: Comando = { ...PARADO, gas: true };
 const andar = (p: ReturnType<typeof criarPiloto>, t: number, c: Comando = ACELERA) => { for (let i = 0; i < t / DT; i++) p.passo(DT, c); };
 
 describe('força do veículo', () => {
-  it('sozinho na pista ninguém perde força, nem encostando na defensa', () => {
-    for (const duas of [false, true]) { const p = criarPiloto({ ...ficha, duas }); andar(p, 10); const v = p.vel; andar(p, 20, { ...ACELERA, dir: true, ultima: 1 }); expect(p.vida).toBe(100); expect(p.vel).toBeGreaterThanOrEqual(v - 0.5); }
+  it('sozinho na pista ninguém perde força, mas raspar na defensa custa velocidade', () => {
+    for (const duas of [false, true]) { const p = criarPiloto({ ...ficha, duas }); andar(p, 10); const v = p.vel; andar(p, 20, { ...ACELERA, dir: true, ultima: 1 }); expect(p.vida).toBe(100); expect(p.vel).toBeLessThan(v * 0.8); andar(p, 12); expect(p.vel).toBeGreaterThan(v * 0.98); }
   });
   it('pancada de rival tira pouco e a força volta aos poucos', () => {
     const p = criarPiloto(ficha); andar(p, 14); const v = p.vel; p.ferir(9, 1); expect(p.vida).toBe(91); expect(p.roda).toBeGreaterThan(0); andar(p, 4); expect(p.vel).toBeLessThan(v); expect(p.vel).toBeGreaterThan(v * 0.95); andar(p, 14); expect(p.vida).toBe(100);
