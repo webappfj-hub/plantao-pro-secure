@@ -679,3 +679,4 @@ body:has(.jx-play) { background: #0b0e13; }
 @media (max-width: 860px) { .gg-par section > img { padding-inline: 14px; } .gg-lado { top: 30%; } }
 /* Dois jogadores aceleram na mão: o pedal fica no canto do polegar. */
 @media (pointer: coarse) { .pd-toque { gap: clamp(3px, 1.5%, 7px); align-items: flex-end; } .pd-toque button { flex: 0 1 54px; min-width: 40px; width: auto; height: auto; aspect-ratio: 1; } .pd-toque .pd-gas { flex-basis: 64px; background: rgb(24 110 62 / .85); border-color: rgb(120 230 160 / .7); } }
+.gg .gg-vez, .gg .gg-vez[data-on='true'] { border: 0; box-shadow: none; outline: 0; } .gg .gg-vez::after, .gg .gg-vez::before { content: none; } .gg .gg-vez:has(input:focus-visible) span { outline: 2px solid #fff; outline-offset: 2px; }
