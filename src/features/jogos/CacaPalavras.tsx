@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Check, Lock, RotateCcw } from 'lucide-react';
 import { play } from './sfx';
+import { useJogando, usePausa } from './pausa';
 import { CLUES, LEVELS, line, makePuzzle } from './caca';
 
 const KEY = 'plantaopro_caca_nivel_v1';
@@ -20,11 +21,13 @@ export function CacaPalavras() {
   const won = found.length === puzzle.words.length;
   const lost = !won && left <= 0;
 
+  useJogando(!won && !lost, true);
+  const pausa = usePausa();
   useEffect(() => {
-    if (won || lost) return;
+    if (won || lost || pausa) return;
     const t = window.setInterval(() => setLeft((s) => s - 1), 1000);
     return () => window.clearInterval(t);
-  }, [won, lost, puzzle]);
+  }, [won, lost, puzzle, pausa]);
   useEffect(() => {
     if (!won || n + 1 <= open || n + 1 >= LEVELS.length) return;
     setOpen(n + 1);

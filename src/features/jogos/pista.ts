@@ -1,4 +1,5 @@
 import { instrumentos } from '@/lib/som';
+import { quieto } from './pausa';
 import { LINHA, VOLTA, type Rival } from './circuito';
 import { volteia } from './derrota';
 import { disparos, roncoDe } from './roncos';
@@ -33,7 +34,7 @@ export function criarPista(id: string, lados: number[], chuva: boolean, topo: nu
   return {
     passo(quem: Ouvinte[], rivais: Rival[]) {
       const t = ctx.currentTime; if (!fontes.length || t - ultimo < 0.03) return;
-      const dt = ultimo < 0 ? 0 : Math.min(0.2, t - ultimo); ultimo = t; alvo(geral.gain, isMuted() || document.hidden ? 0 : 1, 0.05); animo = Math.max(0, animo - dt / 3.2);
+      const dt = ultimo < 0 ? 0 : Math.min(0.2, t - ultimo); ultimo = t; alvo(geral.gain, isMuted() || quieto() ? 0 : 1, 0.05); animo = Math.max(0, animo - dt / 3.2);
       const perto = Math.min(1.6, Math.max(...quem.map((q) => torcidaEm(q.s))) + animo * 0.7), onda = 0.8 + 0.2 * Math.sin(t * 0.9) * Math.sin(t * 2.3);
       alvo(gente.gain, 0.05 * perto * onda, 0.25); alvo(gritos.gain, 0.022 * perto * perto * (0.7 + 0.3 * Math.sin(t * 1.7)), 0.2);
       if (agua) alvo(agua.gain, 0.016, 0.4);
@@ -54,6 +55,8 @@ export function criarPista(id: string, lados: number[], chuva: boolean, topo: nu
         }
       });
     },
+    /** Silêncio na pausa; o próximo passo devolve o som. */
+    calar() { if (fontes.length) alvo(geral.gain, 0, 0.05); },
     /** A torcida levanta: largada, volta completa e chegada. */
     vibrar() { animo = 1; },
     parar() { if (!fontes.length) return; geral.gain.cancelScheduledValues(ctx.currentTime); alvo(geral.gain, 0, 0.25); fontes.splice(0).forEach((s) => s.stop(ctx.currentTime + 1.4)); window.setTimeout(() => { geral.disconnect(); sala.disconnect(); }, 1500); },

@@ -15,6 +15,7 @@ import { carregarCarro } from './carros3d';
 import { T, criarPalco, pintar, type Pessoa } from './tres';
 import { criarCorrida } from './corrida';
 import { play } from './sfx';
+import { aoPausar, emPausa, quieto, useJogando } from './pausa';
 
 /** Evasão: corrida a pé, em terceira pessoa, até alcançar quem fugiu. Sem arma e sem agressão: termina em recondução. */
 const MISSOES: { unidade: string; cidade: string; nome: string; cena: CenarioId; fugas: number; gap: number; vFuga: number; espaco: number; tempo: number }[] = [
@@ -65,6 +66,7 @@ export function Evasao() {
   const aviso = useRef<HTMLDivElement>(null);
   const [pronto, setPronto] = useState(false);
   const [erro, setErro] = useState(false);
+  useJogando(fase !== null && !fim && !erro && pronto, true);
   const [quem, setQuem] = useState(lerAgente), [apoios, setApoios] = useState(1);
   const recadoRef = useRef<HTMLParagraphElement>(null);
   const escolher = (i: number) => { setQuem(i); try { localStorage.setItem(KEY_AGENTE, AGENTES[i].id); } catch { /* vale até fechar */ } };
@@ -344,13 +346,14 @@ export function Evasao() {
 
     const loop = (t: number) => {
       const dt = Math.min(0.04, Math.max(0, (t - antes) / 1000)); antes = t;
-      if (!acabou && !document.hidden) passo(dt);
-      desenhar(t, document.hidden ? 0 : dt);
+      if (!acabou && !quieto()) passo(dt);
+      if (!emPausa()) desenhar(t, document.hidden ? 0 : dt);
       quadro = requestAnimationFrame(loop);
     };
     quadro = requestAnimationFrame(loop);
+    const soltaPausa = aoPausar(() => { if (emPausa()) soltar(); });
     return () => {
-      vivo = false; cancelAnimationFrame(quadro); mundo.fim(); palco.fechar(); som.parar(); agir.current = () => {};
+      soltaPausa(); vivo = false; cancelAnimationFrame(quadro); mundo.fim(); palco.fechar(); som.parar(); agir.current = () => {};
       window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', soltar);
       cv.removeEventListener('pointerdown', td); cv.removeEventListener('pointermove', tm); cv.removeEventListener('pointerup', tu); cv.removeEventListener('pointercancel', tu);
     };

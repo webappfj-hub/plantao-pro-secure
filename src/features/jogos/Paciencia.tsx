@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent as RPointer } from 'react';
 import { Crown, RadioTower, RotateCcw, Shield, Siren, Star, Undo2 } from 'lucide-react';
 import { play } from './sfx';
+import { useJogando, usePausa } from './pausa';
 
 /** Paciência clássica. Naipes do plantão: Escudo e Rádio (escuros), Estrela e Sirene (vermelhos). */
 const SUITS = [{ Icon: Shield, name: 'Escudo', red: false }, { Icon: Star, name: 'Estrela', red: true }, { Icon: RadioTower, name: 'Rádio', red: false }, { Icon: Siren, name: 'Sirene', red: true }];
@@ -55,7 +56,8 @@ export function Paciencia() {
   const [secs, setSecs] = useState(0);
   const table = useRef<HTMLDivElement>(null);
   const saved = game.piles.slice(2, 6).reduce((t, p) => t + p.length, 0);
-  const won = saved === 52;
+  const won = saved === 52, pausa = usePausa();
+  useJogando(!won);
 
   useEffect(() => {
     const el = table.current;
@@ -65,11 +67,13 @@ export function Paciencia() {
     return () => ro.disconnect();
   }, []);
   useEffect(() => {
-    if (won) { play('win'); return; }
-    if (!game.moves) return;
+    if (won) play('win');
+  }, [won]);
+  useEffect(() => {
+    if (won || !game.moves || pausa) return;
     const t = window.setInterval(() => setSecs((v) => v + 1), 1000);
     return () => window.clearInterval(t);
-  }, [won, game.moves > 0]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [won, game.moves > 0, pausa]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Medidas: a carta cresce até caber. Em pé (celular) usa a largura toda e fica mais alta; deitado, o monte e as fundações vão para os lados.
   const deitado = size.h < 440 && size.w > size.h * 1.7, estreito = !deitado && size.w < 860;

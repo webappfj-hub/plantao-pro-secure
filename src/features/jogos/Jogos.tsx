@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { ArrowLeft, Play, Volume2, VolumeX } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ArrowLeft, Pause, Play, Volume2, VolumeX } from 'lucide-react';
 import { FullscreenButton } from '@/components/FullscreenButton';
 import { AssinaturaQR } from '@/components/AssinaturaQR';
 import fundoJogo from '@/assets/midias/hero-banner.webp';
@@ -26,6 +26,8 @@ import artAventura from '@/assets/jogos2/capa-aventura.webp';
 import artVassoura from '@/assets/jogos2/capa-vassoura.webp';
 import artBolo from '@/assets/jogos2/capa-bolo.webp';
 import artPinball from '@/assets/jogos2/capa-pinball.webp';
+import { ligarTeclas, pausar, usePausa, useTemPartida } from './pausa';
+import { TelaPausa } from './TelaPausa';
 import './jogos.css';
 
 const GAMES = [
@@ -50,7 +52,8 @@ const PAGINAS: Record<string, string | undefined> = { aventura: '/aventura/index
 export function Jogos({ onClose, status, overlay }: { onClose: () => void; status?: string; overlay?: boolean }) {
   const [id, setId] = useState<Id | null>(null);
   const [mute, setMute] = useState(isMuted);
-  const game = GAMES.find((g) => g.id === id);
+  const game = GAMES.find((g) => g.id === id), temPartida = useTemPartida(), pausado = usePausa();
+  useEffect(ligarTeclas, []);
   return (
     <div className={`jx${overlay ? ' jx-over' : ''}${game ? ' jx-play' : ' jx-home'}`}>
       {game && <img src={fundoJogo} alt="" className="jx-bg" />}
@@ -58,10 +61,12 @@ export function Jogos({ onClose, status, overlay }: { onClose: () => void; statu
         <button type="button" onClick={() => (game ? setId(null) : onClose())}><ArrowLeft size={18} aria-hidden />{game ? 'Jogos' : 'Voltar'}</button>
         <h1>{game?.name ?? 'Jogos do plantão'}{game && <small className="jx-dev">Desenvolvido por <b>Franc Denis</b></small>}</h1>
         {status && <b className="jx-status" role="status">{status}</b>}
+        {temPartida && <button type="button" className="jx-pausar" title="Pausar (tecla P)" onClick={() => pausar(true)}><Pause size={18} fill="currentColor" aria-hidden /><span>Pausar</span></button>}
         {!PAGINAS[id ?? ''] && <button type="button" aria-label={mute ? 'Ligar o som' : 'Desligar o som'} onClick={() => { setMuted(!mute); setMute(!mute); }}>{mute ? <VolumeX size={18} /> : <Volume2 size={18} />}</button>}
         <Compartilhar />
         <FullscreenButton />
       </header>
+      {pausado && game && <TelaPausa nome={game.name} aoSair={() => { pausar(false); setId(null); }} />}
       {id === 'perseguicao' && <Perseguicao />}
       {id === 'evasao' && <Evasao />}
       {id === 'patrulha' && <RondaNoturna open onOpenChange={(v) => { if (!v) setId(null); }} status={status} />}

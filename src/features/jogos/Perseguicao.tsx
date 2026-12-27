@@ -26,6 +26,7 @@ import { BEIRA, MOTONETA, FAIXA, guiarTransito, MOTO, novoVeic, sobra, type Obra
 import { roncoDe } from './roncos';
 import { SIRENES, criarMotor } from './motor';
 import { criarPista } from './pista';
+import { aoPausar, emPausa, quieto, useJogando } from './pausa';
 import { FORA, julgar, tempoFora, voltasDe, emVoltas } from './derrota';
 import { CREDITOS, LICENCA } from './creditos';
 import { criarDuelo, LEVANTA, TOMBO, type Lance } from './duelo';
@@ -119,6 +120,7 @@ export function Perseguicao() {
   const aviso = useRef<HTMLDivElement>(null);
   const [pronto, setPronto] = useState(false);
   const [erro, setErro] = useState(false);
+  useJogando(fase !== null && !fim && !erro && (pronto || (corrida && dupla)), true);
   const canvas = useRef<HTMLCanvasElement>(null);
   const hud = useRef<HTMLDivElement>(null);
   const comando = useRef({ ...SOLTO });
@@ -270,7 +272,7 @@ export function Perseguicao() {
     };
     const down = (e: KeyboardEvent) => tecla(e, true), up = (e: KeyboardEvent) => tecla(e, false);
     const soltar = () => { comando.current = { ...SOLTO }; };
-    const oculto = () => motor.atualizar(0, false, 0);
+    const oculto = () => motor.atualizar(0, false, 0), soltaPausa = aoPausar(() => { if (!emPausa()) return; soltar(); oculto(); pista?.calar(); });
     window.addEventListener('keydown', down); window.addEventListener('keyup', up); window.addEventListener('blur', soltar); document.addEventListener('visibilitychange', oculto);
 
     // Mouse: mover dirige, botão esquerdo dispara (ou solta o turbo na corrida), direito freia, roda dá um empurrão de turbo.
@@ -592,12 +594,12 @@ export function Perseguicao() {
 
     const loop = (t: number) => {
       const dt = Math.min(0.05, Math.max(0, (t - antes) / 1000)); antes = t;
-      if (!acabou && !document.hidden) passo(dt);
-      desenhar(t, document.hidden ? 0 : dt);
+      if (!acabou && !quieto()) passo(dt);
+      if (!emPausa()) desenhar(t, document.hidden ? 0 : dt);
       quadro = requestAnimationFrame(loop);
     };
     quadro = requestAnimationFrame(loop);
-    return () => { marchaRef.current = () => {}; vivo = false; cancelAnimationFrame(quadro); semReflexo(); cabine?.fechar(); bracos?.fechar(); mundo.fim(); palco.fechar(); motor.parar(); pista?.parar(); acao.current = { buzina: () => {}, sirene: () => {}, alternar: () => {}, foguete: () => {} }; palcoEl.removeEventListener('pointermove', mexe); palcoEl.removeEventListener('pointerdown', aperta); window.removeEventListener('pointerup', larga); palcoEl.removeEventListener('wheel', roda); palcoEl.removeEventListener('contextmenu', menu); palcoEl.removeEventListener('pointerleave', saiu); window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', soltar); document.removeEventListener('visibilitychange', oculto); };
+    return () => { soltaPausa(); marchaRef.current = () => {}; vivo = false; cancelAnimationFrame(quadro); semReflexo(); cabine?.fechar(); bracos?.fechar(); mundo.fim(); palco.fechar(); motor.parar(); pista?.parar(); acao.current = { buzina: () => {}, sirene: () => {}, alternar: () => {}, foguete: () => {} }; palcoEl.removeEventListener('pointermove', mexe); palcoEl.removeEventListener('pointerdown', aperta); window.removeEventListener('pointerup', larga); palcoEl.removeEventListener('wheel', roda); palcoEl.removeEventListener('contextmenu', menu); palcoEl.removeEventListener('pointerleave', saiu); window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', soltar); document.removeEventListener('visibilitychange', oculto); };
     // O carro só muda no menu; `run` reinicia a pista.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fase, run]);
@@ -690,9 +692,9 @@ export function Perseguicao() {
             : <ul><li><b>1. Aproxime</b><span>Chegue a menos de 50 m. Ele joga tachinhas que furam o pneu.</span></li><li><b>2. Quebre a defesa</b><span>Acerte os foguetes de perto e cuidado com o gás.</span></li><li><b>3. Prenda</b><span>Cole nele ou acerte o último foguete. Só acaba se você prender ou a viatura quebrar.</span></li></ul>}
           <ul><li><b>Derrapagem</b><span>Vire segurando o freio. Ao soltar, o veículo sai embalado e ganha turbo.</span></li>{!corrida && <li><b>Finas</b><span>Passe rente aos carros, um atrás do outro: cada fina seguida rende mais turbo.</span></li>}</ul>
           <ul>
-            {corrida && <li><b>Dois jogadores</b><span>Jogador 1: seta para cima acelera, para baixo freia, dos lados vira, Enter dá turbo{motos ? ', ponto empurra' : ''}. Jogador 2: W acelera, S freia, A e D viram, Espaço dá turbo{motos ? ', F empurra' : ''}. Quem não acelera fica parado.</span></li>}
+            {corrida && <li><b>Dois jogadores</b><span>Jogador 1: seta para cima acelera, para baixo freia, dos lados vira, Enter dá turbo{motos ? ', ponto empurra' : ''}. Jogador 2: W acelera, S freia, A e D viram, Espaço dá turbo{motos ? ', F empurra' : ''}. Vírgula e C trocam a visão de cada um. Quem não acelera fica parado.</span></li>}
             <li><b>Mouse</b><span>Mova para dirigir. Botão esquerdo {motos ? 'empurra o rival' : corrida ? gasNaMao ? 'acelera' : 'solta o turbo' : 'lança o foguete'}, direito freia, {cambio ? 'a roda troca as marchas' : 'roda para cima dá turbo'}.</span></li>
-            <li><b>Teclado</b><span>Setas ou A e D viram, {gasNaMao ? 'seta para cima acelera, Espaço solta o turbo' : 'Espaço solta o turbo'}, seta para baixo freia{motos ? ', F empurra o rival' : corrida ? '' : ', F lança o foguete, E liga a sirene'}, C muda a visão.</span></li>
+            <li><b>Teclado</b><span>Setas ou A e D viram, {gasNaMao ? 'seta para cima acelera, Espaço solta o turbo' : 'Espaço solta o turbo'}, seta para baixo freia{motos ? ', F empurra o rival' : corrida ? '' : ', F lança o foguete, E liga a sirene'}, C muda a visão, P pausa.</span></li>
             {cambio && <li><b>Marchas</b><span>X sobe e Z reduz, ou a roda do mouse. No celular, os botões Subir e Reduzir. Sem acelerar, o veículo para. Suba quando a barra ficar vermelha: na hora certa rende turbo. Se esquecer no limite, a próxima marcha entra sozinha.</span></li>}
             <li><b>Celular</b><span>Deslize o polegar entre as setas da tela.</span></li>
           </ul>

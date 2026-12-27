@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { LayoutGrid, Lightbulb, Monitor, Palette, RotateCcw, Star, Users } from 'lucide-react';
 import { play as sfx } from './sfx';
+import { useJogando, usePausa } from './pausa';
 import { FORCA, joga, NIVEIS, nova, pensa, podeEm, resultado, TIPOS, vaiSumir, type Lado, type Tipo, type Velha as Jogo } from './velha';
 import './velha.css';
 
@@ -63,12 +64,14 @@ export function Velha() {
   const outra = () => { if (!mesa) return; sfx('place'); if (acabou) { setPlacar([0, 0]); usouDica.current = false; } zera(mesa.tipo, acabou ? 1 : (-inicio as Lado)); };
   const lanca = useCallback((i: number) => { setDica(-1); setNega(-1); vibra(10); setJogo((j) => { return podeEm(j, i) && !resultado(j) ? joga(j, i) : j; }); }, []);
 
+  const pausa = usePausa();
+  useJogando(!!mesa && !fim);
   // Computador: espera a marca do jogador terminar de ser desenhada.
   useEffect(() => {
-    if (!nivel || fim || jogo.vez !== -1) return;
+    if (!nivel || fim || jogo.vez !== -1 || pausa) return;
     const t = window.setTimeout(() => { sfx('move'); lanca(pensa(jogo, nivel.dif)); }, 520);
     return () => window.clearTimeout(t);
-  }, [jogo, nivel, fim, lanca]);
+  }, [jogo, nivel, fim, lanca, pausa]);
 
   // Fim da rodada: conta uma vez, mostra a linha e só então abre o cartão.
   useEffect(() => {
