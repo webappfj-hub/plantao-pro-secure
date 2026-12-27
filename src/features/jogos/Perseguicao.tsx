@@ -646,7 +646,7 @@ export function Perseguicao() {
                   {i === 0 && <button type="button" data-forte={meu} onClick={meu ? confirmar : () => { play('escolher'); setVez(0); }}>{meu ? 'Confirmar' : 'Trocar'}</button>}</div>}
               </div>
             </section>); })}</div> : <>
-          {corrida && <figure className="gg-franc"><img src={retrato} alt="Franc D'nis de braços abertos, com os polegares para cima" /><figcaption>Patrocínio <b>Franc D'nis</b></figcaption></figure>}
+          {corrida && <figure className="gg-franc"><img src={retrato} alt="Franc D'nis de braços abertos, com os polegares para cima" /></figure>}
           <div className="gg-carro" key={v.src}><img src={v.src} alt={v.nome} /></div>
           <button type="button" className="gg-passa" data-lado="-1" aria-label="Veículo anterior" onClick={() => passar(-1)}><ChevronLeft size={26} /></button><button type="button" className="gg-passa" data-lado="1" aria-label="Próximo veículo" onClick={() => passar(1)}><ChevronRight size={26} /></button>
           <div className="gg-ficha">
