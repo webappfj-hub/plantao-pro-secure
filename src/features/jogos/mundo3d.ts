@@ -10,10 +10,10 @@ import palmeiraImg from '@/assets/jogos2/palmeira.webp';
 import arvoreImg from '@/assets/jogos2/arvore.webp';
 import moitaImg from '@/assets/jogos2/moita.webp';
 import asfaltoFeijoImg from '@/assets/jogos3d/rua-feijo.webp';
-import tijoloImg from '@/assets/jogos3d/rua-tijolo.webp';
-import { montarSetores, NOME_SETOR, ruaDeFeijo, type Setor } from './feijo3d';
+import { montarSetores, NOME_SETOR, semMato, type Setor } from './feijo3d';
 import { CENARIOS, type Cenario, type CenarioId } from './cenarios';
 import { autodromoExtra, litoral, neon, plateia, rua, serra as pistaSerra, trilha, zebras, type Canteiro, type Tema } from './pistas3d';
+import { VOLTA } from './circuito';
 import { juntarParadas } from './malhas';
 import { LEVE, T, curva, pintar, semCurva, tex } from './tres';
 
@@ -30,8 +30,6 @@ export interface Local {
   tema?: Tema;
   /** Quarteirões de Feijó por onde o circuito passa, em ordem. */
   setores?: readonly Setor[];
-  /** Rua calçada de tijolo. */
-  tijolo?: boolean;
   /** Zebra verde e amarela. */
   brasil?: boolean;
   /** Texto do portal e do telão. */
@@ -43,6 +41,9 @@ export interface Local {
 }
 const LUZ = { noite: 0x9db8ff, cidade: 0xff9a7a, amanhecer: 0xffd9b0, rio: 0xffa65c, dia: 0xfff4dc, neblina: 0xe6e9f2, temporal: 0xd5dce6, nublado: 0xfff6ea, estrelas: 0x9fb4ea, ramal: 0xffe2c2, luar: 0xb4c4ff } as const;
 const PONTO = 22 / (LEVE ? 512 : 1024), TRECHO = 120, PASSO_PLACA = 700;
+
+/** Setor de Feijó em cada trecho. Doze por volta cabem sem repetir vizinhos, porque o trecho é um pouco maior que a fatia. */
+const naCidade = (s: number, n: number) => Math.floor(((((s + 60) % VOLTA) + VOLTA) % VOLTA) / VOLTA * 12) % n;
 
 /** Constrói um lugar inteiro. O cenário anda em direção à câmera e se repete a cada trecho. */
 export function montarMundo(cena: T.Scene, r: T.WebGLRenderer, L: Local) {
@@ -88,12 +89,12 @@ export function montarMundo(cena: T.Scene, r: T.WebGLRenderer, L: Local) {
     faixa(terraImg, L.meia * 2 + 2, 3.7, 0, { alphaMap: borda, transparent: true, roughness: cn.chuva ? 0.6 : 0.95 }); rolar.push({ t: borda, m: 18 });
   } else if (L.chao === 'asfalto') {
     if (!L.rodovia && !L.autodromo && !mar) for (const s of [-1, 1]) { if (tema === 'feijo') faixa(pisoImg, 6.5, 1.8, 0.006, { color: 0x9d988e }, s * (L.meia + 3.35)); else if (tema) faixa(pisoImg, 5.4, 1.8, 0.006, { color: escuro ? 0x8f9199 : 0xcfcac0 }, s * (L.meia + 4.4)); else faixa(pisoImg, 2.2, 1.6, 0.14, { color: escuro ? 0xb9b7b4 : 0xd8d4cc }, s * (L.meia + 1.22)); }
-    if (tema === 'feijo') faixa(L.tijolo ? tijoloImg : asfaltoFeijoImg, L.meia * 2, L.tijolo ? 3 : 5.2, 0, { roughness: 0.92, bumpScale: 2.4, color: L.tijolo ? 0xa39590 : 0x88898d });
+    if (tema === 'feijo') faixa(asfaltoFeijoImg, L.meia * 2, 5.2, 0, { roughness: cn.chuva ? 0.3 : 0.92, bumpScale: 2.4, color: escuro ? 0x7a7c84 : 0xa3a19c });
     else faixa(asfaltoImg, L.meia * 2, 3.9, 0, { roughness: cn.chuva ? 0.24 : 0.88, metalness: cn.chuva ? 0.12 : 0, bumpScale: cn.chuva ? 0.7 : 1.4, color: cn.noite < 0.5 ? 0xb4b4b6 : 0xa9abb2 });
   }
 
   // Tudo que passa pela beira fica em dois trechos iguais que se revezam.
-  const bloco = new T.Group(), o3 = new T.Object3D();
+  const bloco = new T.Group(), /** Morros e árvores do fundo, que somem na ponte. */ mato = new T.Group(), o3 = new T.Object3D();
   const em = (alvo: T.Group): Canteiro['espalha'] => (geo, mat, itens, sombra = false) => { if (!itens.length) return; const m = new T.InstancedMesh(geo, mat, itens.length); itens.forEach(([x, y, z, ry = 0, e = 1], i) => { o3.position.set(x, y, z); o3.rotation.set(0, ry, 0); o3.scale.setScalar(e); o3.updateMatrix(); m.setMatrixAt(i, o3.matrix); }); m.castShadow = sombra; m.frustumCulled = false; alvo.add(m); }, espalha = em(bloco);
   const seg = (n: number) => Array.from({ length: n }, (_, i) => -((i + 0.5) / n) * TRECHO);
   const branco = new T.MeshStandardMaterial({ color: 0xe4e6ea, roughness: 0.7 }), metal = new T.MeshStandardMaterial({ color: 0xaab2bf, roughness: 0.45, metalness: 0.6 });
@@ -110,7 +111,7 @@ export function montarMundo(cena: T.Scene, r: T.WebGLRenderer, L: Local) {
   let agua: T.Texture | null = null;
   if (L.autodromo) { autodromo(); autodromoExtra(canteiro); }
   let fundo: T.Group | null = null, tunel: T.Group | null = null;
-  if (tema === 'serra') { const s = pistaSerra(canteiro, altura, neblina); agua = s.mar; fundo = s.longe; tunel = s.tunel; g.add(fundo, tunel); } else if (tema === 'litoral') agua = litoral(canteiro); else if (tema === 'rua') rua(canteiro); else if (tema === 'feijo') ruaDeFeijo(canteiro, !!L.tijolo); else if (tema === 'trilha') trilha(canteiro);
+  if (tema === 'serra') { const s = pistaSerra(canteiro, altura, neblina); agua = s.mar; fundo = s.longe; tunel = s.tunel; g.add(fundo, tunel); } else if (tema === 'litoral') agua = litoral(canteiro); else if (tema === 'rua') rua(canteiro); else if (tema === 'trilha') trilha(canteiro);
   // À noite a cidade tem letreiros, na corrida e na perseguição.
   const avenida = L.lados === 'cidade' && escuro && L.chao === 'asfalto'; if (avenida) neon(canteiro, tema === 'neon');
   if (tema !== 'litoral' && tema !== 'trilha' && tema !== 'feijo' && ((L.chao === 'asfalto' && !L.autodromo) || L.lados === 'vila')) {
@@ -123,7 +124,7 @@ export function montarMundo(cena: T.Scene, r: T.WebGLRenderer, L: Local) {
     const nx = 12, nz = 40, v: number[] = [], uv: number[] = [], ix: number[] = [], larg = 52;
     for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const x = s * (pe - 0.5 + (i / nx) * larg), z = -(j / nz) * TRECHO; v.push(x, altura(x, z) - 0.035, z); uv.push(x / 3.2, -z / 3.2); if (i < nx && j < nz) { const a = j * (nx + 1) + i, b = a + nx + 1; if (s > 0) ix.push(a, a + 1, b, a + 1, b + 1, b); else ix.push(a, b, a + 1, a + 1, b, b + 1); } }
     const gm = new T.BufferGeometry(); gm.setAttribute('position', new T.Float32BufferAttribute(v, 3)); gm.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); gm.setIndex(ix); gm.computeVertexNormals();
-    const m = new T.Mesh(gm, new T.MeshStandardMaterial({ map: tex(gramaImg), color: new T.Color(verde).multiplyScalar(0.86), roughness: 1 })); m.receiveShadow = true; bloco.add(m);
+    const m = new T.Mesh(gm, new T.MeshStandardMaterial({ map: tex(gramaImg), color: new T.Color(verde).multiplyScalar(0.86), roughness: 1 })); m.receiveShadow = true; mato.add(m);
   }
   // Autódromo: um lado com arquibancada cheia, o outro com brita e alambrado.
   function autodromo() {
@@ -185,7 +186,7 @@ export function montarMundo(cena: T.Scene, r: T.WebGLRenderer, L: Local) {
     // Refletivos da defensa.
     espalha(new T.BoxGeometry(0.05, 0.1, 0.09), new T.MeshBasicMaterial({ color: 0xffb21e }), seg(15).flatMap((z) => [-1, 1].map((s): [number, number, number] => [s * (L.meia + 0.85), 0.84, z])));
   }
-  if (cn.chuva) espalha(new T.CircleGeometry(1, 24).rotateX(-Math.PI / 2).scale(1, 1, 1.8), new T.MeshStandardMaterial({ color: 0x1a2230, roughness: 0.04, metalness: 0.6, transparent: true, opacity: 0.55, depthWrite: false }), Array.from({ length: 16 }, () => [(rnd() - 0.5) * L.meia * 1.8, 0.016, -rnd() * TRECHO, 0, 0.35 + rnd() * 0.7]));
+  if (cn.chuva) espalha(new T.CircleGeometry(1, 24).rotateX(-Math.PI / 2).scale(1, 1, 1.8), new T.MeshStandardMaterial({ color: 0x1a2230, roughness: 0.04, metalness: 0.6, transparent: true, opacity: tema === 'feijo' ? 0.28 : 0.55, depthWrite: false }), Array.from({ length: 16 }, () => [(rnd() - 0.5) * L.meia * 1.8, 0.016, -rnd() * TRECHO, 0, 0.35 + rnd() * 0.7]));
   // Construções.
   const predios = (cid: boolean) => {
     const img = tex(cid ? fachadaImg : casasImg);
@@ -208,13 +209,13 @@ export function montarMundo(cena: T.Scene, r: T.WebGLRenderer, L: Local) {
     const mat = new T.MeshLambertMaterial({ map: tex(src), alphaTest: 0.45, side: T.DoubleSide }); mat.color.set(1, 0.92, 0.68).multiplyScalar(1.4 + cn.claro * 1.1 + (escuro ? 1 : 0.6));
     const itens: [number, number, number, number, number][] = [];
     for (let i = 0; i < qtd * mata; i++) { const s = mar || rnd() < 0.5 ? 1 : -1; if (L.lados === 'muro' && s < 0) continue; const longe = L.lados === 'cidade' ? 1.9 : L.autodromo ? 24 : mar ? 11 : tema === 'trilha' ? 6 : L.lados === 'mata' ? (tipo === 2 ? 1.4 : 3) : 13, x = s * (L.meia + longe + (L.rodovia ? 1.5 : 0) + rnd() ** 1.6 * (L.lados === 'cidade' ? 0.4 : 36)), e = 0.62 + rnd() * 0.8, ry = rnd() * 3, z = -rnd() * TRECHO; if (tipo < 2 && placas.some((o) => z > o.z - 3 && z < o.z + 26 && Math.abs(x) < Math.abs(o.x) + 5 && x * o.x > 0)) continue; for (const q of [0, 1.57]) itens.push([x, (alt * e) / 2 - 0.08 + altura(x, z), z, ry + q, e]); }
-    espalha(new T.PlaneGeometry(alt * prop, alt), mat, itens);
+    em(mato)(new T.PlaneGeometry(alt * prop, alt), mat, itens);
     // Cada árvore com seu tom: mata de verdade não é uma cor só.
-    const im = bloco.children[bloco.children.length - 1] as T.InstancedMesh, tom = new T.Color(); if (im?.isInstancedMesh && itens.length) for (let i = 0; i < itens.length; i += 2) { const v = 0.55 + rnd() * 0.5; tom.setRGB(v * (0.92 + rnd() * 0.3), v, v * (0.75 + rnd() * 0.25)); im.setColorAt(i, tom); if (i + 1 < itens.length) im.setColorAt(i + 1, tom); }
+    const im = mato.children[mato.children.length - 1] as T.InstancedMesh, tom = new T.Color(); if (im?.isInstancedMesh && itens.length) for (let i = 0; i < itens.length; i += 2) { const v = 0.55 + rnd() * 0.5; tom.setRGB(v * (0.92 + rnd() * 0.3), v, v * (0.75 + rnd() * 0.25)); im.setColorAt(i, tom); if (i + 1 < itens.length) im.setColorAt(i + 1, tom); }
   });
-  juntarParadas(bloco); const outro = bloco.clone(); g.add(bloco, outro);
+  juntarParadas(bloco); bloco.add(mato); mato.name = 'mato'; const outro = bloco.clone(), matos = [bloco, outro].map((b) => b.getObjectByName('mato')!); g.add(bloco, outro);
   // Em Feijó cada trecho tem as próprias construções: só o de perto e o seguinte aparecem.
-  const setores = L.setores ? montarSetores(canteiro, L.setores, em, L.cena === 'rio') : [], n = setores.length, no = (i: number) => setores[((i % n) + n) % n]; let trecho = 0; if (n) g.add(...new Set(setores));
+  const setores = L.setores ? montarSetores(canteiro, L.setores, em, L.cena === 'rio') : [], n = setores.length, /** Lugar da volta em que cada trecho cai: a cidade passa inteira, na mesma ordem, a cada volta. */ no = (i: number) => naCidade(i * TRECHO, n); let trecho = 0; if (n) g.add(...new Set(setores));
   // Miudezas com muitos triângulos ficam fora do retrovisor, para o quadro do espelho não pesar mais que os outros.
   const pesadas: T.Mesh[] = []; for (const b of [bloco, outro]) b.traverse((o) => { const m = o as T.Mesh; if (m.isMesh && ((m.geometry.index ?? m.geometry.attributes.position).count / 3) * ((m as T.InstancedMesh).isInstancedMesh ? (m as T.InstancedMesh).count : 1) > 1000) pesadas.push(m); });
   // Bem-vindo à cidade: uma placa grande de cada lado, em pontos diferentes, que volta de tempos em tempos e não a cada trecho.
@@ -227,14 +228,14 @@ export function montarMundo(cena: T.Scene, r: T.WebGLRenderer, L: Local) {
   return {
     cn, escuro, sol,
     /** Nome do setor de Feijó por onde se passa. Vazio nas outras pistas. */
-    setor: (andou: number) => (L.setores ? NOME_SETOR[L.setores[Math.floor((andou + 14) / TRECHO) % L.setores.length]] : ''),
+    setor: (andou: number) => (L.setores ? NOME_SETOR[L.setores[naCidade(Math.floor((andou + 14) / TRECHO) * TRECHO, n)]] : ''),
     /** Põe algo parado na beira, que passa junto com o cenário. */
     encostar(o: T.Object3D) { bloco.add(o); outro.add(o.clone()); },
     /** `andou` em metros; `x` é onde está a câmera; `dobra` curva a rua. */
     mover(andou: number, x: number, t: number, dobra = 0) {
       for (const { t: k, m } of rolar) k.offset.y = (andou / m) % 1;
       const z = andou % TRECHO; bloco.position.z = z + 14; outro.position.z = z + 14 - TRECHO;
-      if (n) { trecho = Math.floor(andou / TRECHO); for (const s of setores) s.visible = false; for (const [s, o] of [[no(trecho), bloco], [no(trecho + 1), outro]]) { s.visible = true; s.position.z = o.position.z; } }
+      if (n) { trecho = Math.floor(andou / TRECHO); for (const s of setores) s.visible = false; [bloco, outro].forEach((o, i) => { const q = no(trecho + i), st = setores[q]; st.visible = true; st.position.z = o.position.z; matos[i].visible = !semMato(L.setores![q]); }); }
       for (const { p, onde } of boas) { const d = (((onde - andou) % PASSO_PLACA) + PASSO_PLACA) % PASSO_PLACA; p.position.z = d > PASSO_PLACA - 14 ? PASSO_PLACA - d : -d; p.visible = p.position.z > -190; }
       if (fundo) { fundo.position.x = x; fundo.rotation.y = -dobra * 60; } horizonte.position.x = x; horizonte.rotation.y = Math.PI / 4 - dobra * 60;
       // A sombra anda de ponto em ponto do mapa: sem isso as bordas tremem quando o carro vira.
@@ -244,7 +245,7 @@ export function montarMundo(cena: T.Scene, r: T.WebGLRenderer, L: Local) {
       curva.value.set(dobra, 0.00013);
     },
     /** Para o retrovisor e as câmeras de frente: leva um dos trechos para trás da viatura enquanto a imagem é tirada. */
-    olharAtras(v: boolean, leve = true) { /* só quando o trecho de cá ainda cobre a câmera: senão abriria um buraco ao lado dela */ if (bloco.position.z < 106) { outro.position.z += (v ? 2 : -2) * TRECHO; if (n) { no(trecho + (v ? 1 : -1)).visible = false; const s = no(trecho + (v ? -1 : 1)); s.visible = true; s.position.z = outro.position.z; } } if (leve) for (const m of pesadas) m.visible = !v; },
+    olharAtras(v: boolean, leve = true) { /* só quando o trecho de cá ainda cobre a câmera: senão abriria um buraco ao lado dela */ if (bloco.position.z < 106) { outro.position.z += (v ? 2 : -2) * TRECHO; if (n) { setores[no(trecho + (v ? 1 : -1))].visible = false; const q = no(trecho + (v ? -1 : 1)), s = setores[q]; s.visible = true; s.position.z = outro.position.z; matos[1].visible = !semMato(L.setores![q]); } } if (leve) for (const m of pesadas) m.visible = !v; },
     fim() { cena.remove(g); g.traverse((o) => { const m = o as T.Mesh; m.geometry?.dispose(); for (const k of ([] as T.Material[]).concat(m.material ?? [])) { for (const v of Object.values(k)) if (v instanceof T.Texture) v.dispose(); k.dispose(); } }); sol.shadow.map?.dispose(); },
   };
 }
