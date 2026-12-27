@@ -27,7 +27,7 @@ export function plateia(pontos: [number, number, number, number][], escuro: bool
   const m = new T.Mesh(g, new T.MeshLambertMaterial({ map: tex(publicoImg), vertexColors: true, alphaTest: 0.45, side: T.DoubleSide, color: escuro ? 0x9aa6bc : 0xffffff })); m.frustumCulled = false; return m;
 }
 
-const ANUNCIO = ['PLANTÃOPRO', 'CAMPEONATO DE VELOCIDADE', 'GESTOR DE RONDAS', 'GRANDE PRÊMIO', 'ESCALA NA PALMA DA MÃO', 'ACPLANTAO.ONLINE'], TOM = ['#ffc22e', '#14285a', '#c8202a', '#f1f0ec', '#0b6b3f', '#10131a'];
+const ANUNCIO = ['PLANTÃOPRO', 'CAMPEONATO DE VELOCIDADE', 'DESENVOLVIDO POR FRANC DENIS', 'GRANDE PRÊMIO', 'ESCALA NA PALMA DA MÃO', 'ACPLANTAO.ONLINE'], TOM = ['#ffc22e', '#14285a', '#c8202a', '#f1f0ec', '#0b6b3f', '#10131a'];
 /** Faixa de propaganda: uma textura comprida com os seis anúncios da casa. */
 const banner = (h: number) => pintar(2048, 80, (c) => { ANUNCIO.forEach((t, i) => { const w = 2048 / 6; c.fillStyle = TOM[i]; c.fillRect(i * w, 0, w, 80); c.fillStyle = i === 0 || i === 3 ? '#10131a' : '#fff'; c.font = `900 ${Math.min(46, 34 + h * 8)}px ${FONTE}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, i * w + w / 2, 42, w - 26); }); });
 

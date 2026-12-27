@@ -31,6 +31,9 @@ describe('câmbio', () => {
     for (let i = 0; i < 30; i++) c.passo(DT, { vel: 15, topo: 49, acelera: true, freia: false, manual: true });
     expect(c.afoga).toBe(true); expect(c.dica).toBe(-1); expect(c.forca).toBeGreaterThanOrEqual(1);
   });
+  it('no fim de qualquer marcha dá para reduzir uma, da segunda para cima da primeira', () => {
+    for (const id of ['gt3', 'popular', 'biz']) { const c = criarCambio(id), l = limites(c.marchas); for (let i = 1; i < c.marchas; i++) c.sobe(); for (let i = c.marchas - 1; i > 1; i--) expect(c.desce(l[i] * 49 * 0.95, 49)).toBe('reduziu'); }
+  });
   it('não reduz quando estouraria o giro', () => {
     const c = criarCambio('serie3'); c.sobe(); c.sobe(); expect(c.desce(40, 49)).toBe('alta'); expect(c.marcha).toBe(3); expect(c.desce(18, 49)).toBe('reduziu'); expect(c.desce(10, 49)).toBe('reduziu'); expect(c.desce(10, 49)).toBe('primeira');
   });

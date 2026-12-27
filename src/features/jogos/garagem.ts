@@ -37,16 +37,16 @@ export const paisagem = (i: number) => PAISAGENS[`/src/assets/jogos2/pi-${i}.web
 export const fotoDe = (id: string, i: number) => foto(id, i);
 
 /** Provas do campeonato, uma por lugar. */
-export interface Prova { unidade: string; nome: string; cena: CenarioId; lados: Local['lados']; tema: NonNullable<Local['tema']>; brasil?: boolean; transito: number; vel: number; curva: number }
+export interface Prova { unidade: string; /** Cidade do Acre na placa de boas-vindas. */ cidade: string; nome: string; cena: CenarioId; lados: Local['lados']; tema: NonNullable<Local['tema']>; brasil?: boolean; transito: number; vel: number; curva: number }
 export const PROVAS: Prova[] = [
-  { unidade: 'Grande Prêmio', nome: 'Autódromo de dia', cena: 'dia', lados: 'mata', tema: 'gp', transito: 1, vel: 34, curva: 0.6 },
-  { unidade: 'Costa Azul', nome: 'Pista à beira-mar', cena: 'dia', lados: 'mata', tema: 'litoral', transito: 1, vel: 35, curva: 0.8 },
-  { unidade: 'Rua em Festa', nome: 'Centro da cidade fechado', cena: 'dia', lados: 'vila', tema: 'rua', transito: 1, vel: 35, curva: 0.75 },
-  { unidade: 'Trilha da Mata', nome: 'Barro e mata fechada', cena: 'amanhecer', lados: 'mata', tema: 'trilha', transito: 1, vel: 35, curva: 1.05 },
-  { unidade: 'Avenida Neon', nome: 'Centro à noite', cena: 'luar', lados: 'cidade', tema: 'neon', transito: 1, vel: 37, curva: 0.75 },
-  { unidade: 'Pôr do Sol', nome: 'Autódromo no fim da tarde', cena: 'rio', lados: 'mata', tema: 'gp', transito: 1, vel: 38, curva: 0.95 },
-  { unidade: 'Costa Molhada', nome: 'Chuva à beira-mar', cena: 'temporal', lados: 'mata', tema: 'litoral', transito: 1, vel: 39, curva: 1 },
-  { unidade: 'Verde e Amarelo', nome: 'Autódromo de zebra brasileira', cena: 'ramal', lados: 'mata', tema: 'gp', brasil: true, transito: 1, vel: 40, curva: 1.15 },
-  { unidade: 'Neon na Chuva', nome: 'Avenida molhada', cena: 'noite', lados: 'cidade', tema: 'neon', transito: 1, vel: 41, curva: 1.05 },
-  { unidade: 'Final Noturna', nome: 'Autódromo sob os refletores', cena: 'estrelas', lados: 'mata', tema: 'gp', transito: 1, vel: 42, curva: 1.3 },
+  { unidade: 'Grande Prêmio', cidade: 'Rio Branco', nome: 'Autódromo de dia', cena: 'dia', lados: 'mata', tema: 'gp', transito: 1, vel: 34, curva: 0.6 },
+  { unidade: 'Costa Azul', cidade: 'Cruzeiro do Sul', nome: 'Pista à beira-mar', cena: 'dia', lados: 'mata', tema: 'litoral', transito: 1, vel: 35, curva: 0.8 },
+  { unidade: 'Rua em Festa', cidade: 'Feijó', nome: 'Centro da cidade fechado', cena: 'dia', lados: 'vila', tema: 'rua', transito: 1, vel: 35, curva: 0.75 },
+  { unidade: 'Trilha da Mata', cidade: 'Tarauacá', nome: 'Barro e mata fechada', cena: 'amanhecer', lados: 'mata', tema: 'trilha', transito: 1, vel: 35, curva: 1.05 },
+  { unidade: 'Avenida Neon', cidade: 'Rio Branco', nome: 'Centro à noite', cena: 'luar', lados: 'cidade', tema: 'neon', transito: 1, vel: 37, curva: 0.75 },
+  { unidade: 'Pôr do Sol', cidade: 'Sena Madureira', nome: 'Autódromo no fim da tarde', cena: 'rio', lados: 'mata', tema: 'gp', transito: 1, vel: 38, curva: 0.95 },
+  { unidade: 'Costa Molhada', cidade: 'Mâncio Lima', nome: 'Chuva à beira-mar', cena: 'temporal', lados: 'mata', tema: 'litoral', transito: 1, vel: 39, curva: 1 },
+  { unidade: 'Verde e Amarelo', cidade: 'Brasiléia', nome: 'Autódromo de zebra brasileira', cena: 'ramal', lados: 'mata', tema: 'gp', brasil: true, transito: 1, vel: 40, curva: 1.15 },
+  { unidade: 'Neon na Chuva', cidade: 'Xapuri', nome: 'Avenida molhada', cena: 'noite', lados: 'cidade', tema: 'neon', transito: 1, vel: 41, curva: 1.05 },
+  { unidade: 'Final Noturna', cidade: 'Epitaciolândia', nome: 'Autódromo sob os refletores', cena: 'estrelas', lados: 'mata', tema: 'gp', transito: 1, vel: 42, curva: 1.3 },
 ];

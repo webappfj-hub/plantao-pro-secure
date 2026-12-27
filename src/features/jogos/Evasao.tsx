@@ -17,12 +17,12 @@ import { criarCorrida } from './corrida';
 import { play } from './sfx';
 
 /** Evasão: corrida a pé, em terceira pessoa, até alcançar quem fugiu. Sem arma e sem agressão: termina em recondução. */
-const MISSOES: { unidade: string; nome: string; cena: CenarioId; fugas: number; gap: number; vFuga: number; espaco: number; tempo: number }[] = [
-  { unidade: 'CS Feijó', nome: 'Fundos da unidade, à noite', cena: 'noite', fugas: 1, gap: 22, vFuga: 4.97, espaco: 12, tempo: 150 },
-  { unidade: 'CS Brasiléia', nome: 'Pasto e estrada de terra', cena: 'dia', fugas: 2, gap: 22, vFuga: 5.02, espaco: 11, tempo: 250 },
-  { unidade: 'CS Purus', nome: 'Trilha na mata, com neblina', cena: 'neblina', fugas: 2, gap: 23, vFuga: 5.07, espaco: 10, tempo: 250 },
-  { unidade: 'CS Juruá', nome: 'Vila na beira do rio', cena: 'rio', fugas: 3, gap: 22, vFuga: 5.12, espaco: 9.5, tempo: 350 },
-  { unidade: 'CS Acre', nome: 'Ruas de Rio Branco', cena: 'cidade', fugas: 3, gap: 23, vFuga: 5.22, espaco: 9, tempo: 360 },
+const MISSOES: { unidade: string; cidade: string; nome: string; cena: CenarioId; fugas: number; gap: number; vFuga: number; espaco: number; tempo: number }[] = [
+  { unidade: 'CS Feijó', cidade: 'Feijó', nome: 'Fundos da unidade, à noite', cena: 'noite', fugas: 1, gap: 22, vFuga: 4.97, espaco: 12, tempo: 150 },
+  { unidade: 'CS Brasiléia', cidade: 'Brasiléia', nome: 'Pasto e estrada de terra', cena: 'dia', fugas: 2, gap: 22, vFuga: 5.02, espaco: 11, tempo: 250 },
+  { unidade: 'CS Purus', cidade: 'Sena Madureira', nome: 'Trilha na mata, com neblina', cena: 'neblina', fugas: 2, gap: 23, vFuga: 5.07, espaco: 10, tempo: 250 },
+  { unidade: 'CS Juruá', cidade: 'Cruzeiro do Sul', nome: 'Vila na beira do rio', cena: 'rio', fugas: 3, gap: 22, vFuga: 5.12, espaco: 9.5, tempo: 350 },
+  { unidade: 'CS Acre', cidade: 'Rio Branco', nome: 'Ruas de Rio Branco', cena: 'cidade', fugas: 3, gap: 23, vFuga: 5.22, espaco: 9, tempo: 360 },
 ];
 /** Lugares de cada missão. A partida começa num deles, sorteado, e cada evadido foge por um diferente. */
 const L = (cena: CenarioId, chao: Local['chao'], lados: Local['lados'], meia = 2.9): Local => ({ cena, chao, lados, meia });
@@ -77,7 +77,7 @@ export function Evasao() {
     let palco: ReturnType<typeof criarPalco>;
     try { palco = criarPalco(cv); } catch { setErro(true); return; }
     const { r, cena, camera } = palco;
-    const locais = [...LOCAIS[fase]].sort(() => Math.random() - 0.5), visuais = [FUGITIVOS[0], ...FUGITIVOS.slice(1).sort(() => Math.random() - 0.5)].slice(0, m.fugas);
+    const locais = LOCAIS[fase].map((q) => ({ ...q, cidade: m.cidade })).sort(() => Math.random() - 0.5), visuais = [FUGITIVOS[0], ...FUGITIVOS.slice(1).sort(() => Math.random() - 0.5)].slice(0, m.fugas);
     let mundo: Mundo = montarMundo(cena, r, locais[0]), escuro = mundo.escuro;
     const lanterna = new T.SpotLight(0xfff0cf, 0, 34, 0.5, 0.9, 1.5); cena.add(lanterna, lanterna.target);
     const enche = new T.DirectionalLight(0xffffff, 0.9); enche.position.set(2, 4, 9); cena.add(enche);

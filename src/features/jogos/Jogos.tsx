@@ -56,7 +56,7 @@ export function Jogos({ onClose, status, overlay }: { onClose: () => void; statu
       {game && <img src={fundoJogo} alt="" className="jx-bg" />}
       <header>
         <button type="button" onClick={() => (game ? setId(null) : onClose())}><ArrowLeft size={18} aria-hidden />{game ? 'Jogos' : 'Voltar'}</button>
-        <h1>{game?.name ?? 'Jogos do plantão'}{game && <small className="jx-dev">por Franc Denis</small>}</h1>
+        <h1>{game?.name ?? 'Jogos do plantão'}{game && <small className="jx-dev">Desenvolvido por <b>Franc Denis</b></small>}</h1>
         {status && <b className="jx-status" role="status">{status}</b>}
         {!PAGINAS[id ?? ''] && <button type="button" aria-label={mute ? 'Ligar o som' : 'Desligar o som'} onClick={() => { setMuted(!mute); setMute(!mute); }}>{mute ? <VolumeX size={18} /> : <Volume2 size={18} />}</button>}
         <Compartilhar />

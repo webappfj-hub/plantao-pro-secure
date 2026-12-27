@@ -62,3 +62,16 @@ export function outdoor(n: number, larg: number, alto: number, topo: number, esc
   if (topo > alto + 0.5) for (const q of [-0.3, 0.3]) { const b = new T.Mesh(new T.BoxGeometry(0.05, 0.05, 0.8), ferro), l = new T.Mesh(new T.BoxGeometry(0.42, 0.09, 0.16), escuro ? new T.MeshBasicMaterial({ color: 0xfff0c8 }) : ferro); b.position.set(q * larg, topo + 0.12, 0.4); l.position.set(q * larg, topo + 0.1, 0.8); g.add(b, l); }
   return g;
 }
+
+/** Placa verde de boas-vindas na entrada da cidade, sobre dois postes. */
+export function placaCidade(cidade: string, escuro: boolean) {
+  const g = new T.Group(), map = pintar(1024, 512, (c) => {
+    c.fillStyle = '#0b6b3f'; c.fillRect(0, 0, 1024, 512); c.fillStyle = '#f2c81e'; c.fillRect(0, 424, 1024, 88); c.strokeStyle = '#fff'; c.lineWidth = 12; c.strokeRect(16, 16, 992, 392); c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = '#fff'; c.font = `700 88px ${FONTE}`; c.fillText('Bem-vindo a', 512, 112); let n = 190; do { c.font = `900 ${n}px ${FONTE}`; n -= 6; } while (c.measureText(cidade).width > 920); c.fillText(cidade, 512, 268);
+    c.fillStyle = '#10261a'; c.font = `800 54px ${FONTE}`; c.fillText('Estado do Acre', 512, 470);
+  }); map.anisotropy = 8;
+  const m = new T.MeshStandardMaterial({ map, roughness: 0.6, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: escuro ? 0.6 : 0.1 }), aco = new T.MeshStandardMaterial({ color: 0x8d949c, metalness: 0.5, roughness: 0.5 });
+  const p = new T.Mesh(new T.BoxGeometry(4.8, 2.4, 0.1), [aco, aco, aco, aco, m, aco]); p.position.y = 3.4; p.castShadow = true; g.add(p);
+  for (const x of [-1.7, 1.7]) { const q = new T.Mesh(new T.CylinderGeometry(0.08, 0.1, 4.6, 12), aco); q.position.set(x, 2.3, -0.13); q.castShadow = true; g.add(q); }
+  return g;
+}

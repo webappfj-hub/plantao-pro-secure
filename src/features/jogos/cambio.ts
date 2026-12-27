@@ -12,7 +12,7 @@ export const caixaDe = (id: string): Caixa => CAIXAS[id] ?? { marchas: 5, mil: 8
 
 /** Onde a injeção corta, na escala do conta-giros. */
 export const CORTE = 0.92;
-const LENTA = 0.12, TROCA = 0.11, PRESO = 1.1;
+const LENTA = 0.12, TROCA = 0.11, PRESO = 1.8, FOLGA = 1.45;
 /** Rotação dentro da marcha, de 0 a 1 (1 é o corte): boa hora de subir e ponto em que o motor engasga. */
 export const SUBA = 0.86, AFOGA = 0.42;
 
@@ -38,9 +38,9 @@ export function criarCambio(id: string) {
       if (marchas < 2) return 'direta'; if (e.marcha >= marchas) return 'ultima';
       const boa = u >= SUBA && u < 1.01 && embreagem <= 0; e.marcha++; embreagem = TROCA; return boa ? 'perfeita' : 'subiu';
     },
-    /** Não deixa reduzir quando a marcha de baixo passaria muito do corte. */
+    /** Reduz com o freio motor segurando o excesso; só recusa quando a marcha de baixo passaria muito do corte. */
     desce(vel: number, topo: number): Troca {
-      if (marchas < 2) return 'direta'; if (e.marcha <= 1) return 'primeira'; if (vel > lim[e.marcha - 2] * topo * 1.1) return 'alta';
+      if (marchas < 2) return 'direta'; if (e.marcha <= 1) return 'primeira'; if (vel > lim[e.marcha - 2] * topo * FOLGA) return 'alta';
       e.marcha--; embreagem = TROCA; return 'reduziu';
     },
     primeira() { e.marcha = 1; },
@@ -55,7 +55,7 @@ export function criarCambio(id: string) {
       u = parte / lim[e.marcha - 1]; e.limite = lim[e.marcha - 1] * q.topo;
       e.corta = manual && u >= 0.995 && (q.acelera || u > 1.02); e.afoga = manual && q.acelera && e.marcha > 1 && u < AFOGA;
       // Quem esquece a marcha no limite não fica preso: a de cima entra sozinha.
-      preso = e.corta ? preso + dt : 0; if (preso > PRESO && e.marcha < marchas) { e.marcha++; preso = 0; }
+      preso = e.corta && q.acelera ? preso + dt : 0; if (preso > PRESO && e.marcha < marchas) { e.marcha++; preso = 0; }
       e.dica = !manual || embreagem > 0 ? 0 : u >= SUBA && e.marcha < marchas && q.acelera ? 1 : e.afoga ? -1 : 0;
       e.forca = !manual ? 1 : embreagem > 0 ? 1 : torque(u);
       const alvo = Math.max(LENTA, Math.min(1, u * CORTE)); e.giro += (alvo - e.giro) * Math.min(1, dt * (embreagem > 0 ? 24 : 15));

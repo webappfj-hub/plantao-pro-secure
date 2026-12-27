@@ -437,7 +437,7 @@ export default function RondaNoturna({ open, onOpenChange, status, onWin }: { op
           <DialogDescription className="sr-only">Jogo de labirinto com lanterna, em {LEVELS} níveis.</DialogDescription>
           <header className="jg-bar" data-screen={screen}>
             <DialogClose asChild><button type="button" className="jg-back"><ArrowLeft size={19} aria-hidden />Voltar</button></DialogClose>
-            <b>Patrulha Noturna<small>por Franc Denis</small></b>
+            <b>Patrulha Noturna<small className="jx-dev">Desenvolvido por <b>Franc Denis</b></small></b>
             {screen !== 'menu' && <>
               <span className="jg-lv">Nível {n}</span>
               <span><MapPin size={17} aria-hidden />{hud.done} de {level.posts.length}</span>
