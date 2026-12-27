@@ -244,6 +244,8 @@ export function montarMundo(cena: T.Scene, r: T.WebGLRenderer, L: Local) {
       if (chuva) { chuva.position.y = -((t / 1000) * 13) % 4.5; chuva.position.x = x * 0.6; }
       curva.value.set(dobra, 0.00013);
     },
+    /** Tudo da pista, e o que entra na segunda etapa do retrovisor: o trecho de trás e as construções. */
+    no: g, longe: (o: T.Object3D) => o === outro || setores.includes(o as T.Group),
     /** Para o retrovisor e as câmeras de frente: leva um dos trechos para trás da viatura enquanto a imagem é tirada. */
     olharAtras(v: boolean, leve = true) { /* só quando o trecho de cá ainda cobre a câmera: senão abriria um buraco ao lado dela */ if (bloco.position.z < 106) { outro.position.z += (v ? 2 : -2) * TRECHO; if (n) { setores[no(trecho + (v ? 1 : -1))].visible = false; const q = no(trecho + (v ? -1 : 1)), s = setores[q]; s.visible = true; s.position.z = outro.position.z; matos[1].visible = !semMato(L.setores![q]); } } if (leve) for (const m of pesadas) m.visible = !v; },
     fim() { cena.remove(g); g.traverse((o) => { const m = o as T.Mesh; m.geometry?.dispose(); for (const k of ([] as T.Material[]).concat(m.material ?? [])) { for (const v of Object.values(k)) if (v instanceof T.Texture) v.dispose(); k.dispose(); } }); sol.shadow.map?.dispose(); },
