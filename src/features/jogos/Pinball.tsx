@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, RotateCcw, Rocket } from 'lucide-react';
 import { BUMPERS, GATE, H, LETTERS, PIVOTS, R, SLINGS, W, WALLS, newTable, release, step, type Seg, type Table } from './pinball';
 import { play } from './sfx';
+import { aoPausar, emPausa, quieto, useJogando } from './pausa';
 import imgMesa from '@/assets/jogos/mesa.webp';
 
 const mesa = typeof Image === 'undefined' ? null : new Image();
@@ -69,6 +70,8 @@ export function Pinball() {
   const [hud, setHud] = useState({ score: 0, balls: 3, mult: 1, over: false });
   const [record, setRecord] = useState(read);
 
+  useJogando(!hud.over, true);
+
   const flip = (i: number, on: boolean) => { if (on && !table.current.press[i]) play('flip'); table.current.press[i] = on; };
   const pull = (on: boolean) => {
     if (on) { if (!table.current.live) table.current.charging = true; }
@@ -88,7 +91,7 @@ export function Pinball() {
     const loop = (now: number) => {
       const dt = Math.min(.033, (now - last) / 1000); last = now;
       const t = table.current;
-      if (!document.hidden) step(t, dt, play);
+      if (!quieto()) step(t, dt, play);
       const alvo = Math.max(0, Math.min(H - vista, t.y - vista * .5));
       cam += (alvo - cam) * Math.min(1, dt * 9);
       c.setTransform(k, 0, 0, k, 0, -(vista === H ? 0 : cam) * k);
@@ -109,7 +112,8 @@ export function Pinball() {
     const down = (e: KeyboardEvent) => { if (!e.repeat) key(e, true); else e.preventDefault(); };
     const up = (e: KeyboardEvent) => key(e, false);
     window.addEventListener('keydown', down); window.addEventListener('keyup', up);
-    return () => { cancelAnimationFrame(frame); media?.removeEventListener('change', fit); window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); };
+    const soltaPausa = aoPausar(() => { if (emPausa()) { table.current.press[0] = table.current.press[1] = false; table.current.charging = false; } });
+    return () => { soltaPausa(); cancelAnimationFrame(frame); media?.removeEventListener('change', fit); window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); };
   }, []);
   useEffect(() => {
     if (!hud.over || hud.score <= record) return;

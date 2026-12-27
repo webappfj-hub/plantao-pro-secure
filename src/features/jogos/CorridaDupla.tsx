@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ChevronLeft, ChevronRight, ChevronsUp, Footprints, OctagonMinus, Zap } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronsUp, Eye, Footprints, OctagonMinus, Zap } from 'lucide-react';
+import { carregarBracos, guiar, type Bracos } from './bracos';
+import { criarCabine } from './cabine';
 import { reflexos, type Carro } from './carros3d';
 import { criarCambio } from './cambio';
 import { cronometro, DIFICULDADE, EQUIPES, guiarRivais, largar, LINHA, mapa, naVolta, tabela, tracado, VOLTA } from './circuito';
@@ -7,27 +9,35 @@ import { contato, criarDisputa, rodopio } from './disputa';
 import { criarDuelo, LEVANTA, TOMBO, type Lance } from './duelo';
 import { carregarMeu, carregarRivais, criarPortico, etiqueta, type Escolha } from './frotaCorrida';
 import { CARROS, CIDADE, MOTOS, nomesRivais, PROVAS } from './garagem';
+import type { Leitura } from './lcd';
 import { criarMotor } from './motor';
 import { criarPista } from './pista';
+import { aoPausar, emPausa, quieto } from './pausa';
 import { distancia, emVoltas, julgar, tempoFora, volteia, voltasDe } from './derrota';
 import { CENARIOS } from './cenarios';
 import { montarMundo } from './mundo3d';
 import { criarPiloto, PARADO } from './pilotagem';
+import type { Postura } from './piloto';
 import { play } from './sfx';
 import { criarPalco, LEVE, pintar, T } from './tres';
 
-type Rodante = Omit<Carro, 'rodas'> & { rodas: { e: T.Object3D; w: T.Object3D; frente: boolean }[]; chutar?: (lado: number) => void; pender?: (lado: number, baixo: number) => void; corrente?: { anda: (d: number, raio: number) => void } | null };
+type Rodante = Omit<Carro, 'rodas'> & { rodas: { e: T.Object3D; w: T.Object3D; frente: boolean }[]; quem?: T.Mesh | null; painel?: ((k: Leitura) => void) | null; postura?: Postura; chutar?: (lado: number) => void; pender?: (lado: number, baixo: number) => void; corrente?: { anda: (d: number, raio: number) => void } | null };
 type Acao = 'esq' | 'dir' | 'gas' | 'nitro' | 'freio';
 export type Linhas = ReturnType<typeof tabela>;
 const MEIA = 7.4, CSS = ['#ffc93c', '#5aa2ff'];
 /** Jogador 1 nas setas, jogador 2 nas letras. Pela posição da tecla, para valer em qualquer teclado. */
 const AVISE = matchMedia('(pointer: coarse)').matches ? ['Segure o acelerador para andar', 'Segure o acelerador para andar'] : ['Segure a seta para cima para acelerar', 'Segure W para acelerar'];
 const TECLAS: Record<string, [number, Acao | 'empurra']> = { ArrowLeft: [0, 'esq'], ArrowRight: [0, 'dir'], ArrowUp: [0, 'gas'], ArrowDown: [0, 'freio'], Enter: [0, 'nitro'], NumpadEnter: [0, 'nitro'], Period: [0, 'empurra'], Slash: [0, 'empurra'], KeyA: [1, 'esq'], KeyD: [1, 'dir'], KeyW: [1, 'gas'], Space: [1, 'nitro'], KeyS: [1, 'freio'], KeyF: [1, 'empurra'] };
+/** Cada um troca a própria visão: vírgula para o jogador 1, C para o jogador 2. */
+const OLHAR: Record<string, number> = { Comma: 0, KeyC: 1 }, KEY_OLHAR = 'plantaopro_corrida_dupla_visao';
+const lerOlhar = (): [boolean, boolean] => { try { const v = localStorage.getItem(KEY_OLHAR) ?? '11'; return [v[0] !== '0', v[1] !== '0']; } catch { return [true, true]; } };
 const deita = (t: number) => (!t ? 0 : t < 0.4 ? (t / 0.4) ** 2 : t < TOMBO ? 1 : Math.max(0, 1 - (t - TOMBO) / (LEVANTA - TOMBO)));
 
 /** Corrida de dois jogadores no mesmo aparelho, com a tela dividida, contra os cinco rivais do computador. */
 export function CorridaDupla({ fase, voltas, nivel, escolhas, nomes, aoFim, children }: { fase: number; voltas: number; nivel: number; escolhas: [Escolha, Escolha]; nomes: [string, string]; aoFim: (linhas: Linhas, melhorVolta: number) => void; children?: ReactNode }) {
   const canvas = useRef<HTMLCanvasElement>(null), lados = useRef<(HTMLElement | null)[]>([null, null]), comandos = useRef([{ ...PARADO }, { ...PARADO }]), empurrar = useRef((_: number) => {}), fimRef = useRef(aoFim); fimRef.current = aoFim;
+  const [dentro, setDentro] = useState(lerOlhar), dentroRef = useRef(dentro); dentroRef.current = dentro;
+  const trocarOlhar = useRef((_: number) => {}); trocarOlhar.current = (i) => { const n: [boolean, boolean] = [...dentro]; n[i] = !n[i]; setDentro(n); try { localStorage.setItem(KEY_OLHAR, n.map(Number).join('')); } catch { /* vale até fechar */ } };
   const [pronto, setPronto] = useState(false), [erro, setErro] = useState(false), motos = escolhas[0].moto, prova = PROVAS[fase];
 
   useEffect(() => {
@@ -42,16 +52,20 @@ export function CorridaDupla({ fase, voltas, nivel, escolhas, nomes, aoFim, chil
     const farol = new T.SpotLight(0xfff2d8, escuro ? (motos ? 260 : 520) : 0, 80, 0.46, 0.85, 1.45); cena.add(farol, farol.target);
     const rivais = largar(vel, fase, DIFICULDADE[nivel].ritmo, nomesRivais(motos ? MOTOS : CARROS, q1, LEVE)), disputa = motos ? null : criarDisputa(nivel);
     const J = escolhas.map((e, i) => ({
-      i, nome: nomes[i], ve: e.q, motor: criarMotor(e.q.id, { pan: i ? -0.55 : 0.55, volume: 0.75 }), cx: criarCambio(e.q.id), duelo: motos ? criarDuelo(fase) : null, camera: new T.PerspectiveCamera(56, 1, 0.05, 260), cam: new T.Vector3(i ? 4 : -4, 1.4, 6), olhar: new T.Vector3(0, 1, -4), camX: 0, giro: 0, inclina: 0, empina: 0, tremor: 0, recado: 0, pos: 6 + i, volta: 1, inicio: 0, melhor: 0, colado: 0, visto: 0, /** Perdeu: saiu da corrida e só assiste. */ fora: false, parado: 0, levou: 0,
+      i, nome: nomes[i], ve: e.q, motor: criarMotor(e.q.id, { pan: i ? -0.55 : 0.55, volume: 0.75 }), cx: criarCambio(e.q.id), duelo: motos ? criarDuelo(fase) : null, camera: new T.PerspectiveCamera(56, 1, 0.05, 260), cam: new T.Vector3(i ? 4 : -4, 1.4, 6), olhar: new T.Vector3(0, 1, -4), camX: 0, giro: 0, inclina: 0, /** Na visão de quem dirige: volante, balanço, mãos no guidão e a cabine do carro. */ leme: 0, rolagem: 0, gas: 0, aperta: 0, troca: 0, marcha: 1, bracos: null as Bracos | null, olho: new T.PerspectiveCamera(62, 1, 0.05, 260), cabine: motos ? null : criarCabine('corrida', escuro, !!cn.chuva, prova.unidade, e.q.cores[e.cor].hex), empina: 0, tremor: 0, recado: 0, pos: 6 + i, volta: 1, inicio: 0, melhor: 0, colado: 0, visto: 0, /** Perdeu: saiu da corrida e só assiste. */ fora: false, parado: 0, levou: 0,
       p: criarPiloto({ vel, esc, giro: e.q.giro, nitro: e.q.nitro, duas: motos, maxima: e.q.categoria === 'Bicicletas' ? 0.62 : 0.84, chuva: !!cn.chuva, x: i ? 1.8 : -1.8, curvaDe: (s) => tracado(s, fase) * curvatura }), no: null as Rodante | null,
       partes: Object.fromEntries(Array.from(lados.current[i]?.querySelectorAll<HTMLElement>('[data-k]') ?? []).map((el) => [el.dataset.k!, el])),
     }));
     type Jogador = (typeof J)[number];
+    for (const { cabine } of J) if (cabine) { cabine.cena.environment = cena.environment; cabine.cena.environmentIntensity = escuro ? 0.16 : 0.45; }
     const outro = (j: Jogador) => J[1 - j.i], frota: Rodante[] = [];
     let vivo = true, quadro = 0, antes = performance.now(), largada = 3.2, contagem = 4, tempo = 0, espera = 0, acabou = false, carregou = false;
-    void Promise.all([carregarMeu(escolhas[0], false, nomes[0]), carregarMeu(escolhas[1], true, nomes[1]), carregarRivais(escolhas[0])]).then(([a, b, rs]) => {
+    void Promise.all([carregarMeu(escolhas[0], false, nomes[0]), carregarMeu(escolhas[1], true, nomes[1]), carregarRivais(escolhas[0]),
+      // Braços de quem dirige; sem eles a corrida abre do mesmo jeito.
+      ...J.map((j) => (motos ? carregarBracos(escolhas[j.i].q.passeio ? (j.i ? 0x8d1f28 : 0x1d2a44) : j.i ? 0x1758b8 : 0xc98f08).then((b) => { if (vivo) j.bracos = b; else b.fechar(); }).catch(() => undefined) : j.cabine?.pronta)),
+    ]).then(([a, b, rs]) => {
       if (!vivo) return;
-      [a, b].forEach((m, i) => { const c = m.novo() as Rodante; c.no.add(etiqueta(nomes[i], CSS[i])); cena.add(c.no); J[i].no = c; });
+      [a, b].forEach((m, i) => { const c = m.novo() as Rodante; c.no.add(etiqueta(nomes[i], CSS[i])); cena.add(c.no); J[i].no = c; const b = J[i].bracos; if (b) { b.material.envMapIntensity = escuro ? 0.35 : 0.8; b.no.visible = false; c.casca.add(b.no); } });
       rs.forEach((c, i) => { c.no.add(etiqueta(rivais[i].nome, EQUIPES[i].css)); cena.add(c.no); frota.push(c as Rodante); });
       carregou = true; antes = performance.now(); setPronto(true);
     }).catch(() => { if (vivo) setErro(true); });
@@ -83,7 +97,7 @@ export function CorridaDupla({ fase, voltas, nivel, escolhas, nomes, aoFim, chil
       else lances(j, [d.empurrar(rivais, j.p.x)]);
     };
     const tecla = (e: KeyboardEvent, v: boolean) => { const a = TECLAS[e.code]; if (!a || (acabou && (e.code.endsWith('Enter') || e.code === 'Space'))) return; e.preventDefault(); const c = comandos.current[a[0]]; if (a[1] === 'empurra') { if (v && !e.repeat) empurrar.current(a[0]); return; } c[a[1]] = v; if (v && a[1] === 'esq') c.ultima = -1; if (v && a[1] === 'dir') c.ultima = 1; };
-    const desce = (e: KeyboardEvent) => tecla(e, true), sobe = (e: KeyboardEvent) => tecla(e, false), soltar = () => { comandos.current.forEach((c) => Object.assign(c, PARADO)); }; soltar();
+    const desce = (e: KeyboardEvent) => { const i = OLHAR[e.code]; if (i !== undefined) { if (!e.repeat && !acabou) trocarOlhar.current(i); return; } tecla(e, true); }, sobe = (e: KeyboardEvent) => tecla(e, false), soltar = () => { comandos.current.forEach((c) => Object.assign(c, PARADO)); }; soltar();
     window.addEventListener('keydown', desce); window.addEventListener('keyup', sobe); window.addEventListener('blur', soltar);
 
     const colocacao = (j: Jogador) => 1 + rivais.filter((o) => (j.p.fim !== null ? o.fim !== null && o.fim < j.p.fim : o.s > j.p.s)).length + (outro(j).p.fim !== null && (j.p.fim === null || outro(j).p.fim! < j.p.fim) ? 1 : j.p.fim === null && outro(j).p.s > j.p.s ? 1 : 0);
@@ -158,6 +172,8 @@ export function CorridaDupla({ fase, voltas, nivel, escolhas, nomes, aoFim, chil
         const { p, no: c, duelo } = j; if (!c) continue;
         j.camX += (p.x * (motos ? 0.94 : 0.8) + (motos ? p.vx * 0.13 : 0) - j.camX) * Math.min(1, dt * (motos ? 8 : 5));
         j.giro += (-p.vx * 0.021 - p.curva * 0.04 - p.desliza * (motos ? 0.2 : 0.36) - j.giro) * Math.min(1, dt * 9); j.inclina += ((motos ? Math.max(-0.76, Math.min(0.76, -p.deita * 0.8 - p.curva * 0.2 * Math.min(1.4, (p.vel / vel) ** 2))) : p.vx * 0.006) - j.inclina) * Math.min(1, dt * 12);
+        const c0 = comandos.current[j.i], anda = Math.min(1, p.vel / 20); j.leme += ((vai && !j.fora ? Number(c0.dir) - Number(c0.esq) : 0) - j.leme) * Math.min(1, dt * 7); j.rolagem += (p.vx * 0.13 + p.curva * 0.9 * anda - j.rolagem) * Math.min(1, dt * 5);
+        if (motos) { const m = j.cx.marcha; if (m !== j.marcha) { j.marcha = m; j.troca = 1; } j.troca = Math.max(0, j.troca - dt * 4.5); j.gas += ((!vai || p.freia || p.solto ? 0 : p.turbo ? 1 : 0.6) - j.gas) * Math.min(1, dt * 9); j.aperta += ((p.freia ? 1 : 0) - j.aperta) * Math.min(1, dt * 12); }
         j.empina += ((!vai || p.tombo ? 0 : p.freia && p.vel > 8 ? -0.05 : p.turbo ? 0.12 * Math.max(0, 1 - Math.abs(j.inclina) * 2) : 0) - j.empina) * Math.min(1, dt * 5);
         c.no.rotation.y = j.giro + rodopio(p.roda) * p.ladoRoda * (motos ? 0.5 : 1); c.casca.rotation.set(motos ? j.empina : p.freia && p.vel > 3 ? -0.026 : p.turbo ? 0.02 : 0, 0, j.inclina); c.casca.position.y = (motos ? 0.7 * Math.abs(Math.sin(j.empina)) : 0) + Math.sin(p.s * 0.9) * 0.008 * Math.min(1, p.vel / 20);
         if (duelo) { const q = deita(p.tombo); if (q) { c.casca.rotation.z = -p.ladoTombo * 1.32 * q; c.casca.position.y += 0.2 * q; c.no.rotation.y -= p.ladoTombo * 0.9 * q; } c.chutar?.(duelo.chute > 0 ? duelo.ladoChute : 0); c.pender?.(-j.inclina * 0.3, p.turbo ? 0.1 : 0.02); }
@@ -176,12 +192,25 @@ export function CorridaDupla({ fase, voltas, nivel, escolhas, nomes, aoFim, chil
     };
     const pista = mapa(fase), marcas = Object.fromEntries(Array.from(cv.parentElement!.querySelectorAll<SVGElement>('[data-m]')).map((e) => [e.dataset.m!, e]));
     const pCam = new T.Vector3(), pOl = new T.Vector3();
+    /** Olhos de quem dirige: no capacete da moto ou no banco do carro. */
+    const deDentro = (j: Jogador, c: Rodante, t: number, dt: number, aspecto: number) => {
+      const { p, olho } = j, estreito = aspecto < 1.25, viva = Math.min(1, p.vel / 20), kmh = largada <= 0 ? Math.round((p.vel / (vel + 15 * esc)) * maximo(j.ve)) : 0;
+      if (j.cabine) olho.position.set(p.x - 0.36 - j.rolagem * 0.012, (j.ve.olho ?? 1.3) + Math.sin(p.s * 0.9) * 0.006 * viva, -0.2 + (p.turbo ? 0.04 : p.freia ? -0.07 : 0)); else { c.no.updateMatrixWorld(true); olho.position.copy(c.quem!.geometry.userData.olhos as T.Vector3); c.casca.localToWorld(olho.position); olho.position.y += estreito ? 0.16 : 0.04; olho.position.z += estreito ? 0.72 : 0.34; }
+      const e = olho.position, x = e.x + p.vx * (motos ? 0.3 : 0.42) + p.curva * 1.5, y = e.y - (motos ? (estreito ? 6.6 : 7.4) : 2.1) - (p.freia ? 0.38 : 0), z = e.z - 20; if (j.tremor > 0) { e.x += (Math.random() - 0.5) * j.tremor * 0.16; e.y += (Math.random() - 0.5) * j.tremor * 0.1; }
+      olho.lookAt(x, y, z); olho.rotation.z += motos ? j.inclina * 0.5 : -p.vx * 0.0022 - p.curva * 0.012;
+      const fov = (motos ? (estreito ? 80 : 74) : estreito ? 72 : 62) + (p.turbo ? 7 : 0) + Math.min(1, p.vel / (vel + 18)) ** 2 * 4; olho.fov += (fov - olho.fov) * Math.min(1, dt * 3.2); olho.aspect = aspecto; olho.updateProjectionMatrix();
+      const volta = naVolta(p.s, voltas), marcha = largada <= 0 ? j.cx.marcha : 0;
+      if (!j.cabine) { c.painel?.({ mil: j.cx.mil, vel: kmh, giro: Math.min(1, j.cx.giro), marcha, tanque: p.nitro, metros: p.s, aviso: `${j.pos}º`, turbo: p.turbo, freio: p.freia }); return; }
+      const carros = [...rivais.map((o) => ({ ...o, z: volteia(o.s - p.s) }))], k = outro(j), frente = [...carros.map((o) => ({ x: o.x, d: o.z })), ...(k.fora ? [] : [{ x: k.p.x, d: volteia(k.p.s - p.s) }])].sort((a, b) => Math.abs(a.d) - Math.abs(b.d))[0];
+      j.cabine.mover({ metros: p.s, marcha: Math.max(1, marcha), giro: Math.min(1, j.cx.giro), mil: j.cx.mil, kmh, volta: j.leme, vx: p.vx, vel: largada <= 0 ? p.vel : 0, topo: vel + 18, nitro: p.nitro, vida: p.vida, sirene: false, bate: 0, turbo: p.turbo, freia: p.freia, x: p.x, alvo: frente, corrida: { pos: j.pos, ...volta, voltas }, carros, obras: [], cerco: 0, salto: 0, rolagem: j.rolagem, tremor: j.tremor, aspecto, fov: olho.fov }, dt, t);
+      j.cabine.espelho(r, cena, mundo, p.x);
+    };
     /** Monta a cena em volta de um jogador e desenha só a parte dele. */
     const ver = (j: Jogador, t: number, dt: number, x0: number, y0: number, w: number, h: number) => {
-      const { p, camera } = j, vai = largada <= 0, z = (s: number) => -volteia(s - p.s), alto = w / h < 1 ? 1 : 0;
-      mundo.mover(p.s, j.camX, t, p.curva * 0.0011);
-      for (const k of J) if (k.no) { const zz = z(k.p.s); k.no.no.visible = k === j || !k.fora && (zz > -135 && zz < 6); k.no.no.position.set(k.p.x, 0, zz); const e = k.no.no.getObjectByName('nome') as T.Sprite; e.visible = k !== j; e.material.opacity = Math.max(0, Math.min(1, (-zz - 4) / 5)); }
-      frota.forEach((c, i) => { const o = rivais[i], d = volteia(o.s - p.s); c.no.visible = d < 135 && d > (motos && Math.abs(o.x - j.cam.x) < 1.8 ? -1.9 : -15); c.no.position.set(o.x, 0, -d); (c.no.getObjectByName('nome') as T.Sprite).material.opacity = Math.max(0, Math.min(1, (d - 6) / 5)); });
+      const { p, camera, no: c } = j, vai = largada <= 0, dentro = dentroRef.current[j.i] && largada < 0.75 && !j.fora && p.fim === null && !acabou && !!c && (!!j.cabine || !!c.quem), z = (s: number) => -volteia(s - p.s), alto = w / h < 1 ? 1 : 0;
+      mundo.mover(p.s, dentro ? p.x : j.camX, t, p.curva * 0.0011);
+      for (const k of J) if (k.no) { const zz = z(k.p.s); const eu = dentro && k === j; k.no.no.visible = k === j ? !(eu && k.cabine) : !k.fora && zz > -135 && zz < (dentro ? 60 : 6); if (k.no.quem) { k.no.quem.geometry.setDrawRange(0, eu ? k.no.quem.geometry.userData.frente : Infinity); for (const o of k.no.quem.children) o.visible = !eu; } if (k.bracos) { k.bracos.no.visible = eu; if (eu && k.no.postura) guiar(k.bracos, k.no.postura, { gas: k.gas, freio: k.aperta, troca: Math.sin(k.troca * Math.PI), pende: k.inclina, salto: Math.sin(t / 60) * 0.0012 * Math.min(1, p.vel / 20) }); } k.no.no.position.set(k.p.x, 0, zz); const e = k.no.no.getObjectByName('nome') as T.Sprite; e.visible = k !== j; e.material.opacity = Math.max(0, Math.min(1, (-zz - 4) / 5)); }
+      frota.forEach((c, i) => { const o = rivais[i], d = volteia(o.s - p.s); c.no.visible = d < 135 && d > (dentro ? -60 : motos && Math.abs(o.x - j.cam.x) < 1.8 ? -1.9 : -15); c.no.position.set(o.x, 0, -d); (c.no.getObjectByName('nome') as T.Sprite).material.opacity = Math.max(0, Math.min(1, (d - 6) / 5)); });
       for (const g of po) { g.o.visible = g.t > 0; g.o.position.set(g.x, 0.3, z(g.s)); } for (const g of fagulha) { g.o.visible = g.t > 0; g.o.position.set(g.x, g.y, z(g.s)); }
       const ss = ((p.s - LINHA) % VOLTA + VOLTA) % VOLTA; let zp = ss < 40 ? -ss : VOLTA - ss; if (p.s < LINHA) zp = LINHA - p.s; portico.visible = zp < 150; portico.position.z = -zp;
       farol.position.set(p.x, 0.95, motos ? -0.9 : -2.4); farol.target.position.set(p.x + p.vx * 0.5 + p.curva * 3, 0, -30);
@@ -191,18 +220,21 @@ export function CorridaDupla({ fase, voltas, nivel, escolhas, nomes, aoFim, chil
       const q = 1 - Math.exp(-dt * (vai ? (motos ? 12 : 8) : 3.2)); j.cam.lerp(pCam, q); j.olhar.lerp(pOl, q); camera.position.copy(j.cam); if (j.tremor > 0) { camera.position.x += (Math.random() - 0.5) * j.tremor * 0.5; camera.position.y += (Math.random() - 0.5) * j.tremor * 0.3; }
       camera.lookAt(j.olhar); if (vai) camera.rotation.z += motos ? j.inclina * 0.2 : -p.vx * 0.0034 - p.curva * 0.012;
       const fov = 54 + alto * 6 + (p.turbo ? 11 : p.embalo > 0 ? 7 : 0) + Math.min(1, p.vel / (vel + 18)) ** 2 * 8; camera.fov += (fov - camera.fov) * Math.min(1, dt * 3.2); camera.aspect = w / h; camera.updateProjectionMatrix();
-      r.setViewport(x0, y0, w, h); r.setScissor(x0, y0, w, h); r.render(cena, camera);
+      if (dentro) deDentro(j, c!, t, dt, w / h);
+      r.setViewport(x0, y0, w, h); r.setScissor(x0, y0, w, h); r.render(cena, dentro ? j.olho : camera);
+      if (dentro && j.cabine) { r.autoClear = false; r.clearDepth(); r.render(j.cabine.cena, j.cabine.camera); r.autoClear = true; }
+      const lado = lados.current[j.i]; if (lado) lado.dataset.dentro = String(dentro);
     };
     const loop = (t: number) => {
-      quadro = requestAnimationFrame(loop); const dt = document.hidden ? 0 : Math.min(0.05, Math.max(0, (t - antes) / 1000)); antes = t; if (!carregou) return;
+      quadro = requestAnimationFrame(loop); const dt = quieto() ? 0 : Math.min(0.05, Math.max(0, (t - antes) / 1000)); antes = t; if (!carregou || emPausa()) return;
       if (!acabou && dt) passo(dt); animar(t, dt);
       // Lado a lado na tela larga, um em cima do outro na tela em pé. O jogador 2 fica à esquerda, do lado das letras do teclado.
       const W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return; r.setScissorTest(true);
       if (W >= H) { ver(J[1], t, dt, 0, 0, W / 2, H); ver(J[0], t, dt, W / 2, 0, W / 2, H); } else { ver(J[1], t, dt, 0, H / 2, W, H / 2); ver(J[0], t, dt, 0, 0, W, H / 2); }
     };
-    const oculto = () => { if (document.hidden) for (const j of J) j.motor.atualizar(0, false, 0); }; document.addEventListener('visibilitychange', oculto);
+    const oculto = () => { if (quieto()) for (const j of J) if (!j.fora) j.motor.atualizar(0, false, 0); }, soltaPausa = aoPausar(() => { if (!emPausa()) return; soltar(); oculto(); som.calar(); }); document.addEventListener('visibilitychange', oculto);
     quadro = requestAnimationFrame(loop);
-    return () => { vivo = false; cancelAnimationFrame(quadro); empurrar.current = () => {}; som.parar(); for (const j of J) j.motor.parar(); window.removeEventListener('keydown', desce); window.removeEventListener('keyup', sobe); window.removeEventListener('blur', soltar); document.removeEventListener('visibilitychange', oculto); semReflexo(); mundo.fim(); palco.fechar(); };
+    return () => { soltaPausa(); vivo = false; cancelAnimationFrame(quadro); empurrar.current = () => {}; som.parar(); for (const j of J) j.motor.parar(); window.removeEventListener('keydown', desce); window.removeEventListener('keyup', sobe); window.removeEventListener('blur', soltar); document.removeEventListener('visibilitychange', oculto); for (const j of J) { j.cabine?.fechar(); j.bracos?.fechar(); } semReflexo(); mundo.fim(); palco.fechar(); };
     // Cada corrida monta a tela de novo; as escolhas só mudam no menu.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -215,7 +247,7 @@ export function CorridaDupla({ fase, voltas, nivel, escolhas, nomes, aoFim, chil
       {(!pronto || erro) && <div className="pg-carrega" role="status">{erro ? 'Este aparelho não conseguiu abrir o jogo em 3D.' : motos ? 'Preparando as motos…' : 'Preparando os carros…'}</div>}
       {[1, 0].map((i) => (
         <section key={i} className="pd-lado" data-j={i + 1} ref={(e) => { lados.current[i] = e; }} aria-label={nomes[i]} style={{ '--cor': CSS[i] } as React.CSSProperties}>
-          <header><b><span data-k="pos">{6 + i}</span>º</b><div><strong>{nomes[i]}</strong><span>Volta <b data-k="volta">1</b>/{voltas}</span></div></header>
+          <header><b><span data-k="pos">{6 + i}</span>º</b><div><strong>{nomes[i]}</strong><span>Volta <b data-k="volta">1</b>/{voltas}</span></div>{!children && <button type="button" className="pd-olhar" tabIndex={-1} aria-label={`${nomes[i]}: ${dentro[i] ? 'ver de fora' : 'ver como quem dirige'}`} onPointerDown={(e) => { e.preventDefault(); trocarOlhar.current(i); }} onContextMenu={(e) => e.preventDefault()}><Eye size={18} /><span>{dentro[i] ? 'Dentro' : 'Fora'}</span><kbd>{i ? 'C' : ','}</kbd></button>}</header>
           <p className="pd-vao" data-k="vao" />
           <b className="pd-aviso" data-k="aviso" />
           <div className="pd-perdeu" data-k="perdeu" data-on="false" role="status"><strong>{nomes[i]}, você perdeu</strong><p data-k="motivo" /><p data-k="segue" /></div>

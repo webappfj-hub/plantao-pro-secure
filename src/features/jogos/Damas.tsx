@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { BookOpen, Crown, LockOpen, Monitor, RotateCcw, Scale, Users } from 'lucide-react';
 import { play as sfx } from './sfx';
+import { useJogando, usePausa } from './pausa';
 import { bestMove, capturasDe, empate, jogar, legalMoves, novaPartida, type Move, type Side } from './damas';
 
 const LEVELS = [['Recruta', 2], ['Agente', 4], ['Comandante', 6]] as const;
@@ -45,6 +46,8 @@ export function Damas() {
   const moves = useMemo(() => legalMoves(board, turn, livre), [board, turn, livre]);
   const igual = useMemo(() => empate(jogo), [jogo]);
   const fim = !moves.length ? (turn === 1 ? 'perdeu' : 'venceu') : igual ? 'empate' : null;
+  const pausa = usePausa();
+  useJogando(!escolhe && !fim);
   const meu = (dupla || turn === 1) && !escolhe && !fim && !anda;
   const mine = meu ? moves : [];
   const captura = !livre && (mine[0]?.taken.length ?? 0) > 0;
@@ -55,10 +58,10 @@ export function Damas() {
 
   // Computador: pensa depois que a peça do jogador parou.
   useEffect(() => {
-    if (dupla || escolhe || turn !== -1 || fim || anda) return;
+    if (dupla || escolhe || turn !== -1 || fim || anda || pausa) return;
     const t = window.setTimeout(() => { const m = bestMove(board, -1, depth, livre); if (m) iniciar(m, 0); }, 420);
     return () => window.clearTimeout(t);
-  }, [turn, board, depth, livre, fim, anda, dupla, escolhe]);
+  }, [turn, board, depth, livre, fim, anda, dupla, escolhe, pausa]);
 
   // Cada salto dura um passo; no último, o lance vale no tabuleiro.
   useEffect(() => {

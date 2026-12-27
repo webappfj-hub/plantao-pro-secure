@@ -1,4 +1,5 @@
 import { soar } from '@/lib/som';
+import { quieto } from './pausa';
 import { disparos, roncoDe } from './roncos';
 import { isMuted, mixer } from './sfx';
 
@@ -63,7 +64,7 @@ export function criarMotor(id: string, { viatura = false, pan = 0, volume = 1 }:
     /** v vai de 0 (parado) a 1 (turbo); derrapa de 0 a 1. */
     atualizar(v: number, comTurbo: boolean, derrapa: number, freio = 0, caixa?: { giro: number; marcha: number; corta: boolean; afoga: boolean; acelera: boolean }) {
       if (!fontes.length) return;
-      alvo(geral.gain, isMuted() || document.hidden ? 0 : volume, 0.05);
+      alvo(geral.gain, isMuted() || quieto() ? 0 : volume, 0.05);
       const marcha = caixa?.marcha ?? Math.min(3, Math.floor(v * 4)), giro = caixa?.giro ?? Math.min(1, v * 4 - marcha);
       if (marcha !== marchaAntes) { if (marcha > marchaAntes && queima && marcha > 1) soar(m, 'marcha', 1, 1, geral); marchaAntes = marcha; }
       // Turbo: a pressão entra com um sopro que sobe e, ao soltar, a válvula alivia.

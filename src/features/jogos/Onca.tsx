@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { EDGES, POINTS, apply, best, moves, start, winner, type Game, type Move } from './onca';
 import { play } from './sfx';
+import { useJogando, usePausa } from './pausa';
 import imgOnca from '@/assets/jogos/onca.webp';
 import imgAgente from '@/assets/jogos/agente.webp';
 
@@ -25,7 +26,8 @@ export function Onca() {
   const [depth, setDepth] = useState<number>(3);
   const [game, setGame] = useState(start);
   const [sel, setSel] = useState<number | null>(null);
-  const win = winner(game);
+  const win = winner(game), pausa = usePausa();
+  useJogando(!win);
   const deitado = useDeitado();
   const X = (i: number) => 50 + POINTS[i][deitado ? 1 : 0] * (deitado ? 90 : 100);
   const Y = (i: number) => 50 + POINTS[i][deitado ? 0 : 1] * (deitado ? 100 : 90);
@@ -37,11 +39,13 @@ export function Onca() {
 
   const run = (m: Move) => { play(m.taken.length ? 'take' : 'move'); setGame(apply(game, m)); setSel(null); };
   useEffect(() => {
-    if (win) { play(win === side ? 'win' : 'lose'); return; }
-    if (game.turn === side) return;
+    if (win) play(win === side ? 'win' : 'lose');
+  }, [game, side, depth]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (win || pausa || game.turn === side) return;
     const t = window.setTimeout(() => { const m = best(game, depth); if (m) run(m); }, 650);
     return () => window.clearTimeout(t);
-  }, [game, side, depth]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [game, side, depth, pausa]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const reset = (s = side) => { setSide(s); setGame(start()); setSel(null); };
   const tap = (i: number) => {
