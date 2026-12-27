@@ -3,9 +3,11 @@ import capaPerseguicao from '@/assets/jogos2/capa.webp';
 import central from '@/assets/hero-command.webp';
 import corredor from '@/assets/institutional-banner-bg.webp';
 import equipes from '@/assets/home-background.webp';
+import francBracos from '@/assets/jogos2/franc-bracos.webp';
+import francPose from '@/assets/jogos2/franc-pose.webp';
 import logoSrc from '@/assets/logo-plantao-pro.webp';
 import qrSvg from '@/assets/qr-assinatura.svg?raw';
-import { T, pintar } from './tres';
+import { T, pintar, tex } from './tres';
 
 /** Propagandas da casa, com fotos do próprio site. Servem de cartaz na parede e de outdoor na estrada. */
 interface Anuncio { foto?: string; titulo: string[]; texto: string; cor: string; tinta?: string }
@@ -46,6 +48,25 @@ export function anuncio(n: number, w: number, h: number) {
   return t;
 }
 
+/** Outdoor do patrocinador, com a pessoa recortada saindo do canto direito. Deitado, na proporção 2:1. */
+export function patrocinio(n: number, w: number, h: number) {
+  const claro = n % 2 === 1, desenha = (c: CanvasRenderingContext2D, img?: HTMLImageElement) => {
+    c.fillStyle = claro ? '#f1b51c' : '#121a28'; c.fillRect(0, 0, w, h); c.fillStyle = claro ? '#14285a' : '#b3202a'; c.beginPath(); c.moveTo(w * 0.7, 0); c.lineTo(w, 0); c.lineTo(w, h); c.lineTo(w * 0.52, h); c.fill();
+    // Na versão clara a foto fica presa à faixa azul, e o braço aberto sai de trás do amarelo.
+    if (img) { const corte = claro ? 0.62 : 1, ih = h * 0.94, iw = (img.width * ih) / (img.height * corte); c.save(); if (claro) c.clip(); c.drawImage(img, 0, 0, img.width, img.height * corte, claro ? w * 0.79 - iw * 0.52 : w * 0.985 - iw, h - ih, iw, ih); c.restore(); }
+    c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.fillStyle = claro ? '#14285a' : '#ffc22e'; c.font = `800 ${h * 0.1}px ${FONTE}`; c.fillText('Patrocínio', w * 0.05, h * 0.23); c.fillStyle = claro ? '#10131a' : '#fff'; c.font = `italic 900 ${h * 0.32}px ${FONTE}`; c.fillText('Franc', w * 0.045, h * 0.54, w * 0.42); c.fillText("D'nis", w * 0.045, h * 0.85, w * 0.42);
+  };
+  const t = pintar(w, h, (c) => desenha(c)); t.anisotropy = 8;
+  void foto(claro ? francBracos : francPose).then((i) => { desenha((t.image as HTMLCanvasElement).getContext('2d')!, i); t.needsUpdate = true; }).catch(() => {});
+  return t;
+}
+
+/** Figura recortada em tamanho natural, em pé na beira da pista. */
+export function totem(escuro: boolean) {
+  const alto = 1.8, map = tex(francBracos), m = new T.MeshStandardMaterial({ map, alphaTest: 0.5, side: T.DoubleSide, roughness: 0.9, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: escuro ? 0.4 : 0.15 }), g = new T.Group();
+  const p = new T.Mesh(new T.PlaneGeometry((alto * 560) / 583, alto), m); p.position.y = alto / 2; p.castShadow = true; g.add(p); return g;
+}
+
 /** Assinatura pintada com estêncil na alvenaria. */
 export const estencil = () => pintar(768, 300, (c) => {
   c.fillStyle = '#12294f'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 44px ${FONTE}`; c.fillText('Desenvolvido por', 384, 66); c.font = `900 122px ${FONTE}`; c.fillText('Franc Denis', 384, 158, 740); c.fillStyle = '#d98a00'; c.fillRect(90, 236, 588, 10);
@@ -54,8 +75,8 @@ export const estencil = () => pintar(768, 300, (c) => {
 });
 
 /** Outdoor com estrutura, para a beira da estrada. */
-export function outdoor(n: number, larg: number, alto: number, topo: number, escuro: boolean) {
-  const g = new T.Group(), ferro = new T.MeshStandardMaterial({ color: 0x4c535c, roughness: 0.6, metalness: 0.5 }), map = anuncio(n, 1024, Math.round((1024 * alto) / larg));
+export function outdoor(n: number, larg: number, alto: number, topo: number, escuro: boolean, arte = anuncio) {
+  const g = new T.Group(), ferro = new T.MeshStandardMaterial({ color: 0x4c535c, roughness: 0.6, metalness: 0.5 }), map = arte(n, 1024, Math.round((1024 * alto) / larg));
   const face = new T.MeshStandardMaterial({ map, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: escuro ? 0.55 : 0.12, roughness: 0.7 });
   const p = new T.Mesh(new T.BoxGeometry(larg, alto, 0.16), [ferro, ferro, ferro, ferro, face, ferro]); p.position.y = topo - alto / 2; g.add(p);
   if (topo > alto + 0.5) for (const q of [-1, 1]) { const m = new T.Mesh(new T.CylinderGeometry(0.11, 0.14, topo - alto * 0.5, 9), ferro); m.position.set(q * larg * 0.3, (topo - alto * 0.5) / 2, -0.2); g.add(m); }

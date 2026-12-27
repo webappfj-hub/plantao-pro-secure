@@ -4,8 +4,9 @@ import caminhonete from '@/assets/jogos2/of-caminhonete.webp';
 import van from '@/assets/jogos2/of-van.webp';
 import suv from '@/assets/jogos2/of-suv.webp';
 import motoPolicia from '@/assets/jogos2/mt-policia.webp';
+import retrato from '@/assets/jogos2/franc-retrato.webp';
 import { CENARIOS, type CenarioId } from './cenarios';
-import { CARROS, fotoDe, mesmaCor, MOTOS, paisagem, PROVAS } from './garagem';
+import { CARROS, CIDADE, fotoDe, mesmaCor, MOTOS, nomesRivais, paisagem, PROVAS } from './garagem';
 import type { Leitura } from './lcd';
 import { LEVE, T, criarPalco, pintar } from './tres';
 import { montarMundo, type Local } from './mundo3d';
@@ -110,7 +111,7 @@ export function Perseguicao() {
   const trocarClasse = (i: number) => { setClasse(i); setPintura(0); setMarcas(lerMarcas(chaveMarcas(modo, i))); };
   const [circuito, setCircuito] = useState(0);
   // Disputa: força dos rivais, corrida avulsa ou copa de quatro corridas, um ou dois jogadores.
-  const [nivel, setNivel] = useState(1), [emCopa, setEmCopa] = useState(false), [dupla, setDupla] = useState(false), [escolha2, setEscolha2] = useState<{ i: number; cor: number } | null>(null), [vez, setVez] = useState<0 | 1>(0), [digitado, setDigitado] = useState(lerNomes), nomes = nomear(digitado, corrida && dupla), [copa, setCopa] = useState<Copa | null>(null), copaRef = useRef<Copa | null>(null);
+  const [nivel, setNivel] = useState(1), [emCopa, setEmCopa] = useState(false), [dupla, setDupla] = useState(false), [escolha2, setEscolha2] = useState<{ i: number; cor: number } | null>(null), [vez, setVez] = useState<0 | 1>(0), [digitado, setDigitado] = useState(lerNomes), nomes = nomear(digitado, corrida && dupla, corrida ? nomesRivais(motos ? MOTOS : CARROS, (motos ? MOTOS : CARROS)[classe], LEVE) : []), [copa, setCopa] = useState<Copa | null>(null), copaRef = useRef<Copa | null>(null);
   const fecharCorrida = (linhas: { nome: string }[]) => { if (copaRef.current) { copaRef.current = somar(copaRef.current, linhas.map((l) => l.nome)); setCopa(copaRef.current); } };
   const gasRef = useRef<HTMLDivElement>(null), fogoRef = useRef<HTMLButtonElement>(null), palcoRef = useRef<HTMLDivElement>(null);
   // Mouse: a posição na tela é a posição na pista. Vale até alguém usar as setas.
@@ -153,7 +154,7 @@ export function Perseguicao() {
     let palco: ReturnType<typeof criarPalco>;
     try { palco = criarPalco(cv); } catch { setErro(true); return; }
     const { r, cena, camera } = palco;
-    const mundo = montarMundo(cena, r, { cena: m.cena, chao: prova?.tema === 'trilha' ? 'terra' : 'asfalto', meia: MEIA, lados: m.lados, rodovia: !corrida, autodromo: prova?.tema === 'gp', tema: prova?.tema, brasil: prova?.brasil, prova: prova?.unidade.toUpperCase(), nome: m.unidade.replace('CS ', ''), cidade: m.cidade }), { cn, escuro } = mundo;
+    const mundo = montarMundo(cena, r, { cena: m.cena, chao: prova?.tema === 'trilha' ? 'terra' : 'asfalto', meia: MEIA, lados: m.lados, rodovia: !corrida, autodromo: prova?.tema === 'gp', tema: prova?.tema, brasil: prova?.brasil, prova: prova?.unidade.toUpperCase(), nome: m.unidade.replace('CS ', ''), cidade: prova ? CIDADE : MISSOES[fase].cidade }), { cn, escuro } = mundo;
     const semReflexo = reflexos(r, cena, escuro ? 0.42 : 0.62), cabine = duas ? null : criarCabine(cr0 ? 'corrida' : (ve.id as (typeof VEICULOS)[0 | 1 | 2]['id']), escuro, !!cn.chuva, m.unidade, cr0?.cores[pintura].hex); if (cabine) { cabine.cena.environment = cena.environment; cabine.cena.environmentIntensity = escuro ? 0.16 : 0.45; }
     const motor = criarMotor(ve.id, { viatura: !corrida }), pista = corrida ? criarPista(ve.id, [0], cn.chuva, m.vel) : null;
     type Rodante = Omit<Carro, 'rodas'> & { rodas: { e: T.Object3D; w: T.Object3D; frente: boolean }[]; quem?: T.Mesh | null; painel?: ((k: Leitura) => void) | null; chutar?: (lado: number) => void; postura?: Postura; pender?: (lado: number, baixo: number) => void; corrente?: { anda: (d: number, raio: number) => void } | null };
@@ -161,7 +162,7 @@ export function Perseguicao() {
     let vivo = true, eu: Rodante | null = null, alvoC: Rodante | null = null;
     // Quem aparece na abordagem: agente, parceiro, quem fugia e o cão.
     let gente: { agente: Awaited<ReturnType<typeof criarAgente>>; parceiro: Awaited<ReturnType<typeof criarAgente>>; fuga: Awaited<ReturnType<typeof criarFugitivo>>; cao: ReturnType<typeof criarCao>; prisao: ReturnType<typeof criarPrisao> } | null = null;
-    const frota: Rodante[][] = [], frotaR: Rodante[] = [], rivais: Rival[] = corrida ? largar(m.vel, fase, DIFICULDADE[nivel].ritmo) : [], fimS = LINHA + VOLTA * voltas;
+    const frota: Rodante[][] = [], frotaR: Rodante[] = [], rivais: Rival[] = corrida ? largar(m.vel, fase, DIFICULDADE[nivel].ritmo, comp ? nomesRivais(motos ? MOTOS : CARROS, comp, LEVE) : []) : [], fimS = LINHA + VOLTA * voltas;
     const duelo = motos ? criarDuelo(fase) : null, disputa = corrida && !motos ? criarDisputa(nivel) : null, combate = corrida ? null : criarCombate(fase), efeitos = criarEfeitos(cena, escuro);
     // Luz de cinema: um preenchimento atrás da câmera para a traseira dos carros não ficar preta.
     const enche = new T.DirectionalLight(escuro ? 0xa9c0ff : 0xffffff, (escuro ? 0.8 : 1.1) * (duas ? 1.7 : 1)); enche.position.set(3, duas ? 3.4 : 5, 12); cena.add(enche);
@@ -195,7 +196,7 @@ export function Perseguicao() {
       }
       const monta = (q: { novo: (i?: number) => Rodante }, n: number, de: number) => Array.from({ length: n }, (_, i) => { const k = q.novo(de + i); k.no.visible = false; cena.add(k.no); return k; });
       if (dasEquipes) for (const [i, q] of EQUIPES.entries()) {
-        const k = dasEquipes[i]; k.no.add(etiqueta(q.nome, q.css)); cena.add(k.no); frotaR.push(k);
+        const k = dasEquipes[i]; k.no.add(etiqueta(rivais[i].nome, q.css)); cena.add(k.no); frotaR.push(k);
       } else {
       const [sedan, hatch, pequeno, maior, pesado] = civis!;
       frota.push([...monta(hatch, 3, 0), ...monta(pequeno, 3, 0)], [...monta(sedan, 2, 1), ...monta(maior, 2, 0)], monta(pesado, 3, 0), monta(mr!, 3, 0), monta(el!, 4, 0));
@@ -632,7 +633,7 @@ export function Perseguicao() {
 
         <section className="gg-palco" aria-label="Veículo escolhido">
           <img key={`${modo}${circuito}`} className="gg-fundo" src={corrida ? paisagem(circuito) : CENARIOS[m.cena].fundo} alt="" />
-          <header><small>{corrida ? m.nome : TEMPO[m.cena]}, {m.cidade}</small><h2>{m.unidade}</h2><p>{corrida ? `${emCopa ? `Copa de ${CORRIDAS} corridas, ` : ''}${voltas} voltas, ${dupla ? 'dois jogadores e cinco rivais' : 'cinco rivais'}` : `${m.nome}. Alvo: ${alvoDa(circuito).nome.slice(2)}`}</p></header>
+          <header><small>{corrida ? m.nome : `${TEMPO[m.cena]}, ${MISSOES[circuito].cidade}`}</small><h2>{m.unidade}</h2><p>{corrida ? `${emCopa ? `Copa de ${CORRIDAS} corridas, ` : ''}${voltas} voltas, ${dupla ? 'dois jogadores e cinco rivais' : 'cinco rivais'}` : `${m.nome}. Alvo: ${alvoDa(circuito).nome.slice(2)}`}</p></header>
           {dois ? <div className="gg-par">{([[0, classe, pintura], [1, outro2?.i, outro2?.cor]] as const).map(([i, n, tom]) => { const q = n === undefined ? null : comps[n], cor = tom ?? 0, meu = vez === i; return (
             <section key={i} data-on={meu} data-j={i + 1} aria-label={nomes[i]}>
               {q ? <img key={`${q.id}${cor}`} src={fotoDe(q.id, cor)} alt={`${q.nome}, ${q.cores[cor].nome}`} /> : <p className="gg-espera">Primeiro {nomes[0]} escolhe. Depois é a vez de {nomes[1]}.</p>}
@@ -645,6 +646,7 @@ export function Perseguicao() {
                   {i === 0 && <button type="button" data-forte={meu} onClick={meu ? confirmar : () => { play('escolher'); setVez(0); }}>{meu ? 'Confirmar' : 'Trocar'}</button>}</div>}
               </div>
             </section>); })}</div> : <>
+          {corrida && <figure className="gg-franc"><img src={retrato} alt="Franc D'nis, de óculos escuros, em selfie" /><figcaption>Patrocínio <b>Franc D'nis</b></figcaption></figure>}
           <div className="gg-carro" key={v.src}><img src={v.src} alt={v.nome} /></div>
           <button type="button" className="gg-passa" data-lado="-1" aria-label="Veículo anterior" onClick={() => passar(-1)}><ChevronLeft size={26} /></button><button type="button" className="gg-passa" data-lado="1" aria-label="Próximo veículo" onClick={() => passar(1)}><ChevronRight size={26} /></button>
           <div className="gg-ficha">
@@ -744,7 +746,7 @@ export function Perseguicao() {
             <ol>{[0, 1, 2, 3, 4, 5].map((i) => <li key={i} data-k={`l${i}`}><span /><small /></li>)}</ol>
           </div>
           <div className="pc-mapa">
-            <svg viewBox="0 0 100 100" role="img" aria-label="Mapa da pista"><polygon points={mapa(fase).map((q) => q.map((n) => n.toFixed(1)).join()).join(' ')} /><polygon points={mapa(fase).map((q) => q.map((n) => n.toFixed(1)).join()).join(' ')} />{EQUIPES.map((q, i) => <circle key={q.nome} data-k={`r${i}`} r="3.4" fill={q.css} />)}<circle data-k="eu" r="4.8" /></svg>
+            <svg viewBox="0 0 100 100" role="img" aria-label="Mapa da pista"><polygon points={mapa(fase).map((q) => q.map((n) => n.toFixed(1)).join()).join(' ')} /><polygon points={mapa(fase).map((q) => q.map((n) => n.toFixed(1)).join()).join(' ')} />{EQUIPES.map((q, i) => <circle key={q.numero} data-k={`r${i}`} r="3.4" fill={q.css} />)}<circle data-k="eu" r="4.8" /></svg>
             <b data-k="vao" />
           </div>
           <div className="pc-equil"><span>Força</span><i><u data-k="forca" /></i>{motos && <><span>Equilíbrio</span><i><u data-k="equil" /></i></>}</div>
