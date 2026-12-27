@@ -1,5 +1,6 @@
 import { instrumentos } from '@/lib/som';
 import { LINHA, VOLTA, type Rival } from './circuito';
+import { volteia } from './derrota';
 import { disparos, roncoDe } from './roncos';
 import { isMuted, mixer } from './sfx';
 
@@ -37,8 +38,8 @@ export function criarPista(id: string, lados: number[], chuva: boolean, topo: nu
       alvo(gente.gain, 0.05 * perto * onda, 0.25); alvo(gritos.gain, 0.022 * perto * perto * (0.7 + 0.3 * Math.sin(t * 1.7)), 0.2);
       if (agua) alvo(agua.gain, 0.016, 0.4);
       quem.forEach((q, i) => {
-        const voz = vozes[i], o = rivais.reduce<Rival | null>((a, b) => (!a || Math.abs(b.s - q.s) < Math.abs(a.s - q.s) ? b : a), null); if (!o || !voz) return;
-        const d = o.s - q.s, longe = Math.hypot(d, o.x - q.x), rel = Math.max(0, Math.min(1, o.v / topo)), giro = rel < 0.05 ? 0.2 : 0.42 + 0.45 * ((rel * 4) % 1);
+        const voz = vozes[i], o = rivais.reduce<Rival | null>((a, b) => (!a || Math.abs(volteia(b.s - q.s)) < Math.abs(volteia(a.s - q.s)) ? b : a), null); if (!o || !voz) return;
+        const d = volteia(o.s - q.s), longe = Math.hypot(d, o.x - q.x), rel = Math.max(0, Math.min(1, o.v / topo)), giro = rel < 0.05 ? 0.2 : 0.42 + 0.45 * ((rel * 4) % 1);
         const f = (R.tipo === 'queima' ? disparos(id, giro) : R.zumbe ? R.zumbe[0] + (R.zumbe[1] - R.zumbe[0]) * rel : 0) * doppler(d, q.v, o.v);
         for (const { o: osc, k } of voz.os) alvo(osc.frequency, Math.max(20, f * k), 0.06);
         // De longe só o grave chega; atrás soa mais abafado que na frente.
@@ -47,7 +48,7 @@ export function criarPista(id: string, lados: number[], chuva: boolean, topo: nu
         if (voz.p) alvo(voz.p.pan, Math.max(-1, Math.min(1, lados[i] * 0.6 + (o.x - q.x) / (4 + Math.abs(d) * 0.5))), 0.08);
         // Passou ao lado: o vento cruza de um lado, na força da diferença de velocidade.
         for (const r of rivais) {
-          const k = `${i}${r.nome}`, agora = r.s - q.s, era = antes.get(k); antes.set(k, agora); if (era === undefined || era * agora > 0 || Math.abs(agora) > 6 || Math.max(q.v, r.v) < 8 || isMuted()) continue;
+          const k = `${i}${r.nome}`, agora = volteia(r.s - q.s), era = antes.get(k); antes.set(k, agora); if (era === undefined || era * agora > 0 || Math.abs(agora) > 6 || Math.max(q.v, r.v) < 8 || isMuted()) continue;
           const p = lado(Math.max(-1, Math.min(1, lados[i] * 0.6 + (r.x - q.x) / 4)));
           instrumentos(m, p ?? geral).sopro({ f: 1500, ate: 420, dur: 0.42, vol: Math.min(0.12, 0.05 + Math.abs(q.v - r.v) * 0.008), ataque: 0.12, q: 0.9 }); if (p) window.setTimeout(() => p.disconnect(), 700);
         }

@@ -5,7 +5,7 @@ import van from '@/assets/jogos2/of-van.webp';
 import suv from '@/assets/jogos2/of-suv.webp';
 import motoPolicia from '@/assets/jogos2/mt-policia.webp';
 import { CENARIOS, type CenarioId } from './cenarios';
-import { CARROS, fotoDe, MOTOS, paisagem, PROVAS } from './garagem';
+import { CARROS, fotoDe, mesmaCor, MOTOS, paisagem, PROVAS } from './garagem';
 import type { Leitura } from './lcd';
 import { LEVE, T, criarPalco, pintar } from './tres';
 import { montarMundo, type Local } from './mundo3d';
@@ -25,6 +25,7 @@ import { BEIRA, MOTONETA, FAIXA, guiarTransito, MOTO, novoVeic, sobra, type Obra
 import { roncoDe } from './roncos';
 import { SIRENES, criarMotor } from './motor';
 import { criarPista } from './pista';
+import { FORA, julgar, tempoFora, voltasDe, emVoltas } from './derrota';
 import { CREDITOS, LICENCA } from './creditos';
 import { criarDuelo, LEVANTA, TOMBO, type Lance } from './duelo';
 import { criarCombate, MUNICAO, type Evento } from './combate';
@@ -76,7 +77,7 @@ const lerDentro = () => { try { return localStorage.getItem(KEY_VISAO) !== 'fora
 const ler = (): number[] => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } };
 const lerCarro = () => { try { return Math.max(0, VEICULOS.findIndex((v) => v.id === localStorage.getItem(KEY_CARRO))); } catch { return 0; } };
 
-type Fim = { venceu: boolean; estrelas: number; motivo: string; corrida?: { linhas: ReturnType<typeof tabela>; volta: number; recorde: boolean } };
+type Fim = { venceu: boolean; estrelas: number; motivo: string; fora?: boolean; corrida?: { linhas: ReturnType<typeof tabela>; volta: number; recorde: boolean } };
 const AVISO = { tacha: 'Tachinhas na pista: troque de faixa', gas: 'Gás: segure firme, a visão vai fechar', bomba: 'Bomba: saia do círculo vermelho' } as const;
 
 const AVISE_GAS = matchMedia('(pointer: coarse)').matches ? 'Segure o acelerador para andar' : 'Segure a seta para cima para acelerar';
@@ -241,6 +242,7 @@ export function Perseguicao() {
     };
     let camX = 0, rolagem = 0, rolagemV = 0, salto = 0, saltoV = 0, sirene = !corrida, protege = 0, raspa = 0, sai = 0, giroE = 0;
     let deita2 = 0, empina = 0, inclina = 0, inclinaF = 0, algema = -1, rodada = 0, ladoRodada = 1, semDano = 0, proxBike = 60, leme = 0, furo = 0, puxa = 1, giraF = 0, chegou = 0, voltaAntes = 1, inicioVolta = 0, melhorVolta = 0, posAntes = 6, colado = 0, motivo = '';
+    let semAndar = 0, voltasLevadas = 0;
     let prox = 8, proxObra = 420 + Math.random() * 200, proxBonus = 260, cerco = 0, prende = 0, recado = 0, avisouPerto = false, semBuzina = 0;
     const carros: Veic[] = [], obras: Obra[] = [];
     const f = { d: corrida ? 1 : 125, x: corrida ? 0 : FAIXA, alvoX: FAIXA, v: 30, arranca: 0, pensa: 1, giro: 0, esquiva: 0, desvio: 0, tonto: 0, escudo: 0 };
@@ -313,6 +315,11 @@ export function Perseguicao() {
       acabou = true; motor.parar(); pista?.parar(); const linhas = tabela(rivais, tempo, fimS, [{ nome: nomes[0], tempo }]), pos = 1 + linhas.findIndex((l) => l.eu), antes = lerMarcas(chaveMarcas(modo, classe)), velha = antes[fase], recorde = !velha || melhorVolta < velha.volta;
       const novas = Array.from({ length: PROVAS.length }, (_, i) => antes[i] ?? null); novas[fase] = { pos: Math.min(pos, velha?.pos ?? 6), volta: recorde ? melhorVolta : velha!.volta }; setMarcas(novas); try { localStorage.setItem(chaveMarcas(modo, classe), JSON.stringify(novas)); } catch { /* vale até fechar */ }
       fecharCorrida(linhas); play(pos <= 3 ? 'win' : 'lose'); setFim({ venceu: pos <= 3, estrelas: Math.max(0, 4 - pos), motivo: `${pos}º lugar, ${PONTOS[pos - 1]} pontos.${duelo?.derrubados ? ` ${duelo.derrubados} derrubado${duelo.derrubados > 1 ? 's' : ''}.` : ''}`, corrida: { linhas, volta: melhorVolta, recorde } });
+    };
+    /** Não dá mais para alcançar ninguém: a corrida termina com o aviso, sem marcar tempo. */
+    const perder = (motivo: string) => {
+      acabou = true; motor.parar(); pista?.parar(); const linhas = tabela(rivais, tempo, fimS, [{ nome: nomes[0], tempo: tempoFora(fimS - andou) }]);
+      fecharCorrida(linhas); play('lose'); setFim({ venceu: false, estrelas: 0, motivo, fora: true, corrida: { linhas, volta: melhorVolta, recorde: false } });
     };
     const reagir = (ev: Evento[]) => {
       for (const v of ev) {
@@ -438,8 +445,8 @@ export function Perseguicao() {
       if (corrida) {
         guiarRivais(rivais, { s: andou, x, v: vel }, obras, fimS, tempo, dt);
         for (const o of rivais) {
-          if (o.queda || caido) continue; const b = contato({ s: andou, x, vx }, { s: o.s, x: o.x, vx: o.giro }, duas); if (!b) continue; const { lado } = b;
-          if (b.tipo === 'lado') { x -= lado * b.recuo; o.x += lado * b.recuo; vx = -lado * 2.4; } else if (b.tipo === 'frente') { o.s = andou + (duas ? 2.25 : 4.45); vel = Math.min(vel, o.v - 1.5); o.v += 1.5; } else { o.s = andou - (duas ? 2.25 : 4.45); o.v = Math.min(o.v, vel - 2); o.tonto = 0.5; }
+          if (o.queda || caido) continue; const volta = o.s - andou - o.z, b = contato({ s: andou, x, vx }, { s: o.s - volta, x: o.x, vx: o.giro }, duas); if (!b) continue; const { lado } = b;
+          if (b.tipo === 'lado') { x -= lado * b.recuo; o.x += lado * b.recuo; vx = -lado * 2.4; } else if (b.tipo === 'frente') { o.s = andou + volta + (duas ? 2.25 : 4.45); vel = Math.min(vel, o.v - 1.5); o.v += 1.5; } else { o.s = andou + volta - (duas ? 2.25 : 4.45); o.v = Math.max(0, Math.min(o.v, vel - 2)); o.tonto = 0.5; }
           if (protege > 0) continue; protege = 0.6; tremor = b.culpa === 'outro' ? 0.6 : 0.3; motor.batida(); faisca(lado, b.culpa === 'outro' ? 34 : 16);
           if (duelo) lances([duelo.abalar(o, 0.22, lado)]);
           if (b.culpa === 'outro') ferir(o.nome, duas ? 5 : b.tipo === 'tras' ? 6 : 9, -lado);
@@ -454,6 +461,9 @@ export function Perseguicao() {
         if (volta > voltaAntes || chega) { const t = tempo - inicioVolta, bate = !melhorVolta || t < melhorVolta; if (bate) melhorVolta = t; inicioVolta = tempo; voltaAntes = volta; pista?.vibrar(); if (!chega) { motor.bip(true); dizer(volta === voltas ? `Última volta. Anterior: ${cronometro(t)}` : `Volta ${volta} de ${voltas}. Anterior: ${cronometro(t)}`, 'bom'); } }
         const pos = posicao(rivais, andou); if (pos !== posAntes) { if (tempo > 1.5) { dizer(pos < posAntes ? `Você passou para ${pos}º` : `Caiu para ${pos}º`, pos < posAntes ? 'bom' : 'alerta'); if (pos < posAntes) play('target'); } posAntes = pos; }
         const perto = rivais.filter((o) => o.z > 0).sort((a, b) => a.z - b.z)[0]; f.x = perto?.x ?? x; f.d = perto?.z ?? 0;
+        // Levou volta: avisa. Sem chance de alcançar ninguém, a corrida acaba para quem joga.
+        semAndar = vel < 2 ? semAndar + dt : 0; const lider = rivais.reduce((a, b) => (b.s > a.s ? b : a)), levou = voltasDe(lider.s - andou); if (levou > voltasLevadas) dizer(`${lider.nome} abriu ${emVoltas(levou)} sobre você`, 'alerta'); voltasLevadas = levou;
+        const derrota = chega ? null : julgar({ s: andou, topo: m.vel + ve.extra + 6 * esc, parado: semAndar }, rivais.map((o) => ({ nome: o.nome, s: o.s, v: o.ritmo, chegou: o.fim !== null })), fimS); if (derrota) { perder(derrota.motivo); return; }
         if (chega) { chegou = 2.6; obras.length = 0; dizer(`Bandeirada: ${pos}º lugar`, 'bom'); motor.bip(true); }
       } else {
       // Quem foge: dirige de verdade, desvia do trânsito, arranca quando encurralado.
@@ -602,11 +612,11 @@ export function Perseguicao() {
   const vira = (e: React.PointerEvent<HTMLDivElement>, ativo: boolean) => { const b = e.currentTarget.getBoundingClientRect(), dir = e.clientX > b.left + b.width / 2; comando.current.esq = ativo && !dir; comando.current.dir = ativo && dir; e.currentTarget.dataset.lado = ativo ? (dir ? 'dir' : 'esq') : ''; if (ativo) mouse.current.on = false; };
   const Estrelas = ({ n, size = 16 }: { n: number; size?: number }) => <span className="pg-stars" aria-label={`${n} de 3 estrelas`}>{[0, 1, 2].map((i) => <Star key={i} size={size} data-on={i < n} />)}</span>;
 
-  // Jogador 2 escolhe qualquer veículo, só não o mesmo na mesma cor. Enquanto não escolhe, fica com um da categoria do jogador 1.
-  const comps = motos ? MOTOS : CARROS, opcoes2 = (corrida ? comps : []).flatMap((q, i) => q.cores.map((_, cor) => ({ i, cor }))).filter((q) => q.i !== classe || q.cor !== pintura), seg = (escolha2 && (opcoes2.find((q) => q.i === escolha2.i && q.cor === escolha2.cor) ?? opcoes2.find((q) => q.i === escolha2.i))) || opcoes2.find((q) => q.i !== classe && comps[q.i].categoria === comps[classe].categoria) || opcoes2.find((q) => q.i === classe) || opcoes2[0];
+  // Jogador 2 escolhe qualquer veículo, só não a cor do jogador 1. O primeiro mostrado é da mesma categoria.
+  const comps = motos ? MOTOS : CARROS, opcoes2 = (corrida ? comps : []).flatMap((q, i) => q.cores.map((_, cor) => ({ i, cor }))).filter((q) => !mesmaCor(comps[q.i].cores[q.cor].nome, comps[classe].cores[pintura].nome)), seg = (escolha2 && (opcoes2.find((q) => q.i === escolha2.i && q.cor === escolha2.cor) ?? opcoes2.find((q) => q.i === escolha2.i))) || opcoes2.find((q) => q.i !== classe && comps[q.i].categoria === comps[classe].categoria) || opcoes2.find((q) => q.i === classe) || opcoes2[0];
   const campoNome = (i: 0 | 1) => <label className="gg-nome"><span>{corrida && dupla ? `Nome do jogador ${i + 1}` : 'Seu nome'}</span><input type="text" value={digitado[i]} maxLength={MAX_NOME} placeholder={corrida && dupla ? `Jogador ${i + 1}` : 'Escreva aqui'} autoComplete="off" spellCheck={false} onChange={(e) => { const v = [...digitado] as [string, string]; v[i] = e.target.value; setDigitado(v); guardarNomes(v); }} /></label>;
   if (fase === null) {
-    const lista = corrida ? PROVAS : MISSOES, m = lista[circuito], frota: { id: string; nome: string; dica: string; src: string; giro: number; nitro: number; max: number }[] = corrida ? comps.map((q, i) => ({ ...q, src: fotoDe(q.id, i === classe ? pintura : 0) })) : [...VEICULOS], qual = corrida ? classe : carroEscolhido, v = frota[qual], dois = corrida && dupla, doSegundo = dois && vez === 1, escolherDe = (j: 0 | 1, i: number) => { amostra(frota[i].id); if (j) setEscolha2({ i, cor: 0 }); else if (corrida) trocarClasse(i); else escolher(i); }, trocar = (i: number) => escolherDe(doSegundo ? 1 : 0, i), passar = (n: number, j: 0 | 1 = 0) => { if (dois) setVez(j); escolherDe(j, ((j ? seg.i : qual) + n + frota.length) % frota.length); }, misto = dois && comps[seg.i].categoria !== comps[classe].categoria, pontos = marcas.reduce((t, q) => t + (q ? PONTOS[q.pos - 1] : 0), 0);
+    const lista = corrida ? PROVAS : MISSOES, m = lista[circuito], frota: { id: string; nome: string; dica: string; src: string; giro: number; nitro: number; max: number }[] = corrida ? comps.map((q, i) => ({ ...q, src: fotoDe(q.id, i === classe ? pintura : 0) })) : [...VEICULOS], qual = corrida ? classe : carroEscolhido, v = frota[qual], dois = corrida && dupla, doSegundo = dois && vez === 1, /** Enquanto o jogador 1 escolhe, o lado do 2 fica como estava. */ outro2 = vez ? seg : escolha2, escolherDe = (j: 0 | 1, i: number) => { amostra(frota[i].id); if (j) setEscolha2({ i, cor: 0 }); else if (corrida) trocarClasse(i); else escolher(i); }, trocar = (i: number) => escolherDe(doSegundo ? 1 : 0, i), confirmar = () => { play('sucesso'); setEscolha2({ i: seg.i, cor: seg.cor }); setVez(1); }, passar = (n: number, j: 0 | 1 = 0) => { if (dois && j !== vez) return; escolherDe(j, ((j ? seg.i : qual) + n + frota.length) % frota.length); }, misto = doSegundo && comps[seg.i].categoria !== comps[classe].categoria, pontos = marcas.reduce((t, q) => t + (q ? PONTOS[q.pos - 1] : 0), 0);
     const faixa = (n: number, de: number, ate: number) => Math.round(28 + ((n - de) / (ate - de)) * 72);
     const dados: [string, number, string?][] = [['Velocidade', corrida ? faixa(comps[classe].max, 0, 330) : faixa(VEICULOS[carroEscolhido].max, 60, 215), `${corrida ? comps[classe].max : VEICULOS[carroEscolhido].max} km/h`], ['Curva', faixa(v.giro, 0.75, 1.2)], ['Turbo', faixa(v.nitro, 0.6, 1.45)]];
     return (
@@ -623,17 +633,18 @@ export function Perseguicao() {
         <section className="gg-palco" aria-label="Veículo escolhido">
           <img key={`${modo}${circuito}`} className="gg-fundo" src={corrida ? paisagem(circuito) : CENARIOS[m.cena].fundo} alt="" />
           <header><small>{corrida ? m.nome : TEMPO[m.cena]}, {m.cidade}</small><h2>{m.unidade}</h2><p>{corrida ? `${emCopa ? `Copa de ${CORRIDAS} corridas, ` : ''}${voltas} voltas, ${dupla ? 'dois jogadores e cinco rivais' : 'cinco rivais'}` : `${m.nome}. Alvo: ${alvoDa(circuito).nome.slice(2)}`}</p></header>
-          {dois ? <div className="gg-par">{([[0, comps[classe], pintura], [1, comps[seg.i], seg.cor]] as const).map(([i, q, cor]) => (
-            <section key={i} data-on={vez === i} data-j={i + 1} aria-label={nomes[i]}>
-              <img key={`${q.id}${cor}`} src={fotoDe(q.id, cor)} alt={`${q.nome}, ${q.cores[cor].nome}`} />
-              <label className="gg-vez" data-on={vez === i}><input type="radio" name="vez" checked={vez === i} onChange={() => setVez(i)} /><span>{vez === i ? 'Escolhendo agora' : 'Toque para escolher'}</span></label>
-              <button type="button" className="gg-lado" data-lado="-1" aria-label={`${nomes[i]}: veículo anterior`} onClick={() => passar(-1, i)}><ChevronLeft size={26} /></button><button type="button" className="gg-lado" data-lado="1" aria-label={`${nomes[i]}: próximo veículo`} onClick={() => passar(1, i)}><ChevronRight size={26} /></button>
+          {dois ? <div className="gg-par">{([[0, classe, pintura], [1, outro2?.i, outro2?.cor]] as const).map(([i, n, tom]) => { const q = n === undefined ? null : comps[n], cor = tom ?? 0, meu = vez === i; return (
+            <section key={i} data-on={meu} data-j={i + 1} aria-label={nomes[i]}>
+              {q ? <img key={`${q.id}${cor}`} src={fotoDe(q.id, cor)} alt={`${q.nome}, ${q.cores[cor].nome}`} /> : <p className="gg-espera">Primeiro {nomes[0]} escolhe. Depois é a vez de {nomes[1]}.</p>}
+              <b className="gg-turno">{meu ? 'Escolhendo agora' : i ? 'Aguarde a vez' : 'Escolhido'}</b>
+              {meu && <><button type="button" className="gg-lado" data-lado="-1" aria-label={`${nomes[i]}: veículo anterior`} onClick={() => passar(-1, i)}><ChevronLeft size={26} /></button><button type="button" className="gg-lado" data-lado="1" aria-label={`${nomes[i]}: próximo veículo`} onClick={() => passar(1, i)}><ChevronRight size={26} /></button></>}
               <div className="gg-meu">
-                <div onFocus={() => setVez(i)}>{campoNome(i)}</div>
-                <p><b>{q.nome}</b><small>{q.max} km/h. {i ? 'W acelera' : 'Seta para cima acelera'}</small></p>
-                <fieldset className="gg-cores"><legend className="sr-only">Cor</legend>{q.cores.map((c, n) => { const ocupada = i === 1 && q.id === comps[classe].id && n === pintura; return <label key={c.nome} data-on={n === cor} data-off={ocupada} title={ocupada ? `${c.nome}, já escolhida` : c.nome}><input type="radio" name={`pintura${i}`} disabled={ocupada} checked={n === cor} onChange={() => { setVez(i); if (i) setEscolha2({ i: seg.i, cor: n }); else setPintura(n); }} /><i style={{ background: `#${c.hex.toString(16).padStart(6, '0')}` }} /><span className="sr-only">{c.nome}</span></label>; })}</fieldset>
+                {campoNome(i)}
+                {q && <p><b>{q.nome}</b><small>{q.max} km/h. {i ? 'W acelera' : 'Seta para cima acelera'}</small></p>}
+                {q && <div className="gg-fecha"><fieldset className="gg-cores" disabled={!meu}><legend className="sr-only">Cor</legend>{q.cores.map((c, k) => { const ocupada = i === 1 && meu && mesmaCor(c.nome, comps[classe].cores[pintura].nome); return <label key={c.nome} data-on={k === cor} data-off={ocupada} title={ocupada ? `${c.nome}: ${nomes[0]} já escolheu essa cor` : c.nome}><input type="radio" name={`pintura${i}`} disabled={ocupada} checked={k === cor} onChange={() => (i ? setEscolha2({ i: seg.i, cor: k }) : setPintura(k))} /><i style={{ background: `#${c.hex.toString(16).padStart(6, '0')}` }} /><span className="sr-only">{c.nome}</span></label>; })}</fieldset>
+                  {i === 0 && <button type="button" data-forte={meu} onClick={meu ? confirmar : () => { play('escolher'); setVez(0); }}>{meu ? 'Confirmar' : 'Trocar'}</button>}</div>}
               </div>
-            </section>))}</div> : <>
+            </section>); })}</div> : <>
           <div className="gg-carro" key={v.src}><img src={v.src} alt={v.nome} /></div>
           <button type="button" className="gg-passa" data-lado="-1" aria-label="Veículo anterior" onClick={() => passar(-1)}><ChevronLeft size={26} /></button><button type="button" className="gg-passa" data-lado="1" aria-label="Próximo veículo" onClick={() => passar(1)}><ChevronRight size={26} /></button>
           <div className="gg-ficha">
@@ -646,7 +657,7 @@ export function Perseguicao() {
 
         <fieldset className="gg-frota" data-vez={dois ? vez + 1 : undefined}>
           <legend className="sr-only">{motos ? 'Escolha a moto ou a bicicleta' : corrida ? 'Escolha o carro' : 'Escolha a viatura'}</legend>
-          {frota.map((q, i) => { const meu = doSegundo ? i === seg.i : i === qual; return <label key={q.id} data-on={meu} title={q.dica}><input type="radio" name="veiculo" checked={meu} onChange={() => trocar(i)} onClick={() => { if (meu) amostra(q.id); }} /><img src={q.src} alt="" /><b>{q.nome}</b><small>{q.max} km/h</small>{dois && <span className="gg-dono">{i === classe && <i data-j="1">1</i>}{i === seg.i && <i data-j="2">2</i>}</span>}</label>; })}
+          {frota.map((q, i) => { const meu = doSegundo ? i === seg.i : i === qual; return <label key={q.id} data-on={meu} title={q.dica}><input type="radio" name="veiculo" checked={meu} onChange={() => trocar(i)} onClick={() => { if (meu) amostra(q.id); }} /><img src={q.src} alt="" /><b>{q.nome}</b><small>{q.max} km/h</small>{dois && <span className="gg-dono">{i === classe && <i data-j="1">1</i>}{i === outro2?.i && <i data-j="2">2</i>}</span>}</label>; })}
         </fieldset>
 
         <fieldset className="gg-pistas">
@@ -662,14 +673,14 @@ export function Perseguicao() {
           {corrida && <fieldset><legend>Voltas</legend><div>{VOLTAS.map((n) => <label key={n} data-on={voltas === n}><input type="radio" name="voltas" checked={voltas === n} onChange={() => setVoltas(n)} />{n}</label>)}</div></fieldset>}
           {corrida && <>
             <fieldset><legend>Rivais</legend><div>{DIFICULDADE.map((q, i) => <label key={q.nome} data-on={nivel === i}><input type="radio" name="nivel" checked={nivel === i} onChange={() => setNivel(i)} />{q.nome}</label>)}</div></fieldset>
-            <fieldset><legend>Jogadores</legend><div>{([[false, '1'], [true, '2']] as const).map(([n, nome]) => <label key={nome} data-on={dupla === n}><input type="radio" name="jogadores" checked={dupla === n} onChange={() => setDupla(n)} />{nome}</label>)}</div></fieldset>
+            <fieldset><legend>Jogadores</legend><div>{([[false, '1'], [true, '2']] as const).map(([n, nome]) => <label key={nome} data-on={dupla === n}><input type="radio" name="jogadores" checked={dupla === n} onChange={() => { setVez(0); setEscolha2(null); setDupla(n); }} />{nome}</label>)}</div></fieldset>
             <fieldset><legend>Competição</legend><div>{([[false, 'Corrida'], [true, 'Copa']] as const).map(([n, nome]) => <label key={nome} data-on={emCopa === n}><input type="radio" name="copa" checked={emCopa === n} onChange={() => setEmCopa(n)} />{nome}</label>)}</div></fieldset>
           </>}
           {dois ? <p className="gg-nota">Os dois aceleram na mão: quem não segura o acelerador fica parado. As marchas trocam sozinhas.{misto ? ` Categorias diferentes: os dois correm no ritmo de ${nomes[0]}.` : ''}</p> : <>
           <fieldset disabled={maoNaMarcha}><legend>Aceleração</legend><div>{([[false, 'Auto'], [true, 'Manual']] as const).map(([n, nome]) => <label key={nome} data-on={gasNaMao === n}><input type="radio" name="aceleracao" checked={gasNaMao === n} onChange={() => trocarManual.current(n)} />{nome}</label>)}</div></fieldset>
           <fieldset disabled={caixaDe(v.id).marchas < 2}><legend>{caixaDe(v.id).marchas < 2 ? 'Câmbio: sem marcha' : `Câmbio de ${caixaDe(v.id).marchas} marchas`}</legend><div>{([[false, 'Auto'], [true, 'Manual']] as const).map(([n, nome]) => <label key={nome} data-on={cambio === n}><input type="radio" name="cambio" checked={cambio === n} onChange={() => trocarCambio.current(n)} />{nome}</label>)}</div></fieldset></>}
         </div>
-        <button type="button" className="gg-ir" onClick={() => comecar(circuito)}>{corrida ? <Flag size={22} aria-hidden /> : <Siren size={22} aria-hidden />}{corrida ? (emCopa ? 'Começar a copa' : 'Correr') : 'Iniciar perseguição'}</button>
+        <button type="button" className="gg-ir" onClick={() => (dois && !vez ? confirmar() : comecar(circuito))}>{dois && !vez ? <ChevronRight size={22} aria-hidden /> : corrida ? <Flag size={22} aria-hidden /> : <Siren size={22} aria-hidden />}{dois && !vez ? `Confirmar veículo de ${nomes[0]}` : corrida ? (emCopa ? 'Começar a copa' : 'Correr') : 'Iniciar perseguição'}</button>
 
         <div className="gg-ajuda">
           {corrida
@@ -699,13 +710,13 @@ export function Perseguicao() {
       <div data-copa={tabelaCopa.length > 0}>
         {fim.venceu && !dupla && !fechou && <Estrelas n={fim.estrelas} size={40} />}
         {fechou && <Trophy size={44} className="pc-taca" aria-hidden />}
-        <h2>{fechou ? (humano(tabelaCopa[0].nome) ? `${tabelaCopa[0].nome} venceu a copa` : `${tabelaCopa[0].nome} levou a copa`) : fim.corrida ? (dupla ? `${fim.corrida.linhas.find((l) => l.eu)!.nome} ganhou o duelo` : fim.corrida.linhas[0].eu ? (nomes[0] === 'Você' ? 'Vitória' : `Vitória de ${nomes[0]}`) : fim.venceu ? 'No pódio' : 'Fim da corrida') : fim.venceu ? 'Missão completa' : 'Fim da missão'}</h2>
+        <h2>{fim.fora && !fechou ? (nomes[0] === 'Você' ? 'Você perdeu' : `${nomes[0]}, você perdeu`) : fechou ? (humano(tabelaCopa[0].nome) ? `${tabelaCopa[0].nome} venceu a copa` : `${tabelaCopa[0].nome} levou a copa`) : fim.corrida ? (dupla ? (fim.corrida.linhas.find((l) => l.eu)!.tempo >= FORA ? 'Nenhum dos dois chegou' : `${fim.corrida.linhas.find((l) => l.eu)!.nome} ganhou o duelo`) : fim.corrida.linhas[0].eu ? (nomes[0] === 'Você' ? 'Vitória' : `Vitória de ${nomes[0]}`) : fim.venceu ? 'No pódio' : 'Fim da corrida') : fim.venceu ? 'Missão completa' : 'Fim da missão'}</h2>
         <p>{fim.motivo}</p>
         {fim.corrida && <div className="pc-placares">
-          <ol className="pc-final">{fim.corrida.linhas.map((l, i) => <li key={l.nome} data-eu={l.eu}><b>{i + 1}º</b><span>{l.nome}</span><em>{cronometro(l.tempo)}</em></li>)}</ol>
+          <ol className="pc-final">{fim.corrida.linhas.map((l, i) => <li key={l.nome} data-eu={l.eu}><b>{i + 1}º</b><span>{l.nome}</span><em>{l.tempo >= FORA ? 'Fora' : cronometro(l.tempo)}</em></li>)}</ol>
           {tabelaCopa.length > 0 && <ol className="pc-final" aria-label="Pontos da copa">{tabelaCopa.map((l, i) => <li key={l.nome} data-eu={humano(l.nome)}><b>{i + 1}º</b><span>{l.nome}</span><em>{l.pontos} pts</em></li>)}</ol>}
         </div>}
-        {fim.corrida && <p>{copa ? `Copa: corrida ${copa.corrida} de ${CORRIDAS}. ` : ''}Melhor volta: {cronometro(fim.corrida.volta)}{fim.corrida.recorde ? ', novo recorde' : ''}</p>}
+        {fim.corrida && <p>{copa ? `Copa: corrida ${copa.corrida} de ${CORRIDAS}. ` : ''}{fim.corrida.volta > 0 && fim.corrida.volta < 5999 ? `Melhor volta: ${cronometro(fim.corrida.volta)}${fim.corrida.recorde ? ', novo recorde' : ''}` : ''}</p>}
         {copa ? !fechou && <button type="button" autoFocus onClick={() => comecar((fase + 1) % PROVAS.length, true)}>Próxima corrida da copa</button> : (fim.venceu || dupla) && fase < (corrida ? PROVAS : MISSOES).length - 1 && <button type="button" autoFocus onClick={() => comecar(fase + 1)}>{corrida ? 'Próximo circuito' : 'Próxima missão'}</button>}
         {(!copa || fechou) && <button type="button" onClick={() => comecar(fechou ? circuito : fase)}><RotateCcw size={18} aria-hidden />{fechou ? 'Nova copa' : 'Repetir'}</button>}
         <button type="button" onClick={() => setFase(null)}>{copa && !fechou ? 'Sair da copa' : corrida ? 'Ver circuitos' : 'Ver missões'}</button>
@@ -714,7 +725,7 @@ export function Perseguicao() {
   );
   if (corrida && dupla) {
     const um = { moto: motos, q: comps[classe], cor: pintura } as Escolha, dois = { moto: motos, q: comps[seg.i], cor: seg.cor } as Escolha;
-    return <CorridaDupla key={run} fase={fase} voltas={voltas} nivel={nivel} escolhas={[um, dois]} nomes={nomes} aoFim={(linhas, volta) => { fecharCorrida(linhas); const eu = linhas.filter((l) => l.eu); setFim({ venceu: linhas[0].eu, estrelas: 0, motivo: eu.map((l) => `${l.nome}: ${linhas.indexOf(l) + 1}º lugar`).join('. ') + '.', corrida: { linhas, volta, recorde: false } }); }}>{painelFim}</CorridaDupla>;
+    return <CorridaDupla key={run} fase={fase} voltas={voltas} nivel={nivel} escolhas={[um, dois]} nomes={nomes} aoFim={(linhas, volta) => { fecharCorrida(linhas); const eu = linhas.filter((l) => l.eu); setFim({ venceu: linhas[0].eu, estrelas: 0, motivo: eu.map((l) => `${l.nome}: ${l.tempo >= FORA ? 'fora da corrida' : `${linhas.indexOf(l) + 1}º lugar`}`).join('. ') + '.', corrida: { linhas, volta, recorde: false } }); }}>{painelFim}</CorridaDupla>;
   }
 
   const caixa = caixaDe(corrida ? (motos ? MOTOS : CARROS)[classe].id : VEICULOS[carroEscolhido].id), escala = caixa.mil || 10, naMao = cambio && caixa.marchas > 1;
