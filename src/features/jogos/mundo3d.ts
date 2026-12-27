@@ -14,7 +14,7 @@ import { montarSetores, NOME_SETOR, semMato, type Setor } from './feijo3d';
 import { CENARIOS, type Cenario, type CenarioId } from './cenarios';
 import { autodromoExtra, litoral, neon, plateia, rua, serra as pistaSerra, trilha, zebras, type Canteiro, type Tema } from './pistas3d';
 import { VOLTA } from './circuito';
-import { juntarParadas } from './malhas';
+import { fatiar, juntarParadas } from './malhas';
 import { LEVE, T, curva, pintar, semCurva, tex } from './tres';
 
 export interface Local {
@@ -213,7 +213,7 @@ export function montarMundo(cena: T.Scene, r: T.WebGLRenderer, L: Local) {
     // Cada árvore com seu tom: mata de verdade não é uma cor só.
     const im = mato.children[mato.children.length - 1] as T.InstancedMesh, tom = new T.Color(); if (im?.isInstancedMesh && itens.length) for (let i = 0; i < itens.length; i += 2) { const v = 0.55 + rnd() * 0.5; tom.setRGB(v * (0.92 + rnd() * 0.3), v, v * (0.75 + rnd() * 0.25)); im.setColorAt(i, tom); if (i + 1 < itens.length) im.setColorAt(i + 1, tom); }
   });
-  juntarParadas(bloco); bloco.add(mato); mato.name = 'mato'; const outro = bloco.clone(), matos = [bloco, outro].map((b) => b.getObjectByName('mato')!); g.add(bloco, outro);
+  juntarParadas(bloco); fatiar(bloco); bloco.add(mato); mato.name = 'mato'; const outro = bloco.clone(), matos = [bloco, outro].map((b) => b.getObjectByName('mato')!); g.add(bloco, outro);
   // Em Feijó cada trecho tem as próprias construções: só o de perto e o seguinte aparecem.
   const setores = L.setores ? montarSetores(canteiro, L.setores, em, L.cena === 'rio') : [], n = setores.length, /** Lugar da volta em que cada trecho cai: a cidade passa inteira, na mesma ordem, a cada volta. */ no = (i: number) => naCidade(i * TRECHO, n); let trecho = 0; if (n) g.add(...new Set(setores));
   // Miudezas com muitos triângulos ficam fora do retrovisor, para o quadro do espelho não pesar mais que os outros.
@@ -232,12 +232,12 @@ export function montarMundo(cena: T.Scene, r: T.WebGLRenderer, L: Local) {
     /** Põe algo parado na beira, que passa junto com o cenário. */
     encostar(o: T.Object3D) { bloco.add(o); outro.add(o.clone()); },
     /** `andou` em metros; `x` é onde está a câmera; `dobra` curva a rua. */
-    mover(andou: number, x: number, t: number, dobra = 0) {
+    mover(andou: number, x: number, t: number, dobra = 0, rumo = -dobra * 18) {
       for (const { t: k, m } of rolar) k.offset.y = (andou / m) % 1;
       const z = andou % TRECHO; bloco.position.z = z + 14; outro.position.z = z + 14 - TRECHO;
       if (n) { trecho = Math.floor(andou / TRECHO); for (const s of setores) s.visible = false; [bloco, outro].forEach((o, i) => { const q = no(trecho + i), st = setores[q]; st.visible = true; st.position.z = o.position.z; matos[i].visible = !semMato(L.setores![q]); }); }
       for (const { p, onde } of boas) { const d = (((onde - andou) % PASSO_PLACA) + PASSO_PLACA) % PASSO_PLACA; p.position.z = d > PASSO_PLACA - 14 ? PASSO_PLACA - d : -d; p.visible = p.position.z > -190; }
-      if (fundo) { fundo.position.x = x; fundo.rotation.y = -dobra * 60; } horizonte.position.x = x; horizonte.rotation.y = Math.PI / 4 - dobra * 60;
+      if (fundo) { fundo.position.x = x; fundo.rotation.y = -dobra * 18; } horizonte.position.x = x; horizonte.rotation.y = Math.PI / 4 + rumo;
       // A sombra anda de ponto em ponto do mapa: sem isso as bordas tremem quando o carro vira.
       const xs = Math.round(x / PONTO) * PONTO; sol.position.x = xs - 7; sol.target.position.x = xs;
       if (agua) agua.offset.x = t / 90000;
@@ -247,7 +247,7 @@ export function montarMundo(cena: T.Scene, r: T.WebGLRenderer, L: Local) {
     /** Tudo da pista, e o que entra na segunda etapa do retrovisor: o trecho de trás e as construções. */
     no: g, longe: (o: T.Object3D) => o === outro || setores.includes(o as T.Group),
     /** Para o retrovisor e as câmeras de frente: leva um dos trechos para trás da viatura enquanto a imagem é tirada. */
-    olharAtras(v: boolean, leve = true) { /* só quando o trecho de cá ainda cobre a câmera: senão abriria um buraco ao lado dela */ if (bloco.position.z < 106) { outro.position.z += (v ? 2 : -2) * TRECHO; if (n) { setores[no(trecho + (v ? 1 : -1))].visible = false; const q = no(trecho + (v ? -1 : 1)), s = setores[q]; s.visible = true; s.position.z = outro.position.z; matos[1].visible = !semMato(L.setores![q]); } } if (leve) for (const m of pesadas) m.visible = !v; },
+    olharAtras(v: boolean, leve = true) { /* só quando o trecho de cá ainda cobre a câmera: senão abriria um buraco ao lado dela; de costas, a curva vira para o outro lado */ curva.value.x *= -1; if (bloco.position.z < 106) { outro.position.z += (v ? 2 : -2) * TRECHO; if (n) { setores[no(trecho + (v ? 1 : -1))].visible = false; const q = no(trecho + (v ? -1 : 1)), s = setores[q]; s.visible = true; s.position.z = outro.position.z; matos[1].visible = !semMato(L.setores![q]); } } if (leve) for (const m of pesadas) m.visible = !v; },
     fim() { cena.remove(g); g.traverse((o) => { const m = o as T.Mesh; m.geometry?.dispose(); for (const k of ([] as T.Material[]).concat(m.material ?? [])) { for (const v of Object.values(k)) if (v instanceof T.Texture) v.dispose(); k.dispose(); } }); sol.shadow.map?.dispose(); },
   };
 }

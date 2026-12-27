@@ -1,6 +1,7 @@
 import { LEVANTA } from './duelo';
 import { forcaDe, sofrer } from './disputa';
 import { criarTurbo } from './passo';
+import { empurra } from './tracados';
 
 /** Pilotagem da corrida de dois jogadores: o mesmo jeito de dirigir da corrida de um, sem tela nem som, para cada jogador ter a sua. */
 export interface Comando { esq: boolean; dir: boolean; gas: boolean; nitro: boolean; freio: boolean; ultima: number }
@@ -34,7 +35,7 @@ export function criarPiloto(q: Ficha) {
         p.vx += (p.leme * 10.6 * solta * q.giro * pega - p.vx) * Math.min(1, dt * (tecla ? 6.8 : 8.5) * (q.chuva ? 0.75 : 1));
       }
       if (acabou) p.x -= p.x * Math.min(1, dt * 0.6);
-      else p.x += (p.vx - p.curva * (duas ? 2.7 * Math.min(1.7, (p.vel / q.vel) ** 2) : 1.5 * (p.vel / q.vel))) * dt;
+      else p.x += (p.vx - empurra(p.curva) * (duas ? 2.7 * Math.min(1.7, (p.vel / q.vel) ** 2) : 1.5 * (p.vel / q.vel))) * dt;
       if (Math.abs(p.x) > LIMITE) { const s = Math.sign(p.x); p.x = s * LIMITE; p.vx = -s * 2.2; if (p.raspa <= 0) { p.raspa = 0.45; l.push('defensa'); if (p.roda > 0.2) p.vel *= 0.74; } }
       return l;
     },

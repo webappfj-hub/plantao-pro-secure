@@ -18,6 +18,7 @@ import { LEVE, T, criarPalco, pintar } from './tres';
 import { montarMundo, type Local } from './mundo3d';
 import { carregarCarro, reflexos, type Carro, type Modelo } from './carros3d';
 import { criarCabine } from './cabine';
+import { DOBRA, empurra as paraFora } from './tracados';
 import { carregarMoto } from './motos3d';
 import { carregarBracos, guiar, type Bracos } from './bracos';
 import type { Postura } from './piloto';
@@ -44,7 +45,7 @@ import { CorridaDupla } from './CorridaDupla';
 import { apartar, contato, criarDisputa, forcaDe, machucar, rodopio, sofrer } from './disputa';
 import { carregarMeu, carregarRivais, criarPortico, etiqueta, type Escolha } from './frotaCorrida';
 import { guardarNomes, lerNomes, MAX_NOME, nomear } from './jogadores';
-import { cronometro, DIFICULDADE, EQUIPES, guiarRivais, largar, LINHA, mapa, naVolta, PONTOS, posicao, relogio, tabela, tracado, VOLTA, VOLTAS, type Rival } from './circuito';
+import { cronometro, DIFICULDADE, EQUIPES, guiarRivais, largar, LINHA, mapa, naVolta, PONTOS, posicao, relogio, tabela, rumo, tracado, VOLTA, VOLTAS, type Rival } from './circuito';
 
 /** Uma missão por unidade socioeducativa do Acre e duas estradas, cada uma com cenário próprio. */
 const MISSOES: { unidade: string; cidade: string; nome: string; cena: CenarioId; lados: Local['lados']; transito: number; vel: number; curva: number }[] = [
@@ -413,7 +414,7 @@ export function Perseguicao() {
       // Tombo: a moto escorrega até parar, quem pilota levanta e volta com um instante de proteção.
       if (caido) { vel = Math.max(0, v0 - 17 * dt); leme = 0; duelo!.tombo += dt; if (Math.abs(x) < 6) x += duelo!.ladoTombo * vel * 0.12 * dt; if (vel > 3 && Math.random() < dt * 30) faisca(-duelo!.ladoTombo, 3); if (duelo!.tombo >= LEVANTA) { duelo!.tombo = 0; duelo!.equil = 1; duelo!.imune = 3; protege = 2; vel = 9 * esc; dizer('De volta à corrida', 'bom'); } }
       andou += vel * dt; tempo += dt; furo -= dt;
-      if (corrida) curva = tracado(andou, fase) * m.curva; else { curva += (alvoCurva - curva) * dt * 0.6; if (Math.random() < dt * 0.3) alvoCurva = (Math.random() * 2 - 1) * m.curva; }
+      if (corrida) curva = tracado(andou, fase); else { curva += (alvoCurva - curva) * dt * 0.6; if (Math.random() < dt * 0.3) alvoCurva = (Math.random() * 2 - 1) * m.curva; }
       // Setas: um toque corrige, segurar vira de verdade, e a última tecla apertada manda. Mouse: o carro busca o ponto indicado.
       const tecla = c.esq && c.dir ? c.ultima : (c.dir ? 1 : 0) - (c.esq ? 1 : 0), rato = mouse.current.on && !tecla;
       if (rato) leme += (Math.max(-1, Math.min(1, (mouse.current.x * 6.6 - x) * 0.6 - vx * 0.075)) - leme) * Math.min(1, dt * 16);
@@ -430,7 +431,7 @@ export function Perseguicao() {
       }
       // Na corrida de motos a curva joga para fora com o quadrado da velocidade: entrar rápido demais abre a trajetória.
       const fora2 = duas && corrida ? 2.7 * Math.min(1.7, (vel / m.vel) ** 2) : (corrida ? 1.5 : 0.9) * (vel / m.vel);
-      x += (vx - curva * fora2 + (furo > 0 ? puxa * (1.7 + Math.sin(tempo * 17) * 0.7) : 0)) * dt;
+      x += (vx - paraFora(curva) * fora2 + (furo > 0 ? puxa * (1.7 + Math.sin(tempo * 17) * 0.7) : 0)) * dt;
       if (Math.abs(x) > LIMITE) { const s = Math.sign(x); x = s * LIMITE; if (raspa <= 0) { raspa = 0.45; if (!corrida) vida = Math.max(0, vida - 3); tremor = 0.3; faisca(s, 18); play('bloqueio'); if (corrida && rodada > 0.2) { vel *= 0.74; tremor = 0.7; motor.batida(); dizer('Bateu na defensa', 'alerta'); } } vx = -s * 2.2; if (!corrida) vel *= 1 - dt * 0.9; } raspa -= dt;
       camX += (x * (duas ? 0.94 : 0.74) + (duas ? vx * 0.13 : 0) - camX) * Math.min(1, dt * (duas ? 8 : 4.5));
       rolagemV += ((-vx * 0.13 - rolagem) * 90 - rolagemV * 11) * dt; rolagem += rolagemV * dt;
@@ -512,7 +513,7 @@ export function Perseguicao() {
     const desenhar = (t: number, dt: number) => {
       const retrato = camera.aspect < 1, bate = Math.floor(t / 110) % 4, vai = largada <= 0, fimCena = prende > 0 || algema >= 0 || chegou > 0 || (acabou && (corrida || vida > 0)), naCabine = visaoRef.current === 0 && largada < 0.75 && !fimCena && !!eu, deFrente = visaoRef.current > 1 && vai && !fimCena, cab = naCabine && !!cabine;
       const turbo = vai && !fimCena && ligado, freia = (comando.current.freio && vai) || fimCena;
-      mundo.mover(andou, camX, t, fimCena ? 0 : curva * 0.0011);
+      mundo.mover(andou, camX, t, fimCena ? 0 : curva * DOBRA, corrida ? rumo(andou, fase) : undefined);
       const gira = (c: Rodante, v: number, dir = 0) => { for (const k of c.rodas) { k.w.rotation.x -= (v * dt) / c.h.raio; if (k.frente) k.e.rotation.y = dir; } c.corrente?.anda(v * dt, c.h.raio); };
       if (eu) {
         eu.no.visible = !cab; if (eu.quem) { eu.quem.visible = algema < 0 || !gente; eu.soPerna?.(naCabine); }
@@ -569,7 +570,7 @@ export function Perseguicao() {
       else if (!vai) { const k = Math.max(0, largada - 0.6) / 2.6; pCam.set(x + Math.sin(k * 2.1) * 6.4, 1.1 + (1 - k) * 1.3, Math.cos(k * 2.1) * (dist - 0.4)); pOl.set(x, 1, -8 * (1 - k)); }
       else if (deFrente && visaoRef.current === 2) { pCam.set(x * 0.6, van ? 3.1 : duas ? 1.9 : 2.5, -(van ? 11 : duas ? 6 : 8.6) - (retrato ? 3.4 : 0) - (turbo ? 1 : 0)); pOl.set(x * 0.86, duas ? 0.75 : 0.7, 1.5); }
       else if (deFrente) { if (Math.abs(curva) > 0.25) ladoCam = Math.sign(curva); const r0 = van ? 9.4 : duas ? 4 : 7; pCam.set(x + ladoCam * r0 * 0.62, duas ? 0.72 : 0.92, -r0 - (retrato ? 2.6 : 0) + Math.sin(t / 2300) * 1.5); pOl.set(x + ladoCam * 0.5, duas ? 0.85 : 0.72, 0.4); }
-      else { pCam.set(camX, (van ? 3.2 : duas ? 1.72 : 2.35) + (retrato ? 1 : 0), dist); pOl.set(camX * 0.9 + vx * 0.13, van ? 1.5 : duas ? 0.6 : 1.25, -13); }
+      else { pCam.set(camX, (van ? 3.2 : duas ? 1.72 : 2.35) + (retrato ? 1 : 0), dist); pOl.set(camX * 0.9 + vx * 0.13 + curva * 0.8, van ? 1.5 : duas ? 0.6 : 1.25, -13); }
       const q = 1 - Math.exp(-dt * (vai && !fimCena ? (duas ? 12 : 7) : 3.2)); if (deFrente !== eraDeFrente) { eraDeFrente = deFrente; cam.copy(pCam); olhar.copy(pOl); } cam.lerp(pCam, q); olhar.lerp(pOl, q);
       const aos = Math.min(1, dt * 7); recua += ((turbo ? 0.04 : freia ? -0.07 : 0) - recua) * aos; mergulha += ((freia ? -0.35 : 0) + (turbo && !duas ? 0.15 : 0) - mergulha) * aos;
       if (naCabine && !cab) { const o = (eu!.quem!.geometry.userData.olhos as T.Vector3).clone(); eu!.no.updateMatrixWorld(true); eu!.casca.localToWorld(o); cam.copy(o); cam.y += (retrato ? 0.16 : 0.04) + salto * 0.002; cam.z += retrato ? 0.72 : 0.34; olhar.set(cam.x + vx * 0.3 + curva * 1.5, cam.y - (retrato ? 6.6 : 7.4) + mergulha, cam.z - 20); }

@@ -37,7 +37,7 @@ describe('batida', () => {
 });
 describe('competição', () => {
   /** Corrida inteira; devolve a colocação de quem joga. */
-  const correr = (turbo: boolean, pericia: number, fase = 0, vel = 45) => { const esc = vel / 34, r = largar(vel, fase, pericia, [], esc), p = criarPiloto({ ...ficha, vel, esc, curvaDe: (s) => tracado(s, fase) * 0.6 }), fim = LINHA + VOLTA * 3; for (let t = 0; p.s < fim && t < 300; t += DT) { p.passo(DT, { ...ACELERA, dir: p.x < -0.4, esq: p.x > 0.4, nitro: turbo && (p.nitro > 0.5 || p.turbo) }); guiarRivais(r, { s: p.s, x: p.x, v: p.vel }, [], fim, t, DT); } return posicao(r, p.s); };
+  const correr = (turbo: boolean, pericia: number, fase = 0, vel = 45) => { const esc = vel / 34, r = largar(vel, fase, pericia, [], esc), p = criarPiloto({ ...ficha, vel, esc, curvaDe: (s) => tracado(s, fase) }), fim = LINHA + VOLTA * 3; for (let t = 0; p.s < fim && t < 300; t += DT) { p.passo(DT, { ...ACELERA, dir: p.x < -0.4, esq: p.x > 0.4, nitro: turbo && (p.nitro > 0.5 || p.turbo) }); guiarRivais(r, { s: p.s, x: p.x, v: p.vel }, [], fim, t, DT); } return posicao(r, p.s); };
   const media = (turbo: boolean, n: number) => { let q = 0; for (let f = 0; f < 10; f++) q += correr(turbo, DIFICULDADE[n].pericia, f, f % 2 ? 45 : 65) / 10; return q; };
   it('a dificuldade só muda a habilidade: no médio há chance até sem turbo, e com turbo se disputa a vitória', () => {
     expect(media(false, 1)).toBeLessThan(5.6); expect(media(true, 1)).toBeLessThan(2.5); expect(media(true, 2)).toBeLessThan(3.5); expect(media(true, 0)).toBeLessThanOrEqual(media(true, 2));
