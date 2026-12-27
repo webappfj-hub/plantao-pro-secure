@@ -61,20 +61,23 @@ function couro(p: Pessoa) {
   };
   return { borda, H, N, eixo, costas };
 }
+/** Quanto cada ponto anda da pose de pilotar até a perna armada e até a perna esticada, com o giro da normal. */
+const DESLOCA = ['aArma', 'aEstica', 'nArma', 'nEstica'];
 /** Malha mais leve para quem aparece longe ou em grupo: junta os vértices de cada cubinho de `cel` metros. */
-export function aliviar(g: T.BufferGeometry, cel: number, cores = true) {
-  const p = g.attributes.position, no = g.attributes.normal, c = g.attributes.color, n = g.index ? g.index.count : p.count, casa = new Map<string, number>(), P: number[] = [], N: number[] = [], C: number[] = [], q: number[] = [], ix: number[] = [], t = [0, 0, 0];
+export function aliviar(g: T.BufferGeometry, cel: number, cores = true, juntos: Float32Array[] = []) {
+  const p = g.attributes.position, no = g.attributes.normal, c = g.attributes.color, n = g.index ? g.index.count : p.count, casa = new Map<string, number>(), P: number[] = [], N: number[] = [], C: number[] = [], q: number[] = [], ix: number[] = [], t = [0, 0, 0], J = juntos.map(() => [] as number[]);
   for (let k = 0; k < n; k += 3) {
     for (let j = 0; j < 3; j++) {
       const i = g.index ? g.index.getX(k + j) : k + j, nx = no.getX(i), ny = no.getY(i), nz = no.getZ(i), eixo = Math.abs(nx) > Math.abs(ny) && Math.abs(nx) > Math.abs(nz) ? (nx > 0 ? 0 : 1) : Math.abs(ny) > Math.abs(nz) ? (ny > 0 ? 2 : 3) : nz > 0 ? 4 : 5;
       const chave = `${Math.round(p.getX(i) / cel)},${Math.round(p.getY(i) / cel)},${Math.round(p.getZ(i) / cel)},${eixo}${cores ? `,${Math.round(c.getX(i) * 5)}${Math.round(c.getY(i) * 5)}${Math.round(c.getZ(i) * 5)}` : ''}`;
-      let v = casa.get(chave); if (v === undefined) { v = q.length; casa.set(chave, v); q.push(0); P.push(0, 0, 0); N.push(0, 0, 0); C.push(0, 0, 0); }
+      let v = casa.get(chave); if (v === undefined) { v = q.length; casa.set(chave, v); q.push(0); P.push(0, 0, 0); N.push(0, 0, 0); C.push(0, 0, 0); for (const j2 of J) j2.push(0, 0, 0); }
+      juntos.forEach((a, m) => { for (let e = 0; e < 3; e++) J[m][v! * 3 + e] += a[i * 3 + e]; });
       q[v]++; P[v * 3] += p.getX(i); P[v * 3 + 1] += p.getY(i); P[v * 3 + 2] += p.getZ(i); N[v * 3] += nx; N[v * 3 + 1] += ny; N[v * 3 + 2] += nz; C[v * 3] += c.getX(i); C[v * 3 + 1] += c.getY(i); C[v * 3 + 2] += c.getZ(i); t[j] = v;
     }
     if (t[0] !== t[1] && t[1] !== t[2] && t[0] !== t[2]) ix.push(...t);
   }
-  for (let v = 0; v < q.length; v++) { const l = Math.hypot(N[v * 3], N[v * 3 + 1], N[v * 3 + 2]) || 1; for (let k = 0; k < 3; k++) { P[v * 3 + k] /= q[v]; C[v * 3 + k] /= q[v]; N[v * 3 + k] /= l; } }
-  const s = new T.BufferGeometry(); s.setAttribute('position', new T.Float32BufferAttribute(P, 3)); s.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); s.setAttribute('color', new T.Float32BufferAttribute(C, 3)); s.setIndex(ix); return s;
+  for (let v = 0; v < q.length; v++) { const l = Math.hypot(N[v * 3], N[v * 3 + 1], N[v * 3 + 2]) || 1; for (let k = 0; k < 3; k++) { P[v * 3 + k] /= q[v]; C[v * 3 + k] /= q[v]; N[v * 3 + k] /= l; for (const j of J) j[v * 3 + k] /= q[v]; } }
+  const s = new T.BufferGeometry(); s.setAttribute('position', new T.Float32BufferAttribute(P, 3)); s.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); s.setAttribute('color', new T.Float32BufferAttribute(C, 3)); s.setIndex(ix); J.forEach((j, m) => s.setAttribute(DESLOCA[m], new T.Float32BufferAttribute(j, 3))); return s;
 }
 /** Funde a pessoa, na pose em que está, numa malha só: uma chamada de desenho em vez de oito. */
 function fundir(p: Pessoa, k: Quem, guidao?: V3, esquerda = guidao) {
@@ -101,7 +104,7 @@ function fundir(p: Pessoa, k: Quem, guidao?: V3, esquerda = guidao) {
   }
   return mergeGeometries(l);
 }
-/** Pessoa já sentada na moto. `cel` maior que zero usa a malha leve. */
+/** Pessoa já sentada na moto. `cel` maior que zero usa a malha leve; `chute` grava também as poses das duas pernas no empurrão. */
 export async function montado(k: Quem, po: Postura, cel = 0, chute = false) {
   const p = (await base(CORPOS[k.corpo])).novo(), e = k.altura ?? 1; p.no.scale.setScalar(e); p.pose(0, 0, 1, 0); p.no.updateMatrixWorld(true);
   const q = p.osso('Hips')!.getWorldPosition(new T.Vector3()); p.no.position.set(po.banco[0] - q.x, po.banco[1] + 0.085 * e - q.y, po.banco[2] - q.z);
@@ -111,19 +114,25 @@ export async function montado(k: Quem, po: Postura, cel = 0, chute = false) {
   const prumo = (osso: string, a: string, b: string) => { const o = p.osso(osso)!, l = p.osso(b)!.getWorldPosition(new T.Vector3()).sub(p.osso(a)!.getWorldPosition(new T.Vector3())), pai = o.parent!.getWorldQuaternion(new T.Quaternion()), w = new T.Quaternion().setFromUnitVectors(l.clone().normalize(), new T.Vector3(0, l.y, l.z).normalize()); o.quaternion.premultiply(pai.clone().invert().multiply(w).multiply(pai)); p.no.updateMatrixWorld(true); };
   reto('Hips', 'LeftUpLeg', 'RightUpLeg'); prumo('Spine', 'Hips', 'Neck'); reto('Spine1', 'LeftArm', 'RightArm'); prumo('Neck', 'Neck', 'Head'); { const c = p.osso('Hips')!.getWorldPosition(new T.Vector3()); p.no.position.x += po.banco[0] - c.x; p.no.updateMatrixWorld(true); }
   for (const [s, n] of [[-1, 'Left'], [1, 'Right']] as const) {
-    // Empurrão: a perna direita estica para o lado, com a sola na frente.
-    if (chute && s > 0) { dobrar(p, `${n}UpLeg`, `${n}Leg`, `${n}Foot`, new T.Vector3(0.95, po.banco[1] - 0.12, po.banco[2] - 0.18), new T.Vector3(0.3, 0.6, -1)); p.mirar(`${n}Foot`, `${n}ToeBase`, new T.Vector3(1.0, po.banco[1] + 0.05, po.banco[2] - 0.2)); }
-    else { dobrar(p, `${n}UpLeg`, `${n}Leg`, `${n}Foot`, new T.Vector3(s * (po.pe[0] + 0.02), po.pe[1] + 0.1, po.pe[2] + 0.07), new T.Vector3(s * 0.32, 0.25, -1));
-    p.mirar(`${n}Foot`, `${n}ToeBase`, new T.Vector3(s * (po.pe[0] + 0.03), po.pe[1] + 0.02, po.pe[2] - 0.09)); }
+    dobrar(p, `${n}UpLeg`, `${n}Leg`, `${n}Foot`, new T.Vector3(s * (po.pe[0] + 0.02), po.pe[1] + 0.1, po.pe[2] + 0.07), new T.Vector3(s * 0.32, 0.25, -1));
+    p.mirar(`${n}Foot`, `${n}ToeBase`, new T.Vector3(s * (po.pe[0] + 0.03), po.pe[1] + 0.02, po.pe[2] - 0.09));
     const mao = (s < 0 && po.maoE) || po.mao; dobrar(p, `${n}Arm`, `${n}ForeArm`, `${n}Hand`, new T.Vector3(s * (mao[0] - 0.035), mao[1] + 0.045, mao[2] + 0.085), new T.Vector3(s * 0.62, -0.85, 0.3));
   }
-  const todo = fundir(p, k, po.mao, po.maoE), cab = p.osso('Head')!.getWorldPosition(new T.Vector3()), olhos = p.osso('Head')!.getWorldPosition(new T.Vector3()).add(new T.Vector3(0, 0.075, -0.05)), g = cel ? aliviar(todo, cel, k.macacao === undefined) : todo; g.userData.olhos = olhos;
+  const todo = fundir(p, k, po.mao, po.maoE); let juntos: Float32Array[] = [];
+  const cab = p.osso('Head')!.getWorldPosition(new T.Vector3()), olhos = p.osso('Head')!.getWorldPosition(new T.Vector3()).add(new T.Vector3(0, 0.075, -0.05)), costas = k.macacao !== undefined && k.numero ? couro(p) : null;
+  if (chute) {
+    // Primeiro o joelho sobe e recolhe o pé; depois a perna estica de lado, com a sola na frente. A malha é a mesma, só os pontos andam.
+    const pose = (pe: V3, polo: V3, bico: V3) => { for (const [s, n] of [[-1, 'Left'], [1, 'Right']] as const) { dobrar(p, `${n}UpLeg`, `${n}Leg`, `${n}Foot`, new T.Vector3(s * pe[0], po.banco[1] + pe[1], po.banco[2] + pe[2]), new T.Vector3(s * polo[0], polo[1], polo[2])); p.mirar(`${n}Foot`, `${n}ToeBase`, new T.Vector3(s * bico[0], po.banco[1] + bico[1], po.banco[2] + bico[2])); } return fundir(p, k, po.mao, po.maoE); };
+    const poses = [pose([0.4, -0.16, -0.2], [0.55, 0.75, -1], [0.47, -0.07, -0.33]), pose([0.8, -0.2, -0.4], [0.3, 0.7, -1], [0.86, -0.06, -0.52])];
+    juntos = ['position', 'normal'].flatMap((a) => poses.map((q2) => { const de = todo.attributes[a].array, ate = q2.attributes[a].array; return Float32Array.from(ate, (v, i) => v - de[i]); }));
+  }
+  const g = cel ? aliviar(todo, cel, k.macacao === undefined, juntos) : todo; if (!cel) juntos.forEach((a, m) => g.setAttribute(DESLOCA[m], new T.BufferAttribute(a, 3))); g.userData.olhos = olhos;
   // Na visão de quem pilota os braços são outros (veja `bracos.ts`); daqui só aparece a perna que empurra.
-  const pos = g.attributes.position, ix = Array.from(g.index!.array), frente: number[] = [], resto: number[] = []; for (let i = 0; i < ix.length; i += 3) { const t = ix.slice(i, i + 3); (chute && t.every((q) => pos.getX(q) > 0.3 && pos.getY(q) < po.mao[1] - 0.12) ? frente : resto).push(...t); }
-  g.setIndex([...frente, ...resto]); g.userData.frente = frente.length;
+  const pos = g.attributes.position, anda = g.attributes.aEstica, ix = Array.from(g.index!.array), pernas: number[][] = [[], []], resto: number[] = []; for (let i = 0; i < ix.length; i += 3) { const t = ix.slice(i, i + 3), perna = !!anda && t.every((q) => Math.hypot(anda.getX(q), anda.getY(q), anda.getZ(q)) > 0.12); (perna ? pernas[pos.getX(t[0]) > 0 ? 1 : 0] : resto).push(...t); }
+  g.setIndex([...pernas[0], ...pernas[1], ...resto]); g.userData.pernas = pernas.map((l) => l.length);
   if (k.capacete !== undefined) g.userData.elmo = capacete().rotateX(-po.tronco * 0.16).scale(e, e, e).translate(cab.x, cab.y + 0.07 * e, cab.z - 0.014);
   if (k.macacao !== undefined && k.numero) { // As costas são medidas na malha, para o número assentar sem flutuar
-    const r = couro(p), v = new T.Vector3(), q = new T.PlaneGeometry(0.25, 0.188, 8, 6), pl = q.attributes.position, P: [number, number, number][] = []; for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).sub(r.H); if (Math.abs(v.x) < 0.17 && v.dot(r.costas) > 0) P.push([v.x, v.dot(r.eixo), v.dot(r.costas)]); }
+    const r = costas!, v = new T.Vector3(), q = new T.PlaneGeometry(0.25, 0.188, 8, 6), pl = q.attributes.position, P: [number, number, number][] = []; for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).sub(r.H); if (Math.abs(v.x) < 0.17 && v.dot(r.costas) > 0) P.push([v.x, v.dot(r.eixo), v.dot(r.costas)]); }
     const meio = r.N.distanceTo(r.H) * 0.57; for (let i = 0; i < pl.count; i++) { const x = pl.getX(i), y = pl.getY(i) + meio; let d = 0; for (const o of P) if (Math.abs(o[0] - x) < 0.028 && Math.abs(o[1] - y) < 0.028 && o[2] > d) d = o[2]; v.copy(r.H).addScaledVector(r.eixo, y).addScaledVector(r.costas, d + 0.007); pl.setXYZ(i, r.H.x + x, v.y, v.z); } q.computeVertexNormals(); g.userData.dorsal = q;
   }
   return g;

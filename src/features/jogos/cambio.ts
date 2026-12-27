@@ -53,7 +53,7 @@ export function criarCambio(id: string) {
       const parte = q.vel / Math.max(1, q.topo), manual = q.manual && marchas > 1; embreagem = Math.max(0, embreagem - dt); e.acelera = q.acelera && embreagem <= 0;
       if (!manual) {
         // Sobe com folga antes do vermelho, mais cedo sem acelerar, e desce uma por vez, sem ficar indo e voltando.
-        if (embreagem <= 0) { if (e.marcha < marchas && parte > lim[e.marcha - 1] * (q.acelera ? SOBE_AUTO : 0.72)) { e.marcha++; embreagem = TROCA; } else if (e.marcha > 1 && parte < lim[e.marcha - 2] * (q.freia ? 0.66 : 0.56)) { e.marcha--; embreagem = TROCA; } }
+        if (embreagem <= 0) { if (e.marcha < marchas && parte > lim[e.marcha - 1] * (q.acelera ? SOBE_AUTO : 0.72)) { e.marcha++; embreagem = TROCA; } else if (e.marcha > 1 && parte < lim[e.marcha - 2] * (q.freia ? 0.74 : 0.56)) { e.marcha--; embreagem = TROCA; } }
       } else if (e.marcha > 1 && parte < lim[0] * 0.22) e.marcha = 1; // quase parado, o motor morreria
       u = parte / lim[e.marcha - 1]; e.limite = lim[e.marcha - 1] * q.topo;
       e.corta = manual && u >= 0.995 && (q.acelera || u > 1.02); e.afoga = manual && q.acelera && e.marcha > 1 && u < AFOGA;

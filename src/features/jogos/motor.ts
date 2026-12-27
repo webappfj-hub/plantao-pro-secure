@@ -1,10 +1,13 @@
 import { soar } from '@/lib/som';
 import { quieto } from './pausa';
-import { disparos, roncoDe } from './roncos';
+import { roncoDe } from './roncos';
 import { isMuted, mixer } from './sfx';
+import { criarVoz } from './sintese';
 
 /** Volume da sirene em destaque. */
 const SIR = 0.05;
+/** Volume do motor de quem joga. */
+const MOTOR = 0.125;
 export const SIRENES = ['Contínua', 'Rápida', 'Dois tons', 'Desligada'] as const;
 
 /** Som da perseguição: motor com marchas, sirene de três toques com eco, freio, buzina, trânsito e rádio. O motor é a base; o resto fica por cima sem encobrir. */
@@ -23,12 +26,8 @@ export function criarMotor(id: string, { viatura = false, pan = 0, volume = 1 }:
     s.buffer = ruido; s.loop = true; filtro.type = type; filtro.frequency.value = f; filtro.Q.value = q; s.connect(filtro).connect(g); s.start(); fontes.push(s);
     return { filtro, g };
   };
-  // Motor: graves distorcidos, com o "pulsar" dos cilindros.
-  const volMotor = ganho(0.05), corpo = ctx.createBiquadFilter(), passa = ctx.createBiquadFilter(), satura = ctx.createWaveShaper(), pulso = ctx.createGain();
-  satura.curve = Float32Array.from({ length: 256 }, (_, i) => Math.tanh((i / 128 - 1) * R.rasga));
-  passa.type = 'lowpass'; passa.Q.value = 0.9; corpo.type = 'peaking'; corpo.frequency.value = R.caixa[0]; corpo.Q.value = 1.1; corpo.gain.value = R.caixa[1]; pulso.gain.value = 0.7; pulso.connect(satura).connect(passa).connect(corpo).connect(volMotor);
-  const o1 = osc('sawtooth', 55, pulso), o2 = osc('sawtooth', 55.6, pulso), o3 = osc('square', 27.5, pulso);
-  const lfoG = ganho(R.batida * 0.7, pulso.gain as unknown as AudioNode), lfo = osc('sine', 27, lfoG); pulso.gain.value = 1 - R.batida * 0.45;
+  // Motor: as explosões gravadas em laços, por giro e por acelerador (veja `sintese.ts`).
+  const voz = queima ? criarVoz(ctx, id, geral) : null; let carga = 0, blip = 0, troca = 0, pipoco = 0;
   // Peças em volta do motor: válvulas, turbina, zumbido elétrico, corrente e a catraca da bicicleta.
   const metal = chiado('bandpass', R.metal?.[0] ?? 2000, 2.2), turbina = ganho(0), assobio = osc('sine', 2000, turbina), eletrico = ganho(0), z1 = osc('sine', 200, eletrico), z2 = osc('triangle', 300, ganho(0.35, eletrico)), z3 = osc('sine', 900, ganho(0.16, eletrico));
   let catraca: { s: AudioBufferSourceNode; g: GainNode } | null = null;
@@ -42,7 +41,7 @@ export function criarMotor(id: string, { viatura = false, pan = 0, volume = 1 }:
   eco.delayTime.value = 0.21; volta.gain.value = 0.36; abafa.type = 'lowpass'; abafa.frequency.value = 1500;
   volSirene.connect(eco); eco.connect(abafa).connect(volta).connect(eco); abafa.connect(volEco);
   const s1 = viatura ? osc('triangle', 700, corneta) : null, s2 = viatura ? osc('sawtooth', 705, ganho(0.3, corneta)) : null; if (viatura) { const e = ctx.createGain(); e.gain.value = 0.35; volSirene.connect(e).connect(sala); }
-  let toque = viatura ? 0 : 3, marchaAntes = 0, turboAntes = false, ligada = ctx.currentTime;
+  let toque = viatura ? 0 : 3, marchaAntes = 0, ultimo = ctx.currentTime, turboAntes = false, ligada = ctx.currentTime;
   // Freio: guincho do pneu com dois assobios instáveis e o arrasto grave.
   const guincho = chiado('bandpass', 1500, 9), arrasto = chiado('lowpass', 420, 0.8);
   const alvo = (p: AudioParam, v: number, t = 0.08) => p.setTargetAtTime(v, ctx.currentTime, t);
@@ -66,27 +65,33 @@ export function criarMotor(id: string, { viatura = false, pan = 0, volume = 1 }:
       if (!fontes.length) return;
       alvo(geral.gain, isMuted() || quieto() ? 0 : volume, 0.05);
       const marcha = caixa?.marcha ?? Math.min(3, Math.floor(v * 4)), giro = caixa?.giro ?? Math.min(1, v * 4 - marcha);
-      if (marcha !== marchaAntes) { if (marcha > marchaAntes && queima && marcha > 1) soar(m, 'marcha', 1, 1, geral); marchaAntes = marcha; }
+      const t = ctx.currentTime, dt = Math.min(0.1, Math.max(0, t - ultimo)); ultimo = t;
+      // Subir corta o motor por um instante e o giro cai; reduzir pede uma acelerada curta para casar o giro, e ele sobe.
+      if (marcha !== marchaAntes) {
+        if (queima && marchaAntes > 0 && marcha > 0) { if (marcha > marchaAntes) { troca = t + 0.09; soar(m, 'marcha', 1, 1, geral); if (R.pipoca && giro > 0.6) sopro('lowpass', 700, 150, 0.08, 0.07, geral, 1.2, 0.07); } else { blip = t + 0.2; soar(m, 'marcha', 0.6, 0.8, geral); } }
+        marchaAntes = marcha;
+      }
       // Turbo: a pressão entra com um sopro que sobe e, ao soltar, a válvula alivia.
       if (comTurbo !== turboAntes) { turboAntes = comTurbo; if (comTurbo) sopro('bandpass', 420, 2600, 0.5, 0.07, geral, 1.2); else if (queima) { sopro('bandpass', 3400, 1300, 0.26, 0.06, geral, 1.6); sopro('bandpass', 2600, 1100, 0.16, 0.035, geral, 1.6, 0.17); } }
-      const t = ctx.currentTime, w = t % 1000;
+      const w = t % 1000;
       if (s1 && s2) { const freq = toque === 0 ? 620 + 760 * Math.sin(((w * 0.27) % 1) * Math.PI) ** 0.7 : toque === 1 ? 700 + 850 * (1 - ((w * 3.6) % 1)) : (w * 1.7) % 1 < 0.5 ? 960 : 700;
       alvo(s1.frequency, freq, toque === 2 ? 0.004 : 0.015); alvo(s2.frequency, freq * 1.007, toque === 2 ? 0.004 : 0.015);
       // Três segundos em destaque; depois recua para trás do motor.
       alvo(volSirene.gain, toque === 3 ? 0 : t - ligada < 3 ? SIR : SIR * 0.55, t - ligada < 3 ? 0.08 : 0.8); }
       const g = freio * Math.min(1, v * 1.6);
       alvo(guincho.g.gain, g * 0.13, 0.07); alvo(guincho.filtro.frequency, 1150 + v * 420 + Math.sin(t * 23) * 60, 0.03); alvo(arrasto.g.gain, g * 0.045, 0.06);
-      // Frequência de verdade: explosões por segundo do motor naquele giro. Monocilíndrico bate, quatro em linha canta.
-      const puxa = caixa ? caixa.acelera : true, f = disparos(id, giro) * (caixa?.afoga ? 0.94 : 1), agudo = Math.min(2, f / 110), falha = caixa?.corta ? ((t * 13) % 1 < 0.45 ? 0.2 : 1.25) : caixa?.afoga ? 1.15 + Math.sin(t * 42) * 0.45 : 1;
-      if (queima) {
-        alvo(o1.frequency, f, 0.04); alvo(o2.frequency, f * R.banco, 0.04); alvo(o3.frequency, f / 2, 0.04); alvo(lfo.frequency, R.cil < 3 ? f : f / R.cil * 2, 0.04);
-        alvo(passa.frequency, Math.min(6500, 200 + f * R.aberto * (puxa ? 1 : 0.55) + (comTurbo ? 500 : 0)));
-        // Mais agudo soa mais alto: o volume compensa, e aliviar o acelerador abafa o ronco.
-        alvo(volMotor.gain, ((0.013 + giro * 0.012) * R.vol * falha * (puxa ? 1 : 0.62)) / (0.72 + agudo * 0.28), caixa?.corta || caixa?.afoga ? 0.012 : 0.07);
-        alvo(metal.g.gain, (R.metal?.[1] ?? 0) * (0.5 + giro * 0.6) * (caixa?.afoga ? 1.8 : 1)); alvo(assobio.frequency, 1500 + giro * 4200, 0.18); alvo(turbina.gain, puxa ? (R.turbina ?? 0) * giro * giro * (comTurbo ? 1.7 : 1) : 0, puxa ? 0.2 : 0.05);
+      const puxa = caixa ? caixa.acelera : true;
+      if (voz) {
+        const noBlip = t < blip, noCorte = t < troca, quer = noCorte ? 0 : noBlip ? 0.85 : caixa?.corta ? ((t * 14) % 1 < 0.45 ? 0 : 1) : puxa ? (comTurbo ? 1 : 0.86) : 0;
+        // O acelerador abre depressa e fecha um pouco mais devagar.
+        carga += (quer - carga) * Math.min(1, dt * (noCorte || caixa?.corta ? 60 : quer > carga ? 16 : 10));
+        const treme = caixa?.afoga ? Math.sin(t * 46) * 0.018 : 0, g2 = Math.max(0, Math.min(1.02, giro + treme + (noBlip ? Math.sin(((blip - t) / 0.2) * Math.PI) * 0.07 : 0)));
+        voz.toca({ giro: g2, carga: caixa?.afoga ? 0.7 + Math.sin(t * 46) * 0.3 : carga, marcha: Math.max(1, marcha), nivel: MOTOR * (noCorte ? 0.55 : 1) * (comTurbo ? 1.12 : 1), muda: noCorte || caixa?.corta ? 0.012 : 0.035 });
+        // Pé fora em giro alto: sobra combustível no escapamento, e ele pipoca.
+        if (R.pipoca && !puxa && !noBlip && giro > 0.45 && v > 0.1 && t > pipoco) { pipoco = t + (0.4 + Math.random() * 1.2) / R.pipoca; const f = 0.4 + Math.random() * 0.6; sopro('lowpass', 1100, 190, 0.05 + Math.random() * 0.04, 0.07 * f, geral, 1.3); }
+        alvo(assobio.frequency, 1500 + giro * 4200, 0.18); alvo(turbina.gain, (R.turbina ?? 0) * giro * giro * carga * (comTurbo ? 1.7 : 1), puxa ? 0.2 : 0.05);
       } else {
-        alvo(volMotor.gain, 0);
-        if (R.zumbe) { const e = R.zumbe[0] + (R.zumbe[1] - R.zumbe[0]) * v; alvo(z1.frequency, e, 0.05); alvo(z2.frequency, e * R.banco, 0.05); alvo(z3.frequency, e * 4.07, 0.05); alvo(eletrico.gain, R.vol * (puxa ? 0.012 + v * 0.012 : 0.004) * (comTurbo ? 1.4 : 1), 0.09); }
+        if (R.zumbe) { /* solto, o motor vira gerador: mais fino e mais fraco */ const e = R.zumbe[0] + (R.zumbe[1] - R.zumbe[0]) * v; alvo(z1.frequency, e * (puxa ? 1 : 0.94), 0.05); alvo(z2.frequency, e * R.banco * (puxa ? 1 : 1.32), 0.07); alvo(z3.frequency, e * (puxa ? 4.07 : 5.4), 0.07); alvo(eletrico.gain, R.vol * (puxa ? 0.012 + v * 0.012 : 0.0075 * Math.min(1, v * 4)) * (comTurbo ? 1.4 : 1), 0.09); }
         // Corrente enquanto pedala; ao parar de pedalar, a catraca estala no ritmo da roda.
         alvo(metal.g.gain, (R.metal?.[1] ?? 0) * v * (R.tipo === 'pedal' ? 0.7 + Math.sin(t * (9 + v * 7)) * 0.5 : 1));
         if (catraca) { alvo(catraca.s.playbackRate, 0.35 + v * 2.1, 0.05); alvo(catraca.g.gain, v < 0.03 ? 0 : puxa ? 0.006 : 0.09, 0.04); }
@@ -115,6 +120,6 @@ export function criarMotor(id: string, { viatura = false, pan = 0, volume = 1 }:
     sirene(n: number) { if (!viatura) return; toque = n; ligada = ctx.currentTime; },
     radio() { if (fontes.length) soar(m, 'radio', 1, 1, geral); },
     bip(final: boolean) { if (fontes.length) soar(m, final ? 'largada' : 'contagem', 1, 1, geral); },
-    parar() { if (!fontes.length) return; geral.gain.cancelScheduledValues(ctx.currentTime); alvo(geral.gain, 0, 0.06); fontes.splice(0).forEach((s) => s.stop(ctx.currentTime + 0.4)); window.setTimeout(() => geral.disconnect(), 500); },
+    parar() { if (!fontes.length) return; geral.gain.cancelScheduledValues(ctx.currentTime); alvo(geral.gain, 0, 0.06); voz?.parar(ctx.currentTime + 0.4); fontes.splice(0).forEach((s) => s.stop(ctx.currentTime + 0.4)); window.setTimeout(() => geral.disconnect(), 500); },
   };
 }
