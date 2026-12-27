@@ -628,6 +628,7 @@ export function Perseguicao() {
               <label key={k} data-on={modo === k}><input type="radio" name="modo" checked={modo === k} onChange={() => trocarModo(k)} /><Icone size={18} aria-hidden /><span>{nome}</span></label>
             ))}
           </div>
+          {corrida && <img className="gg-franc" src={retrato} alt="Franc D'nis de braços abertos, com os polegares para cima" />}
           <p className="gg-pontos">{corrida ? <><Trophy size={18} aria-hidden /><b>{pontos}</b> de {PROVAS.length * PONTOS[0]} pontos</> : <><Star size={18} aria-hidden /><b>{estrelas.reduce((t, n) => t + (n || 0), 0)}</b> de {MISSOES.length * 3} estrelas</>}</p>
         </div>
 
@@ -646,7 +647,6 @@ export function Perseguicao() {
                   {i === 0 && <button type="button" data-forte={meu} onClick={meu ? confirmar : () => { play('escolher'); setVez(0); }}>{meu ? 'Confirmar' : 'Trocar'}</button>}</div>}
               </div>
             </section>); })}</div> : <>
-          {corrida && <figure className="gg-franc"><img src={retrato} alt="Franc D'nis de braços abertos, com os polegares para cima" /></figure>}
           <div className="gg-carro" key={v.src}><img src={v.src} alt={v.nome} /></div>
           <button type="button" className="gg-passa" data-lado="-1" aria-label="Veículo anterior" onClick={() => passar(-1)}><ChevronLeft size={26} /></button><button type="button" className="gg-passa" data-lado="1" aria-label="Próximo veículo" onClick={() => passar(1)}><ChevronRight size={26} /></button>
           <div className="gg-ficha">
