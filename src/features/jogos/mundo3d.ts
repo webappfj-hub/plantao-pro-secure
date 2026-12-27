@@ -35,7 +35,7 @@ export interface Local {
   nome?: string;
 }
 const LUZ = { noite: 0x9db8ff, cidade: 0xff9a7a, amanhecer: 0xffd9b0, rio: 0xffa65c, dia: 0xfff4dc, neblina: 0xe6e9f2, temporal: 0xd5dce6, estrelas: 0x9fb4ea, ramal: 0xffe2c2, luar: 0xb4c4ff } as const;
-const TRECHO = 120, PASSO_PLACA = 700;
+const PONTO = 22 / (LEVE ? 512 : 1024), TRECHO = 120, PASSO_PLACA = 700;
 
 /** Constrói um lugar inteiro. O cenário anda em direção à câmera e se repete a cada trecho. */
 export function montarMundo(cena: T.Scene, r: T.WebGLRenderer, L: Local) {
@@ -202,6 +202,8 @@ export function montarMundo(cena: T.Scene, r: T.WebGLRenderer, L: Local) {
     const im = bloco.children[bloco.children.length - 1] as T.InstancedMesh, tom = new T.Color(); if (im?.isInstancedMesh && itens.length) for (let i = 0; i < itens.length; i += 2) { const v = 0.55 + rnd() * 0.5; tom.setRGB(v * (0.92 + rnd() * 0.3), v, v * (0.75 + rnd() * 0.25)); im.setColorAt(i, tom); if (i + 1 < itens.length) im.setColorAt(i + 1, tom); }
   });
   juntarParadas(bloco); const outro = bloco.clone(); g.add(bloco, outro);
+  // Miudezas com muitos triângulos ficam fora do retrovisor, para o quadro do espelho não pesar mais que os outros.
+  const pesadas: T.Mesh[] = []; for (const b of [bloco, outro]) b.traverse((o) => { const m = o as T.Mesh; if (m.isMesh && ((m.geometry.index ?? m.geometry.attributes.position).count / 3) * ((m as T.InstancedMesh).isInstancedMesh ? (m as T.InstancedMesh).count : 1) > 1000) pesadas.push(m); });
   // Bem-vindo à cidade: uma placa grande de cada lado, em pontos diferentes, que volta de tempos em tempos e não a cada trecho.
   const boas = L.cidade ? [1, -1].filter((s) => !(L.lados === 'muro' && s < 0)).map((s) => { const p = placaCidade(L.cidade!, escuro); p.position.x = s * (L.meia + (L.autodromo ? 4.6 : L.lados === 'cidade' || tema === 'rua' || tema === 'neon' ? 1.9 : 3)); p.rotation.y = -s * 0.24; p.scale.setScalar(L.meia < 5 ? 0.62 : 1); g.add(p); return { p, onde: s > 0 ? 95 : 95 + PASSO_PLACA / 2 }; }) : [];
   if (L.prova) { const p = totem(escuro); p.position.x = -(L.meia + (L.autodromo ? 3.4 : 1.8)); p.rotation.y = 0.2; g.add(p); boas.push({ p, onde: 235 }); }
@@ -218,13 +220,14 @@ export function montarMundo(cena: T.Scene, r: T.WebGLRenderer, L: Local) {
       const z = andou % TRECHO; bloco.position.z = z + 14; outro.position.z = z + 14 - TRECHO;
       for (const { p, onde } of boas) { const d = (((onde - andou) % PASSO_PLACA) + PASSO_PLACA) % PASSO_PLACA; p.position.z = d > PASSO_PLACA - 14 ? PASSO_PLACA - d : -d; p.visible = p.position.z > -190; }
       horizonte.position.x = x; horizonte.rotation.y = Math.PI / 4 - dobra * 60;
-      sol.position.x = x - 7; sol.target.position.x = x;
+      // A sombra anda de ponto em ponto do mapa: sem isso as bordas tremem quando o carro vira.
+      const xs = Math.round(x / PONTO) * PONTO; sol.position.x = xs - 7; sol.target.position.x = xs;
       if (agua) agua.offset.x = t / 90000;
       if (chuva) { chuva.position.y = -((t / 1000) * 13) % 4.5; chuva.position.x = x * 0.6; }
       curva.value.set(dobra, 0.00013);
     },
     /** Para o retrovisor: leva um dos trechos para trás da viatura enquanto a imagem é tirada. */
-    olharAtras(v: boolean) { outro.position.z += (v ? 2 : -2) * TRECHO; },
+    olharAtras(v: boolean) { outro.position.z += (v ? 2 : -2) * TRECHO; for (const m of pesadas) m.visible = !v; },
     fim() { cena.remove(g); g.traverse((o) => { const m = o as T.Mesh; m.geometry?.dispose(); for (const k of ([] as T.Material[]).concat(m.material ?? [])) { for (const v of Object.values(k)) if (v instanceof T.Texture) v.dispose(); k.dispose(); } }); sol.shadow.map?.dispose(); },
   };
 }

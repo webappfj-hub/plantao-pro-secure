@@ -4,6 +4,7 @@ import type { Obra, Veic } from './transito';
 import { FAIXA } from './transito';
 import { desenharQuadro, INTERIORES } from './interiores';
 import { juntarParadas } from './malhas';
+import { abalo } from './passo';
 import type { Modelo } from './carros3d';
 import { carregarBracos, type Bracos } from './bracos';
 
@@ -205,7 +206,9 @@ export function criarCabine(modelo: keyof typeof CAPO, escuro: boolean, chuva: b
   { const g = new T.PlaneGeometry(1.66, 1.35, 40, 24).rotateX(-Math.PI / 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const u = p.getX(i) / 0.83, w = (0.675 - p.getZ(i)) / 1.35; p.setY(i, -0.085 * u ** 4 - 0.13 * w ** 3 + 0.016 * T.MathUtils.smoothstep(0.075 - Math.abs(Math.abs(u) - 0.52), 0, 0.06)); } g.computeVertexNormals(); const van = modelo === 'van'; por(g, new T.MeshPhysicalMaterial({ color: pinta0, roughness: 0.36, metalness: 0.15, clearcoat: 1, clearcoatRoughness: 0.06, side: T.DoubleSide }), 0.38, van ? -0.5 : -0.292, -1.92); }
 
   /* Retrovisor com a imagem de verdade de quem vem atrás */
-  const alvo = new T.WebGLRenderTarget(384, 112, { samples: 0 }), atras = new T.PerspectiveCamera(24, 384 / 112, 0.3, 95), retro = new T.Group(); corpo.add(retro);
+  const alvo = new T.WebGLRenderTarget(384, 112, { samples: 0 }), ZOOM = 0.2, atras = new T.PerspectiveCamera(2 * T.MathUtils.radToDeg(Math.atan(Math.tan(T.MathUtils.degToRad(12)) * ZOOM)), 384 / 112, 0.3, 95), retro = new T.Group(); corpo.add(retro);
+  // Mesmo enquadramento de 24 graus; o zoom menor faz os carros usarem a versão leve no espelho, que é pequeno.
+  atras.zoom = ZOOM; atras.updateProjectionMatrix();
   por(bloco(0.262, 0.084, 0.03, 0.03), liso, 0, 0, -0.018, 0, 0, 0, retro); { const g = new T.PlaneGeometry(0.244, 0.067), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i)); por(g, new T.MeshBasicMaterial({ map: alvo.texture, color: 0xe4ecf2 }), 0, 0, 0.0005, 0, 0, 0, retro); } por(new T.CylinderGeometry(0.009, 0.012, 0.13, 12), liso, 0, 0.1, -0.03, 0.2, 0, 0, retro);
 
   /* Para-brisa: gotas, limpador e trincas conforme o dano */
@@ -233,8 +236,8 @@ export function criarCabine(modelo: keyof typeof CAPO, escuro: boolean, chuva: b
     mover(p: Painel, dt: number, t: number) {
       const retrato = p.aspecto < 1; camera.aspect = p.aspecto; camera.fov = p.fov; camera.updateProjectionMatrix(); camera.rotation.x = retrato ? -0.105 : -0.14; retro.scale.setScalar(retrato ? 0.8 : 1); retro.position.set(retrato ? 0.085 : 0.31, retrato ? 0.17 : 0.15, -0.56); retro.rotation.set(0.12, retrato ? -0.16 : -0.42, 0);
       // O corpo do motorista sente a curva, a freada e o buraco; a cabine se mexe em volta dele.
-      bal += ((p.freia ? 0.012 : p.turbo ? -0.012 : 0) - bal) * Math.min(1, dt * 6); const viva = Math.min(1, p.vel / 30), tr = p.tremor * 0.02; corpo.position.set(p.rolagem * 0.007 + (Math.random() - 0.5) * tr, p.salto * -0.0012 + Math.sin(t / 47) * 0.0009 * viva + (Math.random() - 0.5) * tr, bal); corpo.rotation.set(0, -p.vx * 0.0035, p.rolagem * 0.006);
-      giro += (-(p.volta * 0.5 + p.vx * 0.035) - giro) * Math.min(1, dt * 8); volante.rotation.z = giro + Math.sin(t / 60) * 0.004 * viva; segura(volante.rotation.z, dt, p.marcha, p.salto * 0.0006 + Math.sin(t / 420) * 0.002 - (p.freia ? 0.012 : 0)); corpo.updateMatrixWorld(true);
+      bal += ((p.freia ? 0.012 : p.turbo ? -0.012 : 0) - bal) * Math.min(1, dt * 6); const viva = Math.min(1, p.vel / 30), tr = p.tremor * 0.02; corpo.position.set(p.rolagem * 0.007 + abalo(t, tr), p.salto * -0.0012 + Math.sin(t / 190) * 0.0009 * viva + abalo(t, tr, 1), bal); corpo.rotation.set(0, -p.vx * 0.0035, p.rolagem * 0.006);
+      giro += (-(p.volta * 0.5 + p.vx * 0.035) - giro) * Math.min(1, dt * 8); volante.rotation.z = giro + Math.sin(t / 170) * 0.004 * viva; segura(volante.rotation.z, dt, p.marcha, p.salto * 0.0006 + Math.sin(t / 420) * 0.002 - (p.freia ? 0.012 : 0)); corpo.updateMatrixWorld(true);
       const v = p.sirene && p.bate % 2 === 1, a = p.sirene && p.bate % 2 === 0, forca = escuro ? 2.6 : 1.6; luzes[0].intensity = v ? forca : 0; luzes[1].intensity = a ? forca * 1.4 : 0; clarao.color.set(v ? 0xff2b22 : 0x2a6bff); clarao.opacity = p.sirene ? (escuro ? 0.035 : 0.016) : 0;
       trincas.forEach((m, i) => { m.opacity += ((p.vida < [72, 46, 22][i] ? 0.85 : 0) - m.opacity) * Math.min(1, dt * 18); });
       // Limpador e gotas

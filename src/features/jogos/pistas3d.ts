@@ -34,7 +34,7 @@ const banner = (h: number) => pintar(2048, 80, (c) => { ANUNCIO.forEach((t, i) =
 /** Zebra dos dois lados, com a área de escape pintada logo atrás. */
 export function zebras(k: Canteiro) {
   const [A, B] = k.brasil ? ['#1f8a45', '#f2c81e'] : ['#c8202a', '#f1f0ec'];
-  const z = repete(pintar(64, 256, (c) => { for (let i = 0; i < 4; i++) { c.fillStyle = i % 2 ? B : A; c.fillRect(0, i * 64, 64, 64); } for (let i = 0; i < 500; i++) { c.fillStyle = `rgba(20,20,22,${rnd() * 0.16})`; c.fillRect(rnd() * 64, rnd() * 256, 1 + rnd() * 2, 6 + rnd() * 22); } }), 1, k.trecho / 6);
+  const z = repete(pintar(64, 256, (c) => { for (let i = 0; i < 4; i++) { c.fillStyle = i % 2 ? B : A; c.fillRect(0, i * 64, 64, 64); } for (let i = 0; i < 500; i++) { c.fillStyle = `rgba(20,20,22,${rnd() * 0.16})`; c.fillRect(rnd() * 64, rnd() * 256, 1 + rnd() * 2, 6 + rnd() * 22); } }), 1, k.trecho / 12);
   const tinta = repete(pintar(128, 256, (c) => { c.fillStyle = k.brasil ? '#1d4f9c' : '#2c7a48'; c.fillRect(0, 0, 128, 256); for (let i = 0; i < 1400; i++) { c.fillStyle = `rgba(${i % 2 ? '10,14,12' : '235,240,235'},${rnd() * 0.13})`; c.fillRect(rnd() * 128, rnd() * 256, 1 + rnd() * 3, 2 + rnd() * 9); } }), 1, k.trecho / 5);
   for (const s of [-1, 1]) {
     const g = new T.PlaneGeometry(1.05, k.trecho, 6, 60).rotateX(-Math.PI / 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, Math.cos((p.getX(i) / 1.05) * Math.PI) * 0.055 + 0.012); g.computeVertexNormals();
