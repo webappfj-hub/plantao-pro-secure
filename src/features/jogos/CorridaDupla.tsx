@@ -8,6 +8,8 @@ import { cronometro, DIFICULDADE, EQUIPES, guiarRivais, largar, LARGADA2, LINHA,
 import { apartar, contato, criarDisputa, machucar, rodopio } from './disputa';
 import { CONTATO, criarDuelo, LEVANTA, poseChute, TOMBO, tranco, type Lance } from './duelo';
 import { carregarMeu, carregarRivais, criarPortico, etiqueta, type Escolha } from './frotaCorrida';
+import abreFeijo from '@/assets/jogos2/abre-feijo.webp';
+import abrePrefeitura from '@/assets/jogos2/abre-prefeitura.webp';
 import { CARROS, CIDADE, modelosRivais, MOTOS, nomesRivais, PROVAS, RITMO } from './garagem';
 import type { Leitura } from './lcd';
 import { criarMotor } from './motor';
@@ -47,8 +49,8 @@ export function CorridaDupla({ fase, voltas, nivel, escolhas, nomes, aoFim, chil
     const { r, cena } = palco, q1 = escolhas[0].q, esc = q1.esc, vel = prova.vel * esc * RITMO, curvatura = prova.curva * (motos ? 1.35 : 1), fimS = LINHA + VOLTA * voltas;
     // Os dois correm no mesmo ritmo, e o velocímetro mostra o mesmo número para a mesma velocidade.
     const topoKmh = Math.max(q1.max, escolhas[1].q.max);
-    const mundo = montarMundo(cena, r, { cena: prova.cena, chao: prova.tema === 'trilha' ? 'terra' : 'asfalto', meia: MEIA, lados: prova.lados, rodovia: false, autodromo: prova.tema === 'gp', tema: prova.tema, brasil: prova.brasil, prova: prova.unidade.toUpperCase(), nome: prova.unidade, cidade: CIDADE }), { cn, escuro } = mundo;
-    const semReflexo = reflexos(r, cena, escuro ? 0.42 : 0.62), portico = criarPortico(MEIA, prova.unidade); cena.add(portico);
+    const mundo = montarMundo(cena, r, { cena: prova.cena, chao: prova.tema === 'trilha' ? 'terra' : 'asfalto', meia: MEIA, lados: prova.lados, rodovia: false, autodromo: prova.tema === 'gp', tema: prova.tema, brasil: prova.brasil, setores: prova.setores, tijolo: prova.tijolo, prova: prova.unidade.toUpperCase(), nome: prova.unidade, cidade: CIDADE }), { cn, escuro } = mundo;
+    const semReflexo = reflexos(r, cena, escuro ? 0.42 : 0.62), portico = criarPortico(MEIA, prova.unidade, prova.tema === 'feijo'); cena.add(portico);
     const enche = new T.DirectionalLight(escuro ? 0xa9c0ff : 0xffffff, (escuro ? 0.8 : 1.1) * (motos ? 1.7 : 1)); enche.position.set(3, motos ? 3.4 : 5, 12); cena.add(enche);
     const farol = new T.SpotLight(0xfff2d8, escuro ? (motos ? 260 : 520) : 0, 80, 0.46, 0.85, 1.45); cena.add(farol, farol.target);
     const rivais = largar(vel, fase, DIFICULDADE[nivel].pericia, nomesRivais(motos ? MOTOS : CARROS, q1, LEVE), esc, true), disputa = motos ? null : criarDisputa(nivel);
@@ -250,7 +252,7 @@ export function CorridaDupla({ fase, voltas, nivel, escolhas, nomes, aoFim, chil
   return (
     <div className="pg-stage pd">
       <canvas ref={canvas} aria-label="Corrida de dois jogadores, com a tela dividida" />
-      {(!pronto || erro) && <div className="pg-carrega" role="status">{erro ? 'Este aparelho não conseguiu abrir o jogo em 3D.' : motos ? 'Preparando as motos…' : 'Preparando os carros…'}</div>}
+      {(!pronto || erro) && <div className="pg-carrega" role="status" data-capa style={{ backgroundImage: `url(${motos ? abreFeijo : abrePrefeitura})` }}>{erro ? 'Este aparelho não conseguiu abrir o jogo em 3D.' : motos ? 'Preparando as motos…' : 'Preparando os carros…'}</div>}
       {[1, 0].map((i) => (
         <section key={i} className="pd-lado" data-j={i + 1} ref={(e) => { lados.current[i] = e; }} aria-label={nomes[i]} style={{ '--cor': CSS[i] } as React.CSSProperties}>
           <header><b><span data-k="pos">{6 + i}</span>º</b><div><strong>{nomes[i]}</strong><span>Volta <b data-k="volta">1</b>/{voltas}</span></div>{!children && <button type="button" className="pd-olhar" tabIndex={-1} aria-label={`${nomes[i]}: ${dentro[i] ? 'ver de fora' : 'ver como quem dirige'}`} onPointerDown={(e) => { e.preventDefault(); trocarOlhar.current(i); }} onContextMenu={(e) => e.preventDefault()}><Eye size={18} /><span>{dentro[i] ? 'Dentro' : 'Fora'}</span><kbd>{i ? 'C' : ','}</kbd></button>}</header>

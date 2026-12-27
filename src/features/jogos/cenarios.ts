@@ -40,6 +40,8 @@ export const CENARIOS = {
   temporal: { fundo: temporal, mato: ['#36502a', '#3e5a30'], asfalto: '#3f4247', terra: '#6a4a34', nevoa: '122,126,132', noite: 0.4, chuva: true, claro: 1, volta: 2, vista: [24, 100] },
   estrelas: { fundo: estrelas, mato: ['#101a16', '#13201a'], asfalto: '#26292f', terra: '#3a2b20', nevoa: '26,26,32', noite: 0.95, chuva: false, claro: 0, volta: 2 },
   ramal: { fundo: ramal, mato: ['#44602c', '#4c6a32'], asfalto: '#565453', terra: '#94532c', nevoa: '140,152,172', noite: 0.1, chuva: false, claro: 2, volta: 2 },
+  /** Céu fechado sem chuva, como nas fotos de Feijó. */
+  nublado: { fundo: temporal, mato: ['#4a6a30', '#547538'], asfalto: '#5a5650', terra: '#7d5a3a', nevoa: '184,189,194', noite: 0, chuva: false, claro: 2, volta: 2, vista: [46, 150] },
   luar: { fundo: luar, mato: ['#141c24', '#18222a'], asfalto: '#2a2d35', terra: '#3d3029', nevoa: '38,40,58', noite: 0.85, chuva: false, claro: 0, volta: 2 },
 } satisfies Record<string, Cenario>;
 export type CenarioId = keyof typeof CENARIOS;

@@ -9,7 +9,10 @@ import motoPolicia from '@/assets/jogos2/mt-policia.webp';
 import retrato from '@/assets/jogos2/franc-bracos.webp';
 import naPista from '@/assets/jogos2/franc-pista.webp';
 import { CENARIOS, type CenarioId } from './cenarios';
-import { CARROS, CIDADE, fotoDe, mesmaCor, modelosRivais, MOTOS, nomesRivais, paisagem, PROVAS, RITMO } from './garagem';
+import abreFeijo from '@/assets/jogos2/abre-feijo.webp';
+import abrePrefeitura from '@/assets/jogos2/abre-prefeitura.webp';
+import { Abertura } from './Abertura';
+import { CARROS, CIDADE, FEIJO, fotoDe, mesmaCor, modelosRivais, MOTOS, nomesRivais, paisagem, PROVAS, RITMO } from './garagem';
 import type { Leitura } from './lcd';
 import { LEVE, T, criarPalco, pintar } from './tres';
 import { montarMundo, type Local } from './mundo3d';
@@ -63,7 +66,7 @@ const VEICULOS = [
   { id: 'suv', tipo: 'Socioeducativo', nome: 'Utilitário', dica: 'Mais rápido, turbo curto', src: suv, corte: 0.81, lant: 0.455, extra: 1.4, giro: 1.12, nitro: 0.8, max: 180 },
   { id: 'moto', tipo: 'Patrulha moto', nome: 'Moto oficial', dica: 'Passa em qualquer vão', src: motoPolicia, corte: 0, lant: 0, extra: 2, giro: 1.2, nitro: 0.9, max: 205 },
 ] as const;
-const TEMPO: Record<CenarioId, string> = { noite: 'À noite, com chuva', dia: 'De dia, pista seca', amanhecer: 'Ao amanhecer', rio: 'Ao pôr do sol', cidade: 'Ao entardecer', neblina: 'Manhã de neblina', temporal: 'Temporal, pista molhada', estrelas: 'Noite estrelada', ramal: 'Fim de tarde, terra vermelha', luar: 'Noite de lua' };
+const TEMPO: Record<CenarioId, string> = { noite: 'À noite, com chuva', dia: 'De dia, pista seca', amanhecer: 'Ao amanhecer', rio: 'Ao pôr do sol', cidade: 'Ao entardecer', neblina: 'Manhã de neblina', nublado: 'Dia nublado', temporal: 'Temporal, pista molhada', estrelas: 'Noite estrelada', ramal: 'Fim de tarde, terra vermelha', luar: 'Noite de lua' };
 type Modo = 'perseguicao' | 'corrida' | 'motos';
 /** Quem foge muda a cada missão. */
 const ALVOS = [{ tipo: 'serie3', nome: 'o sedã vermelho' }, { tipo: 'moto', nome: 'a moto amarela' }, { tipo: 'popular', nome: 'o hatch preto' }] as const;
@@ -116,9 +119,9 @@ export function Perseguicao() {
   const [estrelas, setEstrelas] = useState<number[]>(ler);
   // Perseguição (três fases) ou corrida (voltas contra cinco rivais).
   const [modo, setModo] = useState(lerModo), [classe, setClasse] = useState(0), [pintura, setPintura] = useState(0), corrida = modo !== 'perseguicao', motos = modo === 'motos', [voltas, setVoltas] = useState<number>(VOLTAS[0]), [marcas, setMarcas] = useState<Marca[]>(() => lerMarcas(chaveMarcas(lerModo(), 0)));
-  const trocarModo = (v: Modo) => { setVez(0); setEscolha2(null); setModo(v); setClasse(0); setPintura(0); setMarcas(lerMarcas(chaveMarcas(v, 0))); try { localStorage.setItem(KEY_MODO, v); } catch { /* vale até fechar */ } };
+  const trocarModo = (v: Modo) => { setVez(0); setEscolha2(null); setModo(v); setCircuito(v === 'perseguicao' ? 0 : FEIJO); setClasse(0); setPintura(0); setMarcas(lerMarcas(chaveMarcas(v, 0))); try { localStorage.setItem(KEY_MODO, v); } catch { /* vale até fechar */ } };
   const trocarClasse = (i: number) => { setClasse(i); setPintura(0); setMarcas(lerMarcas(chaveMarcas(modo, i))); };
-  const [circuito, setCircuito] = useState(0);
+  const [circuito, setCircuito] = useState(() => (lerModo() === 'perseguicao' ? 0 : FEIJO)), [abertura, setAbertura] = useState(true), capa = motos ? abreFeijo : abrePrefeitura;
   // Disputa: força dos rivais, corrida avulsa ou copa de quatro corridas, um ou dois jogadores.
   const [nivel, setNivel] = useState(1), [emCopa, setEmCopa] = useState(false), [dupla, setDupla] = useState(false), [escolha2, setEscolha2] = useState<{ i: number; cor: number } | null>(null), [vez, setVez] = useState<0 | 1>(0), [digitado, setDigitado] = useState(lerNomes), nomes = nomear(digitado, corrida && dupla, corrida ? nomesRivais(motos ? MOTOS : CARROS, (motos ? MOTOS : CARROS)[classe], LEVE) : []), [copa, setCopa] = useState<Copa | null>(null), copaRef = useRef<Copa | null>(null);
   const fecharCorrida = (linhas: { nome: string }[]) => { if (copaRef.current) { copaRef.current = somar(copaRef.current, linhas.map((l) => l.nome)); setCopa(copaRef.current); } };
@@ -164,7 +167,7 @@ export function Perseguicao() {
     let palco: ReturnType<typeof criarPalco>;
     try { palco = criarPalco(cv); } catch { setErro(true); return; }
     const { r, cena, camera } = palco;
-    const mundo = montarMundo(cena, r, { cena: m.cena, chao: prova?.tema === 'trilha' ? 'terra' : 'asfalto', meia: MEIA, lados: m.lados, rodovia: !corrida, autodromo: prova?.tema === 'gp', tema: prova?.tema, brasil: prova?.brasil, prova: prova?.unidade.toUpperCase(), nome: m.unidade.replace('CS ', ''), cidade: prova ? CIDADE : MISSOES[fase].cidade }), { cn, escuro } = mundo;
+    const mundo = montarMundo(cena, r, { cena: m.cena, chao: prova?.tema === 'trilha' ? 'terra' : 'asfalto', meia: MEIA, lados: m.lados, rodovia: !corrida, autodromo: prova?.tema === 'gp', tema: prova?.tema, brasil: prova?.brasil, setores: prova?.setores, tijolo: prova?.tijolo, prova: prova?.unidade.toUpperCase(), nome: m.unidade.replace('CS ', ''), cidade: prova ? CIDADE : MISSOES[fase].cidade }), { cn, escuro } = mundo;
     const semReflexo = reflexos(r, cena, escuro ? 0.42 : 0.62), cabine = duas ? null : criarCabine(cr0 ? 'corrida' : (ve.id as (typeof VEICULOS)[0 | 1 | 2]['id']), escuro, !!cn.chuva, m.unidade, cr0?.cores[pintura].hex, cr0?.id); if (cabine) { cabine.cena.environment = cena.environment; cabine.cena.environmentIntensity = escuro ? 0.16 : 0.45; }
     const motor = criarMotor(ve.id, { viatura: !corrida }), pista = corrida ? criarPista(modelosRivais<string>(comp!, LEVE), [0], cn.chuva, m.vel) : null;
     type Rodante = Omit<Carro, 'rodas'> & { rodas: { e: T.Object3D; w: T.Object3D; frente: boolean }[]; quem?: T.Mesh | null; painel?: ((k: Leitura) => void) | null; chutar?: (lado: number, arma: number, estica: number) => void; soPerna?: (v: boolean) => void; postura?: Postura; pender?: (lado: number, baixo: number) => void; corrente?: { anda: (d: number, raio: number) => void } | null };
@@ -232,7 +235,7 @@ export function Perseguicao() {
     const bonus = ([0x3aa0ff, 0x35d07f] as const).map((cor, i) => { const g = new T.Group(), mt = new T.MeshStandardMaterial({ color: cor, emissive: cor, emissiveIntensity: 0.75, roughness: 0.3 }); g.add(new T.Mesh(new T.TorusGeometry(0.72, 0.065, 12, 40), mt)); if (i) g.add(new T.Mesh(new T.BoxGeometry(0.72, 0.22, 0.14), mt), new T.Mesh(new T.BoxGeometry(0.22, 0.72, 0.14), mt)); else { const f = new T.Shape([[0.1, 0.46], [-0.3, -0.06], [-0.03, -0.06], [-0.1, -0.46], [0.3, 0.08], [0.03, 0.08]].map(([x, y]) => new T.Vector2(x, y))); g.add(new T.Mesh(new T.ExtrudeGeometry(f, { depth: 0.12, bevelEnabled: false }).translate(0, 0, -0.06), mt)); } g.visible = false; cena.add(g); return { g, z: -99, x: 0 }; });
 
     // Largada e chegada: pórtico e faixa quadriculada que voltam a cada volta.
-    const portico = corrida ? criarPortico(MEIA, m.unidade) : new T.Group(); cena.add(portico);
+    const portico = corrida ? criarPortico(MEIA, m.unidade, prova?.tema === 'feijo') : new T.Group(); cena.add(portico);
     /** Quanto a moto está deitada, de 0 a 1, conforme o tempo desde o tombo. */
     const deita = (t: number) => (!t ? 0 : t < 0.4 ? (t / 0.4) ** 2 : t < TOMBO ? 1 : Math.max(0, 1 - (t - TOMBO) / (LEVANTA - TOMBO)));
     let quadro = 0, antes = performance.now();
@@ -597,7 +600,7 @@ export function Perseguicao() {
       if (combate) { por('fase', `Fase ${combate.etapa} de 3`); por('meta', combate.etapa === 1 ? 'Chegue a menos de 50 m' : combate.etapa === 2 ? `Acerte ${combate.resta} foguete${combate.resta > 1 ? 's' : ''}` : 'Prenda: cole nele ou acerte mais um'); if (partes.defesa) { const p = combate.etapa === 3 ? 0 : combate.resta / combate.defesa; partes.defesa.style.transform = `scaleX(${p})`; } const bt = fogoRef.current; if (bt) { bt.dataset.on = String(combate.municao >= 1); bt.style.setProperty('--carga', String(combate.municao >= MUNICAO ? 1 : combate.municao % 1)); const n = bt.querySelector('b')!, s = String(Math.floor(combate.municao)); if (n.textContent !== s) n.textContent = s; } }
       else { const { volta, parte } = naVolta(andou, voltas), pos = posicao(rivais, andou); por('pos', String(pos)); por('volta', String(volta)); por('melhor', melhorVolta ? cronometro(melhorVolta) : '–');
         const noMapa = (k: string, u: number) => { const e = partes[k]; if (!e) return; const n = tracadoMapa.length, i = Math.floor(u * n) % n, [a, b] = tracadoMapa[i], [c, d] = tracadoMapa[(i + 1) % n], w = (u * n) % 1; e.setAttribute('transform', `translate(${(a + (c - a) * w).toFixed(2)} ${(b + (d - b) * w).toFixed(2)})`); }; noMapa('eu', parte); rivais.forEach((o, i) => noMapa(`r${i}`, naVolta(o.s, voltas).parte));
-        if (t - placar > 250) { placar = t; const seg = (q?: Rival) => (q ? Math.abs(q.s - andou) / Math.max(12, vel) : 0), af = [...rivais].sort((a, b) => a.s - b.s), fr = af.find((q) => q.s > andou), tr = af.filter((q) => q.s <= andou).pop(); por('vao', fr ? `+${seg(fr).toFixed(1)} s` : `−${seg(tr).toFixed(1)} s`); if (partes.vao) partes.vao.dataset.lider = String(!fr); const linhas = [...rivais.map((o, i) => ({ nome: o.nome, s: o.s, css: EQUIPES[i].css })), { nome: nomes[0], s: andou, css: '#ffc93c' }].sort((a, b) => b.s - a.s); linhas.forEach((l, i) => { const e = partes[`l${i}`]; if (!e) return; const d = (l.s - andou) / Math.max(12, vel); e.dataset.eu = String(l.nome === nomes[0]); e.dataset.perto = String(Math.abs(i - linhas.findIndex((q) => q.nome === nomes[0])) < 2); e.style.setProperty('--cor', l.css); const txt = `${i + 1} ${l.nome}|${l.nome === nomes[0] ? '' : `${d > 0 ? '−' : '+'}${Math.abs(d).toFixed(1)}`}`; if (e.dataset.t !== txt) { e.dataset.t = txt; const [a, b] = txt.split('|'); e.children[0].textContent = a; e.children[1].textContent = b; } }); } }
+        if (t - placar > 250) { placar = t; const seg = (q?: Rival) => (q ? Math.abs(q.s - andou) / Math.max(12, vel) : 0), af = [...rivais].sort((a, b) => a.s - b.s), fr = af.find((q) => q.s > andou), tr = af.filter((q) => q.s <= andou).pop(); por('setor', mundo.setor(andou)); por('vao', fr ? `+${seg(fr).toFixed(1)} s` : `−${seg(tr).toFixed(1)} s`); if (partes.vao) partes.vao.dataset.lider = String(!fr); const linhas = [...rivais.map((o, i) => ({ nome: o.nome, s: o.s, css: EQUIPES[i].css })), { nome: nomes[0], s: andou, css: '#ffc93c' }].sort((a, b) => b.s - a.s); linhas.forEach((l, i) => { const e = partes[`l${i}`]; if (!e) return; const d = (l.s - andou) / Math.max(12, vel); e.dataset.eu = String(l.nome === nomes[0]); e.dataset.perto = String(Math.abs(i - linhas.findIndex((q) => q.nome === nomes[0])) < 2); e.style.setProperty('--cor', l.css); const txt = `${i + 1} ${l.nome}|${l.nome === nomes[0] ? '' : `${d > 0 ? '−' : '+'}${Math.abs(d).toFixed(1)}`}`; if (e.dataset.t !== txt) { e.dataset.t = txt; const [a, b] = txt.split('|'); e.children[0].textContent = a; e.children[1].textContent = b; } }); } }
       if (partes.forca) { partes.forca.style.transform = `scaleX(${vida / 100})`; partes.forca.dataset.pouco = String(vida < 70); }
       if (duelo) { if (partes.equil) { partes.equil.style.transform = `scaleX(${duelo.equil})`; partes.equil.dataset.pouco = String(duelo.equil < 0.5); } const bt = fogoRef.current; if (bt) { bt.dataset.on = String(duelo.recarga <= 0 && !duelo.tombo); bt.dataset.perto = String(!!duelo.vizinho(rivais, x)); } }
       if (duas && naCabine) eu?.painel?.({ mil: cx.mil, vel: kmh, giro: rpm, marcha: vai ? mc : 0, tanque: nitro, metros: andou, aviso: corrida ? `${posicao(rivais, andou)}º` : `${Math.round(vida)}%`, turbo, freio: freia });
@@ -647,6 +650,7 @@ export function Perseguicao() {
   const opcoes = <V extends string | number | boolean>(nome: string, titulo: string, lista: readonly (readonly [V, string])[], atual: V, muda: (v: V) => void, trava = false) => (
     <fieldset disabled={trava}><legend>{titulo}</legend><div>{lista.map(([n, texto]) => <label key={texto} data-on={atual === n}><input type="radio" name={nome} checked={atual === n} onChange={() => muda(n)} />{atual === n && <Check size={15} strokeWidth={3.5} aria-hidden />}{texto}</label>)}</div></fieldset>
   );
+  if (fase === null && corrida && abertura) return <Abertura arte={capa} titulo={motos ? 'Feijó Street Racing, Acre, Brasil' : 'Feijó: Circuito da Capital, Etapa Prefeitura'} comecar={() => { play('sucesso'); setAbertura(false); }} />;
   if (fase === null) {
     const lista = corrida ? PROVAS : MISSOES, m = lista[circuito], frota: { id: string; tipo: string; nome: string; dica: string; src: string; giro: number; nitro: number; max: number }[] = corrida ? comps.map((q, i) => ({ ...q, src: fotoDe(q.id, i === classe ? pintura : 0) })) : [...VEICULOS], qual = corrida ? classe : carroEscolhido, v = frota[qual], dois = corrida && dupla, doSegundo = dois && vez === 1, /** Enquanto o jogador 1 escolhe, o lado do 2 fica como estava. */ outro2 = vez ? seg : escolha2, escolherDe = (j: 0 | 1, i: number) => { amostra(frota[i].id); if (j) setEscolha2({ i, cor: 0 }); else if (corrida) trocarClasse(i); else escolher(i); }, trocar = (i: number) => escolherDe(doSegundo ? 1 : 0, i), confirmar = () => { play('sucesso'); setEscolha2({ i: seg.i, cor: seg.cor }); setVez(1); }, passar = (n: number, j: 0 | 1 = 0) => { if (dois && j !== vez) return; escolherDe(j, ((j ? seg.i : qual) + n + frota.length) % frota.length); }, misto = doSegundo && comps[seg.i].categoria !== comps[classe].categoria, pontos = marcas.reduce((t, q) => t + (q ? PONTOS[q.pos - 1] : 0), 0);
     const faixa = (n: number, de: number, ate: number) => Math.round(28 + ((n - de) / (ate - de)) * 72);
@@ -699,7 +703,8 @@ export function Perseguicao() {
         <div className="gg-opcoes">
         <fieldset className="gg-pistas">
           <legend>{corrida ? 'Circuito' : 'Missão'}</legend>
-          {lista.map((q, i) => (
+          {corrida && <div className="gg-lugares">{([[FEIJO, 'Ruas de Feijó'], [0, 'Outras pistas']] as const).map(([i, t]) => <button key={t} type="button" aria-pressed={i === (circuito < FEIJO ? 0 : FEIJO)} onClick={() => { play('escolher'); setCircuito(i); }}>{t}</button>)}</div>}
+          {lista.map((q, i) => corrida && i < FEIJO !== circuito < FEIJO ? null : (
             <label key={q.unidade} data-on={i === circuito}><input type="radio" name="circuito" checked={i === circuito} onChange={() => setCircuito(i)} />
               <img src={corrida ? paisagem(i) : CENARIOS[q.cena].fundo} alt="" /><span><b>{q.unidade.replace('CS ', '')}</b>{corrida ? <small>{marcas[i] ? `${marcas[i]!.pos}º lugar, ${cronometro(marcas[i]!.volta)}` : q.nome}</small> : <Estrelas n={estrelas[i] ?? 0} size={13} />}</span>{i === circuito && certo}
             </label>
@@ -777,7 +782,7 @@ export function Perseguicao() {
       <div className="pc-gas" ref={gasRef} aria-hidden />
       <div className="pg-adiante" ref={adianteRef} hidden aria-hidden><span>Adiante</span></div>
       <div className="pg-aviso" ref={aviso} aria-live="polite" />
-      {(!pronto || erro) && <div className="pg-carrega" role="status">{erro ? 'Este aparelho não conseguiu abrir o jogo em 3D.' : motos ? 'Preparando as motos…' : corrida ? 'Preparando os carros…' : 'Preparando a viatura…'}</div>}
+      {(!pronto || erro) && <div className="pg-carrega" role="status" data-capa={corrida} style={corrida ? { backgroundImage: `url(${capa})` } : undefined}>{erro ? 'Este aparelho não conseguiu abrir o jogo em 3D.' : motos ? 'Preparando as motos…' : corrida ? 'Preparando os carros…' : 'Preparando a viatura…'}</div>}
       <div className="pc-hud" ref={hud}>
         <div className="pc-linhas" aria-hidden />
         {corrida ? <>
@@ -788,7 +793,7 @@ export function Perseguicao() {
           </div>
           <div className="pc-mapa">
             <svg viewBox="0 0 100 100" role="img" aria-label="Mapa da pista"><polygon points={mapa(fase).map((q) => q.map((n) => n.toFixed(1)).join()).join(' ')} /><polygon points={mapa(fase).map((q) => q.map((n) => n.toFixed(1)).join()).join(' ')} />{EQUIPES.map((q, i) => <circle key={q.numero} data-k={`r${i}`} r="3.4" fill={q.css} />)}<circle data-k="eu" r="4.8" /></svg>
-            <b data-k="vao" />
+            <b data-k="vao" /><small data-k="setor" />
           </div>
           <div className="pc-equil"><span>Força</span><i><u data-k="forca" /></i>{motos && <><span>Equilíbrio</span><i><u data-k="equil" /></i></>}</div>
         </> : <>

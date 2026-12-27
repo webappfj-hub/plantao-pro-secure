@@ -1,3 +1,4 @@
+import { arcoDoAcai } from './feijo3d';
 import type * as Tres from 'three';
 import { carregarCarro, type Modelo } from './carros3d';
 import { EQUIPES } from './circuito';
@@ -33,10 +34,11 @@ export function etiqueta(texto: string, css: string): Tres.Sprite {
   s.scale.set(1.7, 0.425, 1); s.position.y = 2.05; s.name = 'nome'; return s;
 }
 /** Pórtico e faixa quadriculada da largada e da chegada. */
-export function criarPortico(meia: number, nome: string) {
+export function criarPortico(meia: number, nome: string, acai = false) {
   const portico = new T.Group(), xadrez = (w: number, h: number, q: number) => pintar(w, h, (c) => { for (let y = 0; y * q < h; y++) for (let k = 0; k * q < w; k++) { c.fillStyle = (k + y) % 2 ? '#14171c' : '#f5f5f3'; c.fillRect(k * q, y * q, q, q); } });
   const chao = new T.Mesh(new T.PlaneGeometry(meia * 2, 2.4).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ map: xadrez(768, 128, 32), roughness: 0.8 })); chao.position.y = 0.025; chao.receiveShadow = true;
   const faixa = new T.Mesh(new T.BoxGeometry(meia * 2 + 2.6, 1.25, 0.3), [0, 1, 2, 3, 4, 5].map((k) => new T.MeshStandardMaterial(k > 3 ? { map: pintar(1024, 80, (c) => { c.fillStyle = '#10131a'; c.fillRect(0, 0, 1024, 80); c.drawImage(xadrez(160, 80, 20).image as HTMLCanvasElement, 0, 0); c.drawImage(xadrez(160, 80, 20).image as HTMLCanvasElement, 864, 0); c.fillStyle = '#ffc93c'; c.font = '850 46px Archivo, Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(`CIRCUITO ${nome.toUpperCase()}`, 512, 43, 660); }), roughness: 0.5, emissive: 0xffffff, emissiveIntensity: 0 } : { color: 0x10131a }))); faixa.position.y = 5.6; faixa.castShadow = true;
+  if (acai) { portico.add(chao, arcoDoAcai(meia)); portico.visible = false; return portico; }
   portico.add(chao, faixa); for (const q of [-1, 1]) { const p = new T.Mesh(new T.CylinderGeometry(0.16, 0.2, 6.2, 18).translate(0, 3.1, 0), new T.MeshStandardMaterial({ color: 0xc9ced6, metalness: 0.7, roughness: 0.35 })); p.position.x = q * (meia + 1.15); p.castShadow = true; portico.add(p); }
   portico.visible = false; return portico;
 }
