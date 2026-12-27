@@ -628,12 +628,12 @@ export function Perseguicao() {
               <label key={k} data-on={modo === k}><input type="radio" name="modo" checked={modo === k} onChange={() => trocarModo(k)} /><Icone size={18} aria-hidden /><span>{nome}</span></label>
             ))}
           </div>
-          {corrida && <img className="gg-franc" src={retrato} alt="Franc D'nis de braços abertos, com os polegares para cima" />}
           <p className="gg-pontos">{corrida ? <><Trophy size={18} aria-hidden /><b>{pontos}</b> de {PROVAS.length * PONTOS[0]} pontos</> : <><Star size={18} aria-hidden /><b>{estrelas.reduce((t, n) => t + (n || 0), 0)}</b> de {MISSOES.length * 3} estrelas</>}</p>
         </div>
 
         <section className="gg-palco" aria-label="Veículo escolhido">
           <img key={`${modo}${circuito}`} className="gg-fundo" src={corrida ? paisagem(circuito) : CENARIOS[m.cena].fundo} alt="" />
+          {corrida && <img className="gg-franc" src={retrato} alt="Franc D'nis de braços abertos, com os polegares para cima" />}
           <header><small>{corrida ? m.nome : `${TEMPO[m.cena]}, ${MISSOES[circuito].cidade}`}</small><h2>{m.unidade}</h2><p>{corrida ? `${emCopa ? `Copa de ${CORRIDAS} corridas, ` : ''}${voltas} voltas, ${dupla ? 'dois jogadores e cinco rivais' : 'cinco rivais'}` : `${m.nome}. Alvo: ${alvoDa(circuito).nome.slice(2)}`}</p></header>
           {dois ? <div className="gg-par">{([[0, classe, pintura], [1, outro2?.i, outro2?.cor]] as const).map(([i, n, tom]) => { const q = n === undefined ? null : comps[n], cor = tom ?? 0, meu = vez === i; return (
             <section key={i} data-on={meu} data-j={i + 1} aria-label={nomes[i]}>
