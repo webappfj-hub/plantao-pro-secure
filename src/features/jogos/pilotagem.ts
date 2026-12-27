@@ -2,8 +2,8 @@ import { LEVANTA } from './duelo';
 import { forcaDe, sofrer } from './disputa';
 
 /** Pilotagem da corrida de dois jogadores: o mesmo jeito de dirigir da corrida de um, sem tela nem som, para cada jogador ter a sua. */
-export interface Comando { esq: boolean; dir: boolean; nitro: boolean; freio: boolean; ultima: number }
-export const PARADO: Comando = { esq: false, dir: false, nitro: false, freio: false, ultima: 0 };
+export interface Comando { esq: boolean; dir: boolean; gas: boolean; nitro: boolean; freio: boolean; ultima: number }
+export const PARADO: Comando = { esq: false, dir: false, gas: false, nitro: false, freio: false, ultima: 0 };
 export interface Ficha { /** Velocidade de cruzeiro da prova para a categoria, em m/s. */ vel: number; esc: number; giro: number; nitro: number; duas: boolean; /** Até onde a moto deita. */ maxima?: number; chuva: boolean; x: number; curvaDe: (s: number) => number }
 export type Aviso = 'embalo' | 'defensa' | 'volta';
 const LIMITE = 7;
@@ -12,18 +12,17 @@ export function criarPiloto(q: Ficha) {
   const { esc, duas } = q, maxima = q.maxima ?? 0.84;
   const p = {
     x: q.x, vx: 0, s: 0, vel: 0, leme: 0, nitro: 1, curva: 0, /** Força do motor, de 40 a 100. */ vida: 100, semDano: 0, protege: 0,
-    desliza: 0, carga: 0, embalo: 0, deita: 0, raspa: 0, /** Tempo rodando depois de uma pancada. */ roda: 0, ladoRoda: 1, tombo: 0, ladoTombo: 1, turbo: false, freia: false, fim: null as number | null,
-    larga() { p.vel = 14 * esc; },
+    desliza: 0, carga: 0, embalo: 0, deita: 0, raspa: 0, /** Tempo rodando depois de uma pancada. */ roda: 0, ladoRoda: 1, tombo: 0, ladoTombo: 1, turbo: false, freia: false, /** Sem acelerar: o motor segura até parar. */ solto: true, fim: null as number | null,
     /** Pancada de um competidor: tira um pouco de força e solta a traseira. */
     ferir(dano: number, lado: number) { p.vida = sofrer(p.vida, dano); p.semDano = 0; p.protege = 1.3; p.roda = duas ? 0.6 : 1; p.ladoRoda = lado; p.vx += lado * 5; p.vel *= 0.94; p.carga = 0; },
     passo(dt: number, comando: Comando): Aviso[] {
       const l: Aviso[] = [], acabou = p.fim !== null, caido = p.tombo > 0, c = acabou || caido ? PARADO : comando, topo = q.vel * forcaDe(p.vida);
       p.protege -= dt; p.raspa -= dt; p.embalo -= dt; p.semDano += dt; p.roda = Math.max(0, p.roda - dt); if (p.semDano > 6) p.vida = Math.min(100, p.vida + dt * 1.2);
-      p.turbo = c.nitro && p.nitro > 0.02 && !c.freio; p.freia = c.freio || acabou; p.nitro = Math.max(0, Math.min(1, p.nitro + (p.turbo ? (-dt * 0.36) / q.nitro : dt * 0.055)));
+      p.turbo = c.nitro && p.nitro > 0.02 && !c.freio; p.freia = c.freio || acabou; p.solto = !acabou && !p.turbo && (!c.gas || c.freio); p.nitro = Math.max(0, Math.min(1, p.nitro + (p.turbo ? (-dt * 0.36) / q.nitro : dt * 0.055)));
       const deriva = c.freio && Math.abs(p.leme) > 0.34 && p.vel > 19 * esc && p.roda <= 0; p.desliza += ((deriva ? Math.sign(p.leme) : 0) - p.desliza) * Math.min(1, dt * 7);
       if (deriva) p.carga = Math.min(1, p.carga + dt * 0.95); else if (p.carga > 0) { if (p.carga >= 0.45 && !c.freio) { p.embalo = 0.5 + p.carga * 0.9; p.nitro = Math.min(1, p.nitro + p.carga * 0.24); l.push('embalo'); } p.carga = 0; }
       if (caido) { p.vel = Math.max(0, p.vel - 17 * dt); p.leme = 0; p.tombo += dt; if (Math.abs(p.x) < 6) p.x += p.ladoTombo * p.vel * 0.12 * dt; if (p.tombo >= LEVANTA) { p.tombo = 0; p.protege = 2; p.vel = 9 * esc; l.push('volta'); } }
-      else { const alvo = acabou ? 9 : deriva ? topo * 0.84 : c.freio ? 15 * esc : topo + ((p.turbo ? 15 : 0) + (p.embalo > 0 ? 9 : 0)) * esc; p.vel += (alvo - p.vel) * Math.min(1, dt * (acabou ? 0.9 : deriva ? 0.7 : c.freio ? 1.9 : p.embalo > 0 ? 1.8 : p.turbo ? 1.1 : p.vel > alvo ? 0.45 : 0.75)); }
+      else { const alvo = acabou ? 9 : deriva ? topo * 0.84 : c.freio ? 15 * esc : topo + ((p.turbo ? 15 : 0) + (p.embalo > 0 ? 9 : 0)) * esc; if (p.solto && !deriva) p.vel = Math.max(0, p.vel - (c.freio ? 17 : 2.4 + p.vel * 0.06) * dt); else p.vel += (alvo - p.vel) * Math.min(1, dt * (acabou ? 0.9 : deriva ? 0.7 : c.freio ? 1.9 : p.embalo > 0 ? 1.8 : p.turbo ? 1.1 : p.vel > alvo ? 0.45 : 0.75)); }
       p.s += p.vel * dt; p.curva = q.curvaDe(p.s);
       const tecla = c.esq && c.dir ? c.ultima : (c.dir ? 1 : 0) - (c.esq ? 1 : 0), pega = Math.min(1, p.vel / (22 * esc)) * (q.chuva ? 0.88 : 1) * (1 - p.roda * 0.45), solta = 1 + Math.abs(p.desliza) * 0.22;
       if (duas) {

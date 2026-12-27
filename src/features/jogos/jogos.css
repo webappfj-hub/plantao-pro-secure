@@ -671,3 +671,11 @@ body:has(.jx-play) { background: #0b0e13; }
 @media (max-width: 420px) { .jx .jx-dev { font-size: .75rem; } }
 @media (max-width: 860px) { .gg .gg-ficha { left: 8px; right: auto; bottom: 8px; width: 51%; } .gg .gg-carro { right: 1%; bottom: 8px; width: 46%; height: 170px; } }
 @media (min-width: 541px) and (max-width: 860px) { .gg .gg-palco:not(:has(.gg-par)) header { left: 54%; width: 44%; } }
+
+/* Dois jogadores: cada lado tem suas setas, e tocar na foto passa a vez. */
+.gg .gg-vez, .gg .gg-vez[data-on='true'] { left: 0; right: 0; top: 0; bottom: 45%; display: block; padding: 0; border-radius: 0; background: none; } .gg-vez span { position: absolute; left: 8px; top: 8px; padding: 7px 12px; border-radius: 7px; background: rgb(9 12 18 / .86); color: #fff; line-height: 1.2; } .gg-vez[data-on='true'] span { background: var(--cor); color: #10141a; }
+.gg-lado { position: absolute; z-index: 1; top: 34%; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgb(255 255 255 / .3); background: rgb(9 12 18 / .84); color: #fff; transition: background-color .2s, color .2s; } .gg-lado[data-lado='-1'] { left: 8px; } .gg-lado[data-lado='1'] { right: 8px; } .gg-lado:hover { background: var(--cor); color: #10141a; } .gg-lado:active { scale: .94; } .gg-par section > img { padding-inline: 44px; }
+.gg .gg-frota[data-vez='2'] label[data-on='true'] { border-color: #5aa2ff; background: color-mix(in srgb, #5aa2ff 20%, #11151c); } .gg-dono { position: absolute; top: 5px; left: 5px; display: flex; gap: 3px; } .gg-dono i { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 5px; background: #ffc93c; color: #10141a; font-size: .75rem; font-style: normal; font-weight: 800; } .gg-dono i[data-j='2'] { background: #5aa2ff; }
+@media (max-width: 860px) { .gg-par section > img { padding-inline: 14px; } .gg-lado { top: 30%; } }
+/* Dois jogadores aceleram na mão: o pedal fica no canto do polegar. */
+@media (pointer: coarse) { .pd-toque { gap: clamp(3px, 1.5%, 7px); align-items: flex-end; } .pd-toque button { flex: 0 1 54px; min-width: 40px; width: auto; height: auto; aspect-ratio: 1; } .pd-toque .pd-gas { flex-basis: 64px; background: rgb(24 110 62 / .85); border-color: rgb(120 230 160 / .7); } }

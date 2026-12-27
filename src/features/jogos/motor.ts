@@ -8,11 +8,12 @@ export const SIRENES = ['Contínua', 'Rápida', 'Dois tons', 'Desligada'] as con
 
 /** Som da perseguição: motor com marchas, sirene de três toques com eco, freio, buzina, trânsito e rádio. O motor é a base; o resto fica por cima sem encobrir. */
 /** O ronco vem do veículo: cilindros, escapamento, turbina, zumbido elétrico ou corrente de bicicleta. */
-export function criarMotor(id: string) {
+/** Só viatura tem sirene. Em dupla, cada motor sai do lado da tela do seu jogador. */
+export function criarMotor(id: string, { viatura = false, pan = 0, volume = 1 }: { viatura?: boolean; pan?: number; volume?: number } = {}) {
   const m = mixer(), R = roncoDe(id), queima = R.tipo === 'queima';
   if (!m) return { atualizar: () => {}, batida: () => {}, estalo: (_?: number) => {}, arranha: () => {}, bip: () => {}, buzina: () => {}, passagem: () => {}, sirene: () => {}, radio: () => {}, parar: () => {} };
   const { ctx, out, eco: sala, ruido } = m;
-  const geral = ctx.createGain(); geral.gain.value = 1; geral.connect(out);
+  const geral = ctx.createGain(); geral.gain.value = volume; const meuLado = pan ? ctx.createStereoPanner?.() : null; if (meuLado) { meuLado.pan.value = pan; geral.connect(meuLado).connect(out); } else geral.connect(out);
   const fontes: AudioScheduledSourceNode[] = [];
   const ganho = (v: number, para: AudioNode = geral) => { const g = ctx.createGain(); g.gain.value = v; g.connect(para); return g; };
   const osc = (type: OscillatorType, f: number, para: AudioNode) => { const o = ctx.createOscillator(); o.type = type; o.frequency.value = f; o.connect(para); o.start(); fontes.push(o); return o; };
@@ -39,8 +40,8 @@ export function criarMotor(id: string) {
   const eco = ctx.createDelay(0.6), volta = ctx.createGain(), abafa = ctx.createBiquadFilter(), volEco = ganho(0.4);
   eco.delayTime.value = 0.21; volta.gain.value = 0.36; abafa.type = 'lowpass'; abafa.frequency.value = 1500;
   volSirene.connect(eco); eco.connect(abafa).connect(volta).connect(eco); abafa.connect(volEco);
-  const s1 = osc('triangle', 700, corneta), s2 = osc('sawtooth', 705, ganho(0.3, corneta)); { const e = ctx.createGain(); e.gain.value = 0.35; volSirene.connect(e).connect(sala); }
-  let toque = 0, marchaAntes = 0, ligada = ctx.currentTime;
+  const s1 = viatura ? osc('triangle', 700, corneta) : null, s2 = viatura ? osc('sawtooth', 705, ganho(0.3, corneta)) : null; if (viatura) { const e = ctx.createGain(); e.gain.value = 0.35; volSirene.connect(e).connect(sala); }
+  let toque = viatura ? 0 : 3, marchaAntes = 0, turboAntes = false, ligada = ctx.currentTime;
   // Freio: guincho do pneu com dois assobios instáveis e o arrasto grave.
   const guincho = chiado('bandpass', 1500, 9), arrasto = chiado('lowpass', 420, 0.8);
   const alvo = (p: AudioParam, v: number, t = 0.08) => p.setTargetAtTime(v, ctx.currentTime, t);
@@ -62,14 +63,16 @@ export function criarMotor(id: string) {
     /** v vai de 0 (parado) a 1 (turbo); derrapa de 0 a 1. */
     atualizar(v: number, comTurbo: boolean, derrapa: number, freio = 0, caixa?: { giro: number; marcha: number; corta: boolean; afoga: boolean; acelera: boolean }) {
       if (!fontes.length) return;
-      alvo(geral.gain, isMuted() || document.hidden ? 0 : 1, 0.05);
+      alvo(geral.gain, isMuted() || document.hidden ? 0 : volume, 0.05);
       const marcha = caixa?.marcha ?? Math.min(3, Math.floor(v * 4)), giro = caixa?.giro ?? Math.min(1, v * 4 - marcha);
       if (marcha !== marchaAntes) { if (marcha > marchaAntes && queima && marcha > 1) soar(m, 'marcha', 1, 1, geral); marchaAntes = marcha; }
+      // Turbo: a pressão entra com um sopro que sobe e, ao soltar, a válvula alivia.
+      if (comTurbo !== turboAntes) { turboAntes = comTurbo; if (comTurbo) sopro('bandpass', 420, 2600, 0.5, 0.07, geral, 1.2); else if (queima) { sopro('bandpass', 3400, 1300, 0.26, 0.06, geral, 1.6); sopro('bandpass', 2600, 1100, 0.16, 0.035, geral, 1.6, 0.17); } }
       const t = ctx.currentTime, w = t % 1000;
-      const freq = toque === 0 ? 620 + 760 * Math.sin(((w * 0.27) % 1) * Math.PI) ** 0.7 : toque === 1 ? 700 + 850 * (1 - ((w * 3.6) % 1)) : (w * 1.7) % 1 < 0.5 ? 960 : 700;
+      if (s1 && s2) { const freq = toque === 0 ? 620 + 760 * Math.sin(((w * 0.27) % 1) * Math.PI) ** 0.7 : toque === 1 ? 700 + 850 * (1 - ((w * 3.6) % 1)) : (w * 1.7) % 1 < 0.5 ? 960 : 700;
       alvo(s1.frequency, freq, toque === 2 ? 0.004 : 0.015); alvo(s2.frequency, freq * 1.007, toque === 2 ? 0.004 : 0.015);
       // Três segundos em destaque; depois recua para trás do motor.
-      alvo(volSirene.gain, toque === 3 ? 0 : t - ligada < 3 ? SIR : SIR * 0.55, t - ligada < 3 ? 0.08 : 0.8);
+      alvo(volSirene.gain, toque === 3 ? 0 : t - ligada < 3 ? SIR : SIR * 0.55, t - ligada < 3 ? 0.08 : 0.8); }
       const g = freio * Math.min(1, v * 1.6);
       alvo(guincho.g.gain, g * 0.13, 0.07); alvo(guincho.filtro.frequency, 1150 + v * 420 + Math.sin(t * 23) * 60, 0.03); alvo(arrasto.g.gain, g * 0.045, 0.06);
       // Frequência de verdade: explosões por segundo do motor naquele giro. Monocilíndrico bate, quatro em linha canta.
@@ -108,7 +111,7 @@ export function criarMotor(id: string) {
       sopro('bandpass', 1500, 380, 0.5, perto ? 0.13 : 0.08, p, 0.9);
       if (perto) corneteiro([440, 554], 0.5, 0.02, p, 0.86);
     },
-    sirene(n: number) { toque = n; ligada = ctx.currentTime; },
+    sirene(n: number) { if (!viatura) return; toque = n; ligada = ctx.currentTime; },
     radio() { if (fontes.length) soar(m, 'radio', 1, 1, geral); },
     bip(final: boolean) { if (fontes.length) soar(m, final ? 'largada' : 'contagem', 1, 1, geral); },
     parar() { if (!fontes.length) return; geral.gain.cancelScheduledValues(ctx.currentTime); alvo(geral.gain, 0, 0.06); fontes.splice(0).forEach((s) => s.stop(ctx.currentTime + 0.4)); window.setTimeout(() => geral.disconnect(), 500); },
