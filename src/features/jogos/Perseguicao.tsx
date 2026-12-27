@@ -93,7 +93,9 @@ const lerCarro = () => { try { return Math.max(0, VEICULOS.findIndex((v) => v.id
 type Fim = { venceu: boolean; estrelas: number; motivo: string; fora?: boolean; corrida?: { linhas: ReturnType<typeof tabela>; volta: number; recorde: boolean } };
 const AVISO = { tacha: 'Tachinhas na pista: troque de faixa', gas: 'Gás: segure firme, a visão vai fechar', bomba: 'Bomba: saia do círculo vermelho' } as const;
 
-const AVISE_GAS = matchMedia('(pointer: coarse)').matches ? 'Segure o acelerador para andar' : 'Segure a seta para cima para acelerar';
+const TOQUE = matchMedia('(pointer: coarse)').matches;
+const DICA_MARCHA = TOQUE ? 'Manual' : 'Z reduz, X sobe';
+const AVISE_GAS = TOQUE ? 'Segure o acelerador para andar' : 'Segure a seta para cima para acelerar';
 const SOLTO = { esq: false, dir: false, nitro: false, freio: false, gas: false, ultima: 0 };
 const MEIA = 7.4; // três faixas e dois acostamentos
 const LIMITE = 7; // a defensa
@@ -608,7 +610,7 @@ export function Perseguicao() {
       if (partes.troca) {
         const naMao = cambioRef.current && cx.marchas > 1, sinal = !vai || fimCena ? '' : cx.corta ? 'corte' : cx.dica > 0 ? 'suba' : cx.dica < 0 ? 'reduza' : '', q = partes.troca;
         if (q.dataset.sinal !== sinal) { q.dataset.sinal = sinal; if (palcoRef.current) palcoRef.current.dataset.dica = sinal === 'corte' ? 'suba' : sinal; }
-        por('mc', !vai ? 'N' : cx.marchas < 2 ? 'D' : `${mc}ª`); por('rpm', `${(Math.round((rpm * cx.mil * 1000) / 100) * 100).toLocaleString('pt-BR')} rpm`); por('dica', sinal === 'corte' ? 'No limite: suba' : sinal === 'suba' ? 'Suba a marcha' : sinal === 'reduza' ? 'Reduza a marcha' : cx.marchas < 2 ? 'Tração direta' : naMao ? 'Z reduz, X sobe' : 'Automático');
+        por('mc', !vai ? 'N' : cx.marchas < 2 ? 'D' : `${mc}ª`); por('rpm', `${(Math.round((rpm * cx.mil * 1000) / 100) * 100).toLocaleString('pt-BR')} rpm`); por('dica', sinal === 'corte' ? 'No limite: suba' : sinal === 'suba' ? 'Suba a marcha' : sinal === 'reduza' ? 'Reduza a marcha' : cx.marchas < 2 ? 'Tração direta' : naMao ? DICA_MARCHA : 'Automático');
         partes.leds.style.clipPath = `inset(0 ${(100 - Math.ceil(rpm * 14) / 14 * 100).toFixed(1)}% 0 0)`;
       }
       if (partes.agulha) { partes.agulha.style.transform = `rotate(${-120 + rpm * 240}deg)`; partes.agulha.parentElement!.dataset.alto = String(rpm > 0.86); } if (partes.nitro) partes.nitro.style.transform = `scaleX(${nitro})`; if (partes.vida) partes.vida.style.transform = `scaleX(${vida / 100})`;

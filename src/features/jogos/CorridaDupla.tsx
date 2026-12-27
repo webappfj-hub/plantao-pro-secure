@@ -262,9 +262,9 @@ export function CorridaDupla({ fase, voltas, nivel, escolhas, nomes, aoFim, chil
           <p className="pd-recado" data-k="recado" data-on="false" role="status" />
           <footer><p><b data-k="kmh">0</b> km/h</p><dl><dt>Turbo</dt><dd><i data-k="nitro" className="pd-turbo" /></dd><dt>Força</dt><dd><i data-k="forca" /></dd></dl></footer>
           {!children && <div className="pd-toque">
-            <button type="button" tabIndex={-1} aria-label={`${nomes[i]}: esquerda`} {...segurar(i, 'esq')}><ChevronLeft size={30} /></button><button type="button" tabIndex={-1} aria-label={`${nomes[i]}: direita`} {...segurar(i, 'dir')}><ChevronRight size={30} /></button>
-            <span />{motos && <button type="button" tabIndex={-1} aria-label={`${nomes[i]}: empurrar`} onPointerDown={() => empurrar.current(i)}><Footprints size={24} /></button>}
-            <button type="button" tabIndex={-1} aria-label={`${nomes[i]}: freio`} {...segurar(i, 'freio')}><OctagonMinus size={24} /></button><button type="button" tabIndex={-1} aria-label={`${nomes[i]}: turbo`} {...segurar(i, 'nitro')}><Zap size={26} /></button>
+            <button type="button" tabIndex={-1} aria-label={`${nomes[i]}: esquerda`} data-k="esq" {...segurar(i, 'esq')}><ChevronLeft size={30} /></button><button type="button" tabIndex={-1} aria-label={`${nomes[i]}: direita`} data-k="dir" {...segurar(i, 'dir')}><ChevronRight size={30} /></button>
+            <span />{motos && <button type="button" tabIndex={-1} aria-label={`${nomes[i]}: empurrar`} data-k="chute" onPointerDown={() => empurrar.current(i)}><Footprints size={24} /></button>}
+            <button type="button" tabIndex={-1} aria-label={`${nomes[i]}: freio`} data-k="freio" {...segurar(i, 'freio')}><OctagonMinus size={24} /></button><button type="button" tabIndex={-1} aria-label={`${nomes[i]}: turbo`} data-k="nitro" {...segurar(i, 'nitro')}><Zap size={26} /></button>
             <button type="button" className="pd-gas" tabIndex={-1} aria-label={`${nomes[i]}: acelerar`} {...segurar(i, 'gas')}><ChevronsUp size={30} /></button>
           </div>}
         </section>
