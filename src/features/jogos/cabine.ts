@@ -15,7 +15,7 @@ export interface Painel {
   x: number; alvo: { x: number; d: number }; carros: Veic[]; obras: Obra[]; cerco: number; salto: number; rolagem: number; tremor: number; aspecto: number; fov: number; /** A mão que sai do volante para acenar. */ gesto?: Gesto;
   /** Na corrida, as telas mostram posição e volta em vez do alvo. */
   metros?: number; marcha: number; /** Giro do motor, de 0 a 1. */ giro: number; mil?: number; kmh?: number;
-  corrida?: { pos: number; volta: number; voltas: number };
+  corrida?: { pos: number; volta: number; /** 0 na corrida por tempo. */ voltas: number };
 }
 const CAPO = { caminhonete: 0x15264c, van: 0xdfe3e8, suv: 0x101216, corrida: 0x1f56c4 } as const;
 const V = (x: number, y: number, z: number) => new T.Vector3(x, y, z);
@@ -265,7 +265,7 @@ export function criarCabine(modelo: keyof typeof CAPO, escuro: boolean, chuva: b
         tq.needsUpdate = true; return;
       }
       xq.fillStyle = '#070a0e'; xq.fillRect(0, 0, 768, 264); mostrador(142, giroMotor, giroMotor > 0.86 ? '#ff5b45' : '#4ea8ff', 16, marcha, 'marcha'); mostrador(626, kmh / 330, '#f2b632', 22, String(kmh), 'km/h');
-      xq.textAlign = 'center'; xq.fillStyle = p.alvo.d < 15 && !p.corrida ? '#ff5b45' : '#fff'; xq.font = '700 46px Archivo, Arial, sans-serif'; xq.fillText(p.corrida ? `${p.corrida.pos}º` : `${Math.max(0, Math.round(p.alvo.d))} m`, 384, 62); xq.fillStyle = '#9fabb7'; xq.font = '600 22px Archivo, Arial, sans-serif'; xq.fillText(p.corrida ? `volta ${p.corrida.volta} de ${p.corrida.voltas}` : 'até o alvo', 384, 98); barra(154, p.nitro, p.turbo ? '#c9e5ff' : '#4ea8ff', 'Turbo'); barra(208, p.vida / 100, p.vida < 35 ? '#ff5b45' : '#35d07f', 'Viatura'); tq.needsUpdate = true;
+      xq.textAlign = 'center'; xq.fillStyle = p.alvo.d < 15 && !p.corrida ? '#ff5b45' : '#fff'; xq.font = '700 46px Archivo, Arial, sans-serif'; xq.fillText(p.corrida ? `${p.corrida.pos}º` : `${Math.max(0, Math.round(p.alvo.d))} m`, 384, 62); xq.fillStyle = '#9fabb7'; xq.font = '600 22px Archivo, Arial, sans-serif'; xq.fillText(p.corrida ? `volta ${p.corrida.volta} ${p.corrida.voltas ? `de ${p.corrida.voltas}` : ''}` : 'até o alvo', 384, 98); barra(154, p.nitro, p.turbo ? '#c9e5ff' : '#4ea8ff', 'Turbo'); barra(208, p.vida / 100, p.vida < 35 ? '#ff5b45' : '#35d07f', 'Viatura'); tq.needsUpdate = true;
       return; }
       // Radar: a viatura embaixo, a pista subindo
       const C = 212, X = (x: number, z = 0) => C + (x / FAIXA) * 62 * (1 - Math.min(190, Math.max(-20, z)) * 0.0031), Y = (z: number) => 226 - (1 - Math.exp(-Math.max(-24, Math.min(190, z)) / 95)) * 222, beira = (x: number) => { xt.beginPath(); for (let z = -24; z <= 190; z += 12) xt.lineTo(X(x, z), Y(z)); };

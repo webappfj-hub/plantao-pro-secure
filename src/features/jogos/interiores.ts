@@ -40,7 +40,7 @@ export function desenharQuadro(c: CanvasRenderingContext2D, q: Interior, d: Dado
   c.fillStyle = q.fundo; c.fillRect(0, 0, 768, 264); c.textBaseline = 'middle'; c.lineCap = 'butt';
   const claro = q.fundo > '#a', tinta = claro ? '#15181b' : '#fff', fraco = claro ? '#555c63' : '#9aa5af', marcha = d.marcha ? String(d.marcha) : 'N', mil = d.mil || 8;
   const texto = (s: string, x: number, y: number, f: string, cor = tinta, lado: CanvasTextAlign = 'center') => { c.font = f; c.fillStyle = cor; c.textAlign = lado; c.fillText(s, x, y); };
-  const placar = (x: number, nome: string, v: number, de: number) => { texto(nome, x, 78, F(700, 20), fraco); texto(String(v), x, 130, F(850, 62)); texto(`de ${de}`, x, 180, F(700, 21), fraco); };
+  const placar = (x: number, nome: string, v: number, de: number) => { texto(nome, x, 78, F(700, 20), fraco); texto(String(v), x, 130, F(850, 62)); if (de) texto(`de ${de}`, x, 180, F(700, 21), fraco); };
   const arco = (x: number, y: number, r: number, a: number, b: number, w: number, cor: string) => { c.lineWidth = w; c.strokeStyle = cor; c.beginPath(); c.arc(x, y, r, a, b); c.stroke(); };
   const escala = (x: number, y: number, R: number, v: number, fim: number, passo: number, cada: number, vermelho: number, ponteiro: boolean) => {
     const ang = (k: number) => A0 + (A1 - A0) * Math.max(0, Math.min(1, k)), n = Math.round(fim / passo); if (vermelho < 1) arco(x, y, R - 3, ang(vermelho), A1, 6, '#e23b30');
@@ -55,13 +55,13 @@ export function desenharQuadro(c: CanvasRenderingContext2D, q: Interior, d: Dado
     c.strokeStyle = '#3a3d42'; c.lineWidth = 3; for (const x of [262, 506]) { c.beginPath(); c.moveTo(x, 66); c.lineTo(x, 250); c.stroke(); }
     c.fillStyle = q.cor; c.beginPath(); c.roundRect(282, 68, 204, 182, 14); c.fill(); texto(marcha, 384, 166, F(900, 178), '#0a0a0a');
     texto(String(d.kmh), 138, 118, F(850, 84)); texto('km/h', 138, 168, F(700, 22), fraco); tanque(40, 214, 196); texto('TURBO', 40, 198, F(700, 17), fraco, 'left');
-    texto(`P${d.pos}`, 636, 112, F(850, 74)); texto(`VOLTA ${d.volta}/${d.voltas}`, 636, 166, F(800, 28), q.cor); texto(`${((d.giro * mil * 1000) / 50 | 0) * 50} rpm`, 636, 216, F(700, 26), fraco); return;
+    texto(`P${d.pos}`, 636, 112, F(850, 74)); texto(`VOLTA ${d.volta}${d.voltas ? `/${d.voltas}` : ''}`, 636, 166, F(800, 28), q.cor); texto(`${((d.giro * mil * 1000) / 50 | 0) * 50} rpm`, 636, 216, F(700, 26), fraco); return;
   }
   if (q.mostra === 'painel') {
     // Giro em arco aberto por cima, marcha grande no meio, velocidade e volta dos lados
     const a0 = Math.PI * 1.12, a1 = Math.PI * 1.88, X = 384, Y = 300, R = 252, ang = (k: number) => a0 + (a1 - a0) * Math.max(0, Math.min(1, k)); arco(X, Y, R - 14, a0, a1, 30, '#1a1f25'); arco(X, Y, R - 14, ang(0.84), a1, 30, '#5a1713'); arco(X, Y, R - 14, a0, ang(d.giro), 30, d.giro > 0.84 ? '#ff4a3a' : '#e8edf2');
     for (let i = 0; i <= mil; i++) { const a = ang(i / mil); c.strokeStyle = i / mil >= 0.84 ? '#ff5b45' : '#fff'; c.lineWidth = 3; c.beginPath(); c.moveTo(X + Math.cos(a) * R, Y + Math.sin(a) * R); c.lineTo(X + Math.cos(a) * (R - 34), Y + Math.sin(a) * (R - 34)); c.stroke(); texto(String(i), X + Math.cos(a) * (R - 52), Y + Math.sin(a) * (R - 52), F(750, 21), i / mil >= 0.84 ? '#ff5b45' : '#fff'); }
-    texto(marcha, X, 176, F(900, 132)); texto(String(d.kmh), 682, 196, F(850, 68)); texto('km/h', 682, 240, F(700, 20), fraco); texto(`P${d.pos}`, 86, 196, F(850, 64), q.cor); texto(`Volta ${d.volta}/${d.voltas}`, 86, 240, F(700, 22)); tanque(304, 246, 160); return;
+    texto(marcha, X, 176, F(900, 132)); texto(String(d.kmh), 682, 196, F(850, 68)); texto('km/h', 682, 240, F(700, 20), fraco); texto(`P${d.pos}`, 86, 196, F(850, 64), q.cor); texto(`Volta ${d.volta}${d.voltas ? `/${d.voltas}` : ''}`, 86, 240, F(700, 22)); tanque(304, 246, 160); return;
   }
   if (q.mostra === 'lcd') {
     const e = 264 / LCD[1]; c.save(); c.translate(96, 0); c.scale(e, e); desenharLcd(c, { mil: d.mil, vel: d.kmh, giro: d.giro, marcha: d.marcha, tanque: d.nitro, metros: d.metros, aviso: '', turbo: d.turbo, freio: d.freia }, q.cor); c.restore(); c.textBaseline = 'middle'; placar(54, 'POS', d.pos, 6); placar(714, 'VOLTA', d.volta, d.voltas); return;
@@ -69,12 +69,12 @@ export function desenharQuadro(c: CanvasRenderingContext2D, q: Interior, d: Dado
   if (q.mostra === 'duplo') {
     // Dois arcos digitais e o mapa de dados entre eles
     for (const [x, v, s, nome] of [[140, d.kmh / q.fim, String(d.kmh), 'km/h'], [628, d.giro, marcha, 'marcha']] as const) { const a = A0 + (A1 - A0) * Math.max(0.004, Math.min(1, v)), cor = x > 400 && d.giro > 0.86 ? '#ff5b45' : q.cor; arco(x, 136, 108, A0, A1, 14, '#1d2732'); arco(x, 136, 108, A0, a, 14, cor); for (let i = 0; i <= 14; i++) { const k = A0 + ((A1 - A0) * i) / 14; c.strokeStyle = '#6b7885'; c.lineWidth = 2; c.beginPath(); c.moveTo(x + Math.cos(k) * 95, 136 + Math.sin(k) * 95); c.lineTo(x + Math.cos(k) * 86, 136 + Math.sin(k) * 86); c.stroke(); } texto(s, x, 130, F(700, 68)); texto(nome, x, 178, F(600, 21), fraco); }
-    texto(`${d.pos}º lugar`, 384, 74, F(800, 42)); texto(`volta ${d.volta} de ${d.voltas}`, 384, 116, F(600, 25), fraco); texto('Turbo', 296, 166, F(600, 20), fraco, 'left'); tanque(296, 184, 176); return;
+    texto(`${d.pos}º lugar`, 384, 74, F(800, 42)); texto(`volta ${d.volta}${d.voltas ? ` de ${d.voltas}` : ''}`, 384, 116, F(600, 25), fraco); texto('Turbo', 296, 166, F(600, 20), fraco, 'left'); tanque(296, 184, 176); return;
   }
   if (q.mostra === 'agulhas') {
     // Ponteiros de verdade, com a tela pequena de bordo no meio
     escala(140, 142, 116, d.giro * mil, mil, 1, 1, 0.82, true); texto('x1000 rpm', 140, 206, F(600, 16), fraco); escala(628, 142, 116, d.kmh, q.fim, 20, 2, 1, true); texto('km/h', 628, 206, F(600, 16), fraco);
-    c.fillStyle = claro ? '#1b2024' : '#231d15'; c.beginPath(); c.roundRect(286, 40, 196, 190, 10); c.fill(); const luz = claro ? '#ffb45a' : q.cor; texto(marcha, 336, 98, F(850, 74), luz); texto(String(d.kmh), 468, 98, F(700, 40), luz, 'right'); texto(`${d.pos}º de 6`, 384, 154, F(700, 26), luz); texto(`Volta ${d.volta}/${d.voltas}`, 384, 186, F(700, 23), luz); c.fillStyle = 'rgba(255,255,255,.14)'; c.fillRect(306, 208, 156, 7); c.fillStyle = d.turbo ? '#ff8a1f' : luz; c.fillRect(306, 208, 156 * Math.max(0, Math.min(1, d.nitro)), 7); return;
+    c.fillStyle = claro ? '#1b2024' : '#231d15'; c.beginPath(); c.roundRect(286, 40, 196, 190, 10); c.fill(); const luz = claro ? '#ffb45a' : q.cor; texto(marcha, 336, 98, F(850, 74), luz); texto(String(d.kmh), 468, 98, F(700, 40), luz, 'right'); texto(`${d.pos}º de 6`, 384, 154, F(700, 26), luz); texto(`Volta ${d.volta}${d.voltas ? `/${d.voltas}` : ''}`, 384, 186, F(700, 23), luz); c.fillStyle = 'rgba(255,255,255,.14)'; c.fillRect(306, 208, 156, 7); c.fillStyle = d.turbo ? '#ff8a1f' : luz; c.fillRect(306, 208, 156 * Math.max(0, Math.min(1, d.nitro)), 7); return;
   }
   // Um relógio grande só: velocidade em volta, giro em arco por dentro
   escala(384, 138, 122, d.kmh, q.fim, 20, 2, 1, false); { const a = A0 + (A1 - A0) * Math.max(0, Math.min(1, d.kmh / q.fim)); arco(384, 138, 127, A0, a, 7, q.cor); arco(384, 138, 68, A0, A1, 9, '#1f2a27'); arco(384, 138, 68, A0, A0 + (A1 - A0) * Math.min(1, d.giro), 9, d.giro > 0.86 ? '#ff5b45' : '#dfe8e4'); }
