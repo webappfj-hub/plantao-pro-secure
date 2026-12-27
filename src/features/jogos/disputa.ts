@@ -41,3 +41,11 @@ export function criarDisputa(nivel: number, sorte: () => number = Math.random) {
     bateu(o: Rival) { o.caca = 0; o.descanso = 7 + sorte() * 4; paz = Math.max(2.5, 7 - nivel * 1.6); },
   };
 }
+
+/** Afasta dois veículos encostados aos poucos: jogar a posição de uma vez, quadro após quadro, fazia os dois tremerem. `dz` é quanto o outro está à frente; `novo` marca a primeira pancada. */
+export function apartar(eu: Corpo & { vel: number }, o: { s: number; x: number; v: number }, b: Batida, dz: number, vao: number, dt: number, novo: boolean) {
+  if (b.tipo === 'lado') { const r = Math.min(b.recuo, dt * 6); eu.x -= b.lado * r; o.x += b.lado * r; const quer = -b.lado * 2.4; if (eu.vx * b.lado > -2.4) eu.vx += (quer - eu.vx) * (novo ? 1 : Math.min(1, dt * 14)); return; }
+  const r = Math.min(Math.max(0, vao - Math.abs(dz)), dt * 6), frente = b.tipo === 'frente';
+  o.s += frente ? r : -r;
+  if (frente) { eu.vel = Math.min(eu.vel, Math.max(0, o.v - 1.5)); if (novo) o.v += 1.5; } else { o.v = Math.max(0, Math.min(o.v, eu.vel - 2)); if (novo) eu.vel += 1.5; }
+}

@@ -14,7 +14,7 @@ import { AGENTES, FUGITIVOS, criarAgente, criarFugitivo, gesto } from './persona
 import { carregarCarro } from './carros3d';
 import { T, criarPalco, pintar, type Pessoa } from './tres';
 import { criarCorrida } from './corrida';
-import { emPassos } from './passo';
+import { abalo, criarRelogio, emPassos } from './passo';
 import { play } from './sfx';
 import { aoPausar, emPausa, quieto, useJogando } from './pausa';
 
@@ -333,7 +333,7 @@ export function Evasao() {
       const alvoOl = naCena ? new T.Vector3(fx + 0.1, retrato ? 1.05 : 1.02, fz + 0.15) : pego ? new T.Vector3((px + fx) / 2, 1.05, fz / 2) : new T.Vector3(px * 0.6, retrato ? 0.75 : 1.15, -6);
       const q = 1 - Math.exp(-dt * (pego ? 2.6 : 6)); cam.lerp(alvoCam, q); olhar.lerp(alvoOl, q);
       camera.position.copy(cam); if (largada <= 0 && !pego) { camera.position.y += Math.sin((passada / 3) * Math.PI * 2) * 0.026 * (1 - parado); camera.position.x += Math.sin((passada / 3) * Math.PI) * 0.018 * (1 - parado); }
-      if (tremor > 0) { camera.position.x += (Math.random() - 0.5) * tremor * 0.22; camera.position.y += (Math.random() - 0.5) * tremor * 0.16; }
+      if (tremor > 0) { camera.position.x += abalo(t, tremor * 0.22); camera.position.y += abalo(t, tremor * 0.16, 1); }
       camera.lookAt(olhar); camera.rotation.z -= vx * 0.012;
       const fov = naCena ? (retrato ? 58 : 46) : (retrato ? 66 : 61) + (corre ? 8 : 0); if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); }
       r.render(cena, camera);
@@ -345,8 +345,9 @@ export function Evasao() {
       if (hud.current) { hud.current.dataset.turbo = String(corre); hud.current.dataset.pouco = String(resta < 11 && largada <= 0); }
     };
 
+    const relogioLiso = criarRelogio();
     const loop = (t: number) => {
-      const seg = Math.max(0, (t - antes) / 1000), dt = Math.min(0.12, seg); antes = t;
+      const seg = relogioLiso((t - antes) / 1000), dt = Math.min(0.12, seg); antes = t;
       if (!quieto()) emPassos(seg, (d) => { if (!acabou) passo(d); });
       if (!emPausa()) desenhar(t, document.hidden ? 0 : dt);
       quadro = requestAnimationFrame(loop);

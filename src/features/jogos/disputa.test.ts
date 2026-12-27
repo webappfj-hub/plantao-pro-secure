@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DIFICULDADE, guiarRivais, largar, LINHA, posicao, tabela, tracado, VOLTA } from '@/features/jogos/circuito';
 import { acabouCopa, classificacao, CORRIDAS, novaCopa, somar } from '@/features/jogos/copa';
-import { contato, criarDisputa, forcaDe, sofrer } from '@/features/jogos/disputa';
+import { apartar, contato, criarDisputa, forcaDe, sofrer } from '@/features/jogos/disputa';
 import { criarPiloto, PARADO, type Comando } from '@/features/jogos/pilotagem';
 
 const DT = 1 / 60, ficha = { vel: 45, esc: 1.3, giro: 1.1, nitro: 1, duas: false, chuva: false, x: 0, curvaDe: () => 0 };
@@ -59,5 +59,20 @@ describe('competição', () => {
   it('a copa soma os pontos de quatro corridas', () => {
     let c = novaCopa(); for (let i = 0; i < CORRIDAS; i++) { expect(acabouCopa(c)).toBe(false); c = somar(c, i < 3 ? ['Você', 'Purus', 'Feijó'] : ['Purus', 'Feijó', 'Você']); }
     expect(acabouCopa(c)).toBe(true); expect(classificacao(c)).toEqual([{ nome: 'Você', pontos: 35 }, { nome: 'Purus', pontos: 31 }, { nome: 'Feijó', pontos: 22 }]);
+  });
+});
+
+describe('Toque sem tremedeira', () => {
+  it('encostados, os carros se afastam aos poucos e não ficam batendo e voltando', () => {
+    for (const [ox, oz] of [[1.2, 0.5], [0.2, 3.6], [0.2, -3.6]]) {
+      const eu = { s: 100, x: 0, vx: 0, vel: 50 }, o = { s: 100 + oz, x: ox, v: 50 }, dt = 1 / 60; let vaos = 0, protege = 0;
+      for (let i = 0; i < 120; i++) {
+        const antes = { d: o.s - eu.s, x: o.x - eu.x }, b = contato(eu, { s: o.s, x: o.x, vx: 0 }, false); protege -= dt;
+        if (b) { apartar(eu, o, b, o.s - eu.s, 4.45, dt, protege <= 0); if (protege <= 0) { protege = 0.6; vaos++; } }
+        expect(Math.abs(o.s - eu.s - antes.d)).toBeLessThan(0.11); expect(Math.abs(o.x - eu.x - antes.x)).toBeLessThan(0.21);
+        eu.s += eu.vel * dt; o.s += o.v * dt; eu.x += eu.vx * dt; eu.vx *= 0.96;
+      }
+      expect(vaos).toBe(1); expect(contato(eu, { s: o.s, x: o.x, vx: 0 }, false)).toBeNull();
+    }
   });
 });

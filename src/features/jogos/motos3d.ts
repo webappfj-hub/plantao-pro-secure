@@ -56,7 +56,7 @@ export async function carregarMoto(nome: ModeloMoto, pinturas: Pintura[], piloto
   return { h, novo(i = 0) {
     const no = new T.Group(), casca = new T.Group(), sb = new T.Mesh(gChao, chao); sb.position.y = 0.02; no.add(sb, casca);
     const poe = (g: T.BufferGeometry, m: T.Material, em: T.Object3D = casca) => { const o = new T.Mesh(g, m); o.castShadow = true; o.receiveShadow = mGente.includes(m as T.MeshStandardMaterial); em.add(o); return o; };
-    const lata = poe(geo.corpo, tintas[i % tintas.length]); lata.receiveShadow = true; casca.add(comDistancia(lata, corpoLonge, 18)); if (geo.vidro) poe(geo.vidro, mVidro).castShadow = false;
+    const lata = poe(geo.corpo, tintas[i % tintas.length]); lata.receiveShadow = true; casca.add(comDistancia(lata, corpoLonge, 28)); if (geo.vidro) poe(geo.vidro, mVidro).castShadow = false;
     if (guidao) poe(guidao, mGuidao).name = 'guidao'; for (const k of placas) poe(k.g, k.m);
     const chute = chutes[i % Math.max(1, chutes.length)], quem = gente.length ? poe(gente[i % gente.length], mGente[i % gente.length]) : null; if (quem) { const u = quem.geometry.userData as { elmo?: T.BufferGeometry; dorsal?: T.BufferGeometry }, mc = mCostas[i % gente.length]; if (u.elmo) poe(u.elmo, mElmo[i % gente.length], quem); if (u.dorsal && mc) { const o = poe(u.dorsal, mc, quem); o.castShadow = false; o.name = 'dorsal'; } }
     /** Estica a perna para um lado (-1 ou 1); 0 volta à pose de pilotar. */

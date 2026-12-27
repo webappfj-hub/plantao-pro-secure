@@ -41,7 +41,8 @@ export function guiarRivais(rivais: Rival[], eu: Alguem, obras: Obra[], fimS: nu
     if ((frente || obra) && o.reage <= 0) { const x = PISTAS.slice().sort((a, b) => Math.abs(a - o.x) - Math.abs(b - o.x)).find((q) => Math.abs(q - o.x) > 1 && vago(q)); if (x !== undefined) { o.alvoX = x; o.reage = 0.9; } }
     const preso = !!frente && frente.s - o.s < 9; if (!o.usa && o.nitro > 0.5 && o.folga <= 0 && !preso && o.tonto <= 0 && o.fim === null) o.usa = true;
     if (o.usa) quer = cheio + o.sopro;
-    if (frente && preso) quer = Math.max(0, Math.min(quer, frente.v - 0.8));
+    // Segue quem está na frente guardando distância, sem ficar entre acelerar e frear.
+    if (frente && preso) quer = Math.max(0, Math.min(quer, frente.v + (frente.s - o.s - 7) * 0.9));
     // Caçada: iguala a velocidade de quem joga e encosta por um dos lados.
     const junto = aoLado(vao);
     if (o.caca > 0 && o.tonto <= 0 && perto.v > o.ritmo * 0.5) { quer = Math.min(cheio + (o.nitro > 0.04 ? o.sopro : 0), perto.v + Math.max(-9, Math.min(13, -junto * 1.3))); o.usa = quer > cheio + 0.5; if (Math.abs(junto) < 12) { const l = o.x < perto.x ? -1 : 1; o.alvoX = perto.x + (Math.abs(perto.x + l * 1.7) > 6.2 ? -l : l) * 1.7; o.reage = 0.3; } }

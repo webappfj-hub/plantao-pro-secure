@@ -82,7 +82,7 @@ export async function carregarCarro(nome: Modelo, cores: (Cor | null)[] = [null]
   const q = await real(nome), f = FICHAS[nome], d = nome === 'superesportivo' ? { ...q.d, Lg: 2.06 } : q.d, meio = d.L / 2;
   const h = { L: d.L, A: d.A, Lg: d.Lg, raio: d.rodas[0][3], placa: f.placa ?? [0.6, meio], giro: f.giro ?? [d.A, 0] } as const;
   // Quem usa recebe cópias, que podem ser descartadas com a cena.
-  const copia = (g: T.BufferGeometry) => g.clone(), corpo = copia(q.corpo), adesivos = q.adesivos && copia(q.adesivos), rodasG = q.rodas.map(copia), corpoLonge = deLonge(corpo, 0.09), rodasLonge = rodasG.map((g) => deLonge(g, 0.05));
+  const copia = (g: T.BufferGeometry) => g.clone(), corpo = copia(q.corpo), adesivos = q.adesivos && copia(q.adesivos), rodasG = q.rodas.map(copia), corpoLonge = deLonge(corpo, 0.07), rodasLonge = rodasG.map((g) => deLonge(g, 0.05));
   const pinturas = cores.map((c) => lataria(q, c ? new T.Color(...c).multiplyScalar(0.85) : (f.cor ?? null))), mRoda = lataria(q, null, 0.9);
   const asa = nome === 'gt3' ? asas(d.L, d.A, cores.length === 1 ? cores[0] : null) : null; if (asa) pinturas.forEach((m, i) => camuflar(m, d.L, d.A, d.Lg, numeros[i] ?? String(i + 1), cores[i]));
   const arte = ARTE[nome], mAdesivo = arte && new T.MeshStandardMaterial({ map: pintar(...FOLHA, (c) => pintaArte(c, arte)), transparent: true, roughness: 0.45, polygonOffset: true, polygonOffsetFactor: -1 }); if (mAdesivo?.map) { mAdesivo.map.anisotropy = 8; mAdesivo.map.flipY = false; }
@@ -93,8 +93,8 @@ export async function carregarCarro(nome: Modelo, cores: (Cor | null)[] = [null]
   return { h, novo(i = 0) {
     const no = new T.Group(), casca = new T.Group(), sb = new T.Mesh(gChao, chao); sb.position.y = 0.02; no.add(sb, casca);
     const poe = (g: T.BufferGeometry, m: T.Material, sombra: boolean) => { const o = new T.Mesh(g, m); o.castShadow = o.receiveShadow = sombra; casca.add(o); return o; };
-    casca.add(comDistancia(poe(corpo, pinturas[i % pinturas.length], true), corpoLonge, 20)); if (adesivos && mAdesivo) poe(adesivos, mAdesivo, false); if (base) poe(base.g, base.m, true); if (asa) casca.add(asa.clone());
-    const rodas = d.rodas.map(([x, y, z]) => { const e = new T.Group(), k = x < 0 ? 0 : 1, roda = new T.Mesh(rodasG[k], mRoda); roda.castShadow = true; const w = comDistancia(roda, rodasLonge[k], 16); e.add(w); e.position.set(x, y, z); no.add(e); return { e, w, frente: z < -meio * 0.3 }; });
+    casca.add(comDistancia(poe(corpo, pinturas[i % pinturas.length], true), corpoLonge, 34)); if (adesivos && mAdesivo) poe(adesivos, mAdesivo, false); if (base) poe(base.g, base.m, true); if (asa) casca.add(asa.clone());
+    const rodas = d.rodas.map(([x, y, z]) => { const e = new T.Group(), k = x < 0 ? 0 : 1, roda = new T.Mesh(rodasG[k], mRoda); roda.castShadow = true; const w = comDistancia(roda, rodasLonge[k], 26); e.add(w); e.position.set(x, y, z); no.add(e); return { e, w, frente: z < -meio * 0.3 }; });
     const lanternas = [-1, 1].map((s) => { const l = new T.Sprite(new T.SpriteMaterial({ map: brilho, color: 0xff2a1c, blending: T.AdditiveBlending, depthWrite: false, opacity: 0.6 })); l.position.set(s * f.luz[0], f.luz[1], f.luz[2] + 0.06); l.scale.setScalar(0.4); casca.add(l); return l; });
     return { no, casca, rodas, lanternas, h, brilho };
   } };
