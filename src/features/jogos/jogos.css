@@ -770,5 +770,13 @@ body:has(.jx-play) { background: #0b0e13; }
 .pg-stage[data-limpa='true'] .pc-recado { top: 15%; font-size: .9375rem; }
 .pg-mini[data-aberto='false'] > button:not(.pg-mais) { display: none; }
 /* Sem tela de toque, quem joga usa teclado e mouse: os botões de dirigir só tapavam a pista. */
-@media not all and (any-pointer: coarse) { .pg-stage[data-limpa='true'] .pg-pad:has(> .pg-leme) > :not(.pg-mini) { display: none; } .pg-stage[data-limpa='true'] .pg-pad:has(> .pg-leme) > .pg-mini { bottom: 0; } .pg-stage[data-limpa='true'] .pc-hud .pc-painel { left: 16px; } .pd-olhar span { display: none; } }
+@media not all and (any-pointer: coarse) { .pg-stage[data-limpa='true'] .pg-pad:has(> .pg-leme) > :not(.pg-mini, .pg-marcha) { display: none; } .pg-stage[data-limpa='true'] .pg-pad:has(> .pg-leme) > .pg-mini { bottom: 0; } .pg-stage[data-limpa='true'] .pc-hud .pc-painel { left: 16px; } .pd-olhar span { display: none; } }
 .pd-lado dl :is(dt:has(+ dd [data-k='forca']:not([data-pouco='true'])), dd:has([data-k='forca']:not([data-pouco='true']))) { display: none; }
+/* Câmbio manual no computador: reduzir e subir ficam ao lado do conta-giros, com a tecla de cada um. */
+@media not all and (any-pointer: coarse) {
+  .pg-stage[data-limpa='true'] .pg-pad .pg-marcha { left: 200px; bottom: 4px; flex-direction: row-reverse; gap: 8px; } .pg-stage[data-limpa='true']:has(.pc-hud[data-cabine='true']) .pg-pad .pg-marcha { left: 16px; }
+  .pg-stage[data-limpa='true'] .pg-pad .pg-marcha button { flex-direction: row; gap: 9px; width: auto; height: 46px; padding: 0 14px 0 9px; border-radius: 12px; } .pg-stage[data-limpa='true'] .pg-marcha button > svg { display: none; }
+  .pg-stage[data-limpa='true'] .pg-marcha small { flex-direction: row-reverse; gap: 9px; font-size: .9375rem; } .pg-stage[data-limpa='true'] .pg-marcha kbd { position: static; min-width: 28px; font-size: 1rem; line-height: 28px; }
+}
+/* Celular deitado, dentro do carro: sem conta-giros na tela, as marchas ficam junto das setas e não tapam o volante. */
+@media (orientation: landscape) and (max-height: 560px) and (any-pointer: coarse) { .pg-stage:has(.pc-hud[data-cabine='true']) .pg-pad .pg-marcha { left: 176px; } }

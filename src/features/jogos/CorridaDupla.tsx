@@ -28,7 +28,7 @@ import type { Postura } from './piloto';
 import { play } from './sfx';
 import { criarPalco, LEVE, pintar, T } from './tres';
 
-type Rodante = Omit<Carro, 'rodas'> & { rodas: { e: T.Object3D; w: T.Object3D; frente: boolean }[]; quem?: T.Mesh | null; painel?: ((k: Leitura) => void) | null; postura?: Postura; chutar?: (lado: number, arma: number, estica: number) => void; soPerna?: (v: boolean) => void; erguer?: (esq: number, dir: number, balanca?: number) => void; pender?: (lado: number, baixo: number) => void; corrente?: { anda: (d: number, raio: number) => void } | null };
+type Rodante = Omit<Carro, 'rodas'> & { rodas: { e: T.Object3D; w: T.Object3D; frente: boolean }[]; quem?: T.Mesh | null; painel?: ((k: Leitura) => void) | null; postura?: Postura; chutar?: (lado: number, arma: number, estica: number) => void; soPerna?: (v: boolean) => void; erguer?: (esq: number, dir: number, balanca?: number, tipo?: Gesto['tipo']) => void; pender?: (lado: number, baixo: number) => void; corrente?: { anda: (d: number, raio: number) => void } | null };
 type Acao = 'esq' | 'dir' | 'gas' | 'nitro' | 'freio';
 export type Linhas = ReturnType<typeof tabela>;
 const MEIA = 7.4, CSS = ['#ffc93c', '#5aa2ff'];
@@ -192,7 +192,7 @@ export function CorridaDupla({ fase, voltas, nivel, escolhas, nomes, aoFim, chil
         j.giro += (-(p.vx + p.sai) * 0.021 - p.desliza * (motos ? 0.2 : 0.36) - j.giro) * Math.min(1, dt * 9); j.inclina += ((motos ? Math.max(-0.76, Math.min(0.76, -p.deita * 0.8)) : p.vx * 0.006) - j.inclina) * Math.min(1, dt * 12);
         const c0 = comandos.current[j.i], anda = Math.min(1, p.vel / 20); j.leme += ((vai && !j.fora ? Number(c0.dir) - Number(c0.esq) : 0) - j.leme) * Math.min(1, dt * 7); j.rolagem += (p.vx * 0.13 + p.curva * 0.9 * anda - j.rolagem) * Math.min(1, dt * 5);
         if (motos) { const m = j.cx.marcha; if (m !== j.marcha) { j.marcha = m; j.troca = 1; } j.troca = Math.max(0, j.troca - dt * 4.5); j.gas += ((!vai || p.freia || p.solto ? 0 : p.turbo ? 1 : 0.6) - j.gas) * Math.min(1, dt * 9); j.aperta += ((p.freia ? 1 : 0) - j.aperta) * Math.min(1, dt * 12); }
-        const mb = j.festa >= 0 ? comemorar(j.festa, motos) : null; j.gesto = j.gestos.passo(dt); if (mb) j.gesto = { tipo: 'punho', ergue: mb.bracos[0] * (0.9 + 0.1 * Math.cos(t / 70)), balanca: 0 }; c.erguer?.(j.gesto.ergue, mb?.bracos[1] ?? 0, j.gesto.balanca); j.bracoFora?.mostrar(j.gesto);
+        const mb = j.festa >= 0 ? comemorar(j.festa, motos) : null; j.gesto = j.gestos.passo(dt); if (mb) j.gesto = { tipo: 'punho', ergue: mb.bracos[0] * (0.9 + 0.1 * Math.cos(t / 70)), balanca: 0 }; c.erguer?.(j.gesto.ergue, mb?.bracos[1] ?? 0, j.gesto.balanca, j.gesto.tipo); j.bracoFora?.mostrar(j.gesto);
         const deDentroVe = dentroRef.current[j.i] && !mb, alta = motos ? j.empinar(vai && !p.tombo && p.fim === null && p.vel > 2 && (p.turbo || (p.vel < 15 && !p.solto && !p.freia)), Math.abs(j.inclina) < 0.3, dt) * (deDentroVe ? 0.4 : 1) : 0;
         j.empina += ((mb ? mb.empina : !vai || p.tombo ? 0 : alta || (p.freia && p.vel > 8 ? -0.05 : p.turbo ? 0.12 * Math.max(0, 1 - Math.abs(j.inclina) * 2) : 0)) - j.empina) * Math.min(1, dt * (mb ? 12 : 5));
         c.no.rotation.y = j.giro + rodopio(p.roda) * p.ladoRoda * (motos ? 0.5 : 1); c.casca.rotation.set(motos ? j.empina : p.freia && p.vel > 3 ? -0.026 : p.turbo ? 0.02 : 0, 0, j.inclina + (mb?.inclina ?? 0)); if (mb) c.no.rotation.y += mb.giro; c.casca.position.y = (motos ? 0.7 * Math.abs(Math.sin(j.empina)) : 0) + balanco(t + j.i * 900, p.vel);

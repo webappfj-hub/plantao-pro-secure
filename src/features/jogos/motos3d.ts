@@ -5,6 +5,7 @@ import { montado, pinturaCapacete, pinturaCostas, type Postura } from './piloto'
 import { criarCorrente, type Volta } from './corrente';
 import { desenharCiclo, desenharLcd, LCD, type Leitura } from './lcd';
 import { lataria, real } from './reais';
+import type { Gesto } from './festa';
 
 /** Motos do jogo. Frente para -z, medidas em metros; as formas vêm de `reais.ts`. */
 export type ModeloMoto = 'cb650' | 'naked' | 'bros' | 'titan' | 'biz' | 'eletrica' | 'gts' | 'mtb' | 'policia';
@@ -27,6 +28,16 @@ const PLANTAS: Record<ModeloMoto, Planta> = {
 const juntar = (l: V3[][]) => mergeGeometries([...l.map((p) => new T.TubeGeometry(new T.CatmullRomCurve3(p.map((v) => new T.Vector3(...v))), p.length * 6, 0.011, 8)), ...[-1, 1].flatMap((q) => [new T.CylinderGeometry(0.062, 0.062, 0.014, 22).rotateX(Math.PI / 2).translate(q * 0.38, 1.16, -0.31), new T.CylinderGeometry(0.018, 0.018, 0.12, 12).rotateZ(Math.PI / 2).translate(q * 0.35, 0.95, -0.283)])]);
 export type Pintura = { tinta: number };
 
+type Alto = { ombro: V3; mao: V3 };
+/** Dedos abertos do aceno, da joia e do V, vistos de longe: nascem do punho fechado, todos na mesma malha por gesto. */
+let maos: { nome: Gesto['tipo']; g: T.BufferGeometry }[] | null = null; const mLuva = new T.MeshStandardMaterial({ color: 0x16171a, roughness: 0.62 });
+function maosDoGesto() {
+  const dedo = (de: V3, ate: V3, r: number) => { const a = new T.Vector3(...de), b = new T.Vector3(...ate), d = b.clone().sub(a); return new T.CapsuleGeometry(r, d.length(), 3, 8).applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d.clone().normalize())).translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); };
+  maos ??= ([['aceno', [dedo([-0.036, 0.02, 0], [-0.056, 0.092, 0], 0.0105), dedo([-0.013, 0.025, 0], [-0.019, 0.115, 0], 0.0115), dedo([0.011, 0.025, 0], [0.016, 0.12, 0], 0.0118), dedo([0.034, 0.02, 0], [0.051, 0.104, 0], 0.0115), dedo([0.035, -0.02, 0], [0.09, 0.03, 0], 0.013)]],
+    ['vitoria', [dedo([-0.004, 0.025, 0], [-0.03, 0.13, 0], 0.0125), dedo([0.026, 0.02, 0], [0.066, 0.12, 0], 0.0125)]],
+    ['joia', [dedo([0.03, -0.018, 0], [0.058, 0.066, 0], 0.0185)]]] as [Gesto['tipo'], T.BufferGeometry[]][]).map(([nome, l]) => ({ nome, g: mergeGeometries(l) }));
+  const no = new T.Group(); for (const q of maos) { const o = new T.Mesh(q.g, mLuva); o.name = q.nome; o.castShadow = true; no.add(o); } return no;
+}
 /** Carrega a moto e quem vai em cima. Mesmo formato dos carros, para o jogo tratar os dois igual. */
 export async function carregarMoto(nome: ModeloMoto, pinturas: Pintura[], pilotos: Parameters<typeof montado>[0][], leve = false, briga = false) {
   const q = await real(nome), p = PLANTAS[nome], d = q.d;
@@ -47,7 +58,7 @@ export async function carregarMoto(nome: ModeloMoto, pinturas: Pintura[], piloto
     const antes = m.onBeforeCompile, chave = m.customProgramCacheKey(); m.customProgramCacheKey = () => `${chave.length > 40 ? 'gente' : chave}-pende${briga && m === mGente[i] ? '-briga' : ''}`;
     m.onBeforeCompile = (s, rd) => { antes.call(m, s, rd); s.uniforms.uPende = u; s.uniforms.uPega = { value: new T.Vector4(...p.postura.mao, p.postura.banco[1]) }; s.vertexShader = s.vertexShader.replace('void main() {', 'uniform vec2 uPende; uniform vec4 uPega;\nvoid main() {').replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat pw = smoothstep(uPega.w - .04, uPega.w + .55, transformed.y) * smoothstep(.06, .34, distance(vec3(abs(transformed.x), transformed.yz), uPega.xyz)); transformed += pw * vec3(uPende.x, -uPende.y - abs(uPende.x) * .3, -uPende.y * .5);');
       // A perna do lado `uChute.z` sobe (x) e estica (y); na visão de quem pilota (w) o pé vai mais alto e à frente, para entrar no quadro; os pontos do resto do corpo têm deslocamento zero.
-      if (briga && m === mGente[i]) { s.uniforms.uChute = chutes[i]; s.uniforms.uGesto = gestos[i]; s.vertexShader = s.vertexShader.replace('void main() {', 'uniform vec4 uChute; uniform vec3 uGesto; attribute vec3 aBraco; attribute vec3 nBraco; attribute vec3 aArma; attribute vec3 aEstica; attribute vec3 nArma; attribute vec3 nEstica;\nvoid main() {\nfloat perna = step(0., position.x * uChute.z), braco = position.x < 0. ? uGesto.x : uGesto.y;').replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = normalize(objectNormal + perna * (nArma * uChute.x + nEstica * uChute.y) + braco * nBraco);').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += perna * (aArma * uChute.x + aEstica * uChute.y + uChute.w * uChute.y * smoothstep(.05, .85, length(aEstica)) * vec3(.1 * uChute.z, .34, -.6)) + braco * aBraco + vec3(uGesto.z * length(aBraco) * .16, 0., 0.);'); }
+      if (briga && m === mGente[i]) { s.uniforms.uChute = chutes[i]; s.uniforms.uGesto = gestos[i]; s.uniforms.uOmbro = { value: new T.Vector3(...((gente[i].userData.alto as Alto | undefined)?.ombro ?? [0.2, 1.3, 0])) }; s.vertexShader = s.vertexShader.replace('void main() {', 'uniform vec4 uChute; uniform vec3 uGesto; uniform vec3 uOmbro; attribute vec3 aBraco; attribute vec3 nBraco; attribute vec3 aArma; attribute vec3 aEstica; attribute vec3 nArma; attribute vec3 nEstica;\nvoid main() {\nfloat perna = step(0., position.x * uChute.z), braco = position.x < 0. ? uGesto.x : uGesto.y;').replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = normalize(objectNormal + perna * (nArma * uChute.x + nEstica * uChute.y) + braco * nBraco);').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += perna * (aArma * uChute.x + aEstica * uChute.y + uChute.w * uChute.y * smoothstep(.05, .85, length(aEstica)) * vec3(.1 * uChute.z, .34, -.6));\n{ vec3 eixo = vec3(sign(position.x) * uOmbro.x, uOmbro.yz), a0 = transformed - eixo, a1 = a0 + aBraco, am = mix(a0, a1, braco); float anda = smoothstep(.01, .06, length(aBraco)); // o braço gira no ombro, sem encolher no meio do caminho\n transformed = eixo + am * mix(1., mix(length(a0), length(a1), braco) / max(.02, length(am)), anda) + vec3(position.x < 0. ? uGesto.z * length(aBraco) * .2 : 0., 0., 0.); }'); }
     };
   } return u; });
   const placas = nome === 'policia' ? [{ g: new T.PlaneGeometry(0.4, 0.12).rotateY(-Math.PI / 2).translate(-0.472, 0.72, 0.63), m: nomeBau(430, 'SOCIOEDUCATIVO', 46) }, { g: new T.PlaneGeometry(0.4, 0.12).rotateY(Math.PI / 2).translate(0.472, 0.72, 0.63), m: nomeBau(430, 'SOCIOEDUCATIVO', 46) }, { g: new T.PlaneGeometry(0.36, 0.13).translate(0, 1.17, 1.052), m: nomeBau(360, 'AGENTE', 74) }] : [];
@@ -65,9 +76,17 @@ export async function carregarMoto(nome: ModeloMoto, pinturas: Pintura[], piloto
     /** Perna do empurrão, para um lado (-1 ou 1): `arma` levanta o joelho e `estica` empurra, os dois de 0 a 1. */
     const golpe = chutes[i % Math.max(1, chutes.length)]; const chutar = (lado: number, arma: number, estica: number) => { golpe?.value.set(arma, estica, lado, golpe.value.w); };
     /** Braços erguidos, de 0 a 1 cada um, e o balanço do aceno. */
-    const erguer = (esq: number, dir: number, balanca = 0) => { gestos[i % Math.max(1, gestos.length)]?.value.set(esq, dir, balanca); };
+    const u = pendes[i % Math.max(1, pendes.length)], al = quem?.geometry.userData.alto as Alto | undefined, mg = p.postura.maoE ?? p.postura.mao; let mao: T.Group | null = null, tipo: Gesto['tipo'] = 'punho', ergue = 0, lado0 = 0, escondida = false;
+    // A mão do piloto é um punho fechado; nos outros gestos os dedos se abrem a partir dele.
+    const dedosNoAr = () => {
+      if (!al || (!mao && (tipo === 'punho' || ergue < 0.5))) return; if (!mao) { mao = maosDoGesto(); casca.add(mao); }
+      const abre = T.MathUtils.smoothstep(ergue, 0.55, 0.95); mao.visible = !escondida && tipo !== 'punho' && abre > 0.02; if (!mao.visible) return; for (const o of mao.children) o.visible = o.name === tipo;
+      const s = new T.Vector3(-al.ombro[0], al.ombro[1], al.ombro[2]), a = new T.Vector3(-(mg[0] - 0.055), mg[1], mg[2]).sub(s), b = new T.Vector3(-al.mao[0], al.mao[1], al.mao[2]).sub(s), raio = T.MathUtils.lerp(a.length(), b.length(), ergue), d = a.distanceTo(b), v = u?.value;
+      mao.position.copy(a.lerp(b, ergue).setLength(raio).add(s)); mao.position.x += lado0 * d * 0.2 + (v?.x ?? 0); if (v) { mao.position.y += -v.y - Math.abs(v.x) * 0.3; mao.position.z -= v.y * 0.5; } mao.rotation.z = -lado0 * 0.4; mao.scale.setScalar(Math.max(0.01, abre));
+    };
+    const erguer = (esq: number, dir: number, balanca = 0, gesto: Gesto['tipo'] = 'punho') => { gestos[i % Math.max(1, gestos.length)]?.value.set(esq, dir, balanca); tipo = gesto; ergue = esq; lado0 = balanca; dedosNoAr(); };
     /** Na visão de quem pilota, só a perna que empurra aparece. */
-    const soPerna = (v: boolean) => { if (!quem) return; const g = quem.geometry, [e, d2] = g.userData.pernas as number[], k = golpe.value; k.w = v ? 1 : 0; if (!v) g.setDrawRange(0, Infinity); else if (k.x + k.y < 0.02) g.setDrawRange(0, 0); else if (k.z < 0) g.setDrawRange(0, e); else g.setDrawRange(e, d2); for (const o of quem.children) o.visible = !v; };
+    const soPerna = (v: boolean) => { if (!quem) return; escondida = v; if (v && mao) mao.visible = false; const g = quem.geometry, [e, d2] = g.userData.pernas as number[], k = golpe.value; k.w = v ? 1 : 0; if (!v) g.setDrawRange(0, Infinity); else if (k.x + k.y < 0.02) g.setDrawRange(0, 0); else if (k.z < 0) g.setDrawRange(0, e); else g.setDrawRange(e, d2); for (const o of quem.children) o.visible = !v; };
     const eixo = d.rodas.map(([x, y, z], k) => { const e = new T.Group(), w: T.Object3D = poe(rodas[k], mRoda, e); e.position.set(x, y, z); casca.add(e); return { e, w, frente: false }; });
     const l = new T.Sprite(new T.SpriteMaterial({ map: brilho, color: 0xff2a1c, blending: T.AdditiveBlending, depthWrite: false, opacity: 0.6 })); l.position.set(p.lanterna[0], p.lanterna[1], p.lanterna[2] + 0.05); l.scale.setScalar(0.3); casca.add(l);
     const corrente = p.corrente && !leve ? criarCorrente(p.corrente) : null; if (corrente) casca.add(corrente.no);
@@ -80,6 +99,6 @@ export async function carregarMoto(nome: ModeloMoto, pinturas: Pintura[], piloto
       painel = (k) => { const chave = `${Math.round(k.vel)}|${Math.round(k.giro * 25)}|${k.marcha}|${k.aviso}|${Math.ceil(k.tanque * 7)}|${k.turbo}|${k.freio}`; const agora = performance.now(); if (chave === velha || agora - pintou < 60) return; velha = chave; pintou = agora; if (nome === 'mtb') desenharCiclo(c, k); else desenharLcd(c, k, cor); tl.needsUpdate = true; };
       painel({ vel: 0, giro: 0, marcha: 0, tanque: 1, metros: 0, aviso: '' });
     }
-    return { no, casca, rodas: eixo, lanternas: [l], h, corrente, brilho, quem, painel, chutar, erguer, soPerna, postura: p.postura, pender: (lado: number, baixo: number) => { const u = pendes[i % Math.max(1, pendes.length)]; if (u) u.value.set(lado, baixo); } };
+    return { no, casca, rodas: eixo, lanternas: [l], h, corrente, brilho, quem, painel, chutar, erguer, soPerna, postura: p.postura, pender: (lado: number, baixo: number) => { if (u) u.value.set(lado, baixo); dedosNoAr(); } };
   } };
 }

@@ -100,6 +100,7 @@ type Fim = { venceu: boolean; estrelas: number; motivo: string; fora?: boolean; 
 const AVISO = { tacha: 'Tachinhas na pista: troque de faixa', gas: 'Gás: segure firme, a visão vai fechar', bomba: 'Bomba: saia do círculo vermelho' } as const;
 
 const TOQUE = matchMedia('(pointer: coarse)').matches;
+const AVISE_MARCHA = TOQUE ? 'Acelere e troque a marcha nos botões Subir e Reduzir' : 'Acelere e troque a marcha: X sobe, Z reduz';
 const DICA_MARCHA = TOQUE ? 'Manual' : 'Z reduz, X sobe';
 const AVISE_GAS = TOQUE ? 'Segure o acelerador para andar' : 'Segure a seta para cima para acelerar';
 const SOLTO = { esq: false, dir: false, nitro: false, freio: false, gas: false, ultima: 0 };
@@ -180,7 +181,7 @@ export function Perseguicao() {
     const mundo = montarMundo(cena, r, { cena: m.cena, chao: prova?.tema === 'trilha' ? 'terra' : 'asfalto', meia: MEIA, lados: m.lados, rodovia: !corrida, autodromo: prova?.tema === 'gp', tema: prova?.tema, brasil: prova?.brasil, setores: prova?.setores, prova: prova?.unidade.toUpperCase(), nome: m.unidade.replace('CS ', ''), cidade: prova ? CIDADE : MISSOES[fase].cidade }), { cn, escuro } = mundo;
     const semReflexo = reflexos(r, cena, escuro ? 0.42 : 0.62), cabine = duas ? null : criarCabine(cr0 ? 'corrida' : (ve.id as (typeof VEICULOS)[0 | 1 | 2]['id']), escuro, !!cn.chuva, m.unidade, cr0?.cores[pintura].hex, cr0?.id); if (cabine) { cabine.cena.environment = cena.environment; cabine.cena.environmentIntensity = escuro ? 0.16 : 0.45; }
     const motor = criarMotor(ve.id, { viatura: !corrida }), pista = corrida ? criarPista(modelosRivais<string>(comp!, LEVE), [0], cn.chuva, m.vel) : null;
-    type Rodante = Omit<Carro, 'rodas'> & { rodas: { e: T.Object3D; w: T.Object3D; frente: boolean }[]; quem?: T.Mesh | null; painel?: ((k: Leitura) => void) | null; chutar?: (lado: number, arma: number, estica: number) => void; soPerna?: (v: boolean) => void; erguer?: (esq: number, dir: number, balanca?: number) => void; postura?: Postura; pender?: (lado: number, baixo: number) => void; corrente?: { anda: (d: number, raio: number) => void } | null };
+    type Rodante = Omit<Carro, 'rodas'> & { rodas: { e: T.Object3D; w: T.Object3D; frente: boolean }[]; quem?: T.Mesh | null; painel?: ((k: Leitura) => void) | null; chutar?: (lado: number, arma: number, estica: number) => void; soPerna?: (v: boolean) => void; erguer?: (esq: number, dir: number, balanca?: number, tipo?: Gesto['tipo']) => void; postura?: Postura; pender?: (lado: number, baixo: number) => void; corrente?: { anda: (d: number, raio: number) => void } | null };
     let bracos: Bracos | null = null, chama: T.Sprite | null = null, gas = 0, aperta2 = 0, troca = 0, marchaAntes = 1;
     let vivo = true, eu: Rodante | null = null, alvoC: Rodante | null = null;
     // Quem aparece na abordagem: agente, parceiro, quem fugia e o cão.
@@ -391,7 +392,7 @@ export function Perseguicao() {
       if (largada > 0) {
         largada -= dt; const n = Math.ceil(largada);
         if (n < contagem) { contagem = n; motor.bip(n <= 0); if (n <= 0) pista?.vibrar(); }
-        cx.parado(0.2 + Math.abs(Math.sin(largada * 7)) * 0.3); motor.atualizar(0.12 + Math.max(0, Math.sin(largada * 7)) * 0.1, false, 0, 0, cx); if (largada <= 0) { vel = manualRef.current ? 0 : 14 * esc; if (manualRef.current && !comando.current.gas) dizer(AVISE_GAS, 'alerta'); } return;
+        cx.parado(0.2 + Math.abs(Math.sin(largada * 7)) * 0.3); motor.atualizar(0.12 + Math.max(0, Math.sin(largada * 7)) * 0.1, false, 0, 0, cx); if (largada <= 0) { vel = manualRef.current ? 0 : 14 * esc; if (cambioRef.current && cx.marchas > 1) dizer(AVISE_MARCHA); else if (manualRef.current && !comando.current.gas) dizer(AVISE_GAS, 'alerta'); } return;
       }
       semBuzina -= dt; protege -= dt; tremor = Math.max(0, tremor - dt);
       if (recado > 0) { recado -= dt; if (recado <= 0 && recadoRef.current) recadoRef.current.dataset.on = 'false'; }
@@ -534,7 +535,7 @@ export function Perseguicao() {
       const gira = (c: Rodante, v: number, dir = 0) => { for (const k of c.rodas) { k.w.rotation.x -= (v * dt) / c.h.raio; if (k.frente) k.e.rotation.y = dir; } c.corrente?.anda(v * dt, c.h.raio); };
       const mb = festa >= 0 ? comemorar(festa, duas) : null; let gesto: Gesto = gestos.passo(dt); if (mb) gesto = { tipo: 'punho', ergue: mb.bracos[0] * (0.9 + 0.1 * Math.cos(t / 70)), balanca: 0 };
       if (eu) {
-        eu.erguer?.(gesto.ergue, mb?.bracos[1] ?? 0, gesto.balanca); if (!duas) { if (!bracoFora && !pedido && vai) { pedido = true; void bracoNaJanela(INTERIORES[ve.id as Modelo]?.manga ?? 0x101f42, eu.h).then((b) => { if (!vivo) { b.fechar(); return; } bracoFora = b; eu!.casca.add(b.no); }).catch(() => undefined); } bracoFora?.mostrar(gesto); }
+        eu.erguer?.(gesto.ergue, mb?.bracos[1] ?? 0, gesto.balanca, gesto.tipo); if (!duas) { if (!bracoFora && !pedido && vai) { pedido = true; void bracoNaJanela(INTERIORES[ve.id as Modelo]?.manga ?? 0x101f42, eu.h).then((b) => { if (!vivo) { b.fechar(); return; } bracoFora = b; eu!.casca.add(b.no); }).catch(() => undefined); } bracoFora?.mostrar(gesto); }
         eu.no.visible = !cab; if (eu.quem) { eu.quem.visible = algema < 0 || !gente; eu.soPerna?.(naCabine); }
         if (duas) {
           const mc = cx.marcha; if (mc !== marchaAntes) { marchaAntes = mc; troca = 1; } troca = Math.max(0, troca - dt * 4.5); gas += ((freia || !vai ? 0 : turbo ? 1 : 0.6) - gas) * Math.min(1, dt * 9); aperta2 += ((freia ? 1 : 0) - aperta2) * Math.min(1, dt * 12);

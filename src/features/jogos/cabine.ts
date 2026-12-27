@@ -191,7 +191,7 @@ export function criarCabine(modelo: keyof typeof CAPO, escuro: boolean, chuva: b
       const q = lado ? 1 : -1, a = (lado ? pega : Math.PI - pega) + g, c = V(Math.cos(a) * R, Math.sin(a) * R, 0), tg = V(-Math.sin(a) * q, Math.cos(a) * q, 0), dentro = V(-Math.cos(a), -Math.sin(a), 0), sobe = Math.sin(a);
       const om = ombros[lado].clone(); om.y += balanco + sobe * 0.03; om.z -= Math.max(0, sobe) * 0.05; om.applyMatrix4(noEixo);
       const p: Pega = { em: c, polegar: tg, frente: V(0, 0, -1).addScaledVector(dentro, 0.12).addScaledVector(V(0, 1, 0), 0.25), ombro: om, cotovelo: V(q * (0.5 + sobe * 0.3), -0.95 + sobe * 0.2, 0.15), dedos: lado ? [1 - t * 0.75, 1 - t * 0.2, 1, 1] : undefined };
-      if (!lado && gesto?.ergue) gesticular(bracos, p, { em: V(-R * 0.75, R + 0.1, 0.02), ombro: om }, gesto); else bracos.pegar(lado, p);
+      if (!lado && gesto?.ergue) gesticular(bracos, p, { em: V(-R * 0.82, R + 0.09, 0.07), ombro: om, tomba: 0.5 }, gesto); else bracos.pegar(lado, p);
     }
   };
 
