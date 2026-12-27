@@ -3,23 +3,28 @@ import { FAIXA, novoVeic, type Obra, type Veic } from './transito';
 
 /** Corrida em circuito: voltas, rivais e classificação. Distâncias em metros. */
 export const VOLTA = 1400, LINHA = 46, PONTOS = [10, 7, 5, 3, 2, 1], VOLTAS = [3, 5, 8] as const;
-export interface Rival extends Veic { nome: string; s: number; ritmo: number; jeito: number; arranca: number; tonto: number; fim: number | null; /** Nas motos: equilíbrio, tempo caído, ameaça armada e chute no ar. */ equil: number; queda: number; ladoQueda: number; mira: number; descanso: number; imune: number; chute: number; ladoChute: number; /** Segundos que ainda passa caçando quem joga, para emparelhar e empurrar. */ caca: number }
+export interface Rival extends Veic { nome: string; s: number; ritmo: number; jeito: number; arranca: number; tonto: number; fim: number | null; /** Nas motos: equilíbrio, tempo caído, ameaça armada e chute no ar. */ equil: number; queda: number; ladoQueda: number; mira: number; descanso: number; imune: number; chute: number; ladoChute: number; /** Segundos que ainda passa caçando quem joga, para emparelhar e empurrar. */ caca: number; /** Segundos rodando depois de uma pancada, e para que lado. */ roda: number; ladoRoda: number }
 export const EQUIPES: { nome: string; cor: [number, number, number]; css: string; numero: string }[] = [
   { nome: 'Juruá', cor: [0.62, 0.03, 0.03], css: '#e5483f', numero: '27' }, { nome: 'Purus', cor: [0.03, 0.3, 0.13], css: '#3fbf72', numero: '64' }, { nome: 'Aquiri', cor: [0.8, 0.42, 0.02], css: '#f2a531', numero: '8' },
   { nome: 'Feijó', cor: [0.8, 0.82, 0.84], css: '#e8ebee', numero: '33' }, { nome: 'Brasiléia', cor: [0.04, 0.2, 0.55], css: '#5b93f5', numero: '91' },
 ];
 
 /** O grid sai em duas filas; a viatura larga por último, no metro 0. */
-export const largar = (vel: number, nivel: number): Rival[] => EQUIPES.map(({ nome }, i) => {
+export const DIFICULDADE = [{ nome: 'Fácil', ritmo: -1.7 }, { nome: 'Médio', ritmo: 0 }, { nome: 'Difícil', ritmo: 1.7 }] as const;
+export const largar = (vel: number, nivel: number, ajuste = 0): Rival[] => EQUIPES.map(({ nome }, i) => {
   const x = i % 2 ? -1 : 1, r = novoVeic(8 + i * 7, x, 0, i % 2, i);
-  return { ...r, nome, s: 8 + i * 7, ritmo: vel + (i * 0.85 - 0.6 + nivel * 0.12) * Math.min(1, vel / 34), jeito: i * 1.7, arranca: 0, tonto: 0, fim: null, equil: 1, queda: 0, ladoQueda: 1, mira: 0, descanso: 2 + i, imune: 0, chute: 0, ladoChute: 1, caca: 0 };
+  return { ...r, nome, s: 8 + i * 7, ritmo: vel + (i * 0.85 - 0.6 + nivel * 0.12 + ajuste) * Math.min(1, vel / 34), jeito: i * 1.7, arranca: 0, tonto: 0, fim: null, equil: 1, queda: 0, ladoQueda: 1, mira: 0, descanso: 2 + i, imune: 0, chute: 0, ladoChute: 1, caca: 0, roda: 0, ladoRoda: 1 };
 });
 
 const PISTAS = [0, -FAIXA, FAIXA];
-export function guiarRivais(rivais: Rival[], eu: { s: number; x: number; v: number }, obras: Obra[], fimS: number, tempo: number, dt: number) {
+type Alguem = { s: number; x: number; v: number };
+/** `mais` são outros jogadores na pista: cada rival disputa com quem está mais perto dele. */
+export function guiarRivais(rivais: Rival[], eu: Alguem, obras: Obra[], fimS: number, tempo: number, dt: number, mais: Alguem[] = []) {
+  const ref = eu.s;
   for (const o of rivais) {
-    if (o.queda) { cair(o, dt); o.z = o.s - eu.s; if (o.fim === null && o.s >= fimS) o.fim = tempo; continue; }
-    const vao = o.s - eu.s, outros = [...rivais.filter((q) => q !== o && !q.queda).map((q) => ({ s: q.s, x: q.x, alvoX: q.alvoX, v: q.v })), { s: eu.s, x: eu.x, alvoX: eu.x, v: eu.v }];
+    const perto = mais.reduce((a, b) => (Math.abs(b.s - o.s) < Math.abs(a.s - o.s) ? b : a), eu); o.roda = Math.max(0, o.roda - dt);
+    if (o.queda) { cair(o, dt); o.z = o.s - ref; if (o.fim === null && o.s >= fimS) o.fim = tempo; continue; }
+    const vao = o.s - perto.s, outros = [...rivais.filter((q) => q !== o && !q.queda).map((q) => ({ s: q.s, x: q.x, alvoX: q.alvoX, v: q.v })), ...[eu, ...mais].map((q) => ({ s: q.s, x: q.x, alvoX: q.x, v: q.v }))];
     o.arranca -= dt; o.tonto = Math.max(0, o.tonto - dt); o.reage -= dt; o.batido = 0;
     // Disputa: quem dispara alivia, quem ficou para trás aperta, e de perto alguém tenta passar.
     let quer = o.ritmo + Math.sin(o.s / 170 + o.jeito) * 1.3 + (vao > 60 ? -Math.min(3.4, (vao - 60) / 26) : vao < -14 ? Math.min(5.5, (-vao - 14) / 9) : 0) + (o.arranca > 0 ? 6 : 0);
@@ -29,11 +34,11 @@ export function guiarRivais(rivais: Rival[], eu: { s: number; x: number; v: numb
     if ((frente || obra) && o.reage <= 0) { const x = PISTAS.slice().sort((a, b) => Math.abs(a - o.x) - Math.abs(b - o.x)).find((q) => Math.abs(q - o.x) > 1 && vago(q)); if (x !== undefined) { o.alvoX = x; o.reage = 0.9; } }
     if (frente && frente.s - o.s < 9) quer = Math.min(quer, frente.v - 0.8);
     // Caçada: iguala a velocidade de quem joga e encosta por um dos lados.
-    if (o.caca > 0 && o.tonto <= 0) { quer = eu.v + Math.max(-9, Math.min(13, -vao * 1.3)); if (Math.abs(vao) < 12) { const l = o.x < eu.x ? -1 : 1; o.alvoX = eu.x + (Math.abs(eu.x + l * 1.7) > 6.2 ? -l : l) * 1.7; o.reage = 0.3; } }
+    if (o.caca > 0 && o.tonto <= 0) { quer = perto.v + Math.max(-9, Math.min(13, -vao * 1.3)); if (Math.abs(vao) < 12) { const l = o.x < perto.x ? -1 : 1; o.alvoX = perto.x + (Math.abs(perto.x + l * 1.7) > 6.2 ? -l : l) * 1.7; o.reage = 0.3; } }
     if (o.tonto > 0) quer *= 0.62; if (o.fim !== null) quer = Math.min(quer, 26);
     o.v += (quer - o.v) * Math.min(1, dt * (o.tonto > 0 ? 3 : o.caca > 0 ? 3.2 : 0.85)); o.s += o.v * dt;
     const anda = Math.min(Math.abs(o.alvoX - o.x), 4.4 * dt), lado = Math.sign(o.alvoX - o.x);
-    o.giro += ((anda / Math.max(dt, 0.001)) * lado - o.giro) * Math.min(1, dt * 7); o.x += lado * anda; o.z = o.s - eu.s;
+    o.giro += ((anda / Math.max(dt, 0.001)) * lado - o.giro) * Math.min(1, dt * 7); o.x += lado * anda; o.z = o.s - ref;
     if (o.fim === null && o.s >= fimS) o.fim = tempo;
   }
 }
@@ -41,7 +46,7 @@ export function guiarRivais(rivais: Rival[], eu: { s: number; x: number; v: numb
 export const naVolta = (s: number, voltas: number) => { const q = Math.max(0, s - LINHA) / VOLTA; return { volta: Math.min(voltas, 1 + Math.floor(q)), parte: q % 1 }; };
 export const posicao = (rivais: Rival[], s: number) => 1 + rivais.filter((r) => r.s > s).length;
 /** Tabela final; quem ainda não chegou entra com o tempo estimado. */
-export const tabela = (rivais: Rival[], tempo: number, fimS: number) => [{ nome: 'Você', tempo, eu: true }, ...rivais.map((r) => ({ nome: r.nome, tempo: r.fim ?? tempo + Math.max(0.1, (fimS - r.s) / Math.max(12, r.ritmo)), eu: false }))].sort((a, b) => a.tempo - b.tempo);
+export const tabela = (rivais: Rival[], tempo: number, fimS: number, jogadores: { nome: string; tempo: number }[] = [{ nome: 'Você', tempo }]) => [...jogadores.map((q) => ({ ...q, eu: true })), ...rivais.map((r) => ({ nome: r.nome, tempo: r.fim ?? tempo + Math.max(0.1, (fimS - r.s) / Math.max(12, r.ritmo)), eu: false }))].sort((a, b) => a.tempo - b.tempo);
 /** A curva do traçado: igual em toda volta, para dar para aprender a pista. */
 export const tracado = (s: number, nivel: number) => { const a = ((s - LINHA) / VOLTA) * Math.PI * 2; return 0.62 * Math.sin(a * 2 + nivel) + 0.42 * Math.sin(a * 5 + nivel * 2.1) + 0.25 * Math.sin(a * 9 + 1); };
 /** Desenho da pista para o mapa: segue as mesmas curvas de `tracado` e fecha em si mesmo. Pontos de 0 a 100. */

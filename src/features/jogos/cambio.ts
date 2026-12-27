@@ -12,32 +12,31 @@ export const caixaDe = (id: string): Caixa => CAIXAS[id] ?? { marchas: 5, mil: 8
 
 /** Onde a injeção corta, na escala do conta-giros. */
 export const CORTE = 0.92;
-const LENTA = 0.12, TROCA = 0.11;
+const LENTA = 0.12, TROCA = 0.11, PRESO = 1.1;
 /** Rotação dentro da marcha, de 0 a 1 (1 é o corte): boa hora de subir e ponto em que o motor engasga. */
 export const SUBA = 0.86, AFOGA = 0.42;
 
 /** Limite de cada marcha, como parte da velocidade máxima com turbo. */
 export const limites = (n: number) => Array.from({ length: n }, (_, i) => (n < 2 ? 1 : 0.3 + 0.7 * (i / (n - 1)) ** 0.93));
-/** Força conforme a rotação: fraca embaixo, cheia no meio para cima, nenhuma depois do corte. */
-export const torque = (u: number) => (u >= 1 ? 0 : u < AFOGA ? 0.2 + 0.45 * (u / AFOGA) : u < 0.62 ? 0.65 + 0.63 * ((u - AFOGA) / (0.62 - AFOGA)) : 1.28);
+/** Força conforme a rotação. Nunca fica abaixo da do automático: trocar na hora certa é vantagem, errar não tira força. */
+export const torque = (u: number) => (u >= 1 || u < AFOGA ? 1 : u < 0.62 ? 1 + 0.28 * ((u - AFOGA) / (0.62 - AFOGA)) : 1.28);
 
 export type Troca = 'subiu' | 'perfeita' | 'reduziu' | 'alta' | 'ultima' | 'primeira' | 'direta';
 export interface Quadro { vel: number; /** Velocidade máxima com turbo. */ topo: number; acelera: boolean; freia: boolean; manual: boolean }
 
 export function criarCambio(id: string) {
   const { marchas, mil } = caixaDe(id), lim = limites(Math.max(1, marchas));
-  let u = 0, embreagem = 0;
+  let u = 0, embreagem = 0, preso = 0;
   const e = {
     marchas, mil, /** De 1 em diante. */ marcha: 1, /** Conta-giros, de 0 a 1. */ giro: LENTA,
     /** Injeção cortando: passou do limite da marcha. */ corta: false, /** Marcha alta demais para a velocidade. */ afoga: false,
     /** Dica para quem troca na mão: 1 sobe, -1 reduz. */ dica: 0 as -1 | 0 | 1,
-    /** Calor de quem insiste no corte, de 0 a 1; no 1 o motor perde força até esfriar. */ calor: 0, quente: false,
     /** Acelerador aberto. */ acelera: false,
     /** Multiplica a força do motor. */ forca: 1, /** Velocidade máxima da marcha atual. */ limite: Infinity,
     rpm: () => Math.round((e.giro * mil * 1000) / 50) * 50,
     sobe(): Troca {
       if (marchas < 2) return 'direta'; if (e.marcha >= marchas) return 'ultima';
-      const boa = u >= SUBA && u < 1.01 && !e.quente && embreagem <= 0; e.marcha++; embreagem = TROCA; return boa ? 'perfeita' : 'subiu';
+      const boa = u >= SUBA && u < 1.01 && embreagem <= 0; e.marcha++; embreagem = TROCA; return boa ? 'perfeita' : 'subiu';
     },
     /** Não deixa reduzir quando a marcha de baixo passaria muito do corte. */
     desce(vel: number, topo: number): Troca {
@@ -55,9 +54,10 @@ export function criarCambio(id: string) {
       } else if (e.marcha > 1 && parte < lim[0] * 0.22) e.marcha = 1; // quase parado, o motor morreria
       u = parte / lim[e.marcha - 1]; e.limite = lim[e.marcha - 1] * q.topo;
       e.corta = manual && u >= 0.995 && (q.acelera || u > 1.02); e.afoga = manual && q.acelera && e.marcha > 1 && u < AFOGA;
-      e.calor = Math.max(0, Math.min(1, e.calor + (e.corta ? dt / 4 : -dt / 3))); if (e.calor >= 1) e.quente = true; else if (e.calor < 0.35) e.quente = false;
+      // Quem esquece a marcha no limite não fica preso: a de cima entra sozinha.
+      preso = e.corta ? preso + dt : 0; if (preso > PRESO && e.marcha < marchas) { e.marcha++; preso = 0; }
       e.dica = !manual || embreagem > 0 ? 0 : u >= SUBA && e.marcha < marchas && q.acelera ? 1 : e.afoga ? -1 : 0;
-      e.forca = !manual ? 1 : embreagem > 0 ? 0 : torque(u) * (e.quente ? 0.5 : 1);
+      e.forca = !manual ? 1 : embreagem > 0 ? 1 : torque(u);
       const alvo = Math.max(LENTA, Math.min(1, u * CORTE)); e.giro += (alvo - e.giro) * Math.min(1, dt * (embreagem > 0 ? 24 : 15));
     },
   };
