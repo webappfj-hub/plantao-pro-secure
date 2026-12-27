@@ -44,7 +44,9 @@ export const fotoDe = (id: string, i: number) => foto(id, i);
 /** Única cidade que aparece nas corridas: a da placa de boas-vindas. */
 export const CIDADE = 'Feijó';
 /** Provas do campeonato, uma por lugar. */
-export interface Prova { unidade: string; nome: string; cena: CenarioId; lados: Local['lados']; tema: NonNullable<Local['tema']>; brasil?: boolean; transito: number; vel: number; curva: number }
+export interface Prova { unidade: string; nome: string; cena: CenarioId; lados: Local['lados']; tema: NonNullable<Local['tema']>; brasil?: boolean; setores?: Local['setores']; tijolo?: boolean; transito: number; vel: number; curva: number }
+/** Onde começam os circuitos das ruas de Feijó, no fim da lista para não trocar as marcas já salvas. */
+export const FEIJO = 10;
 /** Quanto a corrida anda além da velocidade base das provas. */
 export const RITMO = 1.28;
 export const PROVAS: Prova[] = [
@@ -58,6 +60,12 @@ export const PROVAS: Prova[] = [
   { unidade: 'Verde e Amarelo', nome: 'Autódromo de zebra brasileira', cena: 'ramal', lados: 'mata', tema: 'gp', brasil: true, transito: 1, vel: 40, curva: 1.15 },
   { unidade: 'Neon na Chuva', nome: 'Avenida molhada', cena: 'noite', lados: 'cidade', tema: 'neon', transito: 1, vel: 41, curva: 1.05 },
   { unidade: 'Final Noturna', nome: 'Autódromo sob os refletores', cena: 'estrelas', lados: 'mata', tema: 'gp', transito: 1, vel: 42, curva: 1.3 },
+  { unidade: 'Capital do Açaí', nome: 'Igreja, centro e posto', cena: 'nublado', lados: 'vila', tema: 'feijo', setores: ['centro', 'igreja', 'posto'], transito: 1, vel: 34, curva: 0.6 },
+  { unidade: 'Etapa Prefeitura', nome: 'Prefeitura, praça e coreto', cena: 'nublado', lados: 'vila', tema: 'feijo', setores: ['prefeitura', 'igreja', 'centro'], transito: 1, vel: 35, curva: 0.7 },
+  { unidade: 'Centro Comercial', nome: 'Lojas, posto e galpões', cena: 'nublado', lados: 'vila', tema: 'feijo', setores: ['centro', 'posto', 'galpoes'], transito: 1, vel: 36, curva: 0.8 },
+  { unidade: 'Rua de Tijolo', nome: 'Escola e bairro antigo', cena: 'nublado', lados: 'vila', tema: 'feijo', tijolo: true, setores: ['escola', 'bairro', 'galpoes'], transito: 1, vel: 36, curva: 0.9 },
+  { unidade: 'Beira do Rio', nome: 'Porto ao pôr do sol', cena: 'rio', lados: 'vila', tema: 'feijo', setores: ['rio', 'centro', 'bairro'], transito: 1, vel: 38, curva: 1 },
+  { unidade: 'Volta da Cidade', nome: 'Todos os setores de Feijó', cena: 'nublado', lados: 'vila', tema: 'feijo', setores: ['prefeitura', 'centro', 'igreja', 'galpoes', 'posto', 'escola', 'bairro', 'rio'], transito: 1, vel: 40, curva: 1.1 },
 ];
 const TONS = ['verde', 'azul', 'laranja', 'vermelh', 'amarel', 'bege', 'cinza', 'prata', 'branc', 'pret'];
 /** Família da cor, para dois jogadores não ficarem parecidos na pista. Prata conta como branco. */

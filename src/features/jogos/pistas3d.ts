@@ -10,7 +10,7 @@ import { juntarParadas } from './malhas';
 import { LEVE, T, pintar, semCurva, tex } from './tres';
 
 /** Lugares de corrida: autódromo, costa, rua fechada, avenida de neon e trilha de barro. */
-export type Tema = 'gp' | 'serra' | 'litoral' | 'rua' | 'neon' | 'trilha';
+export type Tema = 'feijo' | 'gp' | 'serra' | 'litoral' | 'rua' | 'neon' | 'trilha';
 type Item = [number, number, number, number?, number?];
 export interface Canteiro { bloco: T.Group; espalha: (g: T.BufferGeometry, m: T.Material, i: Item[], sombra?: boolean) => void; meia: number; escuro: boolean; chuva: boolean; trecho: number; brasil?: boolean; prova: string; metal: T.Material; branco: T.Material }
 
@@ -164,6 +164,13 @@ export function litoral(k: Canteiro) {
   portal(k, -104, k.prova, '#14285a'); return mar;
 }
 
+/** Grade de contenção com faixa, e a torcida atrás dela. */
+export function torcida(k: Canteiro) {
+  const L = k.trecho, b = k.bloco;
+  const faixa = repete(banner(1), 2.5, 1), mf = new T.MeshStandardMaterial({ map: faixa, roughness: 0.7, side: T.DoubleSide }); for (const s of [-1, 1]) { const x = s * (k.meia + 2.7), p = new T.Mesh(new T.PlaneGeometry(L, 0.86, 60, 1), mf); p.rotation.y = (-s * Math.PI) / 2; p.position.set(x, 0.56, -L / 2); b.add(p); k.espalha(new T.CylinderGeometry(0.03, 0.03, 1.15, 6), k.metal, Array.from({ length: 40 }, (_, i) => [x + s * 0.03, 0.57, -(i + 0.5) * 3])); const t = new T.Mesh(new T.CylinderGeometry(0.03, 0.03, L, 6, 40).rotateX(Math.PI / 2), k.metal); t.position.set(x + s * 0.03, 1.12, -L / 2); b.add(t); }
+  const pts: [number, number, number, number][] = []; for (const s of [-1, 1]) for (let i = 0; i < (LEVE ? 90 : 170); i++) pts.push([s * (k.meia + 3.3 + rnd() ** 1.5 * 2.4), 0.02, -rnd() * L, 1]); b.add(plateia(pts, k.escuro));
+}
+
 /** Rua de cidade pequena fechada para a prova: casas de cor viva, palmeiras, grades e gente na calçada. */
 export function rua(k: Canteiro) {
   const L = k.trecho, b = k.bloco, img = tex(casasImg); k.brasil = true; zebras(k);
@@ -174,9 +181,7 @@ export function rua(k: Canteiro) {
     if (h > 4) { const t = new T.Mesh(new T.BoxGeometry(d + 0.5, 0.5, w + 0.2), laje); t.position.set(x, h + 0.25, z - w / 2); b.add(t); } else { const f = new T.Shape([new T.Vector2(-d / 2 - 0.6, 0), new T.Vector2(d / 2 + 0.6, 0), new T.Vector2(0, 1.7)]), t = new T.Mesh(new T.ExtrudeGeometry(f, { depth: w + 0.5, bevelEnabled: false }), telha); t.position.set(x, h, z - w - 0.25); t.castShadow = true; b.add(t); }
     z -= w + 0.7 + rnd() * 1.2;
   }
-  // Grade de contenção com faixa, e a torcida atrás dela.
-  const faixa = repete(banner(1), 2.5, 1), mf = new T.MeshStandardMaterial({ map: faixa, roughness: 0.7, side: T.DoubleSide }); for (const s of [-1, 1]) { const x = s * (k.meia + 2.7), p = new T.Mesh(new T.PlaneGeometry(L, 0.86, 60, 1), mf); p.rotation.y = (-s * Math.PI) / 2; p.position.set(x, 0.56, -L / 2); b.add(p); k.espalha(new T.CylinderGeometry(0.03, 0.03, 1.15, 6), k.metal, Array.from({ length: 40 }, (_, i) => [x + s * 0.03, 0.57, -(i + 0.5) * 3])); const t = new T.Mesh(new T.CylinderGeometry(0.03, 0.03, L, 6, 40).rotateX(Math.PI / 2), k.metal); t.position.set(x + s * 0.03, 1.12, -L / 2); b.add(t); }
-  const pts: [number, number, number, number][] = []; for (const s of [-1, 1]) for (let i = 0; i < (LEVE ? 90 : 170); i++) pts.push([s * (k.meia + 3.3 + rnd() ** 1.5 * 2.4), 0.02, -rnd() * L, 1]); b.add(plateia(pts, k.escuro));
+  torcida(k);
   // Palmeiras em fila e bandeirinhas atravessando a rua.
   const alto = 9, pal = new T.MeshLambertMaterial({ map: tex(palmeiraImg), alphaTest: 0.45, side: T.DoubleSide, color: new T.Color(1, 0.95, 0.72).multiplyScalar(3.2) }); k.espalha(new T.PlaneGeometry(alto * 0.55, alto), pal, Array.from({ length: 16 }, (_, i) => i).flatMap((i): Item[] => [0, 1.57].map((q) => [(i % 2 ? 1 : -1) * (k.meia + 5.6), alto / 2 - 0.1, -4 - i * 7.4, i + q, 0.8 + (i % 3) * 0.12])));
   const tri = new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute([-0.17, 0, 0, 0.17, 0, 0, 0, -0.4, 0], 3)); tri.setIndex([0, 1, 2]); tri.computeVertexNormals(); [0x1f8a45, 0xf2c81e, 0x1d4f9c, 0xf4f4f1].forEach((cor, q) => k.espalha(tri, new T.MeshBasicMaterial({ color: cor, side: T.DoubleSide }), [-16, -40, -64, -88].flatMap((z) => Array.from({ length: 44 }, (_, i) => i).filter((i) => i % 4 === q).map((i): Item => { const u = i / 43; return [(u - 0.5) * 24, 6.6 - Math.sin(u * Math.PI) * 1.2, z]; }))));
