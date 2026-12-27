@@ -411,7 +411,6 @@
 @media (max-width: 619px) { .pg-pad .pg-abordar { bottom: calc(100% + 84px); } .pc-hud .pv-folego { bottom: calc(112px + env(safe-area-inset-bottom, 0px)); } .pv-dupla { gap: 9px; } .pv-dupla span b { font-size: 1.125rem; line-height: 1.5; white-space: nowrap; } }
 
 /* Garagem: tela de escolha da Perseguição e das corridas. Cabe inteira na janela do computador. */
-.gg { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(320px, 1fr); grid-template-rows: auto max(290px, calc(var(--tela,100dvh) - var(--sa) - 274px)) auto auto; grid-template-areas: 'topo topo' 'palco pistas' 'frota ajustes' 'frota ir'; gap: 12px; width: 100%; max-width: 1320px; margin: 0 auto; padding: 4px 0 0; }
 .gg fieldset { min-width: 0; margin: 0; padding: 0; border: 0; } .gg input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .gg label { position: relative; cursor: pointer; } .gg label:focus-within { outline: 2px solid hsl(var(--act)); outline-offset: 2px; }
 .gg-topo { grid-area: topo; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -444,19 +443,14 @@
 .gg-pistas { grid-area: pistas; position: relative; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(60px, 1fr); gap: 8px; min-height: 0; overflow-y: auto; scrollbar-width: thin; } .gg-pistas legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .gg-pistas label { display: grid; grid-template-columns: 70px minmax(0, 1fr); align-items: center; gap: 10px; padding-right: 8px; overflow: hidden; border-radius: 8px; border: 1px solid rgb(255 255 255 / .13); background: rgb(17 21 28 / .9); transition: border-color .2s, background-color .2s; }
 .gg-pistas img { width: 70px; height: 0; min-height: 100%; object-fit: cover; object-position: 50% 90%; align-self: stretch; } .gg-pistas span { min-width: 0; } .gg-pistas b, .gg-pistas small { display: block; } .gg-pistas b { font-size: .9375rem; line-height: 1.2; } .gg-pistas small { font-size: .8125rem; line-height: 1.3; color: #c9ccd3; } .gg-pistas .pg-stars { margin-top: 3px; }
-.gg-ajustes { grid-area: ajustes; display: flex; gap: 12px; } .gg-ajustes fieldset { flex: 1 1 auto; } .gg-ajustes legend { margin-bottom: 4px; font-size: .8125rem; font-weight: 600; color: #d6d3cc; }
-.gg-ajustes fieldset > div { display: flex; gap: 3px; padding: 3px; border-radius: 8px; background: rgb(10 13 19 / .85); } .gg-ajustes label { flex: 1; display: grid; place-items: center; min-height: 36px; padding: 0 10px; border-radius: 6px; font-size: .9375rem; font-weight: 650; color: #c9ccd3; } .gg-ajustes label[data-on='true'] { background: rgb(255 255 255 / .16); color: #fff; }
-.gg-ir { grid-area: ir; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 54px; border-radius: 10px; background: hsl(var(--act)); color: #10141a; font-size: 1.1875rem; font-weight: 750; transition: filter .2s, transform .1s; } .gg-ir:hover { filter: brightness(1.1); } .gg-ir:active { transform: translateY(1px); } .gg-ir:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
-.gg-ajuda { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 32px; padding: 16px 20px; border-radius: 12px; background: rgb(10 13 19 / .82); align-self: start; } .gg-ajuda ul { display: grid; align-content: start; gap: 8px; margin: 0; padding: 0; list-style: none; } .gg-ajuda li { display: grid; grid-template-columns: 128px 1fr; gap: 10px; font-size: .875rem; line-height: 1.45; } .gg-ajuda span { color: #d6d3cc; }
 @keyframes gg-chega { from { opacity: 0; transform: translateX(-7%); } } @keyframes gg-fundo { from { opacity: 0; } }
 .gg-frota:has(label:nth-of-type(7)) { grid-template-columns: repeat(7, minmax(0, 1fr)); } .gg-frota:has(label:nth-of-type(7)) b { font-size: .8125rem; }
 @media (max-width: 860px) {
   .gg-frota:has(label:nth-of-type(7)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .gg { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: 'topo' 'palco' 'frota' 'pistas' 'ajustes' 'ir' 'ajuda'; gap: 10px; } .gg-ajuda { grid-area: ajuda; }
   .gg-topo { flex-direction: column; align-items: stretch; gap: 8px; } .gg-modos label { flex: 1; flex-direction: column; justify-content: center; gap: 3px; min-height: 54px; padding: 6px 4px; font-size: .8125rem; line-height: 1.15; text-align: center; }
   .gg-palco { height: 450px; } .gg-palco header { top: 14px; left: 14px; width: calc(100% - 28px); } .gg-palco h2 { font-size: 1.75rem; } .gg-palco header p { font-size: .9375rem; } .gg-carro { right: 8%; width: 84%; height: 188px; bottom: 156px; } .gg-fundo { height: 60%; } .gg-palco::before { background: linear-gradient(180deg, rgb(6 9 14 / .62), rgb(6 9 14 / 0) 40%), linear-gradient(180deg, transparent 46%, #14181e 56%, #23282f 66%, #0d1015 100%); }
   .gg-ficha { left: 10px; right: 10px; bottom: 10px; width: auto; padding: 10px 12px; } .gg-ficha dl { gap: 5px; margin-top: 7px; } .gg-ficha b { font-size: 1.0625rem; } .gg-frota { gap: 6px; } .gg-frota label { height: 96px; padding: 6px 3px; } .gg-frota b { font-size: .75rem; }
-  .gg-pistas { overflow: visible; grid-auto-rows: 66px; gap: 6px; } .gg-pistas label { grid-template-columns: 48px minmax(0, 1fr); gap: 8px; } .gg-pistas img { width: 48px; } .gg-pistas b { font-size: .875rem; } .gg-pistas small { font-size: .75rem; } .gg-ajustes { flex-wrap: wrap; } .gg-ajustes label { min-height: 42px; } .gg-ajuda { grid-template-columns: 1fr; padding: 14px; } .gg-ajuda li { grid-template-columns: 1fr; gap: 0; }
+  .gg-pistas { overflow: visible; grid-auto-rows: 66px; gap: 6px; } .gg-pistas label { grid-template-columns: 48px minmax(0, 1fr); gap: 8px; } .gg-pistas img { width: 48px; } .gg-pistas b { font-size: .875rem; } .gg-pistas small { font-size: .75rem; }
 }
 @media (prefers-reduced-motion: reduce) { .gg-fundo, .gg-carro { animation: none; } .gg-ficha i { transition: none; } }
 
@@ -539,7 +533,6 @@ body:has(.jx-play) { background: #0b0e13; }
   .gg-palco { height: 208px; } .gg-palco header p { display: none; } .gg-palco header { top: 10px; left: 12px; width: 60%; } .gg-palco h2 { font-size: 1.375rem; } .gg-carro { right: 1%; bottom: 8px; width: 46%; height: 150px; } .gg-fundo { height: 76%; } .gg-palco::before { background: linear-gradient(180deg, rgb(6 9 14 / .62), rgb(6 9 14 / 0) 40%), linear-gradient(180deg, transparent 62%, #14181e 74%, #23282f 84%, #0d1015 100%); }
   .gg-ficha { left: 8px; right: auto; bottom: 8px; width: 51%; padding: 8px 10px; } .gg-ficha b { font-size: .9375rem; } .gg-ficha small { display: none; } .gg-ficha dl { gap: 4px; margin-top: 5px; } .gg-ficha dl div { grid-template-columns: 66px 1fr; gap: 6px; } .gg-ficha dt { font-size: .75rem; } .gg-ficha dd { height: 6px; }
   .gg-frota label { height: 82px; } .gg-pistas { grid-auto-rows: 50px; } .gg-pistas label { grid-template-columns: 40px minmax(0, 1fr); } .gg-pistas img { width: 40px; } .gg-pistas .pg-stars { margin-top: 1px; } .gg-pistas b { overflow: hidden; font-size: .8125rem; white-space: nowrap; text-overflow: ellipsis; }
-  .gg-ajustes { flex-wrap: nowrap; gap: 8px; } .gg-ajustes label { min-height: 36px; padding: 0 4px; font-size: .875rem; } .gg-ir { justify-self: center; min-height: 44px; padding: 0 26px; font-size: 1rem; } .gg-ir svg { width: 19px; }
 
   .pc-painel { bottom: calc(132px + env(safe-area-inset-bottom, 0px)); width: 88px; } .pc-painel svg { width: 88px; } .pc-painel > b { font-size: 1.5rem; }
   .pc-hud .pv-folego { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
@@ -620,21 +613,17 @@ body:has(.jx-play) { background: #0b0e13; }
 .pg-marcha { position: absolute; left: 12px; bottom: calc(100% + 12px); display: flex; flex-direction: row-reverse; gap: 10px; }
 .pg-pad .pg-marcha button { width: 84px; height: 64px; border-radius: 18px; } .pg-pad .pg-marcha button:active { background: hsl(var(--act) / .75); border-color: #fff; scale: .95; }
 .pg-stage[data-dica='suba'] .pg-marcha button[data-s='1'] { border-color: #ffd34d; background: rgb(190 128 0 / .78); } .pg-stage[data-dica='reduza'] .pg-marcha button[data-s='-1'] { border-color: #7cc4ff; background: rgb(24 92 160 / .78); }
-.gg-ajustes fieldset:disabled > div { opacity: .45; }
 @media (max-width: 700px) { .pc-hud:not(:has(.pc-rota)) .pc-troca { top: 178px; left: 10px; translate: none; } .pc-troca { width: 196px; padding: 7px 9px 5px; } .pg-pad .pg-marcha { left: 138px; flex-direction: column; } .pg-pad .pg-marcha button { width: 60px; height: 54px; } }
 @media (orientation: landscape) and (max-height: 560px) { .pc-troca { top: 8px; width: 196px; padding: 6px 9px 4px; } .pc-troca b { font-size: 1.625rem; } }
 @media (orientation: landscape) and (max-height: 480px) { .pg-pad .pg-marcha { left: 270px; bottom: 0; flex-direction: column; gap: 6px; } .pg-pad .pg-marcha button { width: 54px; height: 48px; } .pc-hud:has(.pc-rota) .pc-troca { top: 100px; } }
 @media (prefers-reduced-motion: reduce) { .pc-troca > i u { animation: none !important; } }
 @media (max-width: 700px) and (orientation: portrait) { .pg-pad .pg-marcha { bottom: calc(100% + 66px); } .pc-hud[data-cabine='true'] .pc-troca { left: 8px; translate: none; width: 166px; } .pc-hud[data-cabine='true'] .pc-troca span { font-size: .9375rem; } .pc-hud[data-cabine='true'] .pc-troca b { min-width: 32px; font-size: 1.625rem; } }
-.gg .gg-ajustes { flex-wrap: wrap; } .gg-ajustes fieldset { min-width: 0; } .gg-ajustes legend { white-space: nowrap; } .gg-ajustes label { white-space: nowrap; }
-.gg .gg-ajustes { gap: 8px; } .gg .gg-ajustes label { padding: 0 7px; } .gg-ajustes legend { font-size: .75rem; }
 @media (max-width: 700px) and (orientation: portrait) { .pc-hud:not(:has(.pc-rota)) ~ .pc-recado { top: 36%; } }
 .pg-stage:has(.pc-rota):has(.pc-troca) .pg-aviso { top: 224px; } @media (orientation: landscape) and (max-height: 480px) { .pg-stage:has(.pc-rota):has(.pc-troca) .pg-aviso { top: 176px; } }
 
 /* Corrida: força do veículo, placar da copa e escolha do jogador 2. */
 .pc-hud .pc-equil { display: grid; grid-template-columns: auto auto; justify-items: end; row-gap: 5px; } .pc-equil u[data-k='forca'], .pd-lado dd i { background: #45d483; } .pc-equil u[data-k='forca'][data-pouco='true'], .pd-lado dd i[data-pouco='true'] { background: #ff7a45; }
 .pc-placares { display: flex; gap: 12px; width: 100%; } .pg-over > div[data-copa='true'] { width: min(600px, 100%); } .pc-taca { color: #ffc93c; } @media (max-width: 560px) { .pg-over > div[data-copa='true'] .pc-final li { gap: 6px; padding: 5px 7px; font-size: .8125rem; } .pc-placares { gap: 6px; } }
-.gg-ajustes .gg-dois { flex: 1 1 100%; } .gg-ajustes .gg-dois label { min-width: 0; padding: 2px 4px; } .gg-dois img { width: 100%; max-width: 84px; height: 36px; object-fit: contain; }
 
 /* Dois jogadores: tela dividida, jogador 2 à esquerda (letras) e jogador 1 à direita (setas). */
 .pd { display: grid; grid-template-columns: 1fr 1fr; cursor: default; } .pd > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -649,7 +638,6 @@ body:has(.jx-play) { background: #0b0e13; }
 @media (max-height: 480px) { .pd-lado header > b { font-size: 2.125rem; } .pd-lado header { gap: 8px; top: 5px; } .pd-lado header div { font-size: .8125rem; } .pd-lado .pd-vao { top: 46px; left: 14px; right: auto; font-size: .75rem; } }
 @media (orientation: portrait) { .pd { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; } .pd-lado[data-j] { border-left: 0; border-right: 0; } .pd-mapa { left: auto; right: 10px; top: 50%; translate: 0 -50%; width: 74px; } .pd-lado header > b { font-size: 2.25rem; } }
 .pd-lado[data-j='1'] header { left: clamp(50px, 5.6vw, 74px); } @media (orientation: portrait) { .pd-lado[data-j='1'] header { left: 14px; } }
-@media (min-width: 861px) { .gg:has(input[name='nivel']) { grid-template-rows: auto max(270px, calc(var(--tela,100dvh) - var(--sa) - 330px)) auto auto; } .gg:has(input[name='nivel']) .gg-ajustes label { min-height: 32px; font-size: .8125rem; } .gg:has(input[name='nivel']) .gg-frota label { height: 134px; } .gg-ajustes .gg-dois { flex: 1 1 200px; } .gg-dois img { height: 30px; } }
 .pg-over { place-items: safe center; } @media (max-height: 560px) { .pg-over > div { gap: 7px; padding: 12px 16px; } .pg-over .pc-final { gap: 2px; } .pg-over .pc-final li { padding: 2px 10px; font-size: .8125rem; } .pg-over button { min-height: 40px; } .pg-over h2 { font-size: 1.25rem; } }
 @media (pointer: coarse) { .pd-lado footer { left: auto; right: 12px; top: 8px; bottom: auto; gap: 10px; } .pd-lado dl { grid-template-columns: auto 74px; font-size: .75rem; } }
 @media (max-height: 480px) { .pd-mapa { width: 58px; top: 8px; } .pd-lado[data-j='1'] header, .pd-lado[data-j='1'] .pd-vao { left: 40px; } }
@@ -682,13 +670,11 @@ body:has(.jx-play) { background: #0b0e13; }
 @media (min-width: 541px) and (max-width: 860px) { .gg .gg-palco:not(:has(.gg-par)) header { left: 54%; width: 44%; } }
 
 /* Dois jogadores: cada lado tem suas setas, e tocar na foto passa a vez. */
-.gg .gg-vez, .gg .gg-vez[data-on='true'] { left: 0; right: 0; top: 0; bottom: 45%; display: block; padding: 0; border-radius: 0; background: none; } .gg-vez span { position: absolute; left: 8px; top: 8px; padding: 7px 12px; border-radius: 7px; background: rgb(9 12 18 / .86); color: #fff; line-height: 1.2; } .gg-vez[data-on='true'] span { background: var(--cor); color: #10141a; }
 .gg-lado { position: absolute; z-index: 1; top: 34%; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgb(255 255 255 / .3); background: rgb(9 12 18 / .84); color: #fff; transition: background-color .2s, color .2s; } .gg-lado[data-lado='-1'] { left: 8px; } .gg-lado[data-lado='1'] { right: 8px; } .gg-lado:hover { background: var(--cor); color: #10141a; } .gg-lado:active { scale: .94; } .gg-par section > img { padding-inline: 44px; }
 .gg .gg-frota[data-vez='2'] label[data-on='true'] { border-color: #5aa2ff; background: color-mix(in srgb, #5aa2ff 20%, #11151c); } .gg-dono { position: absolute; top: 5px; left: 5px; display: flex; gap: 3px; } .gg-dono i { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 5px; background: #ffc93c; color: #10141a; font-size: .75rem; font-style: normal; font-weight: 800; } .gg-dono i[data-j='2'] { background: #5aa2ff; }
 @media (max-width: 860px) { .gg-par section > img { padding-inline: 14px; } .gg-lado { top: 25%; } }
 /* Dois jogadores aceleram na mão: o pedal fica no canto do polegar. */
 @media (pointer: coarse) { .pd-toque { gap: clamp(3px, 1.5%, 7px); align-items: flex-end; } .pd-toque button { flex: 0 1 54px; min-width: 40px; width: auto; height: auto; aspect-ratio: 1; } .pd-toque .pd-gas { flex-basis: 64px; background: rgb(24 110 62 / .85); border-color: rgb(120 230 160 / .7); } }
-.gg .gg-vez, .gg .gg-vez[data-on='true'] { border: 0; box-shadow: none; outline: 0; } .gg .gg-vez::after, .gg .gg-vez::before { content: none; } .gg .gg-vez:has(input:focus-visible) span { outline: 2px solid #fff; outline-offset: 2px; }
 /* Perdeu em dupla: o aviso cobre só a metade de quem saiu; a outra continua. */
 .pd-perdeu { position: absolute; inset: 0; z-index: 1; display: none; align-content: center; justify-items: center; gap: 8px; padding: 20px; background: rgb(8 10 15 / .8); text-align: center; text-shadow: none; } .pd-perdeu[data-on='true'] { display: grid; animation: pd-perdeu .3s cubic-bezier(.2, .8, .2, 1); } .pd-perdeu strong { font-size: clamp(1.375rem, 4.6vh, 2.25rem); line-height: 1.1; font-weight: 820; text-wrap: balance; } .pd-perdeu p { margin: 0; max-width: 34ch; font-weight: 600; text-wrap: pretty; } .pd-perdeu p + p { color: #c9ccd3; }
 .pd-lado:has(.pd-perdeu[data-on='true']) :is(.pd-toque, footer, .pd-vao) { visibility: hidden; } @keyframes pd-perdeu { from { opacity: 0; } } @media (prefers-reduced-motion: reduce) { .pd-perdeu[data-on='true'] { animation: none; } }
@@ -700,7 +686,7 @@ body:has(.jx-play) { background: #0b0e13; }
 @media (max-width: 860px) { .gg-fecha { gap: 5px; } .gg-fecha button { min-height: 40px; padding: 0 9px; font-size: .8125rem; } .gg-fecha .gg-cores { gap: 3px; } }
 @media (orientation: landscape) and (min-height: 481px) { .pd-lado[data-j='2'] .pd-vao { right: calc(clamp(36px, 4.5vw, 59px) + 12px); } }
 /* Dois jogadores em janela baixa: veículo de um lado e dados do outro, com as setas embaixo do veículo. */
-@media (min-width: 861px) and (max-height: 760px) {
+@media (min-width: 861px) and (max-height: 600px) {
   .gg-par { --dados: clamp(142px, 15vw, 196px); } .gg-par section { grid-template: minmax(0, 1fr) / minmax(0, 1fr) var(--dados); }
   .gg-par section > img { padding: 36px 6px 48px; object-position: 50% 60%; } .gg-par .gg-meu { align-content: center; padding: 8px 10px; } .gg-par .gg-meu p { grid-column: 1 / -1; }
   .gg-par .gg-lado { top: auto; bottom: 8px; width: 38px; height: 38px; } .gg-par .gg-lado[data-lado='1'] { right: calc(var(--dados) + 8px); }

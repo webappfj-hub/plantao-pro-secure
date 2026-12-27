@@ -29,6 +29,7 @@ import artPinball from '@/assets/jogos2/capa-pinball.webp';
 import { ligarTeclas, pausar, usePausa, useTemPartida } from './pausa';
 import { TelaPausa } from './TelaPausa';
 import './jogos.css';
+import './garagem.css';
 
 const GAMES = [
   { id: 'perseguicao', art: artPerseguicao, name: 'Perseguição', text: 'Corrida de viatura. Ligue a sirene para abrir o trânsito e cerque o carro em fuga.' },

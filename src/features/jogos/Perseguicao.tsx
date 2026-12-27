@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bike, Car, ChevronLeft, ChevronRight, ChevronsUp, Gauge, Eye, Megaphone, Music2, Flag, Footprints, OctagonMinus, Minus, Plus, Rocket, RotateCcw, Siren, Star, Trophy, Zap } from 'lucide-react';
+import { Bike, Car, Check, ChevronLeft, ChevronRight, ChevronsUp, CircleHelp, Gauge, Eye, Megaphone, Music2, Flag, Footprints, OctagonMinus, Minus, Plus, Rocket, RotateCcw, Siren, Star, Trophy, X, Zap } from 'lucide-react';
 import caminhonete from '@/assets/jogos2/of-caminhonete.webp';
 import van from '@/assets/jogos2/of-van.webp';
 import suv from '@/assets/jogos2/of-suv.webp';
@@ -123,7 +123,7 @@ export function Perseguicao() {
   const [erro, setErro] = useState(false);
   useJogando(fase !== null && !fim && !erro && (pronto || (corrida && dupla)), true);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const hud = useRef<HTMLDivElement>(null);
+  const hud = useRef<HTMLDivElement>(null), ajudaRef = useRef<HTMLDialogElement>(null);
   const comando = useRef({ ...SOLTO });
   const [toque, setToque] = useState(0);
   const acao = useRef<{ buzina: () => void; sirene: (n: number) => void; alternar: () => void; foguete: () => void }>({ buzina: () => {}, sirene: () => {}, alternar: () => {}, foguete: () => {} });
@@ -616,15 +616,22 @@ export function Perseguicao() {
   });
   // Direcional do toque: uma peça só, para o polegar deslizar de um lado ao outro sem levantar.
   const vira = (e: React.PointerEvent<HTMLDivElement>, ativo: boolean) => { const b = e.currentTarget.getBoundingClientRect(), dir = e.clientX > b.left + b.width / 2; comando.current.esq = ativo && !dir; comando.current.dir = ativo && dir; e.currentTarget.dataset.lado = ativo ? (dir ? 'dir' : 'esq') : ''; if (ativo) mouse.current.on = false; };
+  const certo = <i className="gg-certo" aria-hidden><Check size={13} strokeWidth={3.5} /></i>;
   const Estrelas = ({ n, size = 16 }: { n: number; size?: number }) => <span className="pg-stars" aria-label={`${n} de 3 estrelas`}>{[0, 1, 2].map((i) => <Star key={i} size={size} data-on={i < n} />)}</span>;
 
   // Jogador 2 escolhe qualquer veículo, só não a cor do jogador 1. O primeiro mostrado é da mesma categoria.
   const comps = motos ? MOTOS : CARROS, opcoes2 = (corrida ? comps : []).flatMap((q, i) => q.cores.map((_, cor) => ({ i, cor }))).filter((q) => !mesmaCor(comps[q.i].cores[q.cor].nome, comps[classe].cores[pintura].nome)), seg = (escolha2 && (opcoes2.find((q) => q.i === escolha2.i && q.cor === escolha2.cor) ?? opcoes2.find((q) => q.i === escolha2.i))) || opcoes2.find((q) => q.i !== classe && comps[q.i].categoria === comps[classe].categoria) || opcoes2.find((q) => q.i === classe) || opcoes2[0];
   const campoNome = (i: 0 | 1) => <label className="gg-nome"><span>{corrida && dupla ? `Nome do jogador ${i + 1}` : 'Seu nome'}</span><input type="text" value={digitado[i]} maxLength={MAX_NOME} placeholder={corrida && dupla ? `Jogador ${i + 1}` : 'Escreva aqui'} autoComplete="off" spellCheck={false} onChange={(e) => { const v = [...digitado] as [string, string]; v[i] = e.target.value; setDigitado(v); guardarNomes(v); }} /></label>;
+  /** O certo sobre a cor precisa aparecer tanto na pintura clara quanto na escura. */
+  const marcaCor = (hex: number) => <Check size={15} strokeWidth={4} aria-hidden style={{ color: ((hex >> 16) & 255) * 0.3 + ((hex >> 8) & 255) * 0.59 + (hex & 255) * 0.11 > 140 ? '#10141a' : '#fff' }} />;
+  const opcoes = <V extends string | number | boolean>(nome: string, titulo: string, lista: readonly (readonly [V, string])[], atual: V, muda: (v: V) => void, trava = false) => (
+    <fieldset disabled={trava}><legend>{titulo}</legend><div>{lista.map(([n, texto]) => <label key={texto} data-on={atual === n}><input type="radio" name={nome} checked={atual === n} onChange={() => muda(n)} />{atual === n && <Check size={15} strokeWidth={3.5} aria-hidden />}{texto}</label>)}</div></fieldset>
+  );
   if (fase === null) {
     const lista = corrida ? PROVAS : MISSOES, m = lista[circuito], frota: { id: string; nome: string; dica: string; src: string; giro: number; nitro: number; max: number }[] = corrida ? comps.map((q, i) => ({ ...q, src: fotoDe(q.id, i === classe ? pintura : 0) })) : [...VEICULOS], qual = corrida ? classe : carroEscolhido, v = frota[qual], dois = corrida && dupla, doSegundo = dois && vez === 1, /** Enquanto o jogador 1 escolhe, o lado do 2 fica como estava. */ outro2 = vez ? seg : escolha2, escolherDe = (j: 0 | 1, i: number) => { amostra(frota[i].id); if (j) setEscolha2({ i, cor: 0 }); else if (corrida) trocarClasse(i); else escolher(i); }, trocar = (i: number) => escolherDe(doSegundo ? 1 : 0, i), confirmar = () => { play('sucesso'); setEscolha2({ i: seg.i, cor: seg.cor }); setVez(1); }, passar = (n: number, j: 0 | 1 = 0) => { if (dois && j !== vez) return; escolherDe(j, ((j ? seg.i : qual) + n + frota.length) % frota.length); }, misto = doSegundo && comps[seg.i].categoria !== comps[classe].categoria, pontos = marcas.reduce((t, q) => t + (q ? PONTOS[q.pos - 1] : 0), 0);
     const faixa = (n: number, de: number, ate: number) => Math.round(28 + ((n - de) / (ate - de)) * 72);
     const dados: [string, number, string?][] = [['Velocidade', corrida ? faixa(comps[classe].max, 0, 330) : faixa(VEICULOS[carroEscolhido].max, 60, 215), `${corrida ? comps[classe].max : VEICULOS[carroEscolhido].max} km/h`], ['Curva', faixa(v.giro, 0.75, 1.2)], ['Turbo', faixa(v.nitro, 0.6, 1.45)]];
+    const marchas = caixaDe(v.id).marchas, resumo = !corrida ? `${v.nome}, ${m.unidade}` : dois && !vez ? `${v.nome}, cor ${comps[classe].cores[pintura].nome.toLowerCase()}` : `${dois ? `${v.nome} contra ${comps[seg.i].nome}` : `${v.nome}, ${m.unidade}`}, ${voltas} voltas, nível ${DIFICULDADE[nivel].nome.toLowerCase()}`;
     return (
       <div className="gg" onChange={(e) => { const q = e.target as unknown as HTMLInputElement; if (q.type === 'radio' && q.name !== 'veiculo') play('escolher'); }}>
         <div className="gg-topo">
@@ -633,7 +640,7 @@ export function Perseguicao() {
               <label key={k} data-on={modo === k}><input type="radio" name="modo" checked={modo === k} onChange={() => trocarModo(k)} /><Icone size={18} aria-hidden /><span>{nome}</span></label>
             ))}
           </div>
-          <p className="gg-pontos">{corrida ? <><Trophy size={18} aria-hidden /><b>{pontos}</b> de {PROVAS.length * PONTOS[0]} pontos</> : <><Star size={18} aria-hidden /><b>{estrelas.reduce((t, n) => t + (n || 0), 0)}</b> de {MISSOES.length * 3} estrelas</>}</p>
+          <p className="gg-pontos">{corrida ? <><Trophy size={18} aria-hidden /><b>{pontos}</b> de {PROVAS.length * PONTOS[0]} pontos</> : <><Star size={18} aria-hidden /><b>{estrelas.reduce((t, n) => t + (n || 0), 0)}</b> de {MISSOES.length * 3} estrelas</>}<button type="button" className="gg-como" onClick={() => ajudaRef.current?.showModal()}><CircleHelp size={18} aria-hidden />Como jogar</button></p>
         </div>
 
         <section className="gg-palco" aria-label="Veículo escolhido">
@@ -648,7 +655,7 @@ export function Perseguicao() {
               <div className="gg-meu">
                 {campoNome(i)}
                 {q && <p><b>{q.nome}</b><small>{q.max} km/h. {i ? 'W acelera' : 'Seta para cima acelera'}</small></p>}
-                {q && <div className="gg-fecha"><fieldset className="gg-cores" disabled={!meu}><legend className="sr-only">Cor</legend>{q.cores.map((c, k) => { const ocupada = i === 1 && meu && mesmaCor(c.nome, comps[classe].cores[pintura].nome); return <label key={c.nome} data-on={k === cor} data-off={ocupada} title={ocupada ? `${c.nome}: ${nomes[0]} já escolheu essa cor` : c.nome}><input type="radio" name={`pintura${i}`} disabled={ocupada} checked={k === cor} onChange={() => (i ? setEscolha2({ i: seg.i, cor: k }) : setPintura(k))} /><i style={{ background: `#${c.hex.toString(16).padStart(6, '0')}` }} /><span className="sr-only">{c.nome}</span></label>; })}</fieldset>
+                {q && <div className="gg-fecha"><fieldset className="gg-cores" disabled={!meu}><legend className="sr-only">Cor</legend>{q.cores.map((c, k) => { const ocupada = i === 1 && meu && mesmaCor(c.nome, comps[classe].cores[pintura].nome); return <label key={c.nome} data-on={k === cor} data-off={ocupada} title={ocupada ? `${c.nome}: ${nomes[0]} já escolheu essa cor` : c.nome}><input type="radio" name={`pintura${i}`} disabled={ocupada} checked={k === cor} onChange={() => (i ? setEscolha2({ i: seg.i, cor: k }) : setPintura(k))} /><i style={{ background: `#${c.hex.toString(16).padStart(6, '0')}` }} />{k === cor && marcaCor(c.hex)}<span className="sr-only">{c.nome}</span></label>; })}</fieldset>
                   {i === 0 && <button type="button" data-forte={meu} onClick={meu ? confirmar : () => { play('escolher'); setVez(0); }}>{meu ? 'Confirmar' : 'Trocar'}</button>}</div>}
               </div>
             </section>); })}</div> : <>
@@ -657,41 +664,45 @@ export function Perseguicao() {
           <div className="gg-ficha">
             {corrida && campoNome(0)}
             <div><b>{v.nome}</b><small>{v.dica}{corrida ? `. Categoria: ${comps[classe].categoria}` : ''}</small></div>
-            {corrida && <fieldset className="gg-cores"><legend className="sr-only">Cor</legend>{comps[classe].cores.map((q, i) => <label key={q.nome} data-on={i === pintura} title={q.nome}><input type="radio" name="pintura" checked={i === pintura} onChange={() => setPintura(i)} /><i style={{ background: `#${q.hex.toString(16).padStart(6, '0')}` }} /><span className="sr-only">{q.nome}</span></label>)}</fieldset>}
+            {corrida && <fieldset className="gg-cores"><legend className="sr-only">Cor</legend>{comps[classe].cores.map((q, i) => <label key={q.nome} data-on={i === pintura} title={q.nome}><input type="radio" name="pintura" checked={i === pintura} onChange={() => setPintura(i)} /><i style={{ background: `#${q.hex.toString(16).padStart(6, '0')}` }} />{i === pintura && marcaCor(q.hex)}<span className="sr-only">{q.nome}</span></label>)}</fieldset>}
             <dl>{dados.map(([nome, n, valor]) => <div key={nome}><dt>{valor ?? nome}{valor && <span className="sr-only"> de velocidade máxima</span>}</dt><dd><i style={{ transform: `scaleX(${n / 100})` }} /><span className="sr-only">{n} de 100</span></dd></div>)}</dl>
           </div></>}
         </section>
 
         <fieldset className="gg-frota" data-vez={dois ? vez + 1 : undefined}>
           <legend className="sr-only">{motos ? 'Escolha a moto ou a bicicleta' : corrida ? 'Escolha o carro' : 'Escolha a viatura'}</legend>
-          {frota.map((q, i) => { const meu = doSegundo ? i === seg.i : i === qual; return <label key={q.id} data-on={meu} title={q.dica}><input type="radio" name="veiculo" checked={meu} onChange={() => trocar(i)} onClick={() => { if (meu) amostra(q.id); }} /><img src={q.src} alt="" /><b>{q.nome}</b><small>{q.max} km/h</small>{dois && <span className="gg-dono">{i === classe && <i data-j="1">1</i>}{i === outro2?.i && <i data-j="2">2</i>}</span>}</label>; })}
+          {frota.map((q, i) => { const meu = doSegundo ? i === seg.i : i === qual; return <label key={q.id} data-on={meu} title={q.dica}><input type="radio" name="veiculo" checked={meu} onChange={() => trocar(i)} onClick={() => { if (meu) amostra(q.id); }} /><img src={q.src} alt="" /><b>{q.nome}</b><small>{q.max} km/h</small>{meu && certo}{dois && <span className="gg-dono">{i === classe && <i data-j="1">1</i>}{i === outro2?.i && <i data-j="2">2</i>}</span>}</label>; })}
         </fieldset>
 
+        <div className="gg-opcoes">
         <fieldset className="gg-pistas">
           <legend>{corrida ? 'Circuito' : 'Missão'}</legend>
           {lista.map((q, i) => (
             <label key={q.unidade} data-on={i === circuito}><input type="radio" name="circuito" checked={i === circuito} onChange={() => setCircuito(i)} />
-              <img src={corrida ? paisagem(i) : CENARIOS[q.cena].fundo} alt="" /><span><b>{q.unidade.replace('CS ', '')}</b>{corrida ? <small>{marcas[i] ? `${marcas[i]!.pos}º lugar, ${cronometro(marcas[i]!.volta)}` : q.nome}</small> : <Estrelas n={estrelas[i] ?? 0} size={15} />}</span>
+              <img src={corrida ? paisagem(i) : CENARIOS[q.cena].fundo} alt="" /><span><b>{q.unidade.replace('CS ', '')}</b>{corrida ? <small>{marcas[i] ? `${marcas[i]!.pos}º lugar, ${cronometro(marcas[i]!.volta)}` : q.nome}</small> : <Estrelas n={estrelas[i] ?? 0} size={13} />}</span>{i === circuito && certo}
             </label>
           ))}
         </fieldset>
 
         <div className="gg-ajustes">
-          {corrida && <fieldset><legend>Voltas</legend><div>{VOLTAS.map((n) => <label key={n} data-on={voltas === n}><input type="radio" name="voltas" checked={voltas === n} onChange={() => setVoltas(n)} />{n}</label>)}</div></fieldset>}
           {corrida && <>
-            <fieldset><legend>Rivais</legend><div>{DIFICULDADE.map((q, i) => <label key={q.nome} data-on={nivel === i}><input type="radio" name="nivel" checked={nivel === i} onChange={() => setNivel(i)} />{q.nome}</label>)}</div></fieldset>
-            <fieldset><legend>Jogadores</legend><div>{([[false, '1'], [true, '2']] as const).map(([n, nome]) => <label key={nome} data-on={dupla === n}><input type="radio" name="jogadores" checked={dupla === n} onChange={() => { setVez(0); setEscolha2(null); setDupla(n); }} />{nome}</label>)}</div></fieldset>
-            <fieldset><legend>Competição</legend><div>{([[false, 'Corrida'], [true, 'Copa']] as const).map(([n, nome]) => <label key={nome} data-on={emCopa === n}><input type="radio" name="copa" checked={emCopa === n} onChange={() => setEmCopa(n)} />{nome}</label>)}</div></fieldset>
+            {opcoes('voltas', 'Voltas', VOLTAS.map((n) => [n, String(n)] as const), voltas, (n) => setVoltas(n))}
+            {opcoes('nivel', 'Rivais', DIFICULDADE.map((q, i) => [i, q.nome] as const), nivel, (n) => setNivel(n))}
+            {opcoes('jogadores', 'Jogadores', [[false, '1'], [true, '2']], dupla, (n) => { setVez(0); setEscolha2(null); setDupla(n); })}
+            {opcoes('copa', 'Competição', [[false, 'Corrida'], [true, 'Copa']], emCopa, (n) => setEmCopa(n))}
           </>}
           {dois ? <p className="gg-nota">Os dois aceleram na mão: quem não segura o acelerador fica parado. As marchas trocam sozinhas.{misto ? ` Categorias diferentes: os dois correm no ritmo de ${nomes[0]}.` : ''}</p> : <>
-          <fieldset disabled={maoNaMarcha}><legend>Aceleração</legend><div>{([[false, 'Auto'], [true, 'Manual']] as const).map(([n, nome]) => <label key={nome} data-on={gasNaMao === n}><input type="radio" name="aceleracao" checked={gasNaMao === n} onChange={() => trocarManual.current(n)} />{nome}</label>)}</div></fieldset>
-          <fieldset disabled={caixaDe(v.id).marchas < 2}><legend>{caixaDe(v.id).marchas < 2 ? 'Câmbio: sem marcha' : `Câmbio de ${caixaDe(v.id).marchas} marchas`}</legend><div>{([[false, 'Auto'], [true, 'Manual']] as const).map(([n, nome]) => <label key={nome} data-on={cambio === n}><input type="radio" name="cambio" checked={cambio === n} onChange={() => trocarCambio.current(n)} />{nome}</label>)}</div></fieldset></>}
+            {opcoes('aceleracao', 'Aceleração', [[false, 'Auto'], [true, 'Manual']], gasNaMao, (n) => trocarManual.current(n), maoNaMarcha)}
+            {opcoes('cambio', marchas < 2 ? 'Câmbio: sem marcha' : `Câmbio de ${marchas} marchas`, [[false, 'Auto'], [true, 'Manual']], cambio, (n) => trocarCambio.current(n), marchas < 2)}</>}
         </div>
-        <button type="button" className="gg-ir" onClick={() => (dois && !vez ? confirmar() : comecar(circuito))}>{dois && !vez ? <ChevronRight size={22} aria-hidden /> : corrida ? <Flag size={22} aria-hidden /> : <Siren size={22} aria-hidden />}{dois && !vez ? `Confirmar veículo de ${nomes[0]}` : corrida ? (emCopa ? 'Começar a copa' : 'Correr') : 'Iniciar perseguição'}</button>
+        <button type="button" className="gg-ir" onClick={() => (dois && !vez ? confirmar() : comecar(circuito))}>{dois && !vez ? <ChevronRight size={24} aria-hidden /> : corrida ? <Flag size={24} aria-hidden /> : <Siren size={24} aria-hidden />}<span><b>{dois && !vez ? `Confirmar veículo de ${nomes[0]}` : corrida ? (emCopa ? 'Começar a copa' : 'Correr') : 'Iniciar perseguição'}</b><small>{resumo}</small></span></button>
+        </div>
 
+        <dialog ref={ajudaRef} className="gg-janela" aria-labelledby="gg-janela-titulo" onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
+          <header><h2 id="gg-janela-titulo">Como jogar</h2><button type="button" aria-label="Fechar" onClick={() => ajudaRef.current?.close()}><X size={22} /></button></header>
         <div className="gg-ajuda">
           {corrida
-            ? <ul><li><b>Vácuo</b><span>Você larga em último. Cole atrás de um rival para recarregar o turbo.</span></li>{motos && <li><b>Derrube</b><span>Emparelhe e empurre com o pé. Rival com o nome piscando vai te empurrar: saia, freie ou revide na hora, que ele cai direto.</span></li>}<li><b>Vitória</b><span>Vence quem cruzar a linha primeiro. Na copa, os pontos de quatro corridas se somam.</span></li><li><b>Batidas</b><span>Só pancada de rival tira força, e pouca: ela volta sozinha ou no reparo verde. {motos ? '' : 'Jogue o carro de lado para tirar um rival da pista.'}</span></li></ul>
+            ? <ul><li><b>Vácuo</b><span>Todos largam na mesma linha. Cole atrás de um rival para recarregar o turbo.</span></li>{motos && <li><b>Derrube</b><span>Emparelhe e empurre com o pé. Rival com o nome piscando vai te empurrar: saia, freie ou revide na hora, que ele cai direto.</span></li>}<li><b>Vitória</b><span>Vence quem cruzar a linha primeiro. Na copa, os pontos de quatro corridas se somam.</span></li><li><b>Batidas</b><span>Só pancada de rival tira força, e pouca: ela volta sozinha ou no reparo verde. {motos ? '' : 'Jogue o carro de lado para tirar um rival da pista.'}</span></li></ul>
             : <ul><li><b>1. Aproxime</b><span>Chegue a menos de 50 m. Ele joga tachinhas que furam o pneu.</span></li><li><b>2. Quebre a defesa</b><span>Acerte os foguetes de perto e cuidado com o gás.</span></li><li><b>3. Prenda</b><span>Cole nele ou acerte o último foguete. Só acaba se você prender ou a viatura quebrar.</span></li></ul>}
           <ul><li><b>Derrapagem</b><span>Vire segurando o freio. Ao soltar, o veículo sai embalado e ganha turbo.</span></li>{!corrida && <li><b>Finas</b><span>Passe rente aos carros, um atrás do outro: cada fina seguida rende mais turbo.</span></li>}</ul>
           <ul>
@@ -707,6 +718,7 @@ export function Perseguicao() {
           <p>Modelos 3D adaptados para o jogo, sob licença <a href={LICENCA} target="_blank" rel="noreferrer">Creative Commons Atribuição</a>. Céus panorâmicos do <a href="https://polyhaven.com" target="_blank" rel="noreferrer">Poly Haven</a>.</p>
           <ul>{CREDITOS.map((q) => <li key={q.url}><a href={q.url} target="_blank" rel="noreferrer">{q.obra}</a>, por {q.autor}</li>)}</ul>
         </details>
+        </dialog>
       </div>
     );
   }
