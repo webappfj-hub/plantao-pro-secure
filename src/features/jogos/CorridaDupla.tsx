@@ -49,7 +49,7 @@ export function CorridaDupla({ fase, voltas, nivel, escolhas, nomes, aoFim, chil
     const { r, cena } = palco, q1 = escolhas[0].q, esc = q1.esc, vel = prova.vel * esc * RITMO, curvatura = prova.curva * (motos ? 1.35 : 1), fimS = LINHA + VOLTA * voltas;
     // Os dois correm no mesmo ritmo, e o velocímetro mostra o mesmo número para a mesma velocidade.
     const topoKmh = Math.max(q1.max, escolhas[1].q.max);
-    const mundo = montarMundo(cena, r, { cena: prova.cena, chao: prova.tema === 'trilha' ? 'terra' : 'asfalto', meia: MEIA, lados: prova.lados, rodovia: false, autodromo: prova.tema === 'gp', tema: prova.tema, brasil: prova.brasil, setores: prova.setores, tijolo: prova.tijolo, prova: prova.unidade.toUpperCase(), nome: prova.unidade, cidade: CIDADE }), { cn, escuro } = mundo;
+    const mundo = montarMundo(cena, r, { cena: prova.cena, chao: prova.tema === 'trilha' ? 'terra' : 'asfalto', meia: MEIA, lados: prova.lados, rodovia: false, autodromo: prova.tema === 'gp', tema: prova.tema, brasil: prova.brasil, setores: prova.setores, prova: prova.unidade.toUpperCase(), nome: prova.unidade, cidade: CIDADE }), { cn, escuro } = mundo;
     const semReflexo = reflexos(r, cena, escuro ? 0.42 : 0.62), portico = criarPortico(MEIA, prova.unidade, prova.tema === 'feijo'); cena.add(portico);
     const enche = new T.DirectionalLight(escuro ? 0xa9c0ff : 0xffffff, (escuro ? 0.8 : 1.1) * (motos ? 1.7 : 1)); enche.position.set(3, motos ? 3.4 : 5, 12); cena.add(enche);
     const farol = new T.SpotLight(0xfff2d8, escuro ? (motos ? 260 : 520) : 0, 80, 0.46, 0.85, 1.45); cena.add(farol, farol.target);
