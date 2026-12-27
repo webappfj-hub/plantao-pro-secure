@@ -18,6 +18,14 @@ describe('câmbio', () => {
   it('o automático troca sozinho e não perde para o ritmo dos rivais', () => {
     const { c, vel } = correr('naked', 12, false); expect(vel).toBeGreaterThan(33); expect(c.marcha).toBeGreaterThan(3); expect(c.corta).toBe(false);
   });
+  it('no automático nenhum veículo encosta no vermelho, passa por todas as marchas e não fica trocando à toa', () => {
+    for (const q of [...CARROS, ...MOTOS]) for (const turbo of [false, true]) {
+      const c = criarCambio(q.id); if (c.marchas < 2) continue; const topo = 100, alvo = turbo ? 100 : 74.4; let vel = 0, maior = 0, trocas = 0, antes = 1; const vistas = new Set<number>();
+      for (let t = 0; t < 20; t += DT) { c.passo(DT, { vel, topo, acelera: true, freia: false, manual: false }); vel += (alvo - vel) * Math.min(1, DT * 1.05); maior = Math.max(maior, c.giro); if (c.marcha !== antes) trocas++; antes = c.marcha; vistas.add(c.marcha); if (!turbo && t > 12) expect(c.giro).toBeLessThan(0.72); }
+      expect(maior).toBeLessThan(0.87); expect(vistas.size).toBe(c.marchas); expect(trocas).toBe(c.marchas - 1);
+      for (let t = 0; t < 12; t += DT) { c.passo(DT, { vel, topo, acelera: false, freia: true, manual: false }); vel = Math.max(0, vel - 14 * DT); expect(c.giro).toBeLessThan(0.87); } expect(c.marcha).toBe(1);
+    }
+  });
   it('no limite da marcha o motor corta, mas a de cima entra sozinha e ninguém fica preso', () => {
     let cortou = false; const { c, vel } = correr('cb650', 16, true, (q) => { cortou ||= q.corta; }); expect(cortou).toBe(true); expect(c.marcha).toBeGreaterThan(3); expect(vel).toBeGreaterThan(30);
   });

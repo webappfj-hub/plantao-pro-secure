@@ -4,8 +4,8 @@ import { carregarBracos, guiar, type Bracos } from './bracos';
 import { criarCabine } from './cabine';
 import { reflexos, type Carro, type Modelo } from './carros3d';
 import { criarCambio } from './cambio';
-import { cronometro, DIFICULDADE, EQUIPES, guiarRivais, largar, LINHA, mapa, naVolta, tabela, tracado, VOLTA } from './circuito';
-import { contato, criarDisputa, rodopio } from './disputa';
+import { cronometro, DIFICULDADE, EQUIPES, guiarRivais, largar, LARGADA2, LINHA, mapa, naVolta, tabela, tracado, VOLTA } from './circuito';
+import { contato, criarDisputa, machucar, rodopio } from './disputa';
 import { criarDuelo, LEVANTA, TOMBO, type Lance } from './duelo';
 import { carregarMeu, carregarRivais, criarPortico, etiqueta, type Escolha } from './frotaCorrida';
 import { CARROS, CIDADE, MOTOS, nomesRivais, PROVAS, RITMO } from './garagem';
@@ -45,16 +45,18 @@ export function CorridaDupla({ fase, voltas, nivel, escolhas, nomes, aoFim, chil
     const cv = canvas.current!; let palco: ReturnType<typeof criarPalco>;
     try { palco = criarPalco(cv, false, LEVE ? 1 : 1.25); } catch { setErro(true); return; }
     const { r, cena } = palco, q1 = escolhas[0].q, esc = q1.esc, vel = prova.vel * esc * RITMO, curvatura = prova.curva * (motos ? 1.35 : 1), fimS = LINHA + VOLTA * voltas;
-    // Categorias diferentes correm no mesmo ritmo, e o velocímetro mostra o mesmo para os dois.
-    const misto = q1.categoria !== escolhas[1].q.categoria, maximo = (q: { max: number }) => (misto ? q1.max : q.max);
+    // Os dois correm no mesmo ritmo, e o velocímetro mostra o mesmo número para a mesma velocidade.
+    const topoKmh = Math.max(q1.max, escolhas[1].q.max);
     const mundo = montarMundo(cena, r, { cena: prova.cena, chao: prova.tema === 'trilha' ? 'terra' : 'asfalto', meia: MEIA, lados: prova.lados, rodovia: false, autodromo: prova.tema === 'gp', tema: prova.tema, brasil: prova.brasil, prova: prova.unidade.toUpperCase(), nome: prova.unidade, cidade: CIDADE }), { cn, escuro } = mundo;
     const semReflexo = reflexos(r, cena, escuro ? 0.42 : 0.62), portico = criarPortico(MEIA, prova.unidade); cena.add(portico);
     const enche = new T.DirectionalLight(escuro ? 0xa9c0ff : 0xffffff, (escuro ? 0.8 : 1.1) * (motos ? 1.7 : 1)); enche.position.set(3, motos ? 3.4 : 5, 12); cena.add(enche);
     const farol = new T.SpotLight(0xfff2d8, escuro ? (motos ? 260 : 520) : 0, 80, 0.46, 0.85, 1.45); cena.add(farol, farol.target);
-    const rivais = largar(vel, fase, DIFICULDADE[nivel].ritmo, nomesRivais(motos ? MOTOS : CARROS, q1, LEVE)), disputa = motos ? null : criarDisputa(nivel);
+    const rivais = largar(vel, fase, DIFICULDADE[nivel].pericia, nomesRivais(motos ? MOTOS : CARROS, q1, LEVE), esc, true), disputa = motos ? null : criarDisputa(nivel);
+    // Os dois com a mesma direção e o mesmo turbo: quem decide é a pilotagem.
+    const igual = (k: 'giro' | 'nitro') => (q1[k] + escolhas[1].q[k]) / 2;
     const J = escolhas.map((e, i) => ({
       i, nome: nomes[i], ve: e.q, motor: criarMotor(e.q.id, { pan: i ? -0.55 : 0.55, volume: 0.75 }), cx: criarCambio(e.q.id), duelo: motos ? criarDuelo(fase) : null, camera: new T.PerspectiveCamera(56, 1, 0.05, 260), cam: new T.Vector3(i ? 4 : -4, 1.4, 6), olhar: new T.Vector3(0, 1, -4), camX: 0, giro: 0, inclina: 0, /** Na visão de quem dirige: volante, balanço, mãos no guidão e a cabine do carro. */ leme: 0, rolagem: 0, gas: 0, aperta: 0, troca: 0, marcha: 1, bracos: null as Bracos | null, olho: new T.PerspectiveCamera(62, 1, 0.05, 260), cabine: motos ? null : criarCabine('corrida', escuro, !!cn.chuva, prova.unidade, e.q.cores[e.cor].hex, e.q.id as Modelo), empina: 0, tremor: 0, recado: 0, pos: 6 + i, volta: 1, inicio: 0, melhor: 0, colado: 0, visto: 0, /** Perdeu: saiu da corrida e só assiste. */ fora: false, parado: 0, levou: 0,
-      p: criarPiloto({ vel, esc, giro: e.q.giro, nitro: e.q.nitro, duas: motos, maxima: e.q.categoria === 'Bicicletas' ? 0.62 : 0.84, chuva: !!cn.chuva, x: i ? 1.8 : -1.8, curvaDe: (s) => tracado(s, fase) * curvatura }), no: null as Rodante | null,
+      p: criarPiloto({ vel, esc, giro: igual('giro'), nitro: igual('nitro'), duas: motos, maxima: e.q.categoria === 'Bicicletas' ? 0.62 : 0.84, chuva: !!cn.chuva, x: LARGADA2[i], curvaDe: (s) => tracado(s, fase) * curvatura }), no: null as Rodante | null,
       partes: Object.fromEntries(Array.from(lados.current[i]?.querySelectorAll<HTMLElement>('[data-k]') ?? []).map((el) => [el.dataset.k!, el])),
     }));
     type Jogador = (typeof J)[number];
@@ -106,11 +108,11 @@ export function CorridaDupla({ fase, voltas, nivel, escolhas, nomes, aoFim, chil
       const { p } = j; if (j.fora) return;
       for (const o of rivais) {
         if (o.queda || p.tombo) continue; const dv = o.s - p.s - volteia(o.s - p.s), b = contato(p, { s: o.s - dv, x: o.x, vx: o.giro }, motos); if (!b) continue; const { lado } = b, vao = motos ? 2.25 : 4.45;
-        if (b.tipo === 'lado') { p.x -= lado * b.recuo; o.x += lado * b.recuo; p.vx = -lado * 2.4; } else if (b.tipo === 'frente') { o.s = p.s + dv + vao; p.vel = Math.min(p.vel, o.v - 1.5); o.v += 1.5; } else { o.s = p.s + dv - vao; o.v = Math.max(0, Math.min(o.v, p.vel - 2)); o.tonto = 0.5; }
+        if (b.tipo === 'lado') { p.x -= lado * b.recuo; o.x += lado * b.recuo; p.vx = -lado * 2.4; } else if (b.tipo === 'frente') { o.s = p.s + dv + vao; p.vel = Math.min(p.vel, o.v - 1.5); o.v += 1.5; } else { o.s = p.s + dv - vao; o.v = Math.max(0, Math.min(o.v, p.vel - 2)); p.vel += 1.5; o.tonto = 0.5; }
         if (p.protege > 0 || p.fim !== null) continue; p.protege = 0.6; j.tremor = 0.3; j.motor.batida(); faisca(j, lado, 14);
         if (j.duelo) lances(j, [j.duelo.abalar(o, 0.22, lado)]);
         if (b.culpa === 'outro') ferir(j, o.nome, motos ? 5 : b.tipo === 'tras' ? 6 : 9, -lado);
-        else if (!motos && b.tipo === 'lado') { o.tonto = 0.9; o.roda = 1; o.ladoRoda = lado; o.alvoX = Math.max(-6, Math.min(6, o.x + lado * 2.4)); o.reage = 0.8; dizer(j, `Você jogou ${o.nome} para fora`, 'bom'); }
+        else if (!motos && b.tipo === 'lado') { machucar(o, 9); o.tonto = 0.9; o.roda = 1; o.ladoRoda = lado; o.alvoX = Math.max(-6, Math.min(6, o.x + lado * 2.4)); o.reage = 0.8; dizer(j, `Você jogou ${o.nome} para fora`, 'bom'); }
         disputa?.bateu(o);
       }
     };
@@ -186,7 +188,7 @@ export function CorridaDupla({ fase, voltas, nivel, escolhas, nomes, aoFim, chil
       for (const g of fagulha) { if (g.t <= 0) continue; g.t -= dt; g.vy -= 13 * dt; g.s += g.vs * dt; g.x += g.vx * dt; g.y += g.vy * dt; if (g.y < 0) g.t = 0; }
       const n = Math.ceil(largada), txt = largada > 0 ? String(Math.min(3, n)) : largada > -0.8 ? 'Vai' : ''; if (largada <= 0 && largada > -1) largada -= dt;
       for (const j of J) {
-        const { p, partes } = j; por(j, 'aviso', txt); if (j.p.fim === null) j.pos = carregou && vai ? colocacao(j) : 6 + j.i; por(j, 'pos', String(j.pos)); por(j, 'volta', String(naVolta(p.s, voltas).volta)); por(j, 'kmh', String(vai ? Math.round((p.vel / (vel + 15 * esc)) * maximo(j.ve)) : 0));
+        const { p, partes } = j; por(j, 'aviso', txt); if (j.p.fim === null) j.pos = carregou && vai ? colocacao(j) : 6 + j.i; por(j, 'pos', String(j.pos)); por(j, 'volta', String(naVolta(p.s, voltas).volta)); por(j, 'kmh', String(vai ? Math.round((p.vel / (vel + 15 * esc)) * topoKmh) : 0));
         if (partes.nitro) partes.nitro.style.transform = `scaleX(${p.nitro})`; if (partes.forca) { partes.forca.style.transform = `scaleX(${p.vida / 100})`; partes.forca.dataset.pouco = String(p.vida < 70); }
         if (t - j.visto > 200) { j.visto = t; const d = outro(j).p.s - p.s; por(j, 'vao', p.fim !== null ? (outro(j).p.fim === null && !outro(j).fora ? `Chegou. ${outro(j).nome} ainda corre` : 'Chegou') : outro(j).fora ? `${outro(j).nome} saiu da corrida` : `${outro(j).nome} ${distancia(d)}`); const m = J[0].partes; for (const [k, s] of [...rivais.map((o, i) => [`r${i}`, o.s] as const), ...J.map((k) => [`j${k.i}`, k.p.s] as const)]) { const e = marcas[k]; if (!e || !m) continue; const [x, y] = pista[Math.floor(naVolta(s, voltas).parte * pista.length) % pista.length]; e.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`); } }
       }
@@ -195,7 +197,7 @@ export function CorridaDupla({ fase, voltas, nivel, escolhas, nomes, aoFim, chil
     const pCam = new T.Vector3(), pOl = new T.Vector3();
     /** Olhos de quem dirige: no capacete da moto ou no banco do carro. */
     const deDentro = (j: Jogador, c: Rodante, t: number, dt: number, aspecto: number) => {
-      const { p, olho } = j, estreito = aspecto < 1.25, viva = Math.min(1, p.vel / 20), kmh = largada <= 0 ? Math.round((p.vel / (vel + 15 * esc)) * maximo(j.ve)) : 0;
+      const { p, olho } = j, estreito = aspecto < 1.25, viva = Math.min(1, p.vel / 20), kmh = largada <= 0 ? Math.round((p.vel / (vel + 15 * esc)) * topoKmh) : 0;
       if (j.cabine) olho.position.set(p.x - 0.36 - j.rolagem * 0.012, (j.ve.olho ?? 1.3) + Math.sin(p.s * 0.9) * 0.006 * viva, -0.2 + (p.turbo ? 0.04 : p.freia ? -0.07 : 0)); else { c.no.updateMatrixWorld(true); olho.position.copy(c.quem!.geometry.userData.olhos as T.Vector3); c.casca.localToWorld(olho.position); olho.position.y += estreito ? 0.16 : 0.04; olho.position.z += estreito ? 0.72 : 0.34; }
       const e = olho.position, x = e.x + p.vx * (motos ? 0.3 : 0.42) + p.curva * 1.5, y = e.y - (motos ? (estreito ? 6.6 : 7.4) : 2.1) - (p.freia ? 0.38 : 0), z = e.z - 20; if (j.tremor > 0) { e.x += (Math.random() - 0.5) * j.tremor * 0.16; e.y += (Math.random() - 0.5) * j.tremor * 0.1; }
       olho.lookAt(x, y, z); olho.rotation.z += motos ? j.inclina * 0.5 : -p.vx * 0.0022 - p.curva * 0.012;

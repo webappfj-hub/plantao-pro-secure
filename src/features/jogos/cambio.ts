@@ -16,6 +16,9 @@ const LENTA = 0.12, TROCA = 0.11, PRESO = 1.8, FOLGA = 1.45;
 /** Rotação dentro da marcha, de 0 a 1 (1 é o corte): boa hora de subir e ponto em que o motor engasga. */
 export const SUBA = 0.86, AFOGA = 0.42;
 
+/** Automático: ponto de subir a marcha e giro no fim dela, sempre longe do corte. */
+const SOBE_AUTO = 0.82, FOLGA_AUTO = 0.86;
+
 /** Limite de cada marcha, como parte da velocidade máxima com turbo. */
 export const limites = (n: number) => Array.from({ length: n }, (_, i) => (n < 2 ? 1 : 0.3 + 0.7 * (i / (n - 1)) ** 0.93));
 /** Força conforme a rotação. Nunca fica abaixo da do automático: trocar na hora certa é vantagem, errar não tira força. */
@@ -49,8 +52,8 @@ export function criarCambio(id: string) {
     passo(dt: number, q: Quadro) {
       const parte = q.vel / Math.max(1, q.topo), manual = q.manual && marchas > 1; embreagem = Math.max(0, embreagem - dt); e.acelera = q.acelera && embreagem <= 0;
       if (!manual) {
-        while (e.marcha < marchas && parte > lim[e.marcha - 1] * (q.acelera ? 0.93 : 0.97)) e.marcha++;
-        while (e.marcha > 1 && parte < lim[e.marcha - 2] * (q.freia ? 0.82 : 0.72)) e.marcha--;
+        // Sobe com folga antes do vermelho, mais cedo sem acelerar, e desce uma por vez, sem ficar indo e voltando.
+        if (embreagem <= 0) { if (e.marcha < marchas && parte > lim[e.marcha - 1] * (q.acelera ? SOBE_AUTO : 0.72)) { e.marcha++; embreagem = TROCA; } else if (e.marcha > 1 && parte < lim[e.marcha - 2] * (q.freia ? 0.66 : 0.56)) { e.marcha--; embreagem = TROCA; } }
       } else if (e.marcha > 1 && parte < lim[0] * 0.22) e.marcha = 1; // quase parado, o motor morreria
       u = parte / lim[e.marcha - 1]; e.limite = lim[e.marcha - 1] * q.topo;
       e.corta = manual && u >= 0.995 && (q.acelera || u > 1.02); e.afoga = manual && q.acelera && e.marcha > 1 && u < AFOGA;
@@ -58,7 +61,7 @@ export function criarCambio(id: string) {
       preso = e.corta && q.acelera ? preso + dt : 0; if (preso > PRESO && e.marcha < marchas) { e.marcha++; preso = 0; }
       e.dica = !manual || embreagem > 0 ? 0 : u >= SUBA && e.marcha < marchas && q.acelera ? 1 : e.afoga ? -1 : 0;
       e.forca = !manual ? 1 : embreagem > 0 ? 1 : torque(u);
-      const alvo = Math.max(LENTA, Math.min(1, u * CORTE)); e.giro += (alvo - e.giro) * Math.min(1, dt * (embreagem > 0 ? 24 : 15));
+      const alvo = Math.max(LENTA, Math.min(1, u * (manual ? CORTE : FOLGA_AUTO))); e.giro += (alvo - e.giro) * Math.min(1, dt * (embreagem > 0 ? 24 : 15));
     },
   };
   return e;
