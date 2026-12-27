@@ -11,25 +11,25 @@ export interface Interior {
   volante: 'pista' | 'cortado' | 'tres' | 'quatro' | 'simples';
   /** Onde os instrumentos ficam: lâmina única, capelinha tradicional ou mostrador de competição. */
   quadro: 'lamina' | 'capelinha' | 'pista';
-  mostra: 'pista' | 'lcd' | 'duplo' | 'agulhas' | 'unico'; cor: string; fundo: string; /** Fim da escala do velocímetro. */ fim: number;
+  mostra: 'pista' | 'painel' | 'lcd' | 'duplo' | 'agulhas' | 'unico'; cor: string; fundo: string; /** Fim da escala do velocímetro. */ fim: number;
   tela: 'lamina' | 'solta' | 'radio' | 'console' | 'lado';
   ar: 'linha' | 'redondo' | 'sextavado' | 'alto' | 'nenhum';
   console: 'padrao' | 'pista' | 'tunel' | 'simples';
-  /** Tubos da gaiola de proteção. */ gaiola?: number;
+  /** Tubos da gaiola de proteção. */ gaiola: number;
 }
 export const INTERIORES: Partial<Record<Modelo, Interior>> = {
   // De pista: sem forro, gaiola à mostra, volante com botões e chaves no lugar do rádio
   gt3: { almofada: 0x24262a, base: 0x17191c, escuro: 0x0d0e10, linha: 0xd8b13a, teto: 0x1a1c1f, luz: 0xf2b21c, manga: 0x173a86, perfil: 'pista', friso: 'carbono', volante: 'pista', quadro: 'pista', mostra: 'pista', cor: '#ffc22e', fundo: '#050505', fim: 300, tela: 'lado', ar: 'nenhum', console: 'pista', gaiola: 0xd9dde1 },
   // Superesportivo: couro escuro com vinho, saídas sextavadas, túnel alto e volante de base reta
-  superesportivo: { almofada: 0x2a1c20, base: 0x7a1f27, escuro: 0x141215, linha: 0xf0e2d0, teto: 0x17171a, luz: 0xff5a2a, manga: 0x26282c, perfil: 'macio', friso: 'carbono', volante: 'cortado', quadro: 'capelinha', mostra: 'lcd', cor: '#ff7a2a', fundo: '#070403', fim: 340, tela: 'console', ar: 'sextavado', console: 'tunel' },
+  superesportivo: { almofada: 0x2a1c20, base: 0x7a1f27, escuro: 0x141215, linha: 0xf0e2d0, teto: 0x17171a, luz: 0xff5a2a, manga: 0x26282c, perfil: 'macio', friso: 'carbono', volante: 'cortado', quadro: 'capelinha', mostra: 'lcd', cor: '#ff7a2a', fundo: '#070403', fim: 340, tela: 'console', ar: 'sextavado', console: 'tunel', gaiola: 0x7a1f27 },
   // Sedã esportivo: preto com caramelo, aço escovado e lâmina de vidro
-  serie3: { almofada: 0x30343a, base: 0x9a5a2c, escuro: 0x14161a, linha: 0xd9d4c8, teto: 0xa3a19b, luz: 0x4f9cf0, manga: 0x8d1218, perfil: 'macio', friso: 'aco', volante: 'tres', quadro: 'lamina', mostra: 'duplo', cor: '#6fb7ff', fundo: '#070a0e', fim: 280, tela: 'lamina', ar: 'linha', console: 'padrao' },
+  serie3: { almofada: 0x30343a, base: 0x9a5a2c, escuro: 0x14161a, linha: 0xd9d4c8, teto: 0xa3a19b, luz: 0x4f9cf0, manga: 0x8d1218, perfil: 'macio', friso: 'aco', volante: 'tres', quadro: 'lamina', mostra: 'duplo', cor: '#6fb7ff', fundo: '#070a0e', fim: 280, tela: 'lamina', ar: 'linha', console: 'padrao', gaiola: 0x2b2f35 },
   // SUV: areia claro, madeira, tela solta e saídas de ar em pé
-  crossover: { almofada: 0x3b3630, base: 0xb9a68a, escuro: 0x2a2622, linha: 0xe9dcc4, teto: 0xc9c0b0, luz: 0xe9c98a, manga: 0x35506b, perfil: 'macio', friso: 'madeira', volante: 'quatro', quadro: 'capelinha', mostra: 'agulhas', cor: '#e8b15a', fundo: '#14110d', fim: 220, tela: 'solta', ar: 'alto', console: 'padrao' },
-  // Hatch: plástico cinza, mostradores de ponteiro brancos e rádio embutido
-  popular: { almofada: 0x3a3f45, base: 0x5a6168, escuro: 0x1d2024, linha: 0x4b5157, teto: 0xb4b7ba, luz: 0x6d7780, manga: 0x4a5058, perfil: 'reto', friso: 0xaab0b6, volante: 'simples', quadro: 'capelinha', mostra: 'agulhas', cor: '#e23b30', fundo: '#e9ebea', fim: 220, tela: 'radio', ar: 'redondo', console: 'simples' },
+  crossover: { almofada: 0x3b3630, base: 0xb9a68a, escuro: 0x2a2622, linha: 0xe9dcc4, teto: 0xc9c0b0, luz: 0xe9c98a, manga: 0x35506b, perfil: 'macio', friso: 'madeira', volante: 'quatro', quadro: 'capelinha', mostra: 'agulhas', cor: '#e8b15a', fundo: '#14110d', fim: 220, tela: 'solta', ar: 'alto', console: 'padrao', gaiola: 0xd8cdb8 },
+  // Hatch preparado: camurça e carbono, painel digital com o giro em arco e saídas de ar largas
+  popular: { almofada: 0x2a2d32, base: 0x25282c, escuro: 0x131518, linha: 0x8d949c, teto: 0x4b5057, luz: 0xf2b21c, manga: 0x1b2540, perfil: 'macio', friso: 'carbono', volante: 'pista', quadro: 'capelinha', mostra: 'painel', cor: '#ffc22e', fundo: '#06080a', fim: 220, tela: 'radio', ar: 'linha', console: 'simples', gaiola: 0x8b9096 },
   // Compacto: faixa do painel na cor do carro e um mostrador grande só
-  compacto: { almofada: 0x26292d, base: 0x33383e, escuro: 0x181a1d, linha: 0xc9ccd0, teto: 0xd2d3d1, luz: 0xf4f4f2, manga: 0x2f6b4d, perfil: 'reto', friso: -1, volante: 'quatro', quadro: 'capelinha', mostra: 'unico', cor: '#5fe0a0', fundo: '#0b0f0e', fim: 200, tela: 'solta', ar: 'redondo', console: 'simples' },
+  compacto: { almofada: 0x26292d, base: 0x33383e, escuro: 0x181a1d, linha: 0xc9ccd0, teto: 0xd2d3d1, luz: 0xf4f4f2, manga: 0x2f6b4d, perfil: 'reto', friso: -1, volante: 'quatro', quadro: 'capelinha', mostra: 'unico', cor: '#5fe0a0', fundo: '#0b0f0e', fim: 200, tela: 'solta', ar: 'redondo', console: 'simples', gaiola: 0xe4e6e8 },
 };
 
 export interface Dados { kmh: number; giro: number; mil: number; marcha: number; nitro: number; metros: number; turbo: boolean; freia: boolean; pos: number; volta: number; voltas: number }
@@ -56,6 +56,12 @@ export function desenharQuadro(c: CanvasRenderingContext2D, q: Interior, d: Dado
     c.fillStyle = q.cor; c.beginPath(); c.roundRect(282, 68, 204, 182, 14); c.fill(); texto(marcha, 384, 166, F(900, 178), '#0a0a0a');
     texto(String(d.kmh), 138, 118, F(850, 84)); texto('km/h', 138, 168, F(700, 22), fraco); tanque(40, 214, 196); texto('TURBO', 40, 198, F(700, 17), fraco, 'left');
     texto(`P${d.pos}`, 636, 112, F(850, 74)); texto(`VOLTA ${d.volta}/${d.voltas}`, 636, 166, F(800, 28), q.cor); texto(`${((d.giro * mil * 1000) / 50 | 0) * 50} rpm`, 636, 216, F(700, 26), fraco); return;
+  }
+  if (q.mostra === 'painel') {
+    // Giro em arco aberto por cima, marcha grande no meio, velocidade e volta dos lados
+    const a0 = Math.PI * 1.12, a1 = Math.PI * 1.88, X = 384, Y = 300, R = 252, ang = (k: number) => a0 + (a1 - a0) * Math.max(0, Math.min(1, k)); arco(X, Y, R - 14, a0, a1, 30, '#1a1f25'); arco(X, Y, R - 14, ang(0.84), a1, 30, '#5a1713'); arco(X, Y, R - 14, a0, ang(d.giro), 30, d.giro > 0.84 ? '#ff4a3a' : '#e8edf2');
+    for (let i = 0; i <= mil; i++) { const a = ang(i / mil); c.strokeStyle = i / mil >= 0.84 ? '#ff5b45' : '#fff'; c.lineWidth = 3; c.beginPath(); c.moveTo(X + Math.cos(a) * R, Y + Math.sin(a) * R); c.lineTo(X + Math.cos(a) * (R - 34), Y + Math.sin(a) * (R - 34)); c.stroke(); texto(String(i), X + Math.cos(a) * (R - 52), Y + Math.sin(a) * (R - 52), F(750, 21), i / mil >= 0.84 ? '#ff5b45' : '#fff'); }
+    texto(marcha, X, 176, F(900, 132)); texto(String(d.kmh), 682, 196, F(850, 68)); texto('km/h', 682, 240, F(700, 20), fraco); texto(`P${d.pos}`, 86, 196, F(850, 64), q.cor); texto(`Volta ${d.volta}/${d.voltas}`, 86, 240, F(700, 22)); tanque(304, 246, 160); return;
   }
   if (q.mostra === 'lcd') {
     const e = 264 / LCD[1]; c.save(); c.translate(96, 0); c.scale(e, e); desenharLcd(c, { mil: d.mil, vel: d.kmh, giro: d.giro, marcha: d.marcha, tanque: d.nitro, metros: d.metros, aviso: '', turbo: d.turbo, freio: d.freia }, q.cor); c.restore(); c.textBaseline = 'middle'; placar(54, 'POS', d.pos, 6); placar(714, 'VOLTA', d.volta, d.voltas); return;

@@ -20,6 +20,9 @@ const FICHAS: Record<Modelo, Ficha> = {
   crossover: { cor: 0x0f5fc4, luz: [0.62, 0.95, 1.98] }, popular: { cor: 0xd3d7da, luz: [0.6, 0.86, 1.86] }, compacto: { cor: 0xc8141c, luz: [0.6, 0.92, 1.78] },
 };
 
+/** Altura da placa com o nome, na traseira. */
+const PLACA: Partial<Record<Modelo, number>> = { gt3: 0.52, superesportivo: 0.4, serie3: 0.52, crossover: 0.62, popular: 0.52, compacto: 0.56 };
+
 /** Pincel em metros: as letras nunca esticam e cada lado do carro tem o próprio desenho. */
 interface Pincel { /** Letreiro centrado em (meio, y); diminui por igual até caber na largura. */ texto(t: string, meio: number, y: number, largura: number, alto: number, cor: string): void; /** Faixa de `a` até `b`; `inclina` puxa o topo para a frente do carro. */ faixa(a: number, b: number, y0: number, y1: number, cor: string, inclina?: number): void }
 /** Pinturas oficiais. `area` e `areaTras` são a parte da lataria coberta: [início, fim, embaixo, em cima]. */
@@ -58,13 +61,22 @@ const CAMUFLAGEM = (numero: string, base: Cor | null) => pintar(1024, 768, (c) =
     c.restore();
   }
 });
-/** Projeta a camuflagem na lataria: pelos lados nas portas e por cima no capô e no teto. */
-function camuflar(m: T.MeshStandardMaterial, L: number, A: number, Lg: number, numero: string, base: Cor | null) {
-  const folha = { value: CAMUFLAGEM(numero, base) }, medida = { value: new T.Vector3(L, A, Lg) }, antes = m.onBeforeCompile; Object.assign(m, { camuflagem: folha.value }); m.customProgramCacheKey = () => 'lataria-camuflagem';
+/** Pintura de corrida dos outros carros: duas faixas do capô à traseira e o número na porta. Onde a folha é transparente, fica a cor do carro. */
+const FAIXAS = (numero: string, base: Cor, Lg: number) => pintar(1024, 768, (c) => {
+  const [r, g, b] = base, luz = r * 0.3 + g * 0.6 + b * 0.1, viva = Math.max(r, g, b) - Math.min(r, g, b) > 0.25, [A, B] = luz > 0.45 && !viva ? ['#1f56c4', '#d9202a'] : viva ? ['#f3f5f8', '#14171c'] : ['#ffc22e', '#f3f5f8'];
+  const Y = (x: number) => 512 + (x / Lg + 0.5) * 256, fita = (x0: number, x1: number, cor: string) => { c.fillStyle = cor; c.fillRect(0, Y(x0), 1024, Y(x1) - Y(x0)); }; fita(-0.27, -0.06, A); fita(0.06, 0.27, B);
+  for (const n of [0, 1]) {
+    c.fillStyle = A; c.fillRect(0, n * 256 + 196, 1024, 13); c.fillStyle = B; c.fillRect(0, n * 256 + 213, 1024, 6);
+    c.save(); c.translate(500, n * 256 + 138); c.scale(n ? -1 : 1, 1); c.fillStyle = '#f6f6f3'; c.beginPath(); c.ellipse(0, 0, 50, 56, 0, 0, 7); c.fill(); c.strokeStyle = '#10131a'; c.lineWidth = 5; c.stroke(); c.fillStyle = '#10131a'; c.font = '900 74px Archivo, Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(numero, 0, 5, 80); c.restore();
+  }
+});
+/** Projeta a pintura na lataria: pelos lados nas portas e por cima no capô e no teto. Com `faixas`, a frente e a traseira continuam o desenho de cima. */
+function camuflar(m: T.MeshStandardMaterial, L: number, A: number, Lg: number, numero: string, base: Cor | null, faixas = false) {
+  const folha = { value: faixas ? FAIXAS(numero, base ?? [0.8, 0.82, 0.84], Lg) : CAMUFLAGEM(numero, base) }, medida = { value: new T.Vector3(L, A, Lg) }, antes = m.onBeforeCompile; Object.assign(m, { camuflagem: folha.value }); m.customProgramCacheKey = () => (faixas ? 'lataria-faixas' : 'lataria-camuflagem');
   m.onBeforeCompile = (s, rd) => {
     antes.call(m, s, rd); s.uniforms.uFolha = folha; s.uniforms.uMedida = medida;
     s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec3 vPos, vNor;\nvoid main() {').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPos = position; vNor = normal;');
-    s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform sampler2D uFolha; uniform vec3 uMedida; varying vec3 vPos, vNor;\nvoid main() {').replace('#include <map_fragment>', '#include <map_fragment>\n{ vec3 n = abs(normalize(vNor)); float u = clamp(vPos.z / uMedida.x + .5, .002, .998), cima = step(max(n.x, n.z * .6), n.y), v = cima > .5 ? clamp(vPos.x / uMedida.z + .5, .01, .99) : clamp((vPos.y - .1) / (uMedida.y * .8), .01, .99), f = cima > .5 ? 2. : vPos.x < 0. ? 0. : 1.; vec3 a = texture2D(uFolha, vec2(u, 1. - (f + 1. - v) / 3.)).rgb; diffuseColor.rgb = mix(diffuseColor.rgb, a, texture2D(roughnessMap, vRoughnessMapUv).r); }');
+    s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform sampler2D uFolha; uniform vec3 uMedida; varying vec3 vPos, vNor;\nvoid main() {').replace('#include <map_fragment>', `#include <map_fragment>\n{ vec3 n = abs(normalize(vNor)); float u = clamp(vPos.z / uMedida.x + .5, .002, .998), cima = ${faixas ? 'step(n.x, max(n.y, n.z))' : 'step(max(n.x, n.z * .6), n.y)'}, v = cima > .5 ? clamp(vPos.x / uMedida.z + .5, .01, .99) : clamp((vPos.y - .1) / (uMedida.y * .8), .01, .99), f = cima > .5 ? 2. : vPos.x < 0. ? 0. : 1.; vec4 a = texture2D(uFolha, vec2(u, 1. - (f + 1. - v) / 3.)); diffuseColor.rgb = mix(diffuseColor.rgb, a.rgb, a.a * ${faixas ? 'smoothstep(.55, .9, texture2D(roughnessMap, vRoughnessMapUv).r)' : 'texture2D(roughnessMap, vRoughnessMapUv).r'}); }`);
   };
 }
 /** Aerofólio, lâmina da frente e difusor do carro de pista. */
@@ -73,18 +85,37 @@ function asas(L: number, A: number, cor: Cor | null) {
   const por = (w: number, h: number, d: number, x: number, y: number, z: number, m: T.Material = carbono, rx = 0) => { const o = new T.Mesh(new T.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.rotation.x = rx; o.castShadow = true; g.add(o); };
   const zt = L / 2 - 0.12, y = A - 0.03; por(1.9, 0.03, 0.34, 0, y, zt, carbono, 0.12); por(1.9, 0.02, 0.1, 0, y + 0.06, zt + 0.2, azul, 0.5);
   for (const s of [-1, 1]) { por(0.025, 0.24, 0.46, s * 0.96, y - 0.02, zt + 0.02); por(0.03, 0.42, 0.1, s * 0.42, y - 0.17, zt - 0.1, carbono, -0.25); por(0.02, 0.06, 0.34, s * 0.92, 0.34, -L / 2 + 0.52); por(0.04, 0.06, 2.1, s * 0.97, 0.17, -0.1); }
-  por(1.86, 0.022, 0.26, 0, 0.13, -L / 2 + 0.16); por(1.5, 0.03, 0.4, 0, 0.17, L / 2 - 0.08, carbono, -0.3); for (let i = -2; i < 3; i++) por(0.02, 0.13, 0.36, i * 0.3, 0.17, L / 2 - 0.06);
+  por(1.7, 0.022, 0.3, 0, 0.165, -L / 2 + 0.34); por(1.5, 0.03, 0.4, 0, 0.17, L / 2 - 0.08, carbono, -0.3); for (let i = -2; i < 3; i++) por(0.02, 0.13, 0.36, i * 0.3, 0.17, L / 2 - 0.06);
   juntarParadas(g); return g;
 }
 
-/** `cores` cria uma pintura por item; `null` usa a cor original do modelo. */
-export async function carregarCarro(nome: Modelo, cores: (Cor | null)[] = [null], numeros: string[] = []) {
+/** Aerofólio dos carros de rua preparados: no teto dos que têm traseira reta, na tampa dos outros. A altura sai da própria lataria. */
+function asaDeRua(corpo: T.BufferGeometry, nome: Modelo, L: number, A: number, Lg: number, cor: Cor) {
+  const g = new T.Group(), malha = new T.Mesh(corpo, new T.MeshBasicMaterial({ side: T.DoubleSide })), raio = new T.Raycaster(), carbono = new T.MeshStandardMaterial({ color: 0x15171b, roughness: 0.42, metalness: 0.25 }), tinta = new T.MeshStandardMaterial({ color: new T.Color(...cor), roughness: 0.35 });
+  const altura = (x: number, z: number) => { raio.set(new T.Vector3(x, 5, z), new T.Vector3(0, -1, 0)); return raio.intersectObject(malha)[0]?.point.y ?? A * 0.7; };
+  const por = (w: number, h: number, d: number, x: number, y: number, z: number, m: T.Material = carbono, rx = 0) => { const o = new T.Mesh(new T.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.rotation.x = rx; o.castShadow = true; g.add(o); };
+  const teto = nome === 'popular' || nome === 'compacto' || nome === 'crossover', w = Math.min(teto ? 1.36 : 1.66, Lg - 0.24), zt = L / 2 - (teto ? 0.36 : 0.16), pe = zt - 0.13, chao = altura(0.36, pe), y = chao + (teto ? 0.17 : 0.25);
+  por(w, 0.028, 0.27, 0, y, zt, carbono, 0.12); por(w, 0.018, 0.06, 0, y + 0.03, zt + 0.15, tinta, 0.5);
+  for (const s of [-1, 1]) { por(0.022, 0.17, 0.35, (s * w) / 2, y - 0.02, zt + 0.02, tinta); por(0.026, y - chao + 0.05, 0.1, s * 0.36, (y + chao) / 2 - 0.02, pe, carbono); }
+  malha.material.dispose(); juntarParadas(g); return g;
+}
+/** Placa com o nome de quem corre, encostada na traseira. */
+function placaNome(corpo: T.BufferGeometry, texto: string, y: number) {
+  const malha = new T.Mesh(corpo, new T.MeshBasicMaterial({ side: T.DoubleSide })), h = new T.Raycaster(new T.Vector3(0, y, 9), new T.Vector3(0, 0, -1)).intersectObject(malha)[0]; malha.material.dispose();
+  const p = new T.Mesh(new T.PlaneGeometry(0.56, 0.135), new T.MeshStandardMaterial({ roughness: 0.5, map: pintar(512, 124, (c) => { c.fillStyle = '#0c0e12'; c.fillRect(0, 0, 512, 124); c.strokeStyle = '#d9dde2'; c.lineWidth = 6; c.strokeRect(7, 7, 498, 110); c.fillStyle = '#fff'; c.font = 'italic 900 84px Archivo, Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(texto.toUpperCase(), 256, 67, 460); }) }));
+  p.position.set(0, y, (h?.point.z ?? 2) + 0.035); p.name = 'placa'; return p;
+}
+
+/** `prova` prepara o carro para correr: aerofólio, faixas e, se tiver nome, a placa. `cores` cria uma pintura por item; `null` usa a cor original do modelo. */
+export async function carregarCarro(nome: Modelo, cores: (Cor | null)[] = [null], numeros: string[] = [], prova?: { nome?: string }) {
   const q = await real(nome), f = FICHAS[nome], d = nome === 'superesportivo' ? { ...q.d, Lg: 2.06 } : q.d, meio = d.L / 2;
   const h = { L: d.L, A: d.A, Lg: d.Lg, raio: d.rodas[0][3], placa: f.placa ?? [0.6, meio], giro: f.giro ?? [d.A, 0] } as const;
   // Quem usa recebe cópias, que podem ser descartadas com a cena.
   const copia = (g: T.BufferGeometry) => g.clone(), corpo = copia(q.corpo), adesivos = q.adesivos && copia(q.adesivos), rodasG = q.rodas.map(copia), corpoLonge = deLonge(corpo, 0.07), rodasLonge = rodasG.map((g) => deLonge(g, 0.05));
   const pinturas = cores.map((c) => lataria(q, c ? new T.Color(...c).multiplyScalar(0.85) : (f.cor ?? null))), mRoda = lataria(q, null, 0.9);
-  const asa = nome === 'gt3' ? asas(d.L, d.A, cores.length === 1 ? cores[0] : null) : null; if (asa) pinturas.forEach((m, i) => camuflar(m, d.L, d.A, d.Lg, numeros[i] ?? String(i + 1), cores[i]));
+  const rgb = (c: Cor | null): Cor => { if (c) return c; const k = new T.Color(f.cor ?? 0xffffff); return [k.r, k.g, k.b]; };
+  const asasDe = nome === 'gt3' ? cores.map((c) => asas(d.L, d.A, c)) : prova ? cores.map((c) => asaDeRua(corpo, nome, d.L, d.A, d.Lg, rgb(c))) : [], placa = prova?.nome ? placaNome(corpo, prova.nome, PLACA[nome] ?? 0.6) : null;
+  if (nome === 'gt3' || prova) pinturas.forEach((m, i) => camuflar(m, d.L, d.A, d.Lg, numeros[i] ?? String(i + 1), nome === 'gt3' ? cores[i] : rgb(cores[i]), nome !== 'gt3'));
   const arte = ARTE[nome], mAdesivo = arte && new T.MeshStandardMaterial({ map: pintar(...FOLHA, (c) => pintaArte(c, arte)), transparent: true, roughness: 0.45, polygonOffset: true, polygonOffsetFactor: -1 }); if (mAdesivo?.map) { mAdesivo.map.anisotropy = 8; mAdesivo.map.flipY = false; }
   const brilho = pintar(64, 64, (c) => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.3, 'rgba(255,255,255,.4)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
   const sombra = pintar(64, 128, (c) => { const g = c.createRadialGradient(32, 32, 3, 32, 32, 32); g.addColorStop(0, 'rgba(0,0,0,.95)'); g.addColorStop(0.6, 'rgba(0,0,0,.75)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.scale(1, 2); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
@@ -93,7 +124,7 @@ export async function carregarCarro(nome: Modelo, cores: (Cor | null)[] = [null]
   return { h, novo(i = 0) {
     const no = new T.Group(), casca = new T.Group(), sb = new T.Mesh(gChao, chao); sb.position.y = 0.02; no.add(sb, casca);
     const poe = (g: T.BufferGeometry, m: T.Material, sombra: boolean) => { const o = new T.Mesh(g, m); o.castShadow = o.receiveShadow = sombra; casca.add(o); return o; };
-    casca.add(comDistancia(poe(corpo, pinturas[i % pinturas.length], true), corpoLonge, 34)); if (adesivos && mAdesivo) poe(adesivos, mAdesivo, false); if (base) poe(base.g, base.m, true); if (asa) casca.add(asa.clone());
+    casca.add(comDistancia(poe(corpo, pinturas[i % pinturas.length], true), corpoLonge, 34)); if (adesivos && mAdesivo) poe(adesivos, mAdesivo, false); if (base) poe(base.g, base.m, true); if (asasDe.length) casca.add(asasDe[i % asasDe.length].clone()); if (placa) casca.add(placa.clone());
     const rodas = d.rodas.map(([x, y, z]) => { const e = new T.Group(), k = x < 0 ? 0 : 1, roda = new T.Mesh(rodasG[k], mRoda); roda.castShadow = true; const w = comDistancia(roda, rodasLonge[k], 26); e.add(w); e.position.set(x, y, z); no.add(e); return { e, w, frente: z < -meio * 0.3 }; });
     const lanternas = [-1, 1].map((s) => { const l = new T.Sprite(new T.SpriteMaterial({ map: brilho, color: 0xff2a1c, blending: T.AdditiveBlending, depthWrite: false, opacity: 0.6 })); l.position.set(s * f.luz[0], f.luz[1], f.luz[2] + 0.06); l.scale.setScalar(0.4); casca.add(l); return l; });
     return { no, casca, rodas, lanternas, h, brilho };

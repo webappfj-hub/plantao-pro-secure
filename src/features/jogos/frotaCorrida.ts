@@ -14,14 +14,14 @@ const linear = (q: [number, number, number]) => new T.Color(...q).getHex();
 
 export const carregarMeu = (e: Escolha, segundo = false, quem = segundo ? 'Jogador 2' : 'Agente') => {
   const hex = e.q.cores[e.cor].hex;
-  if (!e.moto) return carregarCarro(e.q.id as Modelo, [e.q.id === 'gt3' && e.cor === 0 ? null : linearDe(hex)], [segundo ? '2' : '1']);
+  if (!e.moto) return carregarCarro(e.q.id as Modelo, [e.q.id === 'gt3' && e.cor === 0 ? null : linearDe(hex)], [segundo ? '2' : '1'], { nome: quem === 'Agente' ? e.q.nome : quem });
   return carregarMoto(e.q.id as ModeloMoto, [{ tinta: hex }], [e.q.passeio
     ? { corpo: 'camisa', capacete: segundo ? 0x2f7fe0 : 0xffc22e, cores: { camisa: segundo ? 0x8d1f28 : 0x1d2a44, calca: 0x23262c, tenis: 0xe8e8e4 } }
     : { corpo: 'camisa', capacete: segundo ? 0x2f7fe0 : 0xffc22e, risco: 0x15171b, macacao: segundo ? 0x1758b8 : 0xe8a90c, nome: quem, numero: segundo ? '22' : '10' }], false, true);
 };
 /** Rivais em modelos diferentes da mesma categoria: cada modelo traz só os pilotos que vão nele. */
 export async function carregarRivais(e: Escolha) {
-  if (!e.moto) { const q = await Promise.all((modelosRivais(e.q, LEVE) as Modelo[]).map((id) => carregarCarro(id, EQUIPES.map((k) => k.cor), EQUIPES.map((k) => k.numero)))); return EQUIPES.map((_, i) => q[i % q.length].novo(i)); }
+  if (!e.moto) { const q = await Promise.all((modelosRivais(e.q, LEVE) as Modelo[]).map((id) => carregarCarro(id, EQUIPES.map((k) => k.cor), EQUIPES.map((k) => k.numero), {}))); return EQUIPES.map((_, i) => q[i % q.length].novo(i)); }
   const passeio = !!e.q.passeio, l = modelosRivais(e.q, LEVE) as ModeloMoto[], n = l.length;
   const piloto = (cor: number, nome: string, numero: string, i: number): Quem => ({ corpo: 'camisa', capacete: cor, nome, numero, ...(passeio ? { cores: { camisa: cor, calca: [0x17191e, 0x23252b, 0x2b2320][i % 3], tenis: 0x111214 } } : { macacao: cor }) });
   const q = await Promise.all(l.map((id, k) => { const meus = EQUIPES.filter((_, i) => i % n === k); return carregarMoto(id, meus.map((o) => ({ tinta: linear(o.cor) })), meus.map((o, i) => piloto(linear(o.cor), MOTOS.find((m) => m.id === id)!.nome, o.numero, i)), true, true); }));
