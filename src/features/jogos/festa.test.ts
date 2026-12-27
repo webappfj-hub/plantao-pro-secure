@@ -26,5 +26,5 @@ describe('empinada', () => {
 
 it('os gestos se revezam e um não atropela o outro', () => {
   const g = criarGestos(), tipos: string[] = []; expect(g.passo(0.1).ergue).toBe(0);
-  for (let i = 0; i < 3; i++) { expect(g.faz()).toBe(true); expect(g.faz()).toBe(false); tipos.push(g.passo(0.7).tipo); expect(g.passo(1).ergue).toBe(0); } expect(new Set(tipos).size).toBe(3);
+  for (let i = 0; i < 4; i++) { expect(g.faz()).toBe(true); expect(g.faz()).toBe(false); tipos.push(g.passo(0.7).tipo); expect(g.passo(1).ergue).toBe(0); } expect(new Set(tipos).size).toBe(4);
 });

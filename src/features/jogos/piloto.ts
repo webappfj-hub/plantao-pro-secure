@@ -120,20 +120,20 @@ export async function montado(k: Quem, po: Postura, cel = 0, chute = false) {
     p.mirar(`${n}Foot`, `${n}ToeBase`, new T.Vector3(s * (po.pe[0] + 0.03), po.pe[1] + 0.02, po.pe[2] - 0.09));
   }
   const noGuidao = () => { for (const [s, n] of [[-1, 'Left'], [1, 'Right']] as const) { const mao = (s < 0 && po.maoE) || po.mao; dobrar(p, `${n}Arm`, `${n}ForeArm`, `${n}Hand`, new T.Vector3(s * (mao[0] - 0.035), mao[1] + 0.045, mao[2] + 0.085), new T.Vector3(s * 0.62, -0.85, 0.3)); } p.no.updateMatrixWorld(true); }; noGuidao();
-  const todo = fundir(p, k, po.mao, po.maoE); let juntos: Float32Array[] = [];
+  const todo = fundir(p, k, po.mao, po.maoE); let juntos: Float32Array[] = [], alto: { ombro: V3; mao: V3 } | null = null;
   const cab = p.osso('Head')!.getWorldPosition(new T.Vector3()), olhos = p.osso('Head')!.getWorldPosition(new T.Vector3()).add(new T.Vector3(0, 0.075, -0.05)), costas = k.macacao !== undefined && k.numero ? couro(p) : null;
   if (chute) {
     // Os dois braços erguidos, com o punho fechado: cada lado sobe sozinho, para acenar ou comemorar.
-    const om = p.osso('RightArm')!.getWorldPosition(new T.Vector3()), pu: V3 = [Math.abs(om.x) + 0.18 * e, om.y + 0.42 * e, om.z - 0.09 * e];
+    const om = p.osso('RightArm')!.getWorldPosition(new T.Vector3()), pu: V3 = [Math.abs(om.x) + 0.2 * e, om.y + 0.47 * e, om.z - 0.09 * e]; alto = { ombro: [Math.abs(om.x), om.y, om.z], mao: pu };
     for (const [s, n] of [[-1, 'Left'], [1, 'Right']] as const) dobrar(p, `${n}Arm`, `${n}ForeArm`, `${n}Hand`, new T.Vector3(s * pu[0], pu[1] - 0.09 * e, pu[2] + 0.02), new T.Vector3(s, -0.2, -0.25));
-    p.no.updateMatrixWorld(true); const alto = fundir(p, k, [pu[0] + 0.055, pu[1], pu[2] - 0.012]); noGuidao();
+    p.no.updateMatrixWorld(true); const erguida = fundir(p, k, [pu[0] + 0.055, pu[1], pu[2] - 0.012]); noGuidao();
     // Primeiro o joelho sobe e recolhe o pé; depois a perna estica de lado, com a sola na frente. A malha é a mesma, só os pontos andam.
     const pose = (pe: V3, polo: V3, bico: V3) => { for (const [s, n] of [[-1, 'Left'], [1, 'Right']] as const) { dobrar(p, `${n}UpLeg`, `${n}Leg`, `${n}Foot`, new T.Vector3(s * pe[0], po.banco[1] + pe[1], po.banco[2] + pe[2]), new T.Vector3(s * polo[0], polo[1], polo[2])); p.mirar(`${n}Foot`, `${n}ToeBase`, new T.Vector3(s * bico[0], po.banco[1] + bico[1], po.banco[2] + bico[2])); } return fundir(p, k, po.mao, po.maoE); };
     const poses = [pose([0.4, -0.16, -0.2], [0.55, 0.75, -1], [0.47, -0.07, -0.33]), pose([0.8, -0.2, -0.4], [0.3, 0.7, -1], [0.86, -0.06, -0.52])];
     juntos = ['position', 'normal'].flatMap((a) => poses.map((q2) => { const de = todo.attributes[a].array, ate = q2.attributes[a].array; return Float32Array.from(ate, (v, i) => v - de[i]); }));
-    juntos.push(...['position', 'normal'].map((a) => Float32Array.from(alto.attributes[a].array, (v, i) => v - todo.attributes[a].array[i])));
+    juntos.push(...['position', 'normal'].map((a) => Float32Array.from(erguida.attributes[a].array, (v, i) => v - todo.attributes[a].array[i])));
   }
-  const g = cel ? aliviar(todo, cel, k.macacao === undefined, juntos) : todo; if (!cel) juntos.forEach((a, m) => g.setAttribute(DESLOCA[m], new T.BufferAttribute(a, 3))); g.userData.olhos = olhos;
+  const g = cel ? aliviar(todo, cel, k.macacao === undefined, juntos) : todo; if (!cel) juntos.forEach((a, m) => g.setAttribute(DESLOCA[m], new T.BufferAttribute(a, 3))); g.userData.olhos = olhos; if (alto) g.userData.alto = alto;
   // Na visão de quem pilota os braços são outros (veja `bracos.ts`); daqui só aparece a perna que empurra.
   const pos = g.attributes.position, anda = g.attributes.aEstica, ix = Array.from(g.index!.array), pernas: number[][] = [[], []], resto: number[] = []; for (let i = 0; i < ix.length; i += 3) { const t = ix.slice(i, i + 3), perna = !!anda && t.every((q) => Math.hypot(anda.getX(q), anda.getY(q), anda.getZ(q)) > 0.12); (perna ? pernas[pos.getX(t[0]) > 0 ? 1 : 0] : resto).push(...t); }
   g.setIndex([...pernas[0], ...pernas[1], ...resto]); g.userData.pernas = pernas.map((l) => l.length);

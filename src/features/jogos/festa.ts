@@ -28,11 +28,11 @@ export function criarEmpinada(sorte: () => number = Math.random) {
   };
 }
 
-export const GESTOS = ['aceno', 'punho', 'aponta'] as const;
+export const GESTOS = ['aceno', 'joia', 'vitoria', 'punho'] as const;
 export type Gesto = { tipo: (typeof GESTOS)[number]; /** 0 a 1. */ ergue: number; balanca: number };
 /** Um gesto por toque, trocando a cada vez. A mão solta o guidão, faz o gesto e volta. */
 export function criarGestos() {
-  let i = -1, t = 9; const dura = 1.5;
+  let i = -1, t = 9; const dura = 1.7;
   return { faz() { if (t < dura) return false; i = (i + 1) % GESTOS.length; t = 0; return true; },
-    passo(dt: number): Gesto { t = Math.min(9, t + dt); const tipo = GESTOS[Math.max(0, i)], e = janela(t, 0, dura, 0.28); return { tipo, ergue: tipo === 'punho' ? e * (0.86 + 0.14 * Math.cos(t * 17)) : e, balanca: tipo === 'aceno' ? Math.sin(t * 13) * e : 0 }; } };
+    passo(dt: number): Gesto { t = Math.min(9, t + dt); const tipo = GESTOS[Math.max(0, i)], e = janela(t, 0, dura, 0.32); return { tipo, ergue: tipo === 'punho' ? e * (0.86 + 0.14 * Math.cos(t * 17)) : e, balanca: tipo === 'aceno' ? Math.sin(t * 11) * e : 0 }; } };
 }

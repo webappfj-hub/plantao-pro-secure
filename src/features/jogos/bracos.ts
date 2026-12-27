@@ -14,11 +14,14 @@ export interface Pega {
   /** Do pulso para os nós dos dedos. */ frente: T.Vector3;
   ombro: T.Vector3; cotovelo: T.Vector3;
   /** Quanto cada dedo fecha, do indicador ao mínimo, de 0 a 1. */ dedos?: [number, number, number, number];
+  /** Mão fora da barra: quanto os dedos se afastam entre si e o giro de cada junta do polegar. */ solta?: { leque: [number, number, number, number]; polegar: [number, number, number][]; quanto: number };
 }
 const ESCALA = 0.0084, Y = new T.Vector3(0, -1, 0), Z = new T.Vector3(0, 0, 1);
 /** Junta de cada lado do modelo: ombro, cotovelo, pulso, palma, polegar e os dedos do indicador ao mínimo. */
 const LADOS = [{ m: 1, braco: ['joint_00', 'joint2_01', 'joint3_03', 'joint4_02'], polegar: ['joint21_020', 'joint22_021', 'joint23_022'], dedos: [['joint5_05', 'joint18_04', 'joint19_07', 'joint20_06'], ['joint6_08', 'joint7_09', 'joint8_010', 'joint9_011'], ['joint10_012', 'joint11_013', 'joint12_014', 'joint13_015'], ['joint14_016', 'joint15_017', 'joint16_018', 'joint17_019']] },
   { m: -1, braco: ['joint24_023', 'joint25_025', 'joint26_024', 'joint27_026'], polegar: ['joint44_043', 'joint45_044', 'joint46_045'], dedos: [['joint28_027', 'joint29_028', 'joint30_029', 'joint31_030'], ['joint32_031', 'joint33_032', 'joint34_033', 'joint35_034'], ['joint36_035', 'joint37_036', 'joint38_037', 'joint39_038'], ['joint40_039', 'joint41_040', 'joint42_041', 'joint43_042']] }];
+/** Polegar em volta da barra, junta por junta. */
+const BARRA = [[-0.1, -0.35, 0.1], [-0.05, -0.55, -0.1], [0, -0.75, -0.35]];
 /** Giro que leva o par (direção, referência) do repouso ao par pedido. */
 const giro = (d0: T.Vector3, r0: T.Vector3, d1: T.Vector3, r1: T.Vector3) => { const b = (d: T.Vector3, r: T.Vector3) => { const x = d.clone().normalize(), y = r.clone().addScaledVector(x, -r.dot(x)).normalize(); return new T.Matrix4().makeBasis(x, y, new T.Vector3().crossVectors(x, y)); }; return new T.Quaternion().setFromRotationMatrix(b(d1, r1).multiply(b(d0, r0).transpose())); };
 
@@ -72,9 +75,9 @@ export async function carregarBracos(manga: number) {
       U.o.position.copy(om).applyMatrix4(inv); const atras = Z.clone().negate(), du = cot.clone().sub(om), df = punho.clone().sub(cot);
       const qu = giro(F.p.clone().sub(U.p), atras, du, polo), livre = giro(H.p.clone().sub(F.p), atras, df, polo), mao = giro(H.p.clone().sub(F.p), Z, df, t);
       const a = poe(U, qRaiz, qu.multiply(U.q)), b = poe(F, a, livre.slerp(mao, 0.6).multiply(F.q)), h = poe(H, b, qh.clone().multiply(H.q)), p = poe(P, h, qh.clone().multiply(P.q));
-      const e = new T.Quaternion(), eixo = v();
-      L.ded.forEach((dd, i) => { const q = k.dedos?.[i] ?? 1; let soma = 0, pai = p; dd.forEach((j, n) => { soma += [0.62, 1.0, 0.95, 0.42][n] * q; e.setFromAxisAngle(eixo.set(0, 0, 1), -L.m * soma); pai = poe(j, pai, qh.clone().multiply(e).multiply(j.q)); }); });
-      let pai = p; L.pol.forEach((j, n) => { e.setFromEuler(new T.Euler([-0.1, -0.05, 0][n], L.m * [-0.35, -0.55, -0.75][n], L.m * [0.1, -0.1, -0.35][n])); pai = poe(j, pai, qh.clone().multiply(e).multiply(j.q)); });
+      const e = new T.Quaternion(), lq = new T.Quaternion(), eixo = v();
+      L.ded.forEach((dd, i) => { const q = k.dedos?.[i] ?? 1; let soma = 0, pai = p; dd.forEach((j, n) => { soma += [0.62, 1.0, 0.95, 0.42][n] * q; e.setFromAxisAngle(eixo.set(0, 0, 1), -L.m * soma); if (k.solta) e.premultiply(lq.setFromAxisAngle(eixo.set(1, 0, 0), k.solta.leque[i] * k.solta.quanto)); pai = poe(j, pai, qh.clone().multiply(e).multiply(j.q)); }); });
+      let pai = p; L.pol.forEach((j, n) => { const s2 = k.solta, [ex, ey, ez] = BARRA[n].map((a, i) => (s2 ? a + (s2.polegar[n][i] - a) * s2.quanto : a)); e.setFromEuler(new T.Euler(ex, L.m * ey, L.m * ez)); pai = poe(j, pai, qh.clone().multiply(e).multiply(j.q)); });
     },
     sombra(on: boolean) { for (const q of malhas) q.castShadow = on; },
     fechar() { for (const q of malhas) q.geometry.dispose(); m.map?.dispose(); m.normalMap?.dispose(); m.roughnessMap?.dispose(); m.dispose(); },
@@ -82,10 +85,20 @@ export async function carregarBracos(manga: number) {
 }
 export type Bracos = Awaited<ReturnType<typeof carregarBracos>>;
 
-/** A mão esquerda no ar, na frente de quem dirige: aberta no aceno, fechada no punho, com o indicador esticado ao apontar. `de` é a pega de onde ela sai. */
-export function gesticular(b: Bracos, de: Pega, ate: { em: T.Vector3; ombro: T.Vector3 }, g: Gesto) {
-  const e = g.ergue, mix = (a: T.Vector3, q: T.Vector3) => a.clone().lerp(q, e), dedos = { aceno: [0.08, 0.06, 0.08, 0.12], punho: [1, 1, 1, 1], aponta: [0, 1, 1, 1] }[g.tipo];
-  b.pegar(0, { em: mix(de.em, ate.em).add(new T.Vector3(g.balanca * 0.05, 0, 0)), polegar: mix(de.polegar, new T.Vector3(1, g.balanca * 0.3, 0)), frente: mix(de.frente, new T.Vector3(g.balanca * 0.35, 1, g.tipo === 'aponta' ? -1.1 : -0.12)), ombro: mix(de.ombro, ate.ombro), cotovelo: mix(de.cotovelo, new T.Vector3(-0.8, -0.7, 0.2)), dedos: dedos.map((d, i) => (de.dedos?.[i] ?? 1) * (1 - e) + d * e) as Pega['dedos'] });
+/** Cada gesto: dedos, abertura entre eles, polegar, para onde a mão vira e onde ela para em relação ao alvo. */
+const RETO = [[0, 0, 0], [0, 0, 0], [0, 0, 0]] as [number, number, number][];
+const POSES: Record<Gesto['tipo'], { dedos: NonNullable<Pega['dedos']>; leque: [number, number, number, number]; pol: [number, number, number][]; t: [number, number, number]; f: [number, number, number]; em: [number, number, number] }> = {
+  aceno: { dedos: [0.06, 0.03, 0.05, 0.1], leque: [0, 0, 0, 0], pol: RETO, t: [1, 0, 0], f: [0, 1, -0.12], em: [0, 0, 0] },
+  joia: { dedos: [1.4, 1.4, 1.4, 1.4], leque: [0, 0, 0, 0], pol: [[-0.35, 0, 0], [-0.55, 0, 0], [-0.7, 0, 0]], t: [-0.12, 1, 0.12], f: [0.72, 0.12, -0.68], em: [0.02, -0.03, 0] },
+  vitoria: { dedos: [0, 0, 1.4, 1.4], leque: [-0.13, 0.13, 0, 0], pol: [[0.5, -0.9, 0.2], [0.6, -1.2, 0], [0.7, -1.5, 0]], t: [1, 0, 0], f: [0.06, 1, -0.1], em: [0, 0, 0] },
+  punho: { dedos: [1.4, 1.4, 1.4, 1.4], leque: [0, 0, 0, 0], pol: [[0.3, -0.9, -0.3], [0.3, -1.3, -0.6], [0.3, -1.6, -0.8]], t: [1, 0, 0], f: [0.05, 1, -0.1], em: [0, 0.03, 0] },
+};
+/** A mão esquerda no ar, na frente de quem dirige: aberta no aceno, joia, V de vitória ou punho fechado. `de` é a pega de onde ela sai. */
+export function gesticular(b: Bracos, de: Pega, ate: { em: T.Vector3; ombro: T.Vector3; /** Traz a ponta da mão para perto de quem olha, quando a base é inclinada. */ tomba?: number }, g: Gesto) {
+  const e = g.ergue, k = POSES[g.tipo], v = (a: [number, number, number]) => new T.Vector3(...a), mix = (a: T.Vector3, q: T.Vector3) => a.clone().lerp(q, e);
+  // No aceno o antebraço vai e vem e a mão chega um pouco depois.
+  b.pegar(0, { em: mix(de.em, v(k.em).add(ate.em)).add(new T.Vector3(g.balanca * 0.065, -Math.abs(g.balanca) * 0.008, 0)), polegar: mix(de.polegar, v(k.t).add(new T.Vector3(0, -g.balanca * 0.38, 0))), frente: mix(de.frente, v(k.f).add(new T.Vector3(g.balanca * 0.38, 0, ate.tomba ?? 0))), ombro: mix(de.ombro, ate.ombro), cotovelo: mix(de.cotovelo, new T.Vector3(-0.8, -0.7, 0.2)),
+    dedos: k.dedos.map((d, i) => (de.dedos?.[i] ?? 1) * (1 - e) + d * e) as Pega['dedos'], solta: { leque: k.leque, polegar: k.pol, quanto: e } });
 }
 /** Mãos no guidão: a direita abre e fecha o acelerador, o indicador e o médio buscam o freio, e o corpo pende na curva. */
 export function guiar(b: Bracos, po: { mao: [number, number, number]; maoE?: [number, number, number] }, k: { gas: number; freio: number; troca: number; pende: number; salto: number; gesto?: Gesto }) {
@@ -98,11 +111,13 @@ export function guiar(b: Bracos, po: { mao: [number, number, number]; maoE?: [nu
 
 /** O braço de quem dirige para fora da janela: só aparece durante um gesto ou na comemoração. O outro fica guardado dentro do carro. */
 export async function bracoNaJanela(manga: number, h: { Lg: number; A: number }) {
-  const b = await carregarBracos(manga), x = -h.Lg / 2, y = h.A * 0.68; b.no.visible = false; b.sombra(true); b.material.envMapIntensity = 1;
+  const b = await carregarBracos(manga), v = -h.Lg * 0.36, y = h.A * 0.72; b.no.visible = false; b.sombra(true); b.material.envMapIntensity = 1;
   b.pegar(1, { em: new T.Vector3(0.1, y - 0.3, 0), polegar: new T.Vector3(-1, 0, 0), frente: new T.Vector3(0, 0, -1), ombro: new T.Vector3(0.1, y - 0.25, 0.45), cotovelo: new T.Vector3(0, -1, 0) });
   return { no: b.no, fechar: b.fechar, mostrar(g: Gesto) {
-    b.no.visible = g.ergue > 0.02; if (!b.no.visible) return; const ombro = new T.Vector3(x + 0.26, y - 0.06, -0.15), de: Pega = { em: new T.Vector3(x + 0.12, y - 0.1, -0.5), polegar: new T.Vector3(1, 0, 0), frente: new T.Vector3(0, 0.4, -1), ombro, cotovelo: new T.Vector3(-0.6, -0.5, 0.3) };
-    gesticular(b, de, { em: new T.Vector3(x - 0.5, y + 0.6, -0.55), ombro: new T.Vector3(x + 0.02, y + 0.06, -0.3) }, g);
+    b.no.visible = g.ergue > 0.02; if (!b.no.visible) return;
+    // O ombro fica atrás do vidro e não sai dali: só o antebraço passa pelo vão da janela.
+    const ombro = new T.Vector3(v + 0.2, y - 0.02, -0.02), de: Pega = { em: new T.Vector3(v + 0.14, y - 0.12, -0.42), polegar: new T.Vector3(1, 0, 0), frente: new T.Vector3(0, 0.4, -1), ombro, cotovelo: new T.Vector3(-0.6, -0.5, 0.3) };
+    gesticular(b, de, { em: new T.Vector3(v - 0.27, y + 0.36, -0.14), ombro }, g);
   } };
 }
 export type BracoFora = Awaited<ReturnType<typeof bracoNaJanela>>;
