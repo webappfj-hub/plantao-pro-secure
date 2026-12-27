@@ -5,6 +5,7 @@ import van from '@/assets/jogos2/of-van.webp';
 import suv from '@/assets/jogos2/of-suv.webp';
 import motoPolicia from '@/assets/jogos2/mt-policia.webp';
 import retrato from '@/assets/jogos2/franc-bracos.webp';
+import naPista from '@/assets/jogos2/franc-pista.webp';
 import { CENARIOS, type CenarioId } from './cenarios';
 import { CARROS, CIDADE, fotoDe, mesmaCor, MOTOS, nomesRivais, paisagem, PROVAS, RITMO } from './garagem';
 import type { Leitura } from './lcd';
@@ -643,9 +644,9 @@ export function Perseguicao() {
           <p className="gg-pontos">{corrida ? <><Trophy size={18} aria-hidden /><b>{pontos}</b> de {PROVAS.length * PONTOS[0]} pontos</> : <><Star size={18} aria-hidden /><b>{estrelas.reduce((t, n) => t + (n || 0), 0)}</b> de {MISSOES.length * 3} estrelas</>}<button type="button" className="gg-como" onClick={() => ajudaRef.current?.showModal()}><CircleHelp size={18} aria-hidden />Como jogar</button></p>
         </div>
 
-        <section className="gg-palco" aria-label="Veículo escolhido">
+        <section className="gg-palco" data-corrida={corrida} data-noite={CENARIOS[m.cena].noite > 0.4} aria-label="Veículo escolhido">
           <img key={`${modo}${circuito}`} className="gg-fundo" src={corrida ? paisagem(circuito) : CENARIOS[m.cena].fundo} alt="" />
-          {corrida && <img className="gg-franc" src={retrato} alt="Franc D'nis de braços abertos, com os polegares para cima" />}
+          {dois && <img className="gg-franc" src={retrato} alt="Franc D'nis de braços abertos, com os polegares para cima" />}
           <header><small>{corrida ? m.nome : `${TEMPO[m.cena]}, ${MISSOES[circuito].cidade}`}</small><h2>{m.unidade}</h2><p>{corrida ? `${emCopa ? `Copa de ${CORRIDAS} corridas, ` : ''}${voltas} voltas, ${dupla ? 'dois jogadores e cinco rivais' : 'cinco rivais'}` : `${m.nome}. Alvo: ${alvoDa(circuito).nome.slice(2)}`}</p></header>
           {dois ? <div className="gg-par">{([[0, classe, pintura], [1, outro2?.i, outro2?.cor]] as const).map(([i, n, tom]) => { const q = n === undefined ? null : comps[n], cor = tom ?? 0, meu = vez === i; return (
             <section key={i} data-on={meu} data-j={i + 1} aria-label={nomes[i]}>
@@ -659,7 +660,7 @@ export function Perseguicao() {
                   {i === 0 && <button type="button" data-forte={meu} onClick={meu ? confirmar : () => { play('escolher'); setVez(0); }}>{meu ? 'Confirmar' : 'Trocar'}</button>}</div>}
               </div>
             </section>); })}</div> : <>
-          <div className="gg-carro" key={v.src}><img src={v.src} alt={v.nome} /></div>
+          <div className="gg-cena" data-duas={motos}><img key={v.src} className="gg-veiculo" src={v.src} alt={v.nome} />{corrida && <img className="gg-piloto" src={naPista} alt="Franc D'nis de braços cruzados ao lado do veículo" />}</div>
           <button type="button" className="gg-passa" data-lado="-1" aria-label="Veículo anterior" onClick={() => passar(-1)}><ChevronLeft size={26} /></button><button type="button" className="gg-passa" data-lado="1" aria-label="Próximo veículo" onClick={() => passar(1)}><ChevronRight size={26} /></button>
           <div className="gg-ficha">
             {corrida && campoNome(0)}
