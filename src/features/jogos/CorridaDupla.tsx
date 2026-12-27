@@ -2,15 +2,16 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, ChevronsUp, Eye, Footprints, OctagonMinus, Zap } from 'lucide-react';
 import { carregarBracos, guiar, type Bracos } from './bracos';
 import { criarCabine } from './cabine';
-import { reflexos, type Carro } from './carros3d';
+import { reflexos, type Carro, type Modelo } from './carros3d';
 import { criarCambio } from './cambio';
 import { cronometro, DIFICULDADE, EQUIPES, guiarRivais, largar, LINHA, mapa, naVolta, tabela, tracado, VOLTA } from './circuito';
 import { contato, criarDisputa, rodopio } from './disputa';
 import { criarDuelo, LEVANTA, TOMBO, type Lance } from './duelo';
 import { carregarMeu, carregarRivais, criarPortico, etiqueta, type Escolha } from './frotaCorrida';
-import { CARROS, CIDADE, MOTOS, nomesRivais, PROVAS } from './garagem';
+import { CARROS, CIDADE, MOTOS, nomesRivais, PROVAS, RITMO } from './garagem';
 import type { Leitura } from './lcd';
 import { criarMotor } from './motor';
+import { emPassos } from './passo';
 import { criarPista } from './pista';
 import { aoPausar, emPausa, quieto } from './pausa';
 import { distancia, emVoltas, julgar, tempoFora, volteia, voltasDe } from './derrota';
@@ -42,8 +43,8 @@ export function CorridaDupla({ fase, voltas, nivel, escolhas, nomes, aoFim, chil
 
   useEffect(() => {
     const cv = canvas.current!; let palco: ReturnType<typeof criarPalco>;
-    try { palco = criarPalco(cv, !LEVE); } catch { setErro(true); return; }
-    const { r, cena } = palco, q1 = escolhas[0].q, esc = q1.esc, vel = prova.vel * esc, curvatura = prova.curva * (motos ? 1.35 : 1), fimS = LINHA + VOLTA * voltas;
+    try { palco = criarPalco(cv, false, LEVE ? 1 : 1.25); } catch { setErro(true); return; }
+    const { r, cena } = palco, q1 = escolhas[0].q, esc = q1.esc, vel = prova.vel * esc * RITMO, curvatura = prova.curva * (motos ? 1.35 : 1), fimS = LINHA + VOLTA * voltas;
     // Categorias diferentes correm no mesmo ritmo, e o velocímetro mostra o mesmo para os dois.
     const misto = q1.categoria !== escolhas[1].q.categoria, maximo = (q: { max: number }) => (misto ? q1.max : q.max);
     const mundo = montarMundo(cena, r, { cena: prova.cena, chao: prova.tema === 'trilha' ? 'terra' : 'asfalto', meia: MEIA, lados: prova.lados, rodovia: false, autodromo: prova.tema === 'gp', tema: prova.tema, brasil: prova.brasil, prova: prova.unidade.toUpperCase(), nome: prova.unidade, cidade: CIDADE }), { cn, escuro } = mundo;
@@ -52,7 +53,7 @@ export function CorridaDupla({ fase, voltas, nivel, escolhas, nomes, aoFim, chil
     const farol = new T.SpotLight(0xfff2d8, escuro ? (motos ? 260 : 520) : 0, 80, 0.46, 0.85, 1.45); cena.add(farol, farol.target);
     const rivais = largar(vel, fase, DIFICULDADE[nivel].ritmo, nomesRivais(motos ? MOTOS : CARROS, q1, LEVE)), disputa = motos ? null : criarDisputa(nivel);
     const J = escolhas.map((e, i) => ({
-      i, nome: nomes[i], ve: e.q, motor: criarMotor(e.q.id, { pan: i ? -0.55 : 0.55, volume: 0.75 }), cx: criarCambio(e.q.id), duelo: motos ? criarDuelo(fase) : null, camera: new T.PerspectiveCamera(56, 1, 0.05, 260), cam: new T.Vector3(i ? 4 : -4, 1.4, 6), olhar: new T.Vector3(0, 1, -4), camX: 0, giro: 0, inclina: 0, /** Na visão de quem dirige: volante, balanço, mãos no guidão e a cabine do carro. */ leme: 0, rolagem: 0, gas: 0, aperta: 0, troca: 0, marcha: 1, bracos: null as Bracos | null, olho: new T.PerspectiveCamera(62, 1, 0.05, 260), cabine: motos ? null : criarCabine('corrida', escuro, !!cn.chuva, prova.unidade, e.q.cores[e.cor].hex), empina: 0, tremor: 0, recado: 0, pos: 6 + i, volta: 1, inicio: 0, melhor: 0, colado: 0, visto: 0, /** Perdeu: saiu da corrida e só assiste. */ fora: false, parado: 0, levou: 0,
+      i, nome: nomes[i], ve: e.q, motor: criarMotor(e.q.id, { pan: i ? -0.55 : 0.55, volume: 0.75 }), cx: criarCambio(e.q.id), duelo: motos ? criarDuelo(fase) : null, camera: new T.PerspectiveCamera(56, 1, 0.05, 260), cam: new T.Vector3(i ? 4 : -4, 1.4, 6), olhar: new T.Vector3(0, 1, -4), camX: 0, giro: 0, inclina: 0, /** Na visão de quem dirige: volante, balanço, mãos no guidão e a cabine do carro. */ leme: 0, rolagem: 0, gas: 0, aperta: 0, troca: 0, marcha: 1, bracos: null as Bracos | null, olho: new T.PerspectiveCamera(62, 1, 0.05, 260), cabine: motos ? null : criarCabine('corrida', escuro, !!cn.chuva, prova.unidade, e.q.cores[e.cor].hex, e.q.id as Modelo), empina: 0, tremor: 0, recado: 0, pos: 6 + i, volta: 1, inicio: 0, melhor: 0, colado: 0, visto: 0, /** Perdeu: saiu da corrida e só assiste. */ fora: false, parado: 0, levou: 0,
       p: criarPiloto({ vel, esc, giro: e.q.giro, nitro: e.q.nitro, duas: motos, maxima: e.q.categoria === 'Bicicletas' ? 0.62 : 0.84, chuva: !!cn.chuva, x: i ? 1.8 : -1.8, curvaDe: (s) => tracado(s, fase) * curvatura }), no: null as Rodante | null,
       partes: Object.fromEntries(Array.from(lados.current[i]?.querySelectorAll<HTMLElement>('[data-k]') ?? []).map((el) => [el.dataset.k!, el])),
     }));
@@ -203,7 +204,7 @@ export function CorridaDupla({ fase, voltas, nivel, escolhas, nomes, aoFim, chil
       if (!j.cabine) { c.painel?.({ mil: j.cx.mil, vel: kmh, giro: Math.min(1, j.cx.giro), marcha, tanque: p.nitro, metros: p.s, aviso: `${j.pos}º`, turbo: p.turbo, freio: p.freia }); return; }
       const carros = [...rivais.map((o) => ({ ...o, z: volteia(o.s - p.s) }))], k = outro(j), frente = [...carros.map((o) => ({ x: o.x, d: o.z })), ...(k.fora ? [] : [{ x: k.p.x, d: volteia(k.p.s - p.s) }])].sort((a, b) => Math.abs(a.d) - Math.abs(b.d))[0];
       j.cabine.mover({ metros: p.s, marcha: Math.max(1, marcha), giro: Math.min(1, j.cx.giro), mil: j.cx.mil, kmh, volta: j.leme, vx: p.vx, vel: largada <= 0 ? p.vel : 0, topo: vel + 18, nitro: p.nitro, vida: p.vida, sirene: false, bate: 0, turbo: p.turbo, freia: p.freia, x: p.x, alvo: frente, corrida: { pos: j.pos, ...volta, voltas }, carros, obras: [], cerco: 0, salto: 0, rolagem: j.rolagem, tremor: j.tremor, aspecto, fov: olho.fov }, dt, t);
-      j.cabine.espelho(r, cena, mundo, p.x);
+      j.cabine.espelho(r, cena, mundo, p.x, LEVE ? 10 : 6, j.i ? 4 : 1);
     };
     /** Monta a cena em volta de um jogador e desenha só a parte dele. */
     const ver = (j: Jogador, t: number, dt: number, x0: number, y0: number, w: number, h: number) => {
@@ -226,8 +227,8 @@ export function CorridaDupla({ fase, voltas, nivel, escolhas, nomes, aoFim, chil
       const lado = lados.current[j.i]; if (lado) lado.dataset.dentro = String(dentro);
     };
     const loop = (t: number) => {
-      quadro = requestAnimationFrame(loop); const dt = quieto() ? 0 : Math.min(0.05, Math.max(0, (t - antes) / 1000)); antes = t; if (!carregou || emPausa()) return;
-      if (!acabou && dt) passo(dt); animar(t, dt);
+      quadro = requestAnimationFrame(loop); const seg = quieto() ? 0 : (t - antes) / 1000; antes = t; if (!carregou || emPausa()) return;
+      const dt = Math.min(0.12, carregou && !acabou ? emPassos(seg, passo) : Math.max(0, seg)); animar(t, dt);
       // Lado a lado na tela larga, um em cima do outro na tela em pé. O jogador 2 fica à esquerda, do lado das letras do teclado.
       const W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return; r.setScissorTest(true);
       if (W >= H) { ver(J[1], t, dt, 0, 0, W / 2, H); ver(J[0], t, dt, W / 2, 0, W / 2, H); } else { ver(J[1], t, dt, 0, H / 2, W, H / 2); ver(J[0], t, dt, 0, 0, W, H / 2); }

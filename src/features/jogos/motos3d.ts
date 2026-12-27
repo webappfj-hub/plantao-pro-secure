@@ -1,4 +1,5 @@
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { comDistancia, deLonge } from './malhas';
 import { LEVE, T, pintar } from './tres';
 import { montado, pinturaCapacete, pinturaCostas, type Postura } from './piloto';
 import { criarCorrente, type Volta } from './corrente';
@@ -51,10 +52,11 @@ export async function carregarMoto(nome: ModeloMoto, pinturas: Pintura[], piloto
   const guidao = nome === 'gts' ? juntar([[[-0.4, 0.945, -0.27], [-0.24, 0.96, -0.31], [-0.16, 0.9, -0.36], [0, 0.88, -0.38], [0.16, 0.9, -0.36], [0.24, 0.96, -0.31], [0.4, 0.945, -0.27]], [[0, 0.78, -0.42], [0, 0.88, -0.38]], ...[-1, 1].map((q): V3[] => [[q * 0.24, 0.96, -0.31], [q * 0.27, 1.05, -0.33], [q * 0.36, 1.12, -0.31]])]) : null, mGuidao = new T.MeshStandardMaterial({ color: 0x111215, roughness: 0.5, metalness: 0.3 });
   const chao = new T.MeshBasicMaterial({ map: sombra, transparent: true, depthWrite: false }), gChao = new T.PlaneGeometry(0.95, d.L * 1.1).rotateX(-Math.PI / 2);
   const h = { L: d.L, A: d.A, Lg: d.Lg, raio: d.rodas[0]?.[3] ?? 0.24, placa: p.placa, giro: p.giro ?? ([d.A, 0] as const) };
+  const corpoLonge = deLonge(geo.corpo, 0.05);
   return { h, novo(i = 0) {
     const no = new T.Group(), casca = new T.Group(), sb = new T.Mesh(gChao, chao); sb.position.y = 0.02; no.add(sb, casca);
     const poe = (g: T.BufferGeometry, m: T.Material, em: T.Object3D = casca) => { const o = new T.Mesh(g, m); o.castShadow = true; o.receiveShadow = mGente.includes(m as T.MeshStandardMaterial); em.add(o); return o; };
-    poe(geo.corpo, tintas[i % tintas.length]).receiveShadow = true; if (geo.vidro) poe(geo.vidro, mVidro).castShadow = false;
+    const lata = poe(geo.corpo, tintas[i % tintas.length]); lata.receiveShadow = true; casca.add(comDistancia(lata, corpoLonge, 18)); if (geo.vidro) poe(geo.vidro, mVidro).castShadow = false;
     if (guidao) poe(guidao, mGuidao).name = 'guidao'; for (const k of placas) poe(k.g, k.m);
     const chute = chutes[i % Math.max(1, chutes.length)], quem = gente.length ? poe(gente[i % gente.length], mGente[i % gente.length]) : null; if (quem) { const u = quem.geometry.userData as { elmo?: T.BufferGeometry; dorsal?: T.BufferGeometry }, mc = mCostas[i % gente.length]; if (u.elmo) poe(u.elmo, mElmo[i % gente.length], quem); if (u.dorsal && mc) { const o = poe(u.dorsal, mc, quem); o.castShadow = false; o.name = 'dorsal'; } }
     /** Estica a perna para um lado (-1 ou 1); 0 volta à pose de pilotar. */
@@ -65,10 +67,10 @@ export async function carregarMoto(nome: ModeloMoto, pinturas: Pintura[], piloto
     // Mostrador do piloto: só na moto de quem joga, redesenhado poucas vezes por segundo.
     let painel: ((k: Leitura) => void) | null = null;
     if (p.visor && !leve) {
-      const [c0, rx, w] = p.visor, q = LEVE ? 0.6 : 0.85, alto = w * (LCD[1] / LCD[0]), tl = pintar(LCD[0] * q, LCD[1] * q, () => undefined), c = (tl.image as HTMLCanvasElement).getContext('2d')!; c.scale(q, q); let velha = '';
+      const [c0, rx, w] = p.visor, q = LEVE ? 0.6 : 0.85, alto = w * (LCD[1] / LCD[0]), tl = pintar(LCD[0] * q, LCD[1] * q, () => undefined), c = (tl.image as HTMLCanvasElement).getContext('2d')!; c.scale(q, q); let velha = '', pintou = 0;
       const v = new T.Group(); v.add(new T.Mesh(new T.PlaneGeometry(w, alto), new T.MeshBasicMaterial({ map: tl, toneMapped: false }))); const caixa = new T.Mesh(new T.BoxGeometry(w + 0.012, alto + 0.012, 0.016), new T.MeshStandardMaterial({ color: 0x0b0c0e, roughness: 0.5 })); caixa.position.z = -0.0092; v.add(caixa); v.rotation.x = rx; v.position.set(...c0); casca.add(v);
       const cor = nome === 'gts' ? '#2fc45a' : nome === 'biz' || nome === 'eletrica' ? '#ff7a1f' : undefined;
-      painel = (k) => { const chave = `${Math.round(k.vel)}|${Math.round(k.giro * 25)}|${k.marcha}|${k.aviso}|${Math.ceil(k.tanque * 7)}|${k.turbo}|${k.freio}`; if (chave === velha) return; velha = chave; if (nome === 'mtb') desenharCiclo(c, k); else desenharLcd(c, k, cor); tl.needsUpdate = true; };
+      painel = (k) => { const chave = `${Math.round(k.vel)}|${Math.round(k.giro * 25)}|${k.marcha}|${k.aviso}|${Math.ceil(k.tanque * 7)}|${k.turbo}|${k.freio}`; const agora = performance.now(); if (chave === velha || agora - pintou < 60) return; velha = chave; pintou = agora; if (nome === 'mtb') desenharCiclo(c, k); else desenharLcd(c, k, cor); tl.needsUpdate = true; };
       painel({ vel: 0, giro: 0, marcha: 0, tanque: 1, metros: 0, aviso: '' });
     }
     return { no, casca, rodas: eixo, lanternas: [l], h, corrente, brilho, quem, painel, chutar, postura: p.postura, pender: (lado: number, baixo: number) => { const u = pendes[i % Math.max(1, pendes.length)]; if (u) u.value.set(lado, baixo); } };

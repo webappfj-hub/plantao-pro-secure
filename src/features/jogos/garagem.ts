@@ -17,9 +17,9 @@ export const CARROS: Competidor<Modelo>[] = [
   { id: 'gt3', nome: 'Gavião', dica: 'GT de pista, asa grande', esc: 1.5, max: 285, categoria: 'Pista', extra: 0, giro: 1.2, nitro: 1, olho: 1.24, cores: [cor('Azul de equipe', 0x1f56c4), cor('Verde', 0x138a4a)], rivais: ['superesportivo'] },
   { id: 'superesportivo', nome: 'Relâmpago', dica: 'Superesportivo', esc: 1.6, max: 320, categoria: 'Pista', extra: 0, giro: 1.14, nitro: 1.1, olho: 1.16, cores: [cor('Azul-turquesa', 0x0d8fae), cor('Laranja', 0xe2620c)], rivais: ['gt3'] },
   { id: 'serie3', nome: 'Imperador', dica: 'Derrapa bem', esc: 1.36, max: 250, categoria: 'Sedã esportivo', extra: 0, giro: 1.08, nitro: 1.05, olho: 1.36, cores: [cor('Branco', 0xe9ecef), cor('Preto', 0x08090a)], rivais: [] },
-  { id: 'crossover', nome: 'Jatobá', dica: 'SUV compacto', esc: 1.02, max: 195, categoria: 'Passeio', extra: 0, giro: 0.98, nitro: 1.15, cores: [cor('Azul', 0x0f5fc4), cor('Cinza', 0x767d85)], rivais: ['popular', 'compacto'] },
-  { id: 'popular', nome: 'Corisco', dica: 'Hatch leve e ágil', esc: 1.06, max: 205, categoria: 'Passeio', extra: 0, giro: 1.05, nitro: 1.2, cores: [cor('Prata', 0xc9ced2), cor('Preto', 0x16181b)], rivais: ['compacto', 'crossover'] },
-  { id: 'compacto', nome: 'Tucano', dica: 'Compacto aventureiro', esc: 0.98, max: 180, categoria: 'Passeio', extra: 0, giro: 1.12, nitro: 1.25, cores: [cor('Vermelho', 0xc8141c), cor('Amarelo', 0xe5ab10)], rivais: ['popular', 'crossover'] },
+  { id: 'crossover', nome: 'Jatobá', dica: 'SUV compacto', esc: 1.02, max: 195, categoria: 'Passeio', extra: 0, giro: 0.98, nitro: 1.15, olho: 1.46, cores: [cor('Azul', 0x0f5fc4), cor('Cinza', 0x767d85)], rivais: ['popular', 'compacto'] },
+  { id: 'popular', nome: 'Corisco', dica: 'Hatch leve e ágil', esc: 1.06, max: 205, categoria: 'Passeio', extra: 0, giro: 1.05, nitro: 1.2, olho: 1.32, cores: [cor('Prata', 0xc9ced2), cor('Preto', 0x16181b)], rivais: ['compacto', 'crossover'] },
+  { id: 'compacto', nome: 'Tucano', dica: 'Compacto aventureiro', esc: 0.98, max: 180, categoria: 'Passeio', extra: 0, giro: 1.12, nitro: 1.25, olho: 1.4, cores: [cor('Vermelho', 0xc8141c), cor('Amarelo', 0xe5ab10)], rivais: ['popular', 'crossover'] },
 ];
 
 export const MOTOS: Competidor<ModeloMoto>[] = [
@@ -45,6 +45,8 @@ export const fotoDe = (id: string, i: number) => foto(id, i);
 export const CIDADE = 'Feijó';
 /** Provas do campeonato, uma por lugar. */
 export interface Prova { unidade: string; nome: string; cena: CenarioId; lados: Local['lados']; tema: NonNullable<Local['tema']>; brasil?: boolean; transito: number; vel: number; curva: number }
+/** Quanto a corrida anda além da velocidade base das provas. */
+export const RITMO = 1.28;
 export const PROVAS: Prova[] = [
   { unidade: 'Grande Prêmio', nome: 'Autódromo de dia', cena: 'dia', lados: 'mata', tema: 'gp', transito: 1, vel: 34, curva: 0.6 },
   { unidade: 'Costa Azul', nome: 'Pista à beira-mar', cena: 'dia', lados: 'mata', tema: 'litoral', transito: 1, vel: 35, curva: 0.8 },

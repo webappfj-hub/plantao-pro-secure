@@ -22,7 +22,7 @@ export function criarPiloto(q: Ficha) {
       const deriva = c.freio && Math.abs(p.leme) > 0.34 && p.vel > 19 * esc && p.roda <= 0; p.desliza += ((deriva ? Math.sign(p.leme) : 0) - p.desliza) * Math.min(1, dt * 7);
       if (deriva) p.carga = Math.min(1, p.carga + dt * 0.95); else if (p.carga > 0) { if (p.carga >= 0.45 && !c.freio) { p.embalo = 0.5 + p.carga * 0.9; p.nitro = Math.min(1, p.nitro + p.carga * 0.24); l.push('embalo'); } p.carga = 0; }
       if (caido) { p.vel = Math.max(0, p.vel - 17 * dt); p.leme = 0; p.tombo += dt; if (Math.abs(p.x) < 6) p.x += p.ladoTombo * p.vel * 0.12 * dt; if (p.tombo >= LEVANTA) { p.tombo = 0; p.protege = 2; p.vel = 9 * esc; l.push('volta'); } }
-      else { const alvo = acabou ? 9 : deriva ? topo * 0.84 : c.freio ? 15 * esc : topo + ((p.turbo ? 15 : 0) + (p.embalo > 0 ? 9 : 0)) * esc; if (p.solto && !deriva) p.vel = Math.max(0, p.vel - (c.freio ? 17 : 2.4 + p.vel * 0.06) * dt); else p.vel += (alvo - p.vel) * Math.min(1, dt * (acabou ? 0.9 : deriva ? 0.7 : c.freio ? 1.9 : p.embalo > 0 ? 1.8 : p.turbo ? 1.1 : p.vel > alvo ? 0.45 : 0.75)); }
+      else { const alvo = acabou ? 9 : deriva ? topo * 0.84 : c.freio ? 15 * esc : topo + ((p.turbo ? 15 : 0) + (p.embalo > 0 ? 9 : 0)) * esc; if (p.solto && !deriva) p.vel = Math.max(0, p.vel - (c.freio ? 17 : 2.4 + p.vel * 0.06) * dt); else p.vel += (alvo - p.vel) * Math.min(1, dt * (acabou ? 0.9 : deriva ? 0.7 : c.freio ? 1.9 : p.embalo > 0 ? 1.8 : p.turbo ? 1.1 : p.vel > alvo ? 0.5 : 1.05)); }
       p.s += p.vel * dt; p.curva = q.curvaDe(p.s);
       const tecla = c.esq && c.dir ? c.ultima : (c.dir ? 1 : 0) - (c.esq ? 1 : 0), pega = Math.min(1, p.vel / (22 * esc)) * (q.chuva ? 0.88 : 1) * (1 - p.roda * 0.45), solta = 1 + Math.abs(p.desliza) * 0.22;
       if (duas) {

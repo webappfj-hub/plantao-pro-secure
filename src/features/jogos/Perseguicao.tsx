@@ -6,7 +6,7 @@ import suv from '@/assets/jogos2/of-suv.webp';
 import motoPolicia from '@/assets/jogos2/mt-policia.webp';
 import retrato from '@/assets/jogos2/franc-bracos.webp';
 import { CENARIOS, type CenarioId } from './cenarios';
-import { CARROS, CIDADE, fotoDe, mesmaCor, MOTOS, nomesRivais, paisagem, PROVAS } from './garagem';
+import { CARROS, CIDADE, fotoDe, mesmaCor, MOTOS, nomesRivais, paisagem, PROVAS, RITMO } from './garagem';
 import type { Leitura } from './lcd';
 import { LEVE, T, criarPalco, pintar } from './tres';
 import { montarMundo, type Local } from './mundo3d';
@@ -25,6 +25,7 @@ import { caixaDe, criarCambio, type Troca } from './cambio';
 import { BEIRA, MOTONETA, FAIXA, guiarTransito, MOTO, novoVeic, sobra, type Obra, type Veic } from './transito';
 import { roncoDe } from './roncos';
 import { SIRENES, criarMotor } from './motor';
+import { emPassos } from './passo';
 import { criarPista } from './pista';
 import { aoPausar, emPausa, quieto, useJogando } from './pausa';
 import { FORA, julgar, tempoFora, voltasDe, emVoltas } from './derrota';
@@ -152,12 +153,12 @@ export function Perseguicao() {
   useEffect(() => {
     if (fase === null || (corrida && dupla)) return;
     const cv = canvas.current!;
-    const mt0 = motos ? MOTOS[classe] : null, cr0 = modo === 'corrida' ? CARROS[classe] : null, comp = mt0 ?? cr0, esc = comp?.esc ?? 1, ve = comp ?? VEICULOS[carroEscolhido], duas = ve.id === 'moto' || !!mt0, prova = corrida ? PROVAS[fase] : null, base = prova ?? MISSOES[fase], m = { ...base, vel: base.vel * esc, curva: base.curva * (motos ? 1.35 : 1) }, alvo = alvoDa(fase), alvoMoto = !corrida && alvo.tipo === 'moto';
+    const mt0 = motos ? MOTOS[classe] : null, cr0 = modo === 'corrida' ? CARROS[classe] : null, comp = mt0 ?? cr0, esc = comp?.esc ?? 1, ve = comp ?? VEICULOS[carroEscolhido], duas = ve.id === 'moto' || !!mt0, prova = corrida ? PROVAS[fase] : null, base = prova ?? MISSOES[fase], m = { ...base, vel: base.vel * esc * (prova ? RITMO : 1), curva: base.curva * (motos ? 1.35 : 1) }, alvo = alvoDa(fase), alvoMoto = !corrida && alvo.tipo === 'moto';
     let palco: ReturnType<typeof criarPalco>;
     try { palco = criarPalco(cv); } catch { setErro(true); return; }
     const { r, cena, camera } = palco;
     const mundo = montarMundo(cena, r, { cena: m.cena, chao: prova?.tema === 'trilha' ? 'terra' : 'asfalto', meia: MEIA, lados: m.lados, rodovia: !corrida, autodromo: prova?.tema === 'gp', tema: prova?.tema, brasil: prova?.brasil, prova: prova?.unidade.toUpperCase(), nome: m.unidade.replace('CS ', ''), cidade: prova ? CIDADE : MISSOES[fase].cidade }), { cn, escuro } = mundo;
-    const semReflexo = reflexos(r, cena, escuro ? 0.42 : 0.62), cabine = duas ? null : criarCabine(cr0 ? 'corrida' : (ve.id as (typeof VEICULOS)[0 | 1 | 2]['id']), escuro, !!cn.chuva, m.unidade, cr0?.cores[pintura].hex); if (cabine) { cabine.cena.environment = cena.environment; cabine.cena.environmentIntensity = escuro ? 0.16 : 0.45; }
+    const semReflexo = reflexos(r, cena, escuro ? 0.42 : 0.62), cabine = duas ? null : criarCabine(cr0 ? 'corrida' : (ve.id as (typeof VEICULOS)[0 | 1 | 2]['id']), escuro, !!cn.chuva, m.unidade, cr0?.cores[pintura].hex, cr0?.id); if (cabine) { cabine.cena.environment = cena.environment; cabine.cena.environmentIntensity = escuro ? 0.16 : 0.45; }
     const motor = criarMotor(ve.id, { viatura: !corrida }), pista = corrida ? criarPista(ve.id, [0], cn.chuva, m.vel) : null;
     type Rodante = Omit<Carro, 'rodas'> & { rodas: { e: T.Object3D; w: T.Object3D; frente: boolean }[]; quem?: T.Mesh | null; painel?: ((k: Leitura) => void) | null; chutar?: (lado: number) => void; postura?: Postura; pender?: (lado: number, baixo: number) => void; corrente?: { anda: (d: number, raio: number) => void } | null };
     let bracos: Bracos | null = null, chama: T.Sprite | null = null, gas = 0, aperta2 = 0, troca = 0, marchaAntes = 1;
@@ -388,7 +389,7 @@ export function Perseguicao() {
       const naMao = cambioRef.current && cx.marchas > 1, buscaT = deriva ? topo * 0.84 : topo; if (caido) cx.primeira();
       cx.passo(dt, { vel, topo: topo + 15 * esc, acelera: !c.freio && !solto, freia: c.freio, manual: naMao });
       const puxaM = naMao && !c.freio && !deriva && vel < buscaT + 20 ? cx.forca : c.freio && naMao && !deriva ? 1 + cx.giro * 0.18 : 1;
-      vel += ((deriva ? topo * 0.84 : c.freio ? 15 * esc : topo + ((turbo ? 15 : 0) + (embalo > 0 ? 9 : 0) - (fora ? 9 : 0) - (furo > 0 ? 9 : 0)) * esc) - vel) * Math.min(1, dt * (solto && !deriva ? 0 : deriva ? 0.7 : c.freio ? 1.9 : embalo > 0 ? 1.8 : turbo ? 1.1 : corrida && vel > topo ? 0.45 : 0.75) * puxaM);
+      vel += ((deriva ? topo * 0.84 : c.freio ? 15 * esc : topo + ((turbo ? 15 : 0) + (embalo > 0 ? 9 : 0) - (fora ? 9 : 0) - (furo > 0 ? 9 : 0)) * esc) - vel) * Math.min(1, dt * (solto && !deriva ? 0 : deriva ? 0.7 : c.freio ? 1.9 : embalo > 0 ? 1.8 : turbo ? 1.1 : corrida ? (vel > topo ? 0.5 : 1.05) : 0.75) * puxaM);
       // Passou do limite da marcha: o próprio motor segura. No corte, o escapamento estala.
       if (naMao && !caido && vel > cx.limite) vel += (cx.limite - vel) * Math.min(1, dt * 3);
       if (cx.corta) { corteT -= dt; if (corteT <= 0) { corteT = 0.13 + Math.random() * 0.1; estouro = 0.07; motor.estalo(0.55); } } estouro = Math.max(0, estouro - dt);
@@ -593,8 +594,8 @@ export function Perseguicao() {
     };
 
     const loop = (t: number) => {
-      const dt = Math.min(0.05, Math.max(0, (t - antes) / 1000)); antes = t;
-      if (!acabou && !quieto()) passo(dt);
+      const seg = Math.max(0, (t - antes) / 1000), dt = Math.min(0.12, seg); antes = t;
+      if (!quieto()) emPassos(seg, (d) => { if (!acabou) passo(d); });
       if (!emPausa()) desenhar(t, document.hidden ? 0 : dt);
       quadro = requestAnimationFrame(loop);
     };
