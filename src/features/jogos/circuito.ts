@@ -42,7 +42,7 @@ export function guiarRivais(rivais: Rival[], eu: Alguem, obras: Obra[], fimS: nu
     const junto = aoLado(vao);
     if (o.caca > 0 && o.tonto <= 0 && perto.v > o.ritmo * 0.5) { quer = perto.v + Math.max(-9, Math.min(13, -junto * 1.3)); if (Math.abs(junto) < 12) { const l = o.x < perto.x ? -1 : 1; o.alvoX = perto.x + (Math.abs(perto.x + l * 1.7) > 6.2 ? -l : l) * 1.7; o.reage = 0.3; } }
     if (o.tonto > 0) quer *= 0.62; if (o.fim !== null) quer = Math.min(quer, 26);
-    o.v += (quer - o.v) * Math.min(1, dt * (o.tonto > 0 ? 3 : o.caca > 0 ? 3.2 : 0.85)); o.s += o.v * dt;
+    o.v += (quer - o.v) * Math.min(1, dt * (o.tonto > 0 ? 3 : o.caca > 0 ? 3.2 : 1.19)); o.s += o.v * dt;
     const anda = Math.min(Math.abs(o.alvoX - o.x), 4.4 * dt), lado = Math.sign(o.alvoX - o.x);
     o.giro += ((anda / Math.max(dt, 0.001)) * lado - o.giro) * Math.min(1, dt * 7); o.x += lado * anda; o.z = aoLado(o.s - ref);
     if (o.fim === null && o.s >= fimS) o.fim = tempo;

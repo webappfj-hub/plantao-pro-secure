@@ -14,6 +14,7 @@ import { AGENTES, FUGITIVOS, criarAgente, criarFugitivo, gesto } from './persona
 import { carregarCarro } from './carros3d';
 import { T, criarPalco, pintar, type Pessoa } from './tres';
 import { criarCorrida } from './corrida';
+import { emPassos } from './passo';
 import { play } from './sfx';
 import { aoPausar, emPausa, quieto, useJogando } from './pausa';
 
@@ -345,8 +346,8 @@ export function Evasao() {
     };
 
     const loop = (t: number) => {
-      const dt = Math.min(0.04, Math.max(0, (t - antes) / 1000)); antes = t;
-      if (!acabou && !quieto()) passo(dt);
+      const seg = Math.max(0, (t - antes) / 1000), dt = Math.min(0.12, seg); antes = t;
+      if (!quieto()) emPassos(seg, (d) => { if (!acabou) passo(d); });
       if (!emPausa()) desenhar(t, document.hidden ? 0 : dt);
       quadro = requestAnimationFrame(loop);
     };
