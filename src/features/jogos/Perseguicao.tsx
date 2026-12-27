@@ -4,7 +4,7 @@ import caminhonete from '@/assets/jogos2/of-caminhonete.webp';
 import van from '@/assets/jogos2/of-van.webp';
 import suv from '@/assets/jogos2/of-suv.webp';
 import motoPolicia from '@/assets/jogos2/mt-policia.webp';
-import retrato from '@/assets/jogos2/franc-retrato.webp';
+import retrato from '@/assets/jogos2/franc-bracos.webp';
 import { CENARIOS, type CenarioId } from './cenarios';
 import { CARROS, CIDADE, fotoDe, mesmaCor, MOTOS, nomesRivais, paisagem, PROVAS } from './garagem';
 import type { Leitura } from './lcd';
@@ -633,6 +633,7 @@ export function Perseguicao() {
 
         <section className="gg-palco" aria-label="Veículo escolhido">
           <img key={`${modo}${circuito}`} className="gg-fundo" src={corrida ? paisagem(circuito) : CENARIOS[m.cena].fundo} alt="" />
+          {corrida && <img className="gg-franc" src={retrato} alt="Franc D'nis de braços abertos, com os polegares para cima" />}
           <header><small>{corrida ? m.nome : `${TEMPO[m.cena]}, ${MISSOES[circuito].cidade}`}</small><h2>{m.unidade}</h2><p>{corrida ? `${emCopa ? `Copa de ${CORRIDAS} corridas, ` : ''}${voltas} voltas, ${dupla ? 'dois jogadores e cinco rivais' : 'cinco rivais'}` : `${m.nome}. Alvo: ${alvoDa(circuito).nome.slice(2)}`}</p></header>
           {dois ? <div className="gg-par">{([[0, classe, pintura], [1, outro2?.i, outro2?.cor]] as const).map(([i, n, tom]) => { const q = n === undefined ? null : comps[n], cor = tom ?? 0, meu = vez === i; return (
             <section key={i} data-on={meu} data-j={i + 1} aria-label={nomes[i]}>
@@ -646,7 +647,6 @@ export function Perseguicao() {
                   {i === 0 && <button type="button" data-forte={meu} onClick={meu ? confirmar : () => { play('escolher'); setVez(0); }}>{meu ? 'Confirmar' : 'Trocar'}</button>}</div>}
               </div>
             </section>); })}</div> : <>
-          {corrida && <figure className="gg-franc"><img src={retrato} alt="Franc D'nis, de óculos escuros, em selfie" /><figcaption>Patrocínio <b>Franc D'nis</b></figcaption></figure>}
           <div className="gg-carro" key={v.src}><img src={v.src} alt={v.nome} /></div>
           <button type="button" className="gg-passa" data-lado="-1" aria-label="Veículo anterior" onClick={() => passar(-1)}><ChevronLeft size={26} /></button><button type="button" className="gg-passa" data-lado="1" aria-label="Próximo veículo" onClick={() => passar(1)}><ChevronRight size={26} /></button>
           <div className="gg-ficha">

@@ -64,7 +64,7 @@ export function patrocinio(n: number, w: number, h: number) {
 /** Figura recortada em tamanho natural, em pé na beira da pista. */
 export function totem(escuro: boolean) {
   const alto = 1.8, map = tex(francBracos), m = new T.MeshStandardMaterial({ map, alphaTest: 0.5, side: T.DoubleSide, roughness: 0.9, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: escuro ? 0.4 : 0.15 }), g = new T.Group();
-  const p = new T.Mesh(new T.PlaneGeometry((alto * 560) / 583, alto), m); p.position.y = alto / 2; p.castShadow = true; g.add(p); return g;
+  const p = new T.Mesh(new T.PlaneGeometry((alto * 728) / 758, alto), m); p.position.y = alto / 2; p.castShadow = true; g.add(p); return g;
 }
 
 /** Assinatura pintada com estêncil na alvenaria. */
