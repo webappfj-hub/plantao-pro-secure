@@ -758,3 +758,7 @@ body:has(.jx-play) { background: #0b0e13; }
   .pg-stage .pg-pad:has(.pv-desliza) .pg-mini { flex-direction: row; right: calc(var(--b) + var(--g) + var(--p) + var(--v) + 24px); bottom: 6px; } .pg-stage .pg-pad:has(.pv-desliza) > .pg-abordar { left: 42%; bottom: 74px; }
 }
 @media (max-width: 350px) { .pg-stage .pg-pad:has(.pv-desliza) { --g: 62px; --p: 54px; --v: 14px; --b: 8px; gap: 14px; } }
+
+/* Comemoração: só a cena, a posição e o recado. */
+.pg-stage[data-festa='true'] :is(.pg-pad, .pc-troca, .pc-painel, .pc-tabela, .pc-equil, .pc-mapa) { visibility: hidden; }
+.pg-stage[data-festa='true'] .pc-recado { font-size: clamp(1.375rem, 4vw, 2.25rem); font-weight: 850; padding: 10px 26px; }

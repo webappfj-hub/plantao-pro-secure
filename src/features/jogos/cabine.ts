@@ -6,12 +6,13 @@ import { desenharQuadro, INTERIORES } from './interiores';
 import { juntarParadas } from './malhas';
 import { abalo } from './passo';
 import type { Modelo } from './carros3d';
-import { carregarBracos, type Bracos } from './bracos';
+import { carregarBracos, gesticular, type Bracos, type Pega } from './bracos';
+import type { Gesto } from './festa';
 
 /** O que a cabine precisa saber do carro a cada quadro. */
 export interface Painel {
   volta: number; vx: number; vel: number; topo: number; nitro: number; vida: number; sirene: boolean; bate: number; turbo: boolean; freia: boolean;
-  x: number; alvo: { x: number; d: number }; carros: Veic[]; obras: Obra[]; cerco: number; salto: number; rolagem: number; tremor: number; aspecto: number; fov: number;
+  x: number; alvo: { x: number; d: number }; carros: Veic[]; obras: Obra[]; cerco: number; salto: number; rolagem: number; tremor: number; aspecto: number; fov: number; /** A mão que sai do volante para acenar. */ gesto?: Gesto;
   /** Na corrida, as telas mostram posição e volta em vez do alvo. */
   metros?: number; marcha: number; /** Giro do motor, de 0 a 1. */ giro: number; mil?: number; kmh?: number;
   corrida?: { pos: number; volta: number; voltas: number };
@@ -184,12 +185,13 @@ export function criarCabine(modelo: keyof typeof CAPO, escuro: boolean, chuva: b
   let bracos: Bracos | null = null, fechada = false, marchaAntes = 1, toque = 0; eixo.updateMatrixWorld(true); const noEixo = eixo.matrixWorld.clone().invert(), ombros = [-1, 1].map((q) => prova ? V(q * 0.24, -0.42, 0.04) : V(q * 0.2, -0.3, 0.05)), pega = prova ? 0.14 : 0.42;
   const pronta = carregarBracos(I?.manga ?? 0x101f42).then((b) => { if (fechada) { b.fechar(); return; } bracos = b; eixo.add(b.no); b.material.envMapIntensity = escuro ? 0.35 : 0.8; }).catch(() => { /* sem os braços, o volante continua funcionando */ });
   /** As mãos acompanham o aro; o cotovelo do lado de fora da curva sobe e o outro desce. */
-  const segura = (g: number, dt: number, marcha: number, balanco: number) => {
+  const segura = (g: number, dt: number, marcha: number, balanco: number, gesto?: Gesto) => {
     if (!bracos) return; if (marcha !== marchaAntes) { marchaAntes = marcha; toque = 0.26; } toque = Math.max(0, toque - dt); const t = Math.sin(Math.min(1, toque / 0.26) * Math.PI);
     for (const lado of [0, 1] as const) {
       const q = lado ? 1 : -1, a = (lado ? pega : Math.PI - pega) + g, c = V(Math.cos(a) * R, Math.sin(a) * R, 0), tg = V(-Math.sin(a) * q, Math.cos(a) * q, 0), dentro = V(-Math.cos(a), -Math.sin(a), 0), sobe = Math.sin(a);
       const om = ombros[lado].clone(); om.y += balanco + sobe * 0.03; om.z -= Math.max(0, sobe) * 0.05; om.applyMatrix4(noEixo);
-      bracos.pegar(lado, { em: c, polegar: tg, frente: V(0, 0, -1).addScaledVector(dentro, 0.12).addScaledVector(V(0, 1, 0), 0.25), ombro: om, cotovelo: V(q * (0.5 + sobe * 0.3), -0.95 + sobe * 0.2, 0.15), dedos: lado ? [1 - t * 0.75, 1 - t * 0.2, 1, 1] : undefined });
+      const p: Pega = { em: c, polegar: tg, frente: V(0, 0, -1).addScaledVector(dentro, 0.12).addScaledVector(V(0, 1, 0), 0.25), ombro: om, cotovelo: V(q * (0.5 + sobe * 0.3), -0.95 + sobe * 0.2, 0.15), dedos: lado ? [1 - t * 0.75, 1 - t * 0.2, 1, 1] : undefined };
+      if (!lado && gesto?.ergue) gesticular(bracos, p, { em: V(-R * 0.75, R + 0.1, 0.02), ombro: om }, gesto); else bracos.pegar(lado, p);
     }
   };
 
@@ -244,7 +246,7 @@ export function criarCabine(modelo: keyof typeof CAPO, escuro: boolean, chuva: b
       const retrato = p.aspecto < 1; camera.aspect = p.aspecto; camera.fov = p.fov; camera.updateProjectionMatrix(); camera.rotation.x = retrato ? -0.105 : -0.14; retro.scale.setScalar(retrato ? 0.8 : 1); retro.position.set(retrato ? 0.085 : 0.31, retrato ? 0.17 : 0.15, -0.56); retro.rotation.set(0.12, retrato ? -0.16 : -0.3, 0);
       // O corpo do motorista sente a curva, a freada e o buraco; a cabine se mexe em volta dele.
       bal += ((p.freia ? 0.012 : p.turbo ? -0.012 : 0) - bal) * Math.min(1, dt * 6); const viva = Math.min(1, p.vel / 30), tr = p.tremor * 0.02; corpo.position.set(p.rolagem * 0.007 + abalo(t, tr), p.salto * -0.0012 + Math.sin(t / 190) * 0.0009 * viva + abalo(t, tr, 1), bal); corpo.rotation.set(0, -p.vx * 0.0035, p.rolagem * 0.006);
-      giro += (-(p.volta * 0.5 + p.vx * 0.035) - giro) * Math.min(1, dt * 8); acender(p.giro, t); volante.rotation.z = giro + Math.sin(t / 170) * 0.004 * viva; segura(volante.rotation.z, dt, p.marcha, p.salto * 0.0006 + Math.sin(t / 420) * 0.002 - (p.freia ? 0.012 : 0)); corpo.updateMatrixWorld(true);
+      giro += (-(p.volta * 0.5 + p.vx * 0.035) - giro) * Math.min(1, dt * 8); acender(p.giro, t); volante.rotation.z = giro + Math.sin(t / 170) * 0.004 * viva; segura(volante.rotation.z, dt, p.marcha, p.salto * 0.0006 + Math.sin(t / 420) * 0.002 - (p.freia ? 0.012 : 0), p.gesto); corpo.updateMatrixWorld(true);
       const v = p.sirene && p.bate % 2 === 1, a = p.sirene && p.bate % 2 === 0, forca = escuro ? 2.6 : 1.6; luzes[0].intensity = v ? forca : 0; luzes[1].intensity = a ? forca * 1.4 : 0; clarao.color.set(v ? 0xff2b22 : 0x2a6bff); clarao.opacity = p.sirene ? (escuro ? 0.035 : 0.016) : 0;
       trincas.forEach((m, i) => { m.opacity += ((p.vida < [72, 46, 22][i] ? 0.85 : 0) - m.opacity) * Math.min(1, dt * 18); });
       // Limpador e gotas

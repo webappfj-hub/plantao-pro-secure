@@ -1,6 +1,7 @@
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import url from '@/assets/jogos3d/bracos.glb?url';
+import type { Gesto } from './festa';
 import { T } from './tres';
 
 /**
@@ -81,10 +82,27 @@ export async function carregarBracos(manga: number) {
 }
 export type Bracos = Awaited<ReturnType<typeof carregarBracos>>;
 
+/** A mão esquerda no ar, na frente de quem dirige: aberta no aceno, fechada no punho, com o indicador esticado ao apontar. `de` é a pega de onde ela sai. */
+export function gesticular(b: Bracos, de: Pega, ate: { em: T.Vector3; ombro: T.Vector3 }, g: Gesto) {
+  const e = g.ergue, mix = (a: T.Vector3, q: T.Vector3) => a.clone().lerp(q, e), dedos = { aceno: [0.08, 0.06, 0.08, 0.12], punho: [1, 1, 1, 1], aponta: [0, 1, 1, 1] }[g.tipo];
+  b.pegar(0, { em: mix(de.em, ate.em).add(new T.Vector3(g.balanca * 0.05, 0, 0)), polegar: mix(de.polegar, new T.Vector3(1, g.balanca * 0.3, 0)), frente: mix(de.frente, new T.Vector3(g.balanca * 0.35, 1, g.tipo === 'aponta' ? -1.1 : -0.12)), ombro: mix(de.ombro, ate.ombro), cotovelo: mix(de.cotovelo, new T.Vector3(-0.8, -0.7, 0.2)), dedos: dedos.map((d, i) => (de.dedos?.[i] ?? 1) * (1 - e) + d * e) as Pega['dedos'] });
+}
 /** Mãos no guidão: a direita abre e fecha o acelerador, o indicador e o médio buscam o freio, e o corpo pende na curva. */
-export function guiar(b: Bracos, po: { mao: [number, number, number]; maoE?: [number, number, number] }, k: { gas: number; freio: number; troca: number; pende: number; salto: number }) {
+export function guiar(b: Bracos, po: { mao: [number, number, number]; maoE?: [number, number, number] }, k: { gas: number; freio: number; troca: number; pende: number; salto: number; gesto?: Gesto }) {
   for (const lado of [0, 1] as const) {
     const q = lado ? 1 : -1, m = (!lado && po.maoE) || po.mao, solta = lado ? k.freio : k.troca, om = new T.Vector3(q * (m[0] - 0.02) - k.pende * 0.1, m[1] + 0.07 + k.salto + q * k.pende * 0.05, m[2] + 0.49 - k.gas * 0.02);
-    b.pegar(lado, { em: new T.Vector3(q * (m[0] - 0.05), m[1], m[2]), polegar: new T.Vector3(-q, 0, lado || !po.maoE ? -0.06 : 0), frente: new T.Vector3(0, -0.28 + (lado ? k.gas * 0.34 - 0.12 : 0), -1), ombro: om, cotovelo: new T.Vector3(q * (0.75 + q * k.pende * 0.5), -0.8, 0.1), dedos: [1 - solta * 0.62, 1 - solta * 0.5, 1, 1] });
+    const pega: Pega = { em: new T.Vector3(q * (m[0] - 0.05), m[1], m[2]), polegar: new T.Vector3(-q, 0, lado || !po.maoE ? -0.06 : 0), frente: new T.Vector3(0, -0.28 + (lado ? k.gas * 0.34 - 0.12 : 0), -1), ombro: om, cotovelo: new T.Vector3(q * (0.75 + q * k.pende * 0.5), -0.8, 0.1), dedos: [1 - solta * 0.62, 1 - solta * 0.5, 1, 1] };
+    if (!lado && k.gesto?.ergue) gesticular(b, pega, { em: new T.Vector3(-0.2, m[1] + 0.25, m[2] - 0.08), ombro: om }, k.gesto); else b.pegar(lado, pega);
   }
 }
+
+/** O braço de quem dirige para fora da janela: só aparece durante um gesto ou na comemoração. O outro fica guardado dentro do carro. */
+export async function bracoNaJanela(manga: number, h: { Lg: number; A: number }) {
+  const b = await carregarBracos(manga), x = -h.Lg / 2, y = h.A * 0.68; b.no.visible = false; b.sombra(true); b.material.envMapIntensity = 1;
+  b.pegar(1, { em: new T.Vector3(0.1, y - 0.3, 0), polegar: new T.Vector3(-1, 0, 0), frente: new T.Vector3(0, 0, -1), ombro: new T.Vector3(0.1, y - 0.25, 0.45), cotovelo: new T.Vector3(0, -1, 0) });
+  return { no: b.no, fechar: b.fechar, mostrar(g: Gesto) {
+    b.no.visible = g.ergue > 0.02; if (!b.no.visible) return; const ombro = new T.Vector3(x + 0.26, y - 0.06, -0.15), de: Pega = { em: new T.Vector3(x + 0.12, y - 0.1, -0.5), polegar: new T.Vector3(1, 0, 0), frente: new T.Vector3(0, 0.4, -1), ombro, cotovelo: new T.Vector3(-0.6, -0.5, 0.3) };
+    gesticular(b, de, { em: new T.Vector3(x - 0.5, y + 0.6, -0.55), ombro: new T.Vector3(x + 0.02, y + 0.06, -0.3) }, g);
+  } };
+}
+export type BracoFora = Awaited<ReturnType<typeof bracoNaJanela>>;
