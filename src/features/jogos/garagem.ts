@@ -50,3 +50,7 @@ export const PROVAS: Prova[] = [
   { unidade: 'Neon na Chuva', cidade: 'Xapuri', nome: 'Avenida molhada', cena: 'noite', lados: 'cidade', tema: 'neon', transito: 1, vel: 41, curva: 1.05 },
   { unidade: 'Final Noturna', cidade: 'Epitaciolândia', nome: 'Autódromo sob os refletores', cena: 'estrelas', lados: 'mata', tema: 'gp', transito: 1, vel: 42, curva: 1.3 },
 ];
+const TONS = ['verde', 'azul', 'laranja', 'vermelh', 'amarel', 'bege', 'cinza', 'prata', 'branc', 'pret'];
+/** Família da cor, para dois jogadores não ficarem parecidos na pista. Prata conta como branco. */
+export const familia = (nome: string) => { const t = TONS.find((q) => nome.toLowerCase().includes(q)) ?? nome; return t === 'prata' ? 'branc' : t; };
+export const mesmaCor = (a: string, b: string) => familia(a) === familia(b);

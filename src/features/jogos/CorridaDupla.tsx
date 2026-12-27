@@ -9,6 +9,7 @@ import { carregarMeu, carregarRivais, criarPortico, etiqueta, type Escolha } fro
 import { PROVAS } from './garagem';
 import { criarMotor } from './motor';
 import { criarPista } from './pista';
+import { distancia, emVoltas, julgar, tempoFora, volteia, voltasDe } from './derrota';
 import { CENARIOS } from './cenarios';
 import { montarMundo } from './mundo3d';
 import { criarPiloto, PARADO } from './pilotagem';
@@ -18,7 +19,7 @@ import { criarPalco, LEVE, pintar, T } from './tres';
 type Rodante = Omit<Carro, 'rodas'> & { rodas: { e: T.Object3D; w: T.Object3D; frente: boolean }[]; chutar?: (lado: number) => void; pender?: (lado: number, baixo: number) => void; corrente?: { anda: (d: number, raio: number) => void } | null };
 type Acao = 'esq' | 'dir' | 'gas' | 'nitro' | 'freio';
 export type Linhas = ReturnType<typeof tabela>;
-const MEIA = 7.4, ESPERA = 25, CSS = ['#ffc93c', '#5aa2ff'];
+const MEIA = 7.4, CSS = ['#ffc93c', '#5aa2ff'];
 /** Jogador 1 nas setas, jogador 2 nas letras. Pela posição da tecla, para valer em qualquer teclado. */
 const AVISE = matchMedia('(pointer: coarse)').matches ? ['Segure o acelerador para andar', 'Segure o acelerador para andar'] : ['Segure a seta para cima para acelerar', 'Segure W para acelerar'];
 const TECLAS: Record<string, [number, Acao | 'empurra']> = { ArrowLeft: [0, 'esq'], ArrowRight: [0, 'dir'], ArrowUp: [0, 'gas'], ArrowDown: [0, 'freio'], Enter: [0, 'nitro'], NumpadEnter: [0, 'nitro'], Period: [0, 'empurra'], Slash: [0, 'empurra'], KeyA: [1, 'esq'], KeyD: [1, 'dir'], KeyW: [1, 'gas'], Space: [1, 'nitro'], KeyS: [1, 'freio'], KeyF: [1, 'empurra'] };
@@ -41,7 +42,7 @@ export function CorridaDupla({ fase, voltas, nivel, escolhas, nomes, aoFim, chil
     const farol = new T.SpotLight(0xfff2d8, escuro ? (motos ? 260 : 520) : 0, 80, 0.46, 0.85, 1.45); cena.add(farol, farol.target);
     const rivais = largar(vel, fase, DIFICULDADE[nivel].ritmo), disputa = motos ? null : criarDisputa(nivel);
     const J = escolhas.map((e, i) => ({
-      i, nome: nomes[i], ve: e.q, motor: criarMotor(e.q.id, { pan: i ? -0.55 : 0.55, volume: 0.75 }), cx: criarCambio(e.q.id), duelo: motos ? criarDuelo(fase) : null, camera: new T.PerspectiveCamera(56, 1, 0.05, 260), cam: new T.Vector3(i ? 4 : -4, 1.4, 6), olhar: new T.Vector3(0, 1, -4), camX: 0, giro: 0, inclina: 0, empina: 0, tremor: 0, recado: 0, pos: 6 + i, volta: 1, inicio: 0, melhor: 0, colado: 0, visto: 0,
+      i, nome: nomes[i], ve: e.q, motor: criarMotor(e.q.id, { pan: i ? -0.55 : 0.55, volume: 0.75 }), cx: criarCambio(e.q.id), duelo: motos ? criarDuelo(fase) : null, camera: new T.PerspectiveCamera(56, 1, 0.05, 260), cam: new T.Vector3(i ? 4 : -4, 1.4, 6), olhar: new T.Vector3(0, 1, -4), camX: 0, giro: 0, inclina: 0, empina: 0, tremor: 0, recado: 0, pos: 6 + i, volta: 1, inicio: 0, melhor: 0, colado: 0, visto: 0, /** Perdeu: saiu da corrida e só assiste. */ fora: false, parado: 0, levou: 0,
       p: criarPiloto({ vel, esc, giro: e.q.giro, nitro: e.q.nitro, duas: motos, maxima: e.q.categoria === 'Bicicletas' ? 0.62 : 0.84, chuva: !!cn.chuva, x: i ? 1.8 : -1.8, curvaDe: (s) => tracado(s, fase) * curvatura }), no: null as Rodante | null,
       partes: Object.fromEntries(Array.from(lados.current[i]?.querySelectorAll<HTMLElement>('[data-k]') ?? []).map((el) => [el.dataset.k!, el])),
     }));
@@ -72,13 +73,13 @@ export function CorridaDupla({ fase, voltas, nivel, escolhas, nomes, aoFim, chil
         else if (v.que === 'caiu') { play('batida'); faisca(j, -v.lado, 24); j.p.ferir(10, v.lado); j.p.roda = 0; j.p.tombo = 0.001; j.p.ladoTombo = v.lado; j.tremor = 0.9; dizer(j, nome ? `${nome} te derrubou` : 'Você caiu', 'alerta'); }
       }
     };
-    const livre = (j: Jogador) => largada <= 0 && !acabou && j.p.fim === null;
+    const livre = (j: Jogador) => largada <= 0 && !acabou && !j.fora && j.p.fim === null;
     empurrar.current = (i) => {
-      const j = J[i], d = j.duelo; if (!d || !livre(j) || d.recarga > 0 || d.tombo) return; const k = outro(j), dz = k.p.s - j.p.s, dx = k.p.x - j.p.x; play('jato');
-      for (const o of rivais) o.z = o.s - j.p.s;
+      const j = J[i], d = j.duelo; if (!d || !livre(j) || d.recarga > 0 || d.tombo) return; const k = outro(j), dz = volteia(k.p.s - j.p.s), dx = k.p.x - j.p.x; play('jato');
+      for (const o of rivais) o.z = volteia(o.s - j.p.s);
       const v = d.vizinho(rivais, j.p.x);
       // O outro jogador também pode ser empurrado, se for quem está mais perto.
-      if (Math.abs(dz) < 2.7 && Math.abs(dx) < 2.5 && !k.p.tombo && k.duelo!.imune <= 0 && k.p.fim === null && (!v || Math.abs(v.x - j.p.x) > Math.abs(dx))) { d.empurrar([], j.p.x); d.ladoChute = Math.sign(dx) || 1; lances(k, [k.duelo!.levar(0.5, d.ladoChute, null)], j.nome); dizer(j, k.p.tombo ? `Você derrubou ${k.nome}` : `Você empurrou ${k.nome}`, 'bom'); }
+      if (Math.abs(dz) < 2.7 && Math.abs(dx) < 2.5 && !k.p.tombo && !k.fora && k.duelo!.imune <= 0 && k.p.fim === null && (!v || Math.abs(v.x - j.p.x) > Math.abs(dx))) { d.empurrar([], j.p.x); d.ladoChute = Math.sign(dx) || 1; lances(k, [k.duelo!.levar(0.5, d.ladoChute, null)], j.nome); dizer(j, k.p.tombo ? `Você derrubou ${k.nome}` : `Você empurrou ${k.nome}`, 'bom'); }
       else lances(j, [d.empurrar(rivais, j.p.x)]);
     };
     const tecla = (e: KeyboardEvent, v: boolean) => { const a = TECLAS[e.code]; if (!a || (acabou && (e.code.endsWith('Enter') || e.code === 'Space'))) return; e.preventDefault(); const c = comandos.current[a[0]]; if (a[1] === 'empurra') { if (v && !e.repeat) empurrar.current(a[0]); return; } c[a[1]] = v; if (v && a[1] === 'esq') c.ultima = -1; if (v && a[1] === 'dir') c.ultima = 1; };
@@ -87,10 +88,10 @@ export function CorridaDupla({ fase, voltas, nivel, escolhas, nomes, aoFim, chil
 
     const colocacao = (j: Jogador) => 1 + rivais.filter((o) => (j.p.fim !== null ? o.fim !== null && o.fim < j.p.fim : o.s > j.p.s)).length + (outro(j).p.fim !== null && (j.p.fim === null || outro(j).p.fim! < j.p.fim) ? 1 : j.p.fim === null && outro(j).p.s > j.p.s ? 1 : 0);
     const bater = (j: Jogador) => {
-      const { p } = j;
+      const { p } = j; if (j.fora) return;
       for (const o of rivais) {
-        if (o.queda || p.tombo) continue; const b = contato(p, { s: o.s, x: o.x, vx: o.giro }, motos); if (!b) continue; const { lado } = b, vao = motos ? 2.25 : 4.45;
-        if (b.tipo === 'lado') { p.x -= lado * b.recuo; o.x += lado * b.recuo; p.vx = -lado * 2.4; } else if (b.tipo === 'frente') { o.s = p.s + vao; p.vel = Math.min(p.vel, o.v - 1.5); o.v += 1.5; } else { o.s = p.s - vao; o.v = Math.min(o.v, p.vel - 2); o.tonto = 0.5; }
+        if (o.queda || p.tombo) continue; const dv = o.s - p.s - volteia(o.s - p.s), b = contato(p, { s: o.s - dv, x: o.x, vx: o.giro }, motos); if (!b) continue; const { lado } = b, vao = motos ? 2.25 : 4.45;
+        if (b.tipo === 'lado') { p.x -= lado * b.recuo; o.x += lado * b.recuo; p.vx = -lado * 2.4; } else if (b.tipo === 'frente') { o.s = p.s + dv + vao; p.vel = Math.min(p.vel, o.v - 1.5); o.v += 1.5; } else { o.s = p.s + dv - vao; o.v = Math.max(0, Math.min(o.v, p.vel - 2)); o.tonto = 0.5; }
         if (p.protege > 0 || p.fim !== null) continue; p.protege = 0.6; j.tremor = 0.3; j.motor.batida(); faisca(j, lado, 14);
         if (j.duelo) lances(j, [j.duelo.abalar(o, 0.22, lado)]);
         if (b.culpa === 'outro') ferir(j, o.nome, motos ? 5 : b.tipo === 'tras' ? 6 : 9, -lado);
@@ -100,8 +101,8 @@ export function CorridaDupla({ fase, voltas, nivel, escolhas, nomes, aoFim, chil
     };
     /** Um jogador contra o outro: quem joga o veículo em cima fere, quem leva sai de traseira. */
     const entreSi = () => {
-      const [a, b] = J; if (a.p.tombo || b.p.tombo || a.p.fim !== null || b.p.fim !== null) return; const c = contato(a.p, b.p, motos); if (!c) return; const vao = motos ? 2.25 : 4.45;
-      if (c.tipo === 'lado') { a.p.x -= c.lado * c.recuo; b.p.x += c.lado * c.recuo; } else { const [f, t] = c.tipo === 'frente' ? [b, a] : [a, b]; t.p.s = f.p.s - vao; t.p.vel = Math.min(t.p.vel, f.p.vel - 1.5); f.p.vel += 1.5; }
+      const [a, b] = J; if (a.p.tombo || b.p.tombo || a.fora || b.fora || a.p.fim !== null || b.p.fim !== null) return; const dv = b.p.s - a.p.s - volteia(b.p.s - a.p.s), c = contato(a.p, { s: b.p.s - dv, x: b.p.x, vx: b.p.vx }, motos); if (!c) return; const vao = motos ? 2.25 : 4.45;
+      if (c.tipo === 'lado') { a.p.x -= c.lado * c.recuo; b.p.x += c.lado * c.recuo; } else { const [f, t] = c.tipo === 'frente' ? [b, a] : [a, b]; t.p.s = f.p.s - vao + (t === b ? dv : -dv); t.p.vel = Math.min(t.p.vel, f.p.vel - 1.5); f.p.vel += 1.5; }
       if (a.p.protege > 0 || b.p.protege > 0 || tempo < 3) { if (c.tipo === 'lado') { a.p.vx = -c.lado * 1.5; b.p.vx = c.lado * 1.5; } return; }
       const [autor, vitima] = c.culpa === 'eu' ? [a, b] : [b, a], para = c.tipo === 'lado' ? (vitima === b ? c.lado : -c.lado) : Math.random() < 0.5 ? -1 : 1; autor.p.protege = 1; autor.p.vx = -para * 2.4; autor.tremor = 0.25; autor.motor.batida(); faisca(vitima, -para, 24); ferir(vitima, autor.nome, motos ? 5 : 8, para); dizer(autor, `Você bateu em ${vitima.nome}`, 'bom');
     };
@@ -115,29 +116,36 @@ export function CorridaDupla({ fase, voltas, nivel, escolhas, nomes, aoFim, chil
       }
       tempo += dt; const [a, b] = J;
       for (const j of J) {
-        const { p } = j, c = comandos.current[j.i]; for (const v of p.passo(dt, c)) { if (v === 'embalo') { play('target'); dizer(j, 'Embalo', 'bom'); } else if (v === 'defensa') { faisca(j, Math.sign(p.x), 14); j.tremor = p.roda > 0.2 ? 0.7 : 0.25; play('bloqueio'); if (p.roda > 0.2) { j.motor.batida(); dizer(j, 'Bateu na defensa', 'alerta'); } } else if (j.duelo) { j.duelo.tombo = 0; j.duelo.equil = 1; j.duelo.imune = 3; dizer(j, 'De volta à corrida', 'bom'); } }
+        const { p } = j, c = j.fora ? PARADO : comandos.current[j.i]; for (const v of p.passo(dt, c)) { if (v === 'embalo') { play('target'); dizer(j, 'Embalo', 'bom'); } else if (v === 'defensa') { faisca(j, Math.sign(p.x), 14); j.tremor = p.roda > 0.2 ? 0.7 : 0.25; play('bloqueio'); if (p.roda > 0.2) { j.motor.batida(); dizer(j, 'Bateu na defensa', 'alerta'); } } else if (j.duelo) { j.duelo.tombo = 0; j.duelo.equil = 1; j.duelo.imune = 3; dizer(j, 'De volta à corrida', 'bom'); } }
         j.cx.passo(dt, { vel: p.vel, topo: vel + 15 * esc, acelera: !p.solto, freia: c.freio, manual: false }); j.tremor = Math.max(0, j.tremor - dt); j.recado -= dt; if (j.recado <= 0 && j.partes.recado) j.partes.recado.dataset.on = 'false';
         // Os dois aceleram na mão: quem não acelera fica parado.
-        if (p.solto && p.vel < 2 && p.fim === null && p.tombo <= 0 && j.recado <= 0) dizer(j, AVISE[j.i], 'alerta');
+        if (!j.fora && p.solto && p.vel < 2 && p.fim === null && p.tombo <= 0 && j.recado <= 0) dizer(j, AVISE[j.i], 'alerta');
         j.motor.atualizar(Math.min(0.999, p.vel / (vel + 18)), p.turbo, p.roda > 0 ? 1 : Math.abs(p.vx) > 7 ? (Math.abs(p.vx) - 7) * 0.4 : 0, p.freia && p.fim === null && p.vel > 19 ? 1 : 0, j.cx);
       }
-      guiarRivais(rivais, { s: a.p.s, x: a.p.x, v: a.p.vel }, [], fimS, tempo, dt, [{ s: b.p.s, x: b.p.x, v: b.p.vel }]);
+      const correm = J.filter((j) => !j.fora), alguem = correm.map((j) => ({ s: j.p.s, x: j.p.x, v: j.p.vel }));
+      guiarRivais(rivais, alguem[0] ?? { s: a.p.s, x: 99, v: 0 }, [], fimS, tempo, dt, alguem.slice(1));
       // Cada rival mede a distância até o jogador mais perto dele.
-      const perto = (s: number) => (Math.abs(s - a.p.s) <= Math.abs(s - b.p.s) ? a : b); for (const o of rivais) o.z = o.s - perto(o.s).p.s;
-      const vem = disputa?.passo(rivais, dt); if (vem) dizer(perto(vem.s), `${vem.nome} vem para cima de você`, 'alerta');
-      for (const j of J) if (j.duelo) { const meus = rivais.filter((o) => perto(o.s) === j); if (j.p.fim === null) lances(j, j.duelo.passo(meus, j.p.x, dt)); }
+      const perto = (s: number) => (b.fora || (!a.fora && Math.abs(volteia(s - a.p.s)) <= Math.abs(volteia(s - b.p.s))) ? a : b); for (const o of rivais) o.z = volteia(o.s - perto(o.s).p.s);
+      const vem = correm.length ? disputa?.passo(rivais, dt) : null; if (vem) dizer(perto(vem.s), `${vem.nome} vem para cima de você`, 'alerta');
+      for (const j of J) if (j.duelo) { const meus = rivais.filter((o) => perto(o.s) === j); if (j.p.fim === null && !j.fora) lances(j, j.duelo.passo(meus, j.p.x, dt)); }
       bater(a); bater(b); entreSi();
       for (const j of J) {
-        const { p } = j; if (p.fim !== null) continue;
-        const vacuo = [...rivais, { s: outro(j).p.s, x: outro(j).p.x }].some((o) => o.s - p.s > 4 && o.s - p.s < 24 && Math.abs(o.x - p.x) < 1.3); j.colado = vacuo ? j.colado + dt : 0; if (vacuo) { p.nitro = Math.min(1, p.nitro + dt * 0.24); p.vel += dt * 1.4; if (j.colado > 0.6 && j.colado - dt <= 0.6) dizer(j, 'No vácuo: turbo recarregando', 'bom'); }
+        const { p } = j; if (p.fim !== null || j.fora) continue;
+        const k = outro(j), vacuo = [...rivais, ...(k.fora ? [] : [k.p])].some((o) => volteia(o.s - p.s) > 4 && volteia(o.s - p.s) < 24 && Math.abs(o.x - p.x) < 1.3); j.colado = vacuo ? j.colado + dt : 0; if (vacuo) { p.nitro = Math.min(1, p.nitro + dt * 0.24); p.vel += dt * 1.4; if (j.colado > 0.6 && j.colado - dt <= 0.6) dizer(j, 'No vácuo: turbo recarregando', 'bom'); }
         const { volta } = naVolta(p.s, voltas), chega = p.s >= fimS;
         if (volta > j.volta || chega) { const t = tempo - j.inicio; if (!j.melhor || t < j.melhor) j.melhor = t; j.inicio = tempo; j.volta = volta; som.vibrar(); if (chega) { p.fim = tempo; j.pos = colocacao(j); play(j.pos < 4 ? 'win' : 'target'); dizer(j, `Bandeirada: ${j.pos}º lugar`, 'bom'); } else dizer(j, volta === voltas ? 'Última volta' : `Volta ${volta} de ${voltas}: ${cronometro(t)}`, 'bom'); }
+        if (chega) continue;
+        // Conta as voltas levadas. Quem não alcança mais ninguém vê o aviso na sua metade, e o outro continua.
+        j.parado = p.vel < 2 ? j.parado + dt : 0; const todos = [...rivais.map((o) => ({ nome: o.nome, s: o.s, v: o.ritmo, chegou: o.fim !== null })), { nome: k.nome, s: k.p.s, v: k.p.vel, chegou: k.fora || k.p.fim !== null }], lider = todos.reduce((q, w) => (w.s > q.s ? w : q)), levou = voltasDe(lider.s - p.s);
+        if (levou > j.levou) dizer(j, `${lider.nome} abriu ${emVoltas(levou)} sobre você`, 'alerta'); j.levou = levou;
+        const derrota = julgar({ s: p.s, topo: vel + 6 * esc, parado: j.parado }, todos, fimS);
+        if (derrota) { j.fora = true; j.motor.parar(); play('lose'); if (j.partes.recado) j.partes.recado.dataset.on = 'false'; por(j, 'motivo', derrota.motivo); por(j, 'segue', k.fora ? 'Ninguém mais corre.' : k.p.fim !== null ? `${k.nome} já chegou.` : `${k.nome} continua na corrida.`); if (j.partes.perdeu) j.partes.perdeu.dataset.on = 'true'; }
       }
-      // Quando um chega, o outro tem um tempo para terminar.
-      if (a.p.fim !== null || b.p.fim !== null) espera += dt;
-      if ((a.p.fim !== null && b.p.fim !== null && tempo - Math.max(a.p.fim, b.p.fim) > 2.2) || espera > ESPERA) {
+      // Quem chegou ou perdeu espera; o outro joga até o fim.
+      if (J.every((j) => j.fora || j.p.fim !== null)) espera += dt;
+      if (espera > (J.some((j) => j.fora) ? 3.2 : 2.2)) {
         acabou = true; som.parar(); for (const j of J) j.motor.parar();
-        const linhas = tabela(rivais, tempo, fimS, J.map((j) => ({ nome: j.nome, tempo: j.p.fim ?? tempo + Math.max(0.1, (fimS - j.p.s) / Math.max(12, j.p.vel)) }))); fimRef.current(linhas, Math.min(...J.map((j) => j.melhor || Infinity).filter(Number.isFinite), 5999));
+        const linhas = tabela(rivais, tempo, fimS, J.map((j) => ({ nome: j.nome, tempo: j.p.fim ?? tempoFora(fimS - j.p.s) }))); fimRef.current(linhas, Math.min(...J.map((j) => j.melhor || Infinity).filter(Number.isFinite), 5999));
       }
     };
 
@@ -163,17 +171,17 @@ export function CorridaDupla({ fase, voltas, nivel, escolhas, nomes, aoFim, chil
       for (const j of J) {
         const { p, partes } = j; por(j, 'aviso', txt); if (j.p.fim === null) j.pos = carregou && vai ? colocacao(j) : 6 + j.i; por(j, 'pos', String(j.pos)); por(j, 'volta', String(naVolta(p.s, voltas).volta)); por(j, 'kmh', String(vai ? Math.round((p.vel / (vel + 15 * esc)) * maximo(j.ve)) : 0));
         if (partes.nitro) partes.nitro.style.transform = `scaleX(${p.nitro})`; if (partes.forca) { partes.forca.style.transform = `scaleX(${p.vida / 100})`; partes.forca.dataset.pouco = String(p.vida < 70); }
-        if (t - j.visto > 200) { j.visto = t; const d = outro(j).p.s - p.s; por(j, 'vao', p.fim !== null ? 'Chegou' : `${outro(j).nome} ${Math.abs(Math.round(d))} m ${d > 0 ? 'à frente' : 'atrás'}`); const m = J[0].partes; for (const [k, s] of [...rivais.map((o, i) => [`r${i}`, o.s] as const), ...J.map((k) => [`j${k.i}`, k.p.s] as const)]) { const e = marcas[k]; if (!e || !m) continue; const [x, y] = pista[Math.floor(naVolta(s, voltas).parte * pista.length) % pista.length]; e.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`); } }
+        if (t - j.visto > 200) { j.visto = t; const d = outro(j).p.s - p.s; por(j, 'vao', p.fim !== null ? (outro(j).p.fim === null && !outro(j).fora ? `Chegou. ${outro(j).nome} ainda corre` : 'Chegou') : outro(j).fora ? `${outro(j).nome} saiu da corrida` : `${outro(j).nome} ${distancia(d)}`); const m = J[0].partes; for (const [k, s] of [...rivais.map((o, i) => [`r${i}`, o.s] as const), ...J.map((k) => [`j${k.i}`, k.p.s] as const)]) { const e = marcas[k]; if (!e || !m) continue; const [x, y] = pista[Math.floor(naVolta(s, voltas).parte * pista.length) % pista.length]; e.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`); } }
       }
     };
     const pista = mapa(fase), marcas = Object.fromEntries(Array.from(cv.parentElement!.querySelectorAll<SVGElement>('[data-m]')).map((e) => [e.dataset.m!, e]));
     const pCam = new T.Vector3(), pOl = new T.Vector3();
     /** Monta a cena em volta de um jogador e desenha só a parte dele. */
     const ver = (j: Jogador, t: number, dt: number, x0: number, y0: number, w: number, h: number) => {
-      const { p, camera } = j, vai = largada <= 0, z = (s: number) => -(s - p.s), alto = w / h < 1 ? 1 : 0;
+      const { p, camera } = j, vai = largada <= 0, z = (s: number) => -volteia(s - p.s), alto = w / h < 1 ? 1 : 0;
       mundo.mover(p.s, j.camX, t, p.curva * 0.0011);
-      for (const k of J) if (k.no) { const zz = z(k.p.s); k.no.no.visible = k === j || (zz > -135 && zz < 6); k.no.no.position.set(k.p.x, 0, zz); const e = k.no.no.getObjectByName('nome') as T.Sprite; e.visible = k !== j; e.material.opacity = Math.max(0, Math.min(1, (-zz - 4) / 5)); }
-      frota.forEach((c, i) => { const o = rivais[i], d = o.s - p.s; c.no.visible = d < 135 && d > (motos && Math.abs(o.x - j.cam.x) < 1.8 ? -1.9 : -15); c.no.position.set(o.x, 0, -d); (c.no.getObjectByName('nome') as T.Sprite).material.opacity = Math.max(0, Math.min(1, (d - 6) / 5)); });
+      for (const k of J) if (k.no) { const zz = z(k.p.s); k.no.no.visible = k === j || !k.fora && (zz > -135 && zz < 6); k.no.no.position.set(k.p.x, 0, zz); const e = k.no.no.getObjectByName('nome') as T.Sprite; e.visible = k !== j; e.material.opacity = Math.max(0, Math.min(1, (-zz - 4) / 5)); }
+      frota.forEach((c, i) => { const o = rivais[i], d = volteia(o.s - p.s); c.no.visible = d < 135 && d > (motos && Math.abs(o.x - j.cam.x) < 1.8 ? -1.9 : -15); c.no.position.set(o.x, 0, -d); (c.no.getObjectByName('nome') as T.Sprite).material.opacity = Math.max(0, Math.min(1, (d - 6) / 5)); });
       for (const g of po) { g.o.visible = g.t > 0; g.o.position.set(g.x, 0.3, z(g.s)); } for (const g of fagulha) { g.o.visible = g.t > 0; g.o.position.set(g.x, g.y, z(g.s)); }
       const ss = ((p.s - LINHA) % VOLTA + VOLTA) % VOLTA; let zp = ss < 40 ? -ss : VOLTA - ss; if (p.s < LINHA) zp = LINHA - p.s; portico.visible = zp < 150; portico.position.z = -zp;
       farol.position.set(p.x, 0.95, motos ? -0.9 : -2.4); farol.target.position.set(p.x + p.vx * 0.5 + p.curva * 3, 0, -30);
@@ -210,6 +218,7 @@ export function CorridaDupla({ fase, voltas, nivel, escolhas, nomes, aoFim, chil
           <header><b><span data-k="pos">{6 + i}</span>º</b><div><strong>{nomes[i]}</strong><span>Volta <b data-k="volta">1</b>/{voltas}</span></div></header>
           <p className="pd-vao" data-k="vao" />
           <b className="pd-aviso" data-k="aviso" />
+          <div className="pd-perdeu" data-k="perdeu" data-on="false" role="status"><strong>{nomes[i]}, você perdeu</strong><p data-k="motivo" /><p data-k="segue" /></div>
           <p className="pd-recado" data-k="recado" data-on="false" role="status" />
           <footer><p><b data-k="kmh">0</b> km/h</p><dl><dt>Turbo</dt><dd><i data-k="nitro" className="pd-turbo" /></dd><dt>Força</dt><dd><i data-k="forca" /></dd></dl></footer>
           {!children && <div className="pd-toque">
