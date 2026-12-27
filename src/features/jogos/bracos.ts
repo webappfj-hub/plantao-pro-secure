@@ -21,13 +21,42 @@ const LADOS = [{ m: 1, braco: ['joint_00', 'joint2_01', 'joint3_03', 'joint4_02'
 /** Giro que leva o par (direção, referência) do repouso ao par pedido. */
 const giro = (d0: T.Vector3, r0: T.Vector3, d1: T.Vector3, r1: T.Vector3) => { const b = (d: T.Vector3, r: T.Vector3) => { const x = d.clone().normalize(), y = r.clone().addScaledVector(x, -r.dot(x)).normalize(); return new T.Matrix4().makeBasis(x, y, new T.Vector3().crossVectors(x, y)); }; return new T.Quaternion().setFromRotationMatrix(b(d1, r1).multiply(b(d0, r0).transpose())); };
 
+/**
+ * Macacão de piloto: afina a manga folgada do modelo em volta do osso e grava, em cada ponto,
+ * a distância até o pulso e o lado do braço, para o punho da luva e a faixa saírem no lugar certo.
+ */
+function ajustarManga(q: T.SkinnedMesh, lados: { ombro: T.Vector3; cotovelo: T.Vector3; punho: T.Vector3 }[]) {
+  const g = q.geometry, n = g.attributes.position.count, pos = new Float32Array(n * 3), dado = new Float32Array(n * 3), w = new T.Vector3(), p = new T.Vector3(), a = new T.Vector3(), ab = new T.Vector3(), novo = new T.Vector3(), d = new T.Vector3();
+  for (let i = 0; i < n; i++) {
+    p.fromBufferAttribute(g.attributes.position as T.BufferAttribute, i); w.copy(p); q.applyBoneTransform(i, w); w.applyMatrix4(q.matrixWorld);
+    const L = lados[Math.sign(w.x) === Math.sign(lados[0].punho.x) ? 0 : 1], perto = (x: T.Vector3, y: T.Vector3, livre: boolean) => { ab.copy(y).sub(x); const k = Math.max(0, w.clone().sub(x).dot(ab) / ab.lengthSq()); a.copy(x).addScaledVector(ab, livre ? k : Math.min(1, k)); return k; };
+    const kf = perto(L.cotovelo, L.punho, true), longe = (1 - kf) * L.cotovelo.distanceTo(L.punho); if (kf <= 0) perto(L.ombro, L.cotovelo, false);
+    const fino = 1 - 0.36 * T.MathUtils.smoothstep(longe, 1, 9); novo.copy(w).sub(a); const ang = Math.atan2(novo.z, novo.x * Math.sign(L.punho.x));
+    novo.multiplyScalar(fino).add(a); d.copy(novo).sub(w);
+    // No repouso a pele é a do modelo: o recuo volta para o espaço da malha por diferenças.
+    const J = new T.Matrix3(), o = p.clone(); q.applyBoneTransform(i, o); o.applyMatrix4(q.matrixWorld); const col = [0, 1, 2].map((e) => { const u = p.clone(); u.setComponent(e, u.getComponent(e) + 1); q.applyBoneTransform(i, u); return u.applyMatrix4(q.matrixWorld).sub(o); });
+    J.set(col[0].x, col[1].x, col[2].x, col[0].y, col[1].y, col[2].y, col[0].z, col[1].z, col[2].z).invert(); p.add(d.applyMatrix3(J)).toArray(pos, i * 3); dado[i * 3] = longe; dado[i * 3 + 1] = Math.cos(ang); dado[i * 3 + 2] = Math.sin(ang);
+  }
+  g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('aManga', new T.BufferAttribute(dado, 3));
+}
+
 export async function carregarBracos(manga: number) {
   const s = (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url)).scene, no = new T.Group(), tinta = { value: new T.Color(manga) }; no.add(s); s.updateMatrixWorld(true);
   let mat: T.MeshStandardMaterial | null = null; const malhas: T.SkinnedMesh[] = [];
   s.traverse((o) => { const q = o as T.SkinnedMesh; if (!q.isSkinnedMesh) return; q.frustumCulled = false; malhas.push(q); mat = q.material as T.MeshStandardMaterial; });
-  const m = mat!; m.map!.anisotropy = 4; m.envMapIntensity = 0.8; m.roughness = 1; m.metalness = 0; m.customProgramCacheKey = () => 'bracos';
-  m.onBeforeCompile = (q, r) => { T.Material.prototype.onBeforeCompile.call(m, q, r); q.uniforms.uTinta = tinta; q.fragmentShader = q.fragmentShader.replace('void main() {', 'uniform vec3 uTinta;\nvoid main() {').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= mix(vec3(1.), uTinta, texture2D(roughnessMap, vRoughnessMapUv).r);'); };
+  const m = mat!; m.map!.anisotropy = 4; m.envMapIntensity = 0.8; m.roughness = 1; m.metalness = 0; m.normalScale.setScalar(0.55); m.customProgramCacheKey = () => 'bracos2';
+  m.onBeforeCompile = (q, r) => { T.Material.prototype.onBeforeCompile.call(m, q, r); q.uniforms.uTinta = tinta;
+    q.vertexShader = q.vertexShader.replace('void main() {', 'attribute vec3 aManga;\nvarying vec3 vManga;\nvoid main() {\nvManga = aManga;');
+    // Luva preta de punho longo, vivo colorido e macacão escuro com faixa na cor do carro.
+    q.fragmentShader = q.fragmentShader.replace('void main() {', 'uniform vec3 uTinta;\nvarying vec3 vManga;\nvoid main() {').replace('#include <map_fragment>', `#include <map_fragment>
+      float pano = dot(diffuseColor.rgb, vec3(.3, .59, .11)), d = vManga.x, passo = fwidth(d) + .02;
+      vec3 vivo = uTinta * 1.5 + .03, tecido = vec3(.026, .029, .036), luva = vec3(.017, .018, .021);
+      float punho = smoothstep(7.4 - passo, 7.4 + passo, d + vManga.z * 1.1), fio = smoothstep(.55 + passo, .55 - passo, abs(d + vManga.z * 1.1 - 7.4));
+      float lado = vManga.y + (d - 8.) * .012, faixa = smoothstep(.72, .75, lado) * punho, risco = (smoothstep(.55, .57, lado) - smoothstep(.62, .64, lado)) * punho;
+      vec3 roupa = mix(mix(luva, tecido, punho), vivo, max(fio, faixa)); roupa = mix(roupa, vec3(.62, .64, .67), risco);
+      diffuseColor.rgb = roupa * (.62 + pano * .75);`); };
   const osso = (n: string) => { const o = s.getObjectByName(n)!; return { o, q: o.getWorldQuaternion(new T.Quaternion()), p: o.getWorldPosition(new T.Vector3()) }; };
+  const onde = (n: string) => s.getObjectByName(n)!.getWorldPosition(new T.Vector3()), eixos = LADOS.map((l) => ({ ombro: onde(l.braco[0]), cotovelo: onde(l.braco[1]), punho: onde(l.braco[2]) })); for (const q of malhas) { q.skeleton.update(); ajustarManga(q, eixos); }
   const lados = LADOS.map((l) => ({ m: l.m, b: l.braco.map(osso), pol: l.polegar.map(osso), ded: l.dedos.map((d) => d.map(osso)) }));
   const raiz = lados[0].b[0].o.parent!, qRaiz = raiz.getWorldQuaternion(new T.Quaternion()), inv = raiz.matrixWorld.clone().invert(); no.scale.setScalar(ESCALA);
   type Osso = ReturnType<typeof osso>; const poe = (j: Osso, pai: T.Quaternion, w: T.Quaternion) => { j.o.quaternion.copy(pai).invert().multiply(w); return w; };
