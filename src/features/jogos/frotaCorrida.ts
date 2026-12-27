@@ -12,12 +12,12 @@ export type Escolha = { moto: true; q: Moto; cor: number } | { moto: false; q: A
 export const linearDe = (hex: number): [number, number, number] => { const c = new T.Color(hex); return [c.r, c.g, c.b]; };
 const linear = (q: [number, number, number]) => new T.Color(...q).getHex();
 
-export const carregarMeu = (e: Escolha, segundo = false) => {
+export const carregarMeu = (e: Escolha, segundo = false, quem = segundo ? 'Jogador 2' : 'Agente') => {
   const hex = e.q.cores[e.cor].hex;
   if (!e.moto) return carregarCarro(e.q.id as Modelo, [e.q.id === 'gt3' && e.cor === 0 ? null : linearDe(hex)], [segundo ? '2' : '1']);
   return carregarMoto(e.q.id as ModeloMoto, [{ tinta: hex }], [e.q.passeio
     ? { corpo: 'camisa', capacete: segundo ? 0x2f7fe0 : 0xffc22e, cores: { camisa: segundo ? 0x8d1f28 : 0x1d2a44, calca: 0x23262c, tenis: 0xe8e8e4 } }
-    : { corpo: 'camisa', capacete: segundo ? 0x2f7fe0 : 0xffc22e, risco: 0x15171b, macacao: segundo ? 0x1758b8 : 0xe8a90c, nome: segundo ? 'Jogador 2' : 'Agente', numero: segundo ? '22' : '10' }], false, true);
+    : { corpo: 'camisa', capacete: segundo ? 0x2f7fe0 : 0xffc22e, risco: 0x15171b, macacao: segundo ? 0x1758b8 : 0xe8a90c, nome: quem, numero: segundo ? '22' : '10' }], false, true);
 };
 /** Rivais em modelos diferentes da mesma categoria: cada modelo traz só os pilotos que vão nele. */
 export async function carregarRivais(e: Escolha) {

@@ -31,20 +31,21 @@ import { acabouCopa, classificacao, CORRIDAS, novaCopa, somar, type Copa } from 
 import { CorridaDupla } from './CorridaDupla';
 import { contato, criarDisputa, forcaDe, rodopio, sofrer } from './disputa';
 import { carregarMeu, carregarRivais, criarPortico, etiqueta, type Escolha } from './frotaCorrida';
+import { guardarNomes, lerNomes, MAX_NOME, nomear } from './jogadores';
 import { cronometro, DIFICULDADE, EQUIPES, guiarRivais, largar, LINHA, mapa, naVolta, PONTOS, posicao, relogio, tabela, tracado, VOLTA, VOLTAS, type Rival } from './circuito';
 
 /** Uma missão por unidade socioeducativa do Acre e duas estradas, cada uma com cenário próprio. */
-const MISSOES: { unidade: string; nome: string; cena: CenarioId; lados: Local['lados']; transito: number; vel: number; curva: number }[] = [
-  { unidade: 'CS Feijó', nome: 'Saída de Feijó à noite', cena: 'noite', lados: 'vila', transito: 1.5, vel: 34, curva: 0.5 },
-  { unidade: 'CS Brasiléia', nome: 'Estrada da fronteira', cena: 'dia', lados: 'mata', transito: 1.35, vel: 35, curva: 0.7 },
-  { unidade: 'CS Purus', nome: 'Neblina em Sena Madureira', cena: 'neblina', lados: 'mata', transito: 1.2, vel: 36, curva: 1 },
-  { unidade: 'CS Juruá', nome: 'Beira do rio em Cruzeiro do Sul', cena: 'rio', lados: 'vila', transito: 1.05, vel: 37, curva: 0.8 },
-  { unidade: 'CS Acre', nome: 'Entardecer em Rio Branco', cena: 'cidade', lados: 'cidade', transito: 1, vel: 38, curva: 0.7 },
-  { unidade: 'CS Aquiri', nome: 'Temporal na estrada', cena: 'temporal', lados: 'mata', transito: 0.95, vel: 39, curva: 1.3 },
-  { unidade: 'CS Mocinha Magalhães', nome: 'Via Verde ao luar', cena: 'luar', lados: 'cidade', transito: 0.9, vel: 40, curva: 1 },
-  { unidade: 'CS Santa Juliana', nome: 'BR-364 sob as estrelas', cena: 'estrelas', lados: 'mata', transito: 0.86, vel: 41, curva: 1.2 },
-  { unidade: 'Transacreana', nome: 'Terra vermelha na Transacreana', cena: 'ramal', lados: 'vila', transito: 0.84, vel: 41, curva: 1.3 },
-  { unidade: 'Serra do Divisor', nome: 'Amanhecer na serra', cena: 'amanhecer', lados: 'mata', transito: 0.82, vel: 42, curva: 1.4 },
+const MISSOES: { unidade: string; cidade: string; nome: string; cena: CenarioId; lados: Local['lados']; transito: number; vel: number; curva: number }[] = [
+  { unidade: 'CS Feijó', cidade: 'Feijó', nome: 'Saída de Feijó à noite', cena: 'noite', lados: 'vila', transito: 1.5, vel: 34, curva: 0.5 },
+  { unidade: 'CS Brasiléia', cidade: 'Brasiléia', nome: 'Estrada da fronteira', cena: 'dia', lados: 'mata', transito: 1.35, vel: 35, curva: 0.7 },
+  { unidade: 'CS Purus', cidade: 'Sena Madureira', nome: 'Neblina em Sena Madureira', cena: 'neblina', lados: 'mata', transito: 1.2, vel: 36, curva: 1 },
+  { unidade: 'CS Juruá', cidade: 'Cruzeiro do Sul', nome: 'Beira do rio em Cruzeiro do Sul', cena: 'rio', lados: 'vila', transito: 1.05, vel: 37, curva: 0.8 },
+  { unidade: 'CS Acre', cidade: 'Rio Branco', nome: 'Entardecer em Rio Branco', cena: 'cidade', lados: 'cidade', transito: 1, vel: 38, curva: 0.7 },
+  { unidade: 'CS Aquiri', cidade: 'Bujari', nome: 'Temporal na estrada', cena: 'temporal', lados: 'mata', transito: 0.95, vel: 39, curva: 1.3 },
+  { unidade: 'CS Mocinha Magalhães', cidade: 'Rio Branco', nome: 'Via Verde ao luar', cena: 'luar', lados: 'cidade', transito: 0.9, vel: 40, curva: 1 },
+  { unidade: 'CS Santa Juliana', cidade: 'Tarauacá', nome: 'BR-364 sob as estrelas', cena: 'estrelas', lados: 'mata', transito: 0.86, vel: 41, curva: 1.2 },
+  { unidade: 'Transacreana', cidade: 'Rio Branco', nome: 'Terra vermelha na Transacreana', cena: 'ramal', lados: 'vila', transito: 0.84, vel: 41, curva: 1.3 },
+  { unidade: 'Serra do Divisor', cidade: 'Mâncio Lima', nome: 'Amanhecer na serra', cena: 'amanhecer', lados: 'mata', transito: 0.82, vel: 42, curva: 1.4 },
 ];
 
 const VEICULOS = [
@@ -76,6 +77,7 @@ const lerCarro = () => { try { return Math.max(0, VEICULOS.findIndex((v) => v.id
 type Fim = { venceu: boolean; estrelas: number; motivo: string; corrida?: { linhas: ReturnType<typeof tabela>; volta: number; recorde: boolean } };
 const AVISO = { tacha: 'Tachinhas na pista: troque de faixa', gas: 'Gás: segure firme, a visão vai fechar', bomba: 'Bomba: saia do círculo vermelho' } as const;
 
+const AVISE_GAS = matchMedia('(pointer: coarse)').matches ? 'Segure o acelerador para andar' : 'Segure a seta para cima para acelerar';
 const SOLTO = { esq: false, dir: false, nitro: false, freio: false, gas: false, ultima: 0 };
 const MEIA = 7.4; // três faixas e dois acostamentos
 const LIMITE = 7; // a defensa
@@ -101,11 +103,11 @@ export function Perseguicao() {
   const [estrelas, setEstrelas] = useState<number[]>(ler);
   // Perseguição (três fases) ou corrida (voltas contra cinco rivais).
   const [modo, setModo] = useState(lerModo), [classe, setClasse] = useState(0), [pintura, setPintura] = useState(0), corrida = modo !== 'perseguicao', motos = modo === 'motos', [voltas, setVoltas] = useState<number>(VOLTAS[0]), [marcas, setMarcas] = useState<Marca[]>(() => lerMarcas(chaveMarcas(lerModo(), 0)));
-  const trocarModo = (v: Modo) => { setModo(v); setClasse(0); setPintura(0); setParceiro(0); setMarcas(lerMarcas(chaveMarcas(v, 0))); try { localStorage.setItem(KEY_MODO, v); } catch { /* vale até fechar */ } };
-  const trocarClasse = (i: number) => { setClasse(i); setPintura(0); setParceiro(0); setMarcas(lerMarcas(chaveMarcas(modo, i))); };
+  const trocarModo = (v: Modo) => { setVez(0); setModo(v); setClasse(0); setPintura(0); setMarcas(lerMarcas(chaveMarcas(v, 0))); try { localStorage.setItem(KEY_MODO, v); } catch { /* vale até fechar */ } };
+  const trocarClasse = (i: number) => { setClasse(i); setPintura(0); setMarcas(lerMarcas(chaveMarcas(modo, i))); };
   const [circuito, setCircuito] = useState(0);
   // Disputa: força dos rivais, corrida avulsa ou copa de quatro corridas, um ou dois jogadores.
-  const [nivel, setNivel] = useState(1), [emCopa, setEmCopa] = useState(false), [dupla, setDupla] = useState(false), [parceiro, setParceiro] = useState(0), [copa, setCopa] = useState<Copa | null>(null), copaRef = useRef<Copa | null>(null);
+  const [nivel, setNivel] = useState(1), [emCopa, setEmCopa] = useState(false), [dupla, setDupla] = useState(false), [escolha2, setEscolha2] = useState({ i: 0, cor: 0 }), [vez, setVez] = useState<0 | 1>(0), [digitado, setDigitado] = useState(lerNomes), nomes = nomear(digitado, corrida && dupla), [copa, setCopa] = useState<Copa | null>(null), copaRef = useRef<Copa | null>(null);
   const fecharCorrida = (linhas: { nome: string }[]) => { if (copaRef.current) { copaRef.current = somar(copaRef.current, linhas.map((l) => l.nome)); setCopa(copaRef.current); } };
   const gasRef = useRef<HTMLDivElement>(null), fogoRef = useRef<HTMLButtonElement>(null), palcoRef = useRef<HTMLDivElement>(null);
   // Mouse: a posição na tela é a posição na pista. Vale até alguém usar as setas.
@@ -122,19 +124,21 @@ export function Perseguicao() {
   const recadoRef = useRef<HTMLParagraphElement>(null), toqueRef = useRef(0); toqueRef.current = toque;
   // De dentro da viatura, na visão de quem dirige, ou de fora.
   const [dentro, setDentro] = useState(lerDentro), dentroRef = useRef(dentro); dentroRef.current = dentro;
+  const [carroEscolhido, setCarro] = useState(lerCarro);
   // Aceleração automática (só dirigir) ou manual (segurar para acelerar).
-  const [manual, setManual] = useState(lerManual), manualRef = useRef(manual); manualRef.current = manual;
+  const [manual, setManual] = useState(lerManual), manualRef = useRef(manual);
   const trocarManual = useRef((_: boolean) => {});
-  trocarManual.current = (v) => { setManual(v); manualRef.current = v; comando.current = { ...comando.current, gas: false, nitro: false, freio: false }; try { localStorage.setItem(KEY_ACELERA, v ? 'manual' : 'automatica'); } catch { /* vale até fechar */ } };
+  trocarManual.current = (v) => { if (maoNaMarcha) return; setManual(v); manualRef.current = v; comando.current = { ...comando.current, gas: false, nitro: false, freio: false }; try { localStorage.setItem(KEY_ACELERA, v ? 'manual' : 'automatica'); } catch { /* vale até fechar */ } };
   // Câmbio automático ou manual: no manual, quem dirige sobe e reduz as marchas pelo giro do motor.
   const [cambio, setCambio] = useState(lerCambio), cambioRef = useRef(cambio); cambioRef.current = cambio;
   const trocarCambio = useRef((_: boolean) => {}), marchaRef = useRef((_: 1 | -1) => {});
-  trocarCambio.current = (v) => { setCambio(v); cambioRef.current = v; try { localStorage.setItem(KEY_CAMBIO, v ? 'manual' : 'automatico'); } catch { /* vale até fechar */ } };
+  // Marcha na mão pede pé no acelerador: sem acelerar, o veículo fica parado. Só no automático ele anda sozinho.
+  const maoNaMarcha = cambio && caixaDe(corrida ? (motos ? MOTOS : CARROS)[classe].id : VEICULOS[carroEscolhido].id).marchas > 1, gasNaMao = manual || maoNaMarcha; manualRef.current = gasNaMao;
+  trocarCambio.current = (v) => { setCambio(v); cambioRef.current = v; comando.current = { ...comando.current, gas: false, nitro: false }; try { localStorage.setItem(KEY_CAMBIO, v ? 'manual' : 'automatico'); } catch { /* vale até fechar */ } };
   const trocarVisao = useRef(() => {});
   trocarVisao.current = () => { setDentro(!dentro); try { localStorage.setItem(KEY_VISAO, dentro ? 'fora' : 'dentro'); } catch { /* vale até fechar */ } };
   const trocarSirene = useRef(() => {});
   trocarSirene.current = () => { const n = (toque + 1) % 3; setToque(n); acao.current.sirene(n); };
-  const [carroEscolhido, setCarro] = useState(lerCarro);
   const escolher = (i: number) => { setCarro(i); try { localStorage.setItem(KEY_CARRO, VEICULOS[i].id); } catch { /* vale até fechar */ } };
   const comecar = (k: number, segue = false) => { if (!segue) { copaRef.current = corrida && emCopa ? novaCopa() : null; setCopa(copaRef.current); } comando.current = { ...SOLTO }; setFim(null); setPronto(false); setToque(0); setLigada(!corrida); setCircuito(k); mouse.current = { on: false, x: 0, turboAte: 0 }; setFase(k); setRun((r) => r + 1); };
 
@@ -145,7 +149,7 @@ export function Perseguicao() {
     let palco: ReturnType<typeof criarPalco>;
     try { palco = criarPalco(cv); } catch { setErro(true); return; }
     const { r, cena, camera } = palco;
-    const mundo = montarMundo(cena, r, { cena: m.cena, chao: prova?.tema === 'trilha' ? 'terra' : 'asfalto', meia: MEIA, lados: m.lados, rodovia: !corrida, autodromo: prova?.tema === 'gp', tema: prova?.tema, brasil: prova?.brasil, prova: prova?.unidade.toUpperCase(), nome: m.unidade.replace('CS ', '') }), { cn, escuro } = mundo;
+    const mundo = montarMundo(cena, r, { cena: m.cena, chao: prova?.tema === 'trilha' ? 'terra' : 'asfalto', meia: MEIA, lados: m.lados, rodovia: !corrida, autodromo: prova?.tema === 'gp', tema: prova?.tema, brasil: prova?.brasil, prova: prova?.unidade.toUpperCase(), nome: m.unidade.replace('CS ', ''), cidade: m.cidade }), { cn, escuro } = mundo;
     const semReflexo = reflexos(r, cena, escuro ? 0.42 : 0.62), cabine = duas ? null : criarCabine(cr0 ? 'corrida' : (ve.id as (typeof VEICULOS)[0 | 1 | 2]['id']), escuro, !!cn.chuva, m.unidade, cr0?.cores[pintura].hex); if (cabine) { cabine.cena.environment = cena.environment; cabine.cena.environmentIntensity = escuro ? 0.16 : 0.45; }
     const motor = criarMotor(ve.id);
     type Rodante = Omit<Carro, 'rodas'> & { rodas: { e: T.Object3D; w: T.Object3D; frente: boolean }[]; quem?: T.Mesh | null; painel?: ((k: Leitura) => void) | null; chutar?: (lado: number) => void; postura?: Postura; pender?: (lado: number, baixo: number) => void; corrente?: { anda: (d: number, raio: number) => void } | null };
@@ -163,7 +167,7 @@ export function Perseguicao() {
     const vf = fugitivoDa(fase);
     const minha = comp ? ({ moto: motos, q: comp, cor: pintura } as Escolha) : null, daVez = transitoDe(fase), tracadoMapa = corrida ? mapa(fase) : [];
     void Promise.all([
-      minha ? carregarMeu(minha) : duas ? carregarMoto('policia', [{ tinta: 0x24406e }], [{ corpo: 'agente', capacete: 0xf1f3f5 }]) : carregarCarro(ve.id as Modelo, undefined, ['1']),
+      minha ? carregarMeu(minha, false, nomes[0] === 'Você' ? undefined : nomes[0]) : duas ? carregarMoto('policia', [{ tinta: 0x24406e }], [{ corpo: 'agente', capacete: 0xf1f3f5 }]) : carregarCarro(ve.id as Modelo, undefined, ['1']),
       minha ? carregarRivais(minha) as Promise<Rodante[]> : null,
       corrida ? null : Promise.all([carregarCarro('serie3', [[0.42, 0.02, 0.02], ...TINTAS.serie3]), carregarCarro('popular', TINTAS.popular), carregarCarro(daVez.pequeno, TINTAS[daVez.pequeno]), carregarCarro(daVez.maior, TINTAS[daVez.maior]), carregarCarro(daVez.pesado, TINTAS[daVez.pesado])]),
       alvoMoto ? carregarMoto('naked', [{ tinta: 0xe8b400 }], [{ corpo: vf.m ? 'camisa' : 'moletom', capacete: 0x0e0f12, cores: vf.c }]) : null,
@@ -247,12 +251,12 @@ export function Perseguicao() {
       else if (k === ' ' || k === 'shift') comando.current.nitro = v;
       else if (k === 'arrowdown' || k === 's') comando.current.freio = v;
       else if (k === 'h' || k === 'b') { if (v && !e.repeat) acao.current.buzina(); }
-      else if (k === 'e') { if (v && !e.repeat) acao.current.alternar(); }
       else if (cambioRef.current && (k === 'x' || (corrida && k === 'e') || k === 'pageup')) { if (v && !e.repeat) marchaRef.current(1); }
       else if (cambioRef.current && (k === 'z' || (corrida && k === 'q') || k === 'pagedown')) { if (v && !e.repeat) marchaRef.current(-1); }
-      else if (k === 'g') { if (v && !e.repeat) { trocarCambio.current(!cambioRef.current); dizer(cambioRef.current ? 'Câmbio manual: Z reduz, X sobe' : 'Câmbio automático'); } }
+      else if (k === 'g') { if (v && !e.repeat) { trocarCambio.current(!cambioRef.current); dizer(cambioRef.current ? 'Câmbio manual: Z reduz, X sobe, você acelera' : 'Câmbio automático'); } }
+      else if (k === 'e') { if (v && !e.repeat) acao.current.alternar(); }
       else if (k === 'f' || k === 'x' || k === 'control') { if (v && !e.repeat) acao.current.foguete(); }
-      else if (k === 'm') { if (v && !e.repeat) { trocarManual.current(!manualRef.current); dizer(manualRef.current ? 'Aceleração manual: segure para acelerar' : 'Aceleração automática'); } }
+      else if (k === 'm') { if (v && !e.repeat) { trocarManual.current(!manualRef.current); dizer(cambioRef.current && cx.marchas > 1 ? 'No câmbio manual, quem acelera é você' : !manualRef.current ? 'Aceleração manual: segure para acelerar' : 'Aceleração automática'); } }
       else if (k === 'c' || k === 'v') { if (v && !e.repeat) trocarVisao.current(); }
       else if (k === 'q') { if (v && !e.repeat) trocarSirene.current(); }
       else return;
@@ -266,8 +270,8 @@ export function Perseguicao() {
     // Mouse: mover dirige, botão esquerdo dispara (ou solta o turbo na corrida), direito freia, roda dá um empurrão de turbo.
     const palcoEl = palcoRef.current!, naTela = (e: Event) => !(e.target as Element).closest('button, .pg-over');
     const mexe = (e: PointerEvent) => { if (e.pointerType !== 'mouse') return; const b = palcoEl.getBoundingClientRect(), nx = Math.max(-1, Math.min(1, ((e.clientX - b.left) / b.width) * 2 - 1)); if (!mouse.current.on && Math.abs(e.movementX) + Math.abs(e.movementY) < 2) return; mouse.current.on = naTela(e); mouse.current.x = nx; };
-    const aperta = (e: PointerEvent) => { if (e.pointerType !== 'mouse' || !naTela(e)) return; e.preventDefault(); if (e.button === 2) comando.current.freio = true; else if (e.button === 0) { if (corrida && !motos) comando.current.nitro = true; else acao.current.foguete(); } };
-    const larga = (e: PointerEvent) => { if (e.pointerType !== 'mouse') return; if (e.button === 2) comando.current.freio = false; else if (e.button === 0 && corrida) comando.current.nitro = false; };
+    const aperta = (e: PointerEvent) => { if (e.pointerType !== 'mouse' || !naTela(e)) return; e.preventDefault(); if (e.button === 2) comando.current.freio = true; else if (e.button === 0) { if (corrida && !motos) comando.current[manualRef.current ? 'gas' : 'nitro'] = true; else acao.current.foguete(); } };
+    const larga = (e: PointerEvent) => { if (e.pointerType !== 'mouse') return; if (e.button === 2) comando.current.freio = false; else if (e.button === 0 && corrida) comando.current.nitro = comando.current.gas = false; };
     const roda = (e: WheelEvent) => { e.preventDefault(); if (cambioRef.current && cx.marchas > 1) { const agora = performance.now(); if (agora > rodaT && Math.abs(e.deltaY) > 3) { rodaT = agora + 180; marchaRef.current(e.deltaY < 0 ? 1 : -1); } return; } if (e.deltaY < 0) mouse.current.turboAte = performance.now() + 700; else mouse.current.turboAte = 0; }, menu = (e: Event) => e.preventDefault(), saiu = () => { mouse.current.on = false; };
     palcoEl.addEventListener('pointermove', mexe); palcoEl.addEventListener('pointerdown', aperta); window.addEventListener('pointerup', larga); palcoEl.addEventListener('wheel', roda, { passive: false }); palcoEl.addEventListener('contextmenu', menu); palcoEl.addEventListener('pointerleave', saiu);
 
@@ -303,7 +307,7 @@ export function Perseguicao() {
     };
     /** Bandeirada: guarda a posição e a melhor volta e mostra a tabela. */
     const bandeirada = () => {
-      acabou = true; motor.parar(); const linhas = tabela(rivais, tempo, fimS), pos = 1 + linhas.findIndex((l) => l.eu), antes = lerMarcas(chaveMarcas(modo, classe)), velha = antes[fase], recorde = !velha || melhorVolta < velha.volta;
+      acabou = true; motor.parar(); const linhas = tabela(rivais, tempo, fimS, [{ nome: nomes[0], tempo }]), pos = 1 + linhas.findIndex((l) => l.eu), antes = lerMarcas(chaveMarcas(modo, classe)), velha = antes[fase], recorde = !velha || melhorVolta < velha.volta;
       const novas = Array.from({ length: PROVAS.length }, (_, i) => antes[i] ?? null); novas[fase] = { pos: Math.min(pos, velha?.pos ?? 6), volta: recorde ? melhorVolta : velha!.volta }; setMarcas(novas); try { localStorage.setItem(chaveMarcas(modo, classe), JSON.stringify(novas)); } catch { /* vale até fechar */ }
       fecharCorrida(linhas); play(pos <= 3 ? 'win' : 'lose'); setFim({ venceu: pos <= 3, estrelas: Math.max(0, 4 - pos), motivo: `${pos}º lugar, ${PONTOS[pos - 1]} pontos.${duelo?.derrubados ? ` ${duelo.derrubados} derrubado${duelo.derrubados > 1 ? 's' : ''}.` : ''}`, corrida: { linhas, volta: melhorVolta, recorde } });
     };
@@ -341,7 +345,7 @@ export function Perseguicao() {
       if (largada > 0) {
         largada -= dt; const n = Math.ceil(largada);
         if (n < contagem) { contagem = n; motor.bip(n <= 0); }
-        cx.parado(0.2 + Math.abs(Math.sin(largada * 7)) * 0.3); motor.atualizar(0.12 + Math.max(0, Math.sin(largada * 7)) * 0.1, false, 0, 0, cx); if (largada <= 0) vel = (cambioRef.current && cx.marchas > 1 ? 8 : 14) * esc; return;
+        cx.parado(0.2 + Math.abs(Math.sin(largada * 7)) * 0.3); motor.atualizar(0.12 + Math.max(0, Math.sin(largada * 7)) * 0.1, false, 0, 0, cx); if (largada <= 0) { vel = manualRef.current ? 0 : 14 * esc; if (manualRef.current && !comando.current.gas) dizer(AVISE_GAS, 'alerta'); } return;
       }
       semBuzina -= dt; protege -= dt; tremor = Math.max(0, tremor - dt);
       if (recado > 0) { recado -= dt; if (recado <= 0 && recadoRef.current) recadoRef.current.dataset.on = 'false'; }
@@ -375,6 +379,7 @@ export function Perseguicao() {
       if (naMao && !caido && vel > cx.limite) vel += (cx.limite - vel) * Math.min(1, dt * 3);
       if (cx.corta) { corteT -= dt; if (corteT <= 0) { corteT = 0.13 + Math.random() * 0.1; estouro = 0.07; motor.estalo(0.55); } } estouro = Math.max(0, estouro - dt);
       // No manual, sem acelerador o motor segura o carro, e o freio leva até parar.
+      if (solto && !caido && vel < 2 && recado <= 0) dizer(AVISE_GAS, 'alerta');
       if (solto && !deriva) vel = Math.max(0, vel - (c.freio ? 17 : 2.4 + vel * 0.06) * dt);
       // Tombo: a moto escorrega até parar, quem pilota levanta e volta com um instante de proteção.
       if (caido) { vel = Math.max(0, v0 - 17 * dt); leme = 0; duelo!.tombo += dt; if (Math.abs(x) < 6) x += duelo!.ladoTombo * vel * 0.12 * dt; if (vel > 3 && Math.random() < dt * 30) faisca(-duelo!.ladoTombo, 3); if (duelo!.tombo >= LEVANTA) { duelo!.tombo = 0; duelo!.equil = 1; duelo!.imune = 3; protege = 2; vel = 9 * esc; dizer('De volta à corrida', 'bom'); } }
@@ -553,7 +558,7 @@ export function Perseguicao() {
       if (combate) { por('fase', `Fase ${combate.etapa} de 3`); por('meta', combate.etapa === 1 ? 'Chegue a menos de 50 m' : combate.etapa === 2 ? `Acerte ${combate.resta} foguete${combate.resta > 1 ? 's' : ''}` : 'Prenda: cole nele ou acerte mais um'); if (partes.defesa) { const p = combate.etapa === 3 ? 0 : combate.resta / combate.defesa; partes.defesa.style.transform = `scaleX(${p})`; } const bt = fogoRef.current; if (bt) { bt.dataset.on = String(combate.municao >= 1); bt.style.setProperty('--carga', String(combate.municao >= MUNICAO ? 1 : combate.municao % 1)); const n = bt.querySelector('b')!, s = String(Math.floor(combate.municao)); if (n.textContent !== s) n.textContent = s; } }
       else { const { volta, parte } = naVolta(andou, voltas), pos = posicao(rivais, andou); por('pos', String(pos)); por('volta', String(volta)); por('melhor', melhorVolta ? cronometro(melhorVolta) : '–');
         const noMapa = (k: string, u: number) => { const e = partes[k]; if (!e) return; const n = tracadoMapa.length, i = Math.floor(u * n) % n, [a, b] = tracadoMapa[i], [c, d] = tracadoMapa[(i + 1) % n], w = (u * n) % 1; e.setAttribute('transform', `translate(${(a + (c - a) * w).toFixed(2)} ${(b + (d - b) * w).toFixed(2)})`); }; noMapa('eu', parte); rivais.forEach((o, i) => noMapa(`r${i}`, naVolta(o.s, voltas).parte));
-        if (t - placar > 250) { placar = t; const seg = (q?: Rival) => (q ? Math.abs(q.s - andou) / Math.max(12, vel) : 0), af = [...rivais].sort((a, b) => a.s - b.s), fr = af.find((q) => q.s > andou), tr = af.filter((q) => q.s <= andou).pop(); por('vao', fr ? `+${seg(fr).toFixed(1)} s` : `−${seg(tr).toFixed(1)} s`); if (partes.vao) partes.vao.dataset.lider = String(!fr); const linhas = [...rivais.map((o, i) => ({ nome: o.nome, s: o.s, css: EQUIPES[i].css })), { nome: 'Você', s: andou, css: '#ffc93c' }].sort((a, b) => b.s - a.s); linhas.forEach((l, i) => { const e = partes[`l${i}`]; if (!e) return; const d = (l.s - andou) / Math.max(12, vel); e.dataset.eu = String(l.nome === 'Você'); e.dataset.perto = String(Math.abs(i - linhas.findIndex((q) => q.nome === 'Você')) < 2); e.style.setProperty('--cor', l.css); const txt = `${i + 1} ${l.nome}|${l.nome === 'Você' ? '' : `${d > 0 ? '−' : '+'}${Math.abs(d).toFixed(1)}`}`; if (e.dataset.t !== txt) { e.dataset.t = txt; const [a, b] = txt.split('|'); e.children[0].textContent = a; e.children[1].textContent = b; } }); } }
+        if (t - placar > 250) { placar = t; const seg = (q?: Rival) => (q ? Math.abs(q.s - andou) / Math.max(12, vel) : 0), af = [...rivais].sort((a, b) => a.s - b.s), fr = af.find((q) => q.s > andou), tr = af.filter((q) => q.s <= andou).pop(); por('vao', fr ? `+${seg(fr).toFixed(1)} s` : `−${seg(tr).toFixed(1)} s`); if (partes.vao) partes.vao.dataset.lider = String(!fr); const linhas = [...rivais.map((o, i) => ({ nome: o.nome, s: o.s, css: EQUIPES[i].css })), { nome: nomes[0], s: andou, css: '#ffc93c' }].sort((a, b) => b.s - a.s); linhas.forEach((l, i) => { const e = partes[`l${i}`]; if (!e) return; const d = (l.s - andou) / Math.max(12, vel); e.dataset.eu = String(l.nome === nomes[0]); e.dataset.perto = String(Math.abs(i - linhas.findIndex((q) => q.nome === nomes[0])) < 2); e.style.setProperty('--cor', l.css); const txt = `${i + 1} ${l.nome}|${l.nome === nomes[0] ? '' : `${d > 0 ? '−' : '+'}${Math.abs(d).toFixed(1)}`}`; if (e.dataset.t !== txt) { e.dataset.t = txt; const [a, b] = txt.split('|'); e.children[0].textContent = a; e.children[1].textContent = b; } }); } }
       if (partes.forca) { partes.forca.style.transform = `scaleX(${vida / 100})`; partes.forca.dataset.pouco = String(vida < 70); }
       if (duelo) { if (partes.equil) { partes.equil.style.transform = `scaleX(${duelo.equil})`; partes.equil.dataset.pouco = String(duelo.equil < 0.5); } const bt = fogoRef.current; if (bt) { bt.dataset.on = String(duelo.recarga <= 0 && !duelo.tombo); bt.dataset.perto = String(!!duelo.vizinho(rivais, x)); } }
       if (duas && naCabine) eu?.painel?.({ mil: cx.mil, vel: kmh, giro: rpm, marcha: vai ? mc : 0, tanque: nitro, metros: andou, aviso: corrida ? `${posicao(rivais, andou)}º` : `${Math.round(vida)}%`, turbo, freio: freia });
@@ -561,7 +566,7 @@ export function Perseguicao() {
       if (partes.troca) {
         const naMao = cambioRef.current && cx.marchas > 1, sinal = !vai || fimCena ? '' : cx.corta ? 'corte' : cx.dica > 0 ? 'suba' : cx.dica < 0 ? 'reduza' : '', q = partes.troca;
         if (q.dataset.sinal !== sinal) { q.dataset.sinal = sinal; if (palcoRef.current) palcoRef.current.dataset.dica = sinal === 'corte' ? 'suba' : sinal; }
-        por('mc', !vai ? 'N' : cx.marchas < 2 ? 'D' : `${mc}ª`); por('rpm', `${(Math.round((rpm * cx.mil * 1000) / 100) * 100).toLocaleString('pt-BR')} rpm`); por('dica', sinal === 'corte' ? 'No limite: suba' : sinal === 'suba' ? 'Suba a marcha' : sinal === 'reduza' ? 'Reduza a marcha' : cx.marchas < 2 ? 'Tração direta' : naMao ? 'Câmbio manual' : 'Automático');
+        por('mc', !vai ? 'N' : cx.marchas < 2 ? 'D' : `${mc}ª`); por('rpm', `${(Math.round((rpm * cx.mil * 1000) / 100) * 100).toLocaleString('pt-BR')} rpm`); por('dica', sinal === 'corte' ? 'No limite: suba' : sinal === 'suba' ? 'Suba a marcha' : sinal === 'reduza' ? 'Reduza a marcha' : cx.marchas < 2 ? 'Tração direta' : naMao ? 'Z reduz, X sobe' : 'Automático');
         partes.leds.style.clipPath = `inset(0 ${(100 - Math.ceil(rpm * 14) / 14 * 100).toFixed(1)}% 0 0)`;
       }
       if (partes.agulha) { partes.agulha.style.transform = `rotate(${-120 + rpm * 240}deg)`; partes.agulha.parentElement!.dataset.alto = String(rpm > 0.86); } if (partes.nitro) partes.nitro.style.transform = `scaleX(${nitro})`; if (partes.vida) partes.vida.style.transform = `scaleX(${vida / 100})`;
@@ -594,9 +599,10 @@ export function Perseguicao() {
   const Estrelas = ({ n, size = 16 }: { n: number; size?: number }) => <span className="pg-stars" aria-label={`${n} de 3 estrelas`}>{[0, 1, 2].map((i) => <Star key={i} size={size} data-on={i < n} />)}</span>;
 
   // Jogador 2 escolhe entre os veículos da mesma categoria, sem repetir o do jogador 1.
-  const comps = motos ? MOTOS : CARROS, doGrupo = (corrida ? comps.filter((q) => q.categoria === comps[classe].categoria) : []), opcoes2 = doGrupo.flatMap((q) => q.cores.map((c, cor) => ({ id: q.id, nome: q.nome, cor, tom: c.nome, i: comps.findIndex((k) => k.id === q.id) }))).filter((q) => q.i !== classe || q.cor !== pintura);
+  const comps = motos ? MOTOS : CARROS, doGrupo = (corrida ? comps.filter((q) => q.categoria === comps[classe].categoria) : []), opcoes2 = doGrupo.flatMap((q) => q.cores.map((c, cor) => ({ id: q.id, nome: q.nome, cor, tom: c.nome, i: comps.findIndex((k) => k.id === q.id) }))).filter((q) => q.i !== classe || q.cor !== pintura), seg = opcoes2.find((q) => q.i === escolha2.i && q.cor === escolha2.cor) ?? opcoes2.find((q) => q.i === escolha2.i) ?? opcoes2[0];
+  const campoNome = (i: 0 | 1) => <label className="gg-nome"><span>{corrida && dupla ? `Nome do jogador ${i + 1}` : 'Seu nome'}</span><input type="text" value={digitado[i]} maxLength={MAX_NOME} placeholder={corrida && dupla ? `Jogador ${i + 1}` : 'Escreva aqui'} autoComplete="off" spellCheck={false} onChange={(e) => { const v = [...digitado] as [string, string]; v[i] = e.target.value; setDigitado(v); guardarNomes(v); }} /></label>;
   if (fase === null) {
-    const lista = corrida ? PROVAS : MISSOES, m = lista[circuito], frota: { id: string; nome: string; dica: string; src: string; giro: number; nitro: number }[] = corrida ? comps.map((q, i) => ({ ...q, src: fotoDe(q.id, i === classe ? pintura : 0) })) : [...VEICULOS], qual = corrida ? classe : carroEscolhido, v = frota[qual], trocar = corrida ? trocarClasse : escolher, pontos = marcas.reduce((t, q) => t + (q ? PONTOS[q.pos - 1] : 0), 0);
+    const lista = corrida ? PROVAS : MISSOES, m = lista[circuito], frota: { id: string; nome: string; dica: string; src: string; giro: number; nitro: number; max: number }[] = corrida ? comps.map((q, i) => ({ ...q, src: fotoDe(q.id, i === classe ? pintura : 0) })) : [...VEICULOS], qual = corrida ? classe : carroEscolhido, v = frota[qual], dois = corrida && dupla, doSegundo = dois && vez === 1, trocar = doSegundo ? (i: number) => setEscolha2({ i, cor: 0 }) : corrida ? trocarClasse : escolher, passar = (n: number) => trocar((qual + n + frota.length) % frota.length), pontos = marcas.reduce((t, q) => t + (q ? PONTOS[q.pos - 1] : 0), 0);
     const faixa = (n: number, de: number, ate: number) => Math.round(28 + ((n - de) / (ate - de)) * 72);
     const dados: [string, number, string?][] = [['Velocidade', corrida ? faixa(comps[classe].max, 0, 330) : faixa(VEICULOS[carroEscolhido].max, 60, 215), `${corrida ? comps[classe].max : VEICULOS[carroEscolhido].max} km/h`], ['Curva', faixa(v.giro, 0.75, 1.2)], ['Turbo', faixa(v.nitro, 0.6, 1.45)]];
     return (
@@ -612,18 +618,30 @@ export function Perseguicao() {
 
         <section className="gg-palco" aria-label="Veículo escolhido">
           <img key={`${modo}${circuito}`} className="gg-fundo" src={corrida ? paisagem(circuito) : CENARIOS[m.cena].fundo} alt="" />
-          <header><small>{corrida ? m.nome : TEMPO[m.cena]}</small><h2>{m.unidade}</h2><p>{corrida ? `${emCopa ? `Copa de ${CORRIDAS} corridas, ` : ''}${voltas} voltas, ${dupla ? 'dois jogadores e cinco rivais' : 'cinco rivais'}` : `${m.nome}. Alvo: ${alvoDa(circuito).nome.slice(2)}`}</p></header>
+          <header><small>{corrida ? m.nome : TEMPO[m.cena]}, {m.cidade}</small><h2>{m.unidade}</h2><p>{corrida ? `${emCopa ? `Copa de ${CORRIDAS} corridas, ` : ''}${voltas} voltas, ${dupla ? 'dois jogadores e cinco rivais' : 'cinco rivais'}` : `${m.nome}. Alvo: ${alvoDa(circuito).nome.slice(2)}`}</p></header>
+          {dois ? <div className="gg-par">{([[0, comps[classe], pintura], [1, comps[seg.i], seg.cor]] as const).map(([i, q, cor]) => (
+            <section key={i} data-on={vez === i} data-j={i + 1} aria-label={nomes[i]}>
+              <img key={`${q.id}${cor}`} src={fotoDe(q.id, cor)} alt={`${q.nome}, ${q.cores[cor].nome}`} />
+              <label className="gg-vez" data-on={vez === i}><input type="radio" name="vez" checked={vez === i} onChange={() => setVez(i)} />{vez === i ? 'Escolhendo agora' : 'Trocar veículo'}</label>
+              <div className="gg-meu">
+                {campoNome(i)}
+                <p><b>{q.nome}</b><small>{q.max} km/h. {i ? 'A, D, W, S' : 'Setas'}</small></p>
+                <fieldset className="gg-cores"><legend className="sr-only">Cor</legend>{q.cores.map((c, n) => { const ocupada = i === 1 && q.id === comps[classe].id && n === pintura; return <label key={c.nome} data-on={n === cor} data-off={ocupada} title={ocupada ? `${c.nome}, já escolhida` : c.nome}><input type="radio" name={`pintura${i}`} disabled={ocupada} checked={n === cor} onChange={() => (i ? setEscolha2({ i: seg.i, cor: n }) : setPintura(n))} /><i style={{ background: `#${c.hex.toString(16).padStart(6, '0')}` }} /><span className="sr-only">{c.nome}</span></label>; })}</fieldset>
+              </div>
+            </section>))}</div> : <>
           <div className="gg-carro" key={v.src}><img src={v.src} alt={v.nome} /></div>
+          <button type="button" className="gg-passa" data-lado="-1" aria-label="Veículo anterior" onClick={() => passar(-1)}><ChevronLeft size={26} /></button><button type="button" className="gg-passa" data-lado="1" aria-label="Próximo veículo" onClick={() => passar(1)}><ChevronRight size={26} /></button>
           <div className="gg-ficha">
+            {corrida && campoNome(0)}
             <div><b>{v.nome}</b><small>{v.dica}{corrida ? `. Categoria: ${comps[classe].categoria}` : ''}</small></div>
             {corrida && <fieldset className="gg-cores"><legend className="sr-only">Cor</legend>{comps[classe].cores.map((q, i) => <label key={q.nome} data-on={i === pintura} title={q.nome}><input type="radio" name="pintura" checked={i === pintura} onChange={() => setPintura(i)} /><i style={{ background: `#${q.hex.toString(16).padStart(6, '0')}` }} /><span className="sr-only">{q.nome}</span></label>)}</fieldset>}
             <dl>{dados.map(([nome, n, valor]) => <div key={nome}><dt>{valor ?? nome}{valor && <span className="sr-only"> de velocidade máxima</span>}</dt><dd><i style={{ transform: `scaleX(${n / 100})` }} /><span className="sr-only">{n} de 100</span></dd></div>)}</dl>
-          </div>
+          </div></>}
         </section>
 
         <fieldset className="gg-frota">
           <legend className="sr-only">{motos ? 'Escolha a moto ou a bicicleta' : corrida ? 'Escolha o carro' : 'Escolha a viatura'}</legend>
-          {frota.map((q, i) => <label key={q.id} data-on={i === qual}><input type="radio" name="veiculo" checked={i === qual} onChange={() => trocar(i)} /><img src={q.src} alt="" /><b>{q.nome}</b></label>)}
+          {frota.map((q, i) => { const fora = doSegundo && comps[i].categoria !== comps[classe].categoria, meu = doSegundo ? i === seg.i : i === qual; return <label key={q.id} data-on={meu} data-off={fora} title={fora ? `Outra categoria: ${nomes[0]} corre na ${comps[classe].categoria}` : q.dica}><input type="radio" name="veiculo" disabled={fora} checked={meu} onChange={() => trocar(i)} /><img src={q.src} alt="" /><b>{q.nome}</b><small>{q.max} km/h</small></label>; })}
         </fieldset>
 
         <fieldset className="gg-pistas">
@@ -642,8 +660,8 @@ export function Perseguicao() {
             <fieldset><legend>Jogadores</legend><div>{([[false, '1'], [true, '2']] as const).map(([n, nome]) => <label key={nome} data-on={dupla === n}><input type="radio" name="jogadores" checked={dupla === n} onChange={() => setDupla(n)} />{nome}</label>)}</div></fieldset>
             <fieldset><legend>Competição</legend><div>{([[false, 'Corrida'], [true, 'Copa']] as const).map(([n, nome]) => <label key={nome} data-on={emCopa === n}><input type="radio" name="copa" checked={emCopa === n} onChange={() => setEmCopa(n)} />{nome}</label>)}</div></fieldset>
           </>}
-          {corrida && dupla ? <fieldset className="gg-dois"><legend>{motos ? 'Moto do jogador 2' : 'Carro do jogador 2'}</legend><div>{opcoes2.map((q, i) => <label key={`${q.id}${q.cor}`} data-on={i === parceiro} title={`${q.nome}, ${q.tom}`}><input type="radio" name="jogador2" checked={i === parceiro} onChange={() => setParceiro(i)} /><img src={fotoDe(q.id, q.cor)} alt={`${q.nome}, ${q.tom}`} /></label>)}</div></fieldset> : <>
-          <fieldset><legend>Aceleração</legend><div>{([[false, 'Auto'], [true, 'Manual']] as const).map(([n, nome]) => <label key={nome} data-on={manual === n}><input type="radio" name="aceleracao" checked={manual === n} onChange={() => trocarManual.current(n)} />{nome}</label>)}</div></fieldset>
+          {dois ? <p className="gg-nota">Com dois jogadores, os veículos aceleram e trocam de marcha sozinhos.</p> : <>
+          <fieldset disabled={maoNaMarcha}><legend>Aceleração</legend><div>{([[false, 'Auto'], [true, 'Manual']] as const).map(([n, nome]) => <label key={nome} data-on={gasNaMao === n}><input type="radio" name="aceleracao" checked={gasNaMao === n} onChange={() => trocarManual.current(n)} />{nome}</label>)}</div></fieldset>
           <fieldset disabled={caixaDe(v.id).marchas < 2}><legend>{caixaDe(v.id).marchas < 2 ? 'Câmbio: sem marcha' : `Câmbio de ${caixaDe(v.id).marchas} marchas`}</legend><div>{([[false, 'Auto'], [true, 'Manual']] as const).map(([n, nome]) => <label key={nome} data-on={cambio === n}><input type="radio" name="cambio" checked={cambio === n} onChange={() => trocarCambio.current(n)} />{nome}</label>)}</div></fieldset></>}
         </div>
         <button type="button" className="gg-ir" onClick={() => comecar(circuito)}>{corrida ? <Flag size={22} aria-hidden /> : <Siren size={22} aria-hidden />}{corrida ? (emCopa ? 'Começar a copa' : 'Correr') : 'Iniciar perseguição'}</button>
@@ -655,9 +673,9 @@ export function Perseguicao() {
           <ul><li><b>Derrapagem</b><span>Vire segurando o freio. Ao soltar, o veículo sai embalado e ganha turbo.</span></li>{!corrida && <li><b>Finas</b><span>Passe rente aos carros, um atrás do outro: cada fina seguida rende mais turbo.</span></li>}</ul>
           <ul>
             {corrida && <li><b>Dois jogadores</b><span>Jogador 1: setas viram, cima dá turbo, baixo freia{motos ? ', Enter empurra' : ''}. Jogador 2: A e D viram, W dá turbo, S freia{motos ? ', F empurra' : ''}. Os dois aceleram sozinhos.</span></li>}
-            <li><b>Mouse</b><span>Mova para dirigir. Botão esquerdo {motos ? 'empurra o rival' : corrida ? 'solta o turbo' : 'lança o foguete'}, direito freia, {cambio ? 'a roda troca as marchas' : 'roda para cima dá turbo'}.</span></li>
-            <li><b>Teclado</b><span>Setas ou A e D viram, {manual ? 'seta para cima acelera, Espaço solta o turbo' : 'Espaço solta o turbo'}, seta para baixo freia{motos ? ', F empurra o rival' : corrida ? '' : ', F lança o foguete, E liga a sirene'}, C muda a visão.</span></li>
-            {cambio && <li><b>Marchas</b><span>X sobe e Z reduz, ou a roda do mouse. No celular, os botões + e −. Suba quando a barra ficar vermelha: na hora certa rende turbo. Se esquecer no limite, a próxima marcha entra sozinha.</span></li>}
+            <li><b>Mouse</b><span>Mova para dirigir. Botão esquerdo {motos ? 'empurra o rival' : corrida ? gasNaMao ? 'acelera' : 'solta o turbo' : 'lança o foguete'}, direito freia, {cambio ? 'a roda troca as marchas' : 'roda para cima dá turbo'}.</span></li>
+            <li><b>Teclado</b><span>Setas ou A e D viram, {gasNaMao ? 'seta para cima acelera, Espaço solta o turbo' : 'Espaço solta o turbo'}, seta para baixo freia{motos ? ', F empurra o rival' : corrida ? '' : ', F lança o foguete, E liga a sirene'}, C muda a visão.</span></li>
+            {cambio && <li><b>Marchas</b><span>X sobe e Z reduz, ou a roda do mouse. No celular, os botões Subir e Reduzir. Sem acelerar, o veículo para. Suba quando a barra ficar vermelha: na hora certa rende turbo. Se esquecer no limite, a próxima marcha entra sozinha.</span></li>}
             <li><b>Celular</b><span>Deslize o polegar entre as setas da tela.</span></li>
           </ul>
         </div>
@@ -670,13 +688,13 @@ export function Perseguicao() {
     );
   }
 
-  const fechou = !!copa && acabouCopa(copa), tabelaCopa = copa && copa.corrida > 0 ? classificacao(copa) : [], humano = (n: string) => n === 'Você' || n.startsWith('Jogador');
+  const fechou = !!copa && acabouCopa(copa), tabelaCopa = copa && copa.corrida > 0 ? classificacao(copa) : [], humano = (n: string) => n === nomes[0] || (dupla && n === nomes[1]);
   const painelFim = fim && (
     <div className="pg-over" role="alertdialog" aria-label={corrida ? 'Fim da corrida' : 'Fim da missão'}>
       <div data-copa={tabelaCopa.length > 0}>
         {fim.venceu && !dupla && !fechou && <Estrelas n={fim.estrelas} size={40} />}
         {fechou && <Trophy size={44} className="pc-taca" aria-hidden />}
-        <h2>{fechou ? (humano(tabelaCopa[0].nome) ? (dupla ? `${tabelaCopa[0].nome} é campeão da copa` : 'Você é campeão da copa') : `${tabelaCopa[0].nome} levou a copa`) : fim.corrida ? (dupla ? `${fim.corrida.linhas.find((l) => l.eu)!.nome} ganhou o duelo` : fim.corrida.linhas[0].eu ? 'Vitória' : fim.venceu ? 'No pódio' : 'Fim da corrida') : fim.venceu ? 'Missão completa' : 'Fim da missão'}</h2>
+        <h2>{fechou ? (humano(tabelaCopa[0].nome) ? `${tabelaCopa[0].nome} venceu a copa` : `${tabelaCopa[0].nome} levou a copa`) : fim.corrida ? (dupla ? `${fim.corrida.linhas.find((l) => l.eu)!.nome} ganhou o duelo` : fim.corrida.linhas[0].eu ? (nomes[0] === 'Você' ? 'Vitória' : `Vitória de ${nomes[0]}`) : fim.venceu ? 'No pódio' : 'Fim da corrida') : fim.venceu ? 'Missão completa' : 'Fim da missão'}</h2>
         <p>{fim.motivo}</p>
         {fim.corrida && <div className="pc-placares">
           <ol className="pc-final">{fim.corrida.linhas.map((l, i) => <li key={l.nome} data-eu={l.eu}><b>{i + 1}º</b><span>{l.nome}</span><em>{cronometro(l.tempo)}</em></li>)}</ol>
@@ -690,8 +708,8 @@ export function Perseguicao() {
     </div>
   );
   if (corrida && dupla) {
-    const seg = opcoes2[Math.min(parceiro, opcoes2.length - 1)], um = { moto: motos, q: comps[classe], cor: pintura } as Escolha, dois = { moto: motos, q: comps[seg.i], cor: seg.cor } as Escolha;
-    return <CorridaDupla key={run} fase={fase} voltas={voltas} nivel={nivel} escolhas={[um, dois]} aoFim={(linhas, volta) => { fecharCorrida(linhas); const eu = linhas.filter((l) => l.eu); setFim({ venceu: linhas[0].eu, estrelas: 0, motivo: eu.map((l) => `${l.nome}: ${linhas.indexOf(l) + 1}º lugar`).join('. ') + '.', corrida: { linhas, volta, recorde: false } }); }}>{painelFim}</CorridaDupla>;
+    const um = { moto: motos, q: comps[classe], cor: pintura } as Escolha, dois = { moto: motos, q: comps[seg.i], cor: seg.cor } as Escolha;
+    return <CorridaDupla key={run} fase={fase} voltas={voltas} nivel={nivel} escolhas={[um, dois]} nomes={nomes} aoFim={(linhas, volta) => { fecharCorrida(linhas); const eu = linhas.filter((l) => l.eu); setFim({ venceu: linhas[0].eu, estrelas: 0, motivo: eu.map((l) => `${l.nome}: ${linhas.indexOf(l) + 1}º lugar`).join('. ') + '.', corrida: { linhas, volta, recorde: false } }); }}>{painelFim}</CorridaDupla>;
   }
 
   const caixa = caixaDe(corrida ? (motos ? MOTOS : CARROS)[classe].id : VEICULOS[carroEscolhido].id), escala = caixa.mil || 10, naMao = cambio && caixa.marchas > 1;
@@ -741,11 +759,11 @@ export function Perseguicao() {
           <div className="pg-leme" role="group" aria-label="Direção" onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); vira(e, true); }} onPointerMove={(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) vira(e, true); }} onPointerUp={(e) => vira(e, false)} onPointerCancel={(e) => vira(e, false)} onLostPointerCapture={(e) => vira(e, false)} onContextMenu={(e) => e.preventDefault()}>
             <button type="button" tabIndex={-1} aria-label="Virar para a esquerda"><ChevronLeft size={38} /></button><button type="button" tabIndex={-1} aria-label="Virar para a direita"><ChevronRight size={38} /></button>
           </div>
-          {naMao && <div className="pg-marcha" role="group" aria-label="Marchas">{([[1, 'Subir a marcha', Plus], [-1, 'Reduzir a marcha', Minus]] as const).map(([s, nome, Icone]) => <button key={s} type="button" data-s={s} aria-label={nome} onPointerDown={(e) => { e.preventDefault(); marchaRef.current(s); }} onClick={(e) => { if (e.detail === 0) marchaRef.current(s); }} onContextMenu={(e) => e.preventDefault()}><Icone size={30} /></button>)}</div>}
+          {naMao && <div className="pg-marcha" role="group" aria-label="Marchas">{([[1, 'Subir a marcha', Plus], [-1, 'Reduzir a marcha', Minus]] as const).map(([s, nome, Icone]) => <button key={s} type="button" data-s={s} aria-label={nome} onPointerDown={(e) => { e.preventDefault(); marchaRef.current(s); }} onClick={(e) => { if (e.detail === 0) marchaRef.current(s); }} onContextMenu={(e) => e.preventDefault()}><Icone size={26} /><small>{s > 0 ? 'Subir' : 'Reduzir'}<kbd>{s > 0 ? 'X' : 'Z'}</kbd></small></button>)}</div>}
           {!corrida && <button type="button" ref={fogoRef} className="pg-fogo" aria-label="Lançar foguete" onPointerDown={(e) => { e.preventDefault(); acao.current.foguete(); }} onClick={(e) => { if (e.detail === 0) acao.current.foguete(); }} onContextMenu={(e) => e.preventDefault()}><Rocket size={34} /><b>3</b></button>}
           {motos && <button type="button" ref={fogoRef} className="pg-fogo pg-chute" aria-label="Empurrar o rival ao lado" onPointerDown={(e) => { e.preventDefault(); acao.current.foguete(); }} onClick={(e) => { if (e.detail === 0) acao.current.foguete(); }} onContextMenu={(e) => e.preventDefault()}><Footprints size={34} /></button>}
           <div className="pg-mini">
-            <button type="button" aria-label={manual ? 'Aceleração manual. Trocar para automática' : 'Aceleração automática. Trocar para manual'} onPointerDown={(e) => { e.preventDefault(); trocarManual.current(!manual); }} onClick={(e) => { if (e.detail === 0) trocarManual.current(!manual); }} onContextMenu={(e) => e.preventDefault()}><Gauge size={21} /><small>{manual ? 'Gás mão' : 'Gás auto'}</small></button>
+            <button type="button" disabled={maoNaMarcha} aria-label={gasNaMao ? 'Aceleração manual. Trocar para automática' : 'Aceleração automática. Trocar para manual'} onPointerDown={(e) => { e.preventDefault(); trocarManual.current(!manual); }} onClick={(e) => { if (e.detail === 0) trocarManual.current(!manual); }} onContextMenu={(e) => e.preventDefault()}><Gauge size={21} /><small>{gasNaMao ? 'Gás mão' : 'Gás auto'}</small></button>
             {caixa.marchas > 1 && <button type="button" aria-label={cambio ? 'Câmbio manual. Trocar para automático' : 'Câmbio automático. Trocar para manual'} onPointerDown={(e) => { e.preventDefault(); trocarCambio.current(!cambio); }} onClick={(e) => { if (e.detail === 0) trocarCambio.current(!cambio); }} onContextMenu={(e) => e.preventDefault()}><Alavanca /><small>{cambio ? 'Câmbio M' : 'Câmbio A'}</small></button>}
             {<button type="button" aria-label={dentro ? 'Ver de fora' : 'Ver como quem dirige'} onPointerDown={(e) => { e.preventDefault(); trocarVisao.current(); }} onClick={(e) => { if (e.detail === 0) trocarVisao.current(); }} onContextMenu={(e) => e.preventDefault()}><Eye size={22} /><small>{dentro ? 'Dentro' : 'Fora'}</small></button>}
             <button type="button" aria-label="Buzinar" onPointerDown={() => acao.current.buzina()} onContextMenu={(e) => e.preventDefault()}><Megaphone size={22} /></button>
@@ -754,7 +772,7 @@ export function Perseguicao() {
             <button type="button" className="pc-sirene" aria-pressed={ligada} aria-label={ligada ? 'Desligar a sirene' : 'Ligar a sirene'} onPointerDown={(e) => { e.preventDefault(); acao.current.alternar(); }} onClick={(e) => { if (e.detail === 0) acao.current.alternar(); }} onContextMenu={(e) => e.preventDefault()}><Siren size={26} /><small>{ligada ? 'Ligada' : 'Desligada'}</small></button>
             </>}
           </div>
-          {manual && <button type="button" className="pg-gas" aria-label="Acelerar" {...segurar('gas')}><ChevronsUp size={34} /></button>}
+          {gasNaMao && <button type="button" className="pg-gas" aria-label="Acelerar" {...segurar('gas')}><ChevronsUp size={34} /></button>}
           <button type="button" className="pg-freio" aria-label="Freio" {...segurar('freio')}><OctagonMinus size={28} /></button>
           <button type="button" className="pg-nitro" aria-label="Turbo" {...segurar('nitro')}><Zap size={30} /></button>
         </div>

@@ -1,4 +1,4 @@
-import { DO_AUTOR, outdoor, QUANTOS } from './cartazes';
+import { DO_AUTOR, outdoor, placaCidade, QUANTOS } from './cartazes';
 import asfaltoImg from '@/assets/jogos3d/asfalto.webp';
 import terraImg from '@/assets/jogos3d/terra.webp';
 import gramaImg from '@/assets/jogos3d/grama.webp';
@@ -28,11 +28,13 @@ export interface Local {
   brasil?: boolean;
   /** Texto do portal e do telão. */
   prova?: string;
+  /** Cidade da placa de boas-vindas. */
+  cidade?: string;
   /** Nome da cidade nas placas. */
   nome?: string;
 }
 const LUZ = { noite: 0x9db8ff, cidade: 0xff9a7a, amanhecer: 0xffd9b0, rio: 0xffa65c, dia: 0xfff4dc, neblina: 0xe6e9f2, temporal: 0xd5dce6, estrelas: 0x9fb4ea, ramal: 0xffe2c2, luar: 0xb4c4ff } as const;
-const TRECHO = 120;
+const TRECHO = 120, PASSO_PLACA = 700;
 
 /** Constrói um lugar inteiro. O cenário anda em direção à câmera e se repete a cada trecho. */
 export function montarMundo(cena: T.Scene, r: T.WebGLRenderer, L: Local) {
@@ -126,7 +128,7 @@ export function montarMundo(cena: T.Scene, r: T.WebGLRenderer, L: Local) {
     // Mureta com propaganda da casa.
     for (const [x, ry, n0, h] of [[-(L.meia + 7.7), Math.PI / 2, 0, 1.5], [L.meia + 3.7, -Math.PI / 2, 2, 1.05]] as const) {
       const conc = new T.Mesh(new T.BoxGeometry(0.3, h, TRECHO, 1, 1, 60), new T.MeshStandardMaterial({ color: 0xb9bcc0, roughness: 0.9 })); conc.position.set(x, h / 2, -TRECHO / 2); conc.castShadow = true; bloco.add(conc);
-      for (let i = 0; i < 6; i++) { const cores = ['#ffc22e', '#14285a', '#c8202a', '#f1f0ec', '#0b6b3f', '#10131a'], textos = ['PLANTÃOPRO', 'ESCALA NA PALMA DA MÃO', 'GESTOR DE RONDAS', 'ACPLANTAO.ONLINE', 'PLANTÃOPRO', 'JOGOS PLANTÃOPRO'], k = (i + n0) % 6, claro = k === 0 || k === 3, w = 13, m = new T.MeshStandardMaterial({ roughness: 0.6, map: pintar(1040, Math.round(80 * h), (c) => { c.fillStyle = cores[k]; c.fillRect(0, 0, 1040, 130); c.fillStyle = claro ? '#10131a' : '#fff'; c.font = `900 ${Math.round(h * 50)}px Archivo, Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(textos[k], 520, h * 41, 980); }) }), p = new T.Mesh(new T.PlaneGeometry(w, h - 0.12, 8, 1), m); if (escuro) { m.emissive.set(0xffffff); m.emissiveMap = m.map; m.emissiveIntensity = 0.35; } p.rotation.y = ry; p.position.set(x - Math.sign(x) * 0.16, h / 2, -10 - i * 20); bloco.add(p); }
+      for (let i = 0; i < 6; i++) { const cores = ['#ffc22e', '#14285a', '#c8202a', '#f1f0ec', '#0b6b3f', '#10131a'], textos = ['PLANTÃOPRO', 'ESCALA NA PALMA DA MÃO', 'GESTOR DE RONDAS', 'ACPLANTAO.ONLINE', 'POR FRANC DENIS', 'JOGOS PLANTÃOPRO'], k = (i + n0) % 6, claro = k === 0 || k === 3, w = 13, m = new T.MeshStandardMaterial({ roughness: 0.6, map: pintar(1040, Math.round(80 * h), (c) => { c.fillStyle = cores[k]; c.fillRect(0, 0, 1040, 130); c.fillStyle = claro ? '#10131a' : '#fff'; c.font = `900 ${Math.round(h * 50)}px Archivo, Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(textos[k], 520, h * 41, 980); }) }), p = new T.Mesh(new T.PlaneGeometry(w, h - 0.12, 8, 1), m); if (escuro) { m.emissive.set(0xffffff); m.emissiveMap = m.map; m.emissiveIntensity = 0.35; } p.rotation.y = ry; p.position.set(x - Math.sign(x) * 0.16, h / 2, -10 - i * 20); bloco.add(p); }
     }
     // Alambrado sobre a mureta.
     const tela = pintar(64, 64, (c) => { c.strokeStyle = 'rgba(205,212,222,.85)'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(0, 0); c.lineTo(64, 64); c.moveTo(64, 0); c.lineTo(0, 64); c.stroke(); }); tela.wrapS = tela.wrapT = T.RepeatWrapping; tela.repeat.set(TRECHO / 0.7, 4);
@@ -196,6 +198,8 @@ export function montarMundo(cena: T.Scene, r: T.WebGLRenderer, L: Local) {
     const im = bloco.children[bloco.children.length - 1] as T.InstancedMesh, tom = new T.Color(); if (im?.isInstancedMesh && itens.length) for (let i = 0; i < itens.length; i += 2) { const v = 0.55 + rnd() * 0.5; tom.setRGB(v * (0.92 + rnd() * 0.3), v, v * (0.75 + rnd() * 0.25)); im.setColorAt(i, tom); if (i + 1 < itens.length) im.setColorAt(i + 1, tom); }
   });
   const outro = bloco.clone(); g.add(bloco, outro);
+  // Bem-vindo à cidade: uma placa grande de cada lado, em pontos diferentes, que volta de tempos em tempos e não a cada trecho.
+  const boas = L.cidade ? [1, -1].filter((s) => !(L.lados === 'muro' && s < 0)).map((s) => { const p = placaCidade(L.cidade!, escuro); p.position.x = s * (L.meia + (L.autodromo ? 4.6 : L.lados === 'cidade' || tema === 'rua' || tema === 'neon' ? 1.9 : 3)); p.rotation.y = -s * 0.24; p.scale.setScalar(L.meia < 5 ? 0.62 : 1); g.add(p); return { p, onde: s > 0 ? 95 : 95 + PASSO_PLACA / 2 }; }) : [];
   let chuva: T.LineSegments | null = null;
   if (cn.chuva) { const a: number[] = []; for (let i = 0; i < 700; i++) { const x = (rnd() - 0.5) * 24, y = rnd() * 9, z = -rnd() * 26 + 6; a.push(x, y, z, x + 0.03, y + 0.38, z); } chuva = new T.LineSegments(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(a, 3)), new T.LineBasicMaterial({ color: 0xaec4e6, transparent: true, opacity: 0.28 })); chuva.frustumCulled = false; g.add(chuva); }
 
@@ -207,6 +211,7 @@ export function montarMundo(cena: T.Scene, r: T.WebGLRenderer, L: Local) {
     mover(andou: number, x: number, t: number, dobra = 0) {
       for (const { t: k, m } of rolar) k.offset.y = (andou / m) % 1;
       const z = andou % TRECHO; bloco.position.z = z + 14; outro.position.z = z + 14 - TRECHO;
+      for (const { p, onde } of boas) { const d = (((onde - andou) % PASSO_PLACA) + PASSO_PLACA) % PASSO_PLACA; p.position.z = d > PASSO_PLACA - 14 ? PASSO_PLACA - d : -d; p.visible = p.position.z > -190; }
       horizonte.position.x = x; horizonte.rotation.y = Math.PI / 4 - dobra * 60;
       sol.position.x = x - 7; sol.target.position.x = x;
       if (agua) agua.offset.x = t / 90000;
