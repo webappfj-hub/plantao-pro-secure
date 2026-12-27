@@ -4,7 +4,7 @@ import { FAIXA, novoVeic, type Obra, type Veic } from './transito';
 import { criarTracado, DOBRA, TRACADOS } from './tracados';
 
 /** Corrida em circuito: voltas, rivais e classificação. Distâncias em metros. */
-export const VOLTA = 1400, LINHA = 46, PONTOS = [10, 7, 5, 3, 2, 1], VOLTAS = [3, 5, 8] as const;
+export const VOLTA = 1400, LINHA = 46, PONTOS = [10, 7, 5, 3, 2, 1];
 export interface Rival extends Veic { nome: string; s: number; /** Velocidade de cruzeiro de quem dirige, sempre até a do carro. */ ritmo: number; /** Velocidade do carro sem turbo: a mesma de quem joga. */ motor: number; /** Quanto o turbo soma, em m/s. */ sopro: number; /** Tanque de turbo, de 0 a 1, com o mesmo gasto e a mesma recarga de quem joga. */ nitro: number; usa: boolean; /** Segundos que ainda demora para usar o turbo. */ folga: number; /** De 0 a 1: quanto aproveita o carro. */ pericia: number; vida: number; semDano: number; jeito: number; tonto: number; fim: number | null; /** Nas motos: equilíbrio, tempo caído, ameaça armada e chute no ar. */ equil: number; queda: number; ladoQueda: number; mira: number; descanso: number; imune: number; chute: number; ladoChute: number; /** Balanço de quem levou o chute. */ tranco: number; /** Segundos que ainda passa caçando quem joga, para emparelhar e empurrar. */ caca: number; /** Segundos rodando depois de uma pancada, e para que lado. */ roda: number; ladoRoda: number }
 /** Pintura e número dos cinco rivais. O nome vem do veículo em que cada um corre. */
 export const EQUIPES: { cor: [number, number, number]; css: string; numero: string }[] = [

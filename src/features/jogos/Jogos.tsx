@@ -51,7 +51,7 @@ const PAGINAS: Record<string, string | undefined> = { aventura: '/aventura/index
 
 /** Área de jogos. `overlay` abre por cima do gestor de rondas, sem interromper a contagem e os alertas. */
 export function Jogos({ onClose, status, overlay }: { onClose: () => void; status?: string; overlay?: boolean }) {
-  const [id, setId] = useState<Id | null>(null);
+  const [id, setId] = useState<Id | null>(() => (overlay ? null : GAMES.find((g) => g.id === new URLSearchParams(window.location.search).get('jogo'))?.id ?? null));
   const [mute, setMute] = useState(isMuted);
   const game = GAMES.find((g) => g.id === id), temPartida = useTemPartida(), pausado = usePausa();
   useEffect(ligarTeclas, []);
@@ -64,7 +64,7 @@ export function Jogos({ onClose, status, overlay }: { onClose: () => void; statu
         {status && <b className="jx-status" role="status">{status}</b>}
         {temPartida && <button type="button" className="jx-pausar" title="Pausar (tecla P)" onClick={() => pausar(true)}><Pause size={18} fill="currentColor" aria-hidden /><span>Pausar</span></button>}
         {!PAGINAS[id ?? ''] && <button type="button" aria-label={mute ? 'Ligar o som' : 'Desligar o som'} onClick={() => { setMuted(!mute); setMute(!mute); }}>{mute ? <VolumeX size={18} /> : <Volume2 size={18} />}</button>}
-        <Compartilhar />
+        <Compartilhar jogo={id} />
         <FullscreenButton />
       </header>
       {pausado && game && <TelaPausa nome={game.name} aoSair={() => { pausar(false); setId(null); }} />}

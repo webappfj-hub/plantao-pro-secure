@@ -762,3 +762,13 @@ body:has(.jx-play) { background: #0b0e13; }
 /* Comemoração: só a cena, a posição e o recado. */
 .pg-stage[data-festa='true'] :is(.pg-pad, .pc-troca, .pc-painel, .pc-tabela, .pc-equil, .pc-mapa) { visibility: hidden; }
 .pg-stage[data-festa='true'] .pc-recado { font-size: clamp(1.375rem, 4vw, 2.25rem); font-weight: 850; padding: 10px 26px; }
+/* Tela limpa: na corrida só ficam posição, volta, mapa e velocidade. O resto aparece quando importa. */
+.pg-stage[data-limpa='true'] :is(.pc-tabela p, .pc-tabela ol, .pc-mapa b, .pc-mapa small, .pc-deriva, .pc-serie, .pc-troca[data-sinal='']) { display: none; }
+.pg-stage[data-limpa='true'] .pc-equil :is(i:not(:has(u[data-pouco='true'])), span:not(:has(+ i u[data-pouco='true']))) { display: none; }
+.pg-stage[data-limpa='true'] .pc-mapa { width: 96px; } .pg-stage[data-limpa='true'] .pc-equil { top: 122px; }
+.pg-stage[data-limpa='true'] .pc-tabela { width: auto; } .pc-tabela dd b[data-k='resta'] { font-size: 1.75rem; font-style: normal; letter-spacing: 0; } .pc-tabela dd b[data-pouco='true'] { color: #ff6a58; }
+.pg-stage[data-limpa='true'] .pc-recado { top: 15%; font-size: .9375rem; }
+.pg-mini[data-aberto='false'] > button:not(.pg-mais) { display: none; }
+/* Sem tela de toque, quem joga usa teclado e mouse: os botões de dirigir só tapavam a pista. */
+@media not all and (any-pointer: coarse) { .pg-stage[data-limpa='true'] .pg-pad:has(> .pg-leme) > :not(.pg-mini) { display: none; } .pg-stage[data-limpa='true'] .pg-pad:has(> .pg-leme) > .pg-mini { bottom: 0; } .pg-stage[data-limpa='true'] .pc-hud .pc-painel { left: 16px; } .pd-olhar span { display: none; } }
+.pd-lado dl :is(dt:has(+ dd [data-k='forca']:not([data-pouco='true'])), dd:has([data-k='forca']:not([data-pouco='true']))) { display: none; }

@@ -25,12 +25,15 @@
 .gg .gg-pistas label { grid-template-columns: 52px minmax(0, 1fr); gap: 8px; padding-right: 6px; overflow: hidden; } .gg .gg-pistas label[data-on='true'] { padding-right: 30px; } .gg .gg-pistas img { width: 52px; } .gg-pistas :is(b, small) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } .gg .gg-pistas b { font-size: .875rem; } .gg .gg-pistas small { font-size: .75rem; } .gg .gg-pistas .gg-certo { top: calc(50% - 10px); right: 7px; }
 
 /* Opções */
-.gg-ajustes { display: grid; grid-template-columns: .84fr 1.16fr; gap: 9px 14px; padding: 11px 13px 13px; border-radius: 10px; background: rgb(10 13 19 / .84); }
+.gg-ajustes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 9px 14px; padding: 11px 13px 13px; border-radius: 10px; background: rgb(10 13 19 / .84); }
 .gg-ajustes legend { margin-bottom: 4px; font-size: .8125rem; font-weight: 600; line-height: 1.2; color: #d6d3cc; } .gg-ajustes fieldset > div { display: flex; gap: 5px; }
 .gg-ajustes label { flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; min-height: 34px; padding: 0 4px; border: 1px solid rgb(255 255 255 / .17); border-radius: 7px; background: rgb(255 255 255 / .05); color: #d3d5da; font-size: .875rem; font-weight: 650; white-space: nowrap; transition: background-color .18s, border-color .18s, color .18s; }
 .gg-ajustes label:hover { border-color: rgb(255 255 255 / .5); color: #fff; } .gg-ajustes label:active { translate: 0 1px; }
-.gg-ajustes label[data-on='true'] { border-color: var(--escolha); box-shadow: inset 0 0 0 1px var(--escolha); background: var(--fundo-escolha); color: #fff; } .gg-ajustes label svg { flex: none; color: var(--escolha); }
+.gg-ajustes label[data-on='true'] { flex-grow: 1.35; border-color: var(--escolha); box-shadow: inset 0 0 0 1px var(--escolha); background: var(--fundo-escolha); color: #fff; } .gg-ajustes label svg { flex: none; color: var(--escolha); }
 .gg-ajustes fieldset:disabled label { cursor: not-allowed; } .gg-ajustes fieldset:disabled input { cursor: not-allowed; } .gg-ajustes fieldset:disabled label[data-on='false'] { opacity: .4; } .gg-ajustes fieldset:disabled label:hover { border-color: rgb(255 255 255 / .17); } .gg-ajustes fieldset:disabled label[data-on='true']:hover { border-color: var(--escolha); }
+.gg-ajustes > fieldset { grid-column: span 3; } .gg-ajustes > fieldset:has([name='voltas']) { grid-column: 1 / -1; }
+.gg-ajustes:has([name='voltas']):not(:has(.gg-nota)) > :is(fieldset:has([name='jogadores']), fieldset:has([name='aceleracao']), fieldset:has([name='cambio'])) { grid-column: span 2; }
+.gg-ajustes:has(.gg-nota) > fieldset:has([name='jogadores']) { grid-column: 1 / -1; }
 .gg-ajustes .gg-nota { grid-column: 1 / -1; align-self: center; }
 
 /* Correr leva o resumo do que foi escolhido. */
