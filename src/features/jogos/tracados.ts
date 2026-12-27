@@ -41,3 +41,10 @@ export function criarTracado(trechos: Trecho[], volta: number) {
 }
 /** Quanto a curva empurra para fora: cresce menos nas muito fechadas, para sempre dar para segurar. */
 export const empurra = (curva: number) => curva / (1 + Math.abs(curva) * 0.35);
+/**
+ * Quanto a curva leva o veículo para fora, em metros por segundo, na fração `r` da velocidade de cruzeiro.
+ * Quem não vira vai parar na defensa; virar sempre segura, e com turbo na curva fechada é preciso aliviar.
+ */
+export const paraFora = (curva: number, r: number, corrida = true) => empurra(curva) * (corrida ? 4.6 : 3) * Math.min(1.25, r * r);
+/** O mouse é um volante: no meio da tela vai reto, para os lados vira. Nunca procura a pista sozinho. */
+export const volanteDoMouse = (x: number) => Math.sign(x) * Math.min(1, Math.max(0, Math.abs(x) - 0.05) / 0.5);

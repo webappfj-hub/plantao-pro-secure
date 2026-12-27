@@ -19,7 +19,7 @@ import { montarMundo, type Local } from './mundo3d';
 import { carregarCarro, reflexos, type Carro, type Modelo } from './carros3d';
 import { INTERIORES } from './interiores';
 import { criarCabine } from './cabine';
-import { DOBRA, empurra as paraFora } from './tracados';
+import { DOBRA, paraFora, volanteDoMouse } from './tracados';
 import { carregarMoto } from './motos3d';
 import { bracoNaJanela, carregarBracos, guiar, type BracoFora, type Bracos } from './bracos';
 import { FESTA, comemorar, criarEmpinada, criarGestos, type Gesto } from './festa';
@@ -261,7 +261,7 @@ export function Perseguicao() {
     };
     const sopra = criarTurbo(); let ligado = false, /** Corpo de quem dirige indo para a frente na freada e para trás no turbo, aos poucos. */ recua = 0, mergulha = 0, camX = 0, rolagem = 0, rolagemV = 0, salto = 0, saltoV = 0, sirene = !corrida, protege = 0, raspa = 0, sai = 0, giroE = 0;
     let deita2 = 0, empina = 0, inclina = 0, inclinaF = 0, algema = -1, rodada = 0, ladoRodada = 1, semDano = 0, proxBike = 60, leme = 0, furo = 0, puxa = 1, giraF = 0, chegou = 0, voltaAntes = 1, inicioVolta = 0, melhorVolta = 0, posAntes = 6, colado = 0, motivo = '';
-    let semAndar = 0, voltasLevadas = 0;
+    let semAndar = 0, voltasLevadas = 0, /** Para onde a curva está levando, em metros por segundo: soma com `vx`. */ saida = 0;
     /** Gestos, empinadas e a comemoração de quem vence. `festa` conta os segundos desde a bandeirada; negativo é sem festa. */
     const gestos = criarGestos(), empinar = criarEmpinada(); let festa = -1, noFim: ReturnType<typeof tabela> | null = null, bracoFora: BracoFora | null = null, pedido = false;
     let prox = 8, proxObra = 420 + Math.random() * 200, proxBonus = 260, cerco = 0, prende = 0, recado = 0, avisouPerto = false, semBuzina = 0;
@@ -422,9 +422,9 @@ export function Perseguicao() {
       if (caido) { vel = Math.max(0, v0 - 17 * dt); leme = 0; duelo!.tombo += dt; if (Math.abs(x) < 6) x += duelo!.ladoTombo * vel * 0.12 * dt; if (vel > 3 && Math.random() < dt * 30) faisca(-duelo!.ladoTombo, 3); if (duelo!.tombo >= LEVANTA) { duelo!.tombo = 0; duelo!.equil = 1; duelo!.imune = 3; protege = 2; vel = 9 * esc; dizer('De volta à corrida', 'bom'); } }
       andou += vel * dt; tempo += dt; furo -= dt;
       if (corrida) curva = tracado(andou, fase); else { curva += (alvoCurva - curva) * dt * 0.6; if (Math.random() < dt * 0.3) alvoCurva = (Math.random() * 2 - 1) * m.curva; }
-      // Setas: um toque corrige, segurar vira de verdade, e a última tecla apertada manda. Mouse: o carro busca o ponto indicado.
+      // Setas: um toque corrige, segurar vira de verdade, e a última tecla apertada manda. Mouse: funciona como volante.
       const tecla = c.esq && c.dir ? c.ultima : (c.dir ? 1 : 0) - (c.esq ? 1 : 0), rato = mouse.current.on && !tecla;
-      if (rato) leme += (Math.max(-1, Math.min(1, (mouse.current.x * 6.6 - x) * 0.6 - vx * 0.075)) - leme) * Math.min(1, dt * 16);
+      if (rato) leme += (volanteDoMouse(mouse.current.x) - leme) * Math.min(1, dt * 16);
       else if (duas) leme += (tecla - leme) * Math.min(1, dt * (tecla ? (leme * tecla < 0 ? 9 : 4.6) : 6.5));
       else if (!tecla) leme -= leme * Math.min(1, dt * 14);
       else { if (leme * tecla < 0.5) leme = tecla * 0.5; leme = Math.max(-1, Math.min(1, leme + tecla * dt * 2.6)); }
@@ -436,10 +436,10 @@ export function Perseguicao() {
         deita2 += (leme * maxima * pega * (caido ? 0 : 1) - deita2) * Math.min(1, dt * 6.4 * ve.giro * (cn.chuva ? 0.8 : 1) * (c.freio ? 1.15 : 1));
         vx += (Math.tan(deita2) * (9.2 / Math.tan(maxima)) * ve.giro * (1 + Math.abs(desliza) * 0.22) - vx) * Math.min(1, dt * 11);
       }
-      // Na corrida de motos a curva joga para fora com o quadrado da velocidade: entrar rápido demais abre a trajetória.
-      const fora2 = duas && corrida ? 2.7 * Math.min(1.7, (vel / m.vel) ** 2) : (corrida ? 1.5 : 0.9) * (vel / m.vel);
-      x += (vx - paraFora(curva) * fora2 + (furo > 0 ? puxa * (1.7 + Math.sin(tempo * 17) * 0.7) : 0)) * dt;
-      if (Math.abs(x) > LIMITE) { const s = Math.sign(x); x = s * LIMITE; if (raspa <= 0) { raspa = 0.45; if (!corrida) vida = Math.max(0, vida - 3); tremor = 0.3; faisca(s, 18); play('bloqueio'); if (corrida && rodada > 0.2) { vel *= 0.74; tremor = 0.7; motor.batida(); dizer('Bateu na defensa', 'alerta'); } } vx = -s * 2.2; if (!corrida) vel *= 1 - dt * 0.9; } raspa -= dt;
+      // A curva joga para fora com o quadrado da velocidade: quem guia é quem joga, e sem virar o veículo sai da pista.
+      saida = -paraFora(curva, vel / m.vel, corrida);
+      x += (vx + saida + (furo > 0 ? puxa * (1.7 + Math.sin(tempo * 17) * 0.7) : 0)) * dt;
+      if (Math.abs(x) > LIMITE) { const s = Math.sign(x); x = s * LIMITE; if (raspa <= 0) { raspa = 0.45; if (!corrida) vida = Math.max(0, vida - 3); tremor = 0.3; faisca(s, 18); play('bloqueio'); if (corrida && rodada > 0.2) { vel *= 0.74; tremor = 0.7; motor.batida(); dizer('Bateu na defensa', 'alerta'); } } vx = -s * 2.2; vel *= 1 - dt * 0.9; if (corrida && !tecla && recado <= 0) dizer('Vire na curva: quem guia é você', 'alerta'); } raspa -= dt;
       camX += (x * (duas ? 0.94 : 0.74) + (duas ? vx * 0.13 : 0) - camX) * Math.min(1, dt * (duas ? 8 : 4.5));
       rolagemV += ((-vx * 0.13 - rolagem) * 90 - rolagemV * 11) * dt; rolagem += rolagemV * dt;
       if (c.freio && !deriva && vel > 22) saltoV -= dt * 260; saltoV += (-salto * 160 - saltoV * 11) * dt; salto += saltoV * dt;
@@ -530,9 +530,9 @@ export function Perseguicao() {
           const mc = cx.marcha; if (mc !== marchaAntes) { marchaAntes = mc; troca = 1; } troca = Math.max(0, troca - dt * 4.5); gas += ((freia || !vai ? 0 : turbo ? 1 : 0.6) - gas) * Math.min(1, dt * 9); aperta2 += ((freia ? 1 : 0) - aperta2) * Math.min(1, dt * 12);
           const gp = poseChute(duelo?.chute ?? 0), lc = duelo?.ladoChute ?? 1; eu.chutar?.(lc, gp.arma, gp.estica); corpoG = lc * gp.corpo; eu.pender?.(-inclina * 0.3 - corpoG * 0.16, (turbo ? 0.1 : freia ? -0.03 : 0.02) * Math.min(1, vel / 20)); if (bracos) { bracos.no.visible = naCabine; if (naCabine && eu.postura) guiar(bracos, eu.postura, { gas, freio: aperta2, troca: Math.sin(troca * Math.PI), pende: inclina, gesto, salto: salto * 0.0015 + Math.sin(t / 60) * 0.0012 * Math.min(1, vel / 20) }); }
         }
-        giroE += (-vx * 0.021 - curva * 0.04 - (vai && !fimCena ? desliza * (duas ? 0.2 : 0.36) : 0) - giroE) * Math.min(1, dt * 9); eu.no.position.set(x, 0, 0); eu.no.rotation.y = giroE + (vai && !fimCena ? rodopio(rodada) * ladoRodada * (duas ? 0.5 : 1) : 0); if (mb) { eu.no.position.set(x + mb.x, 0, mb.z); eu.no.rotation.y += mb.giro; }
+        giroE += (-(vx + (fimCena ? 0 : saida)) * 0.021 - (vai && !fimCena ? desliza * (duas ? 0.2 : 0.36) : 0) - giroE) * Math.min(1, dt * 9); eu.no.position.set(x, 0, 0); eu.no.rotation.y = giroE + (vai && !fimCena ? rodopio(rodada) * ladoRodada * (duas ? 0.5 : 1) : 0); if (mb) { eu.no.position.set(x + mb.x, 0, mb.z); eu.no.rotation.y += mb.giro; }
         const alta = duas ? empinar(vai && !fimCena && !duelo?.tombo && vel > 2 && (turbo || (vel < 15 && !freia)), Math.abs(inclina) < 0.3, dt) * (naCabine ? 0.4 : 1) : 0;
-        inclina += ((algema >= 0 || (prende > 0 && vel < 1) ? 0.13 : vai ? Math.max(-0.76, Math.min(0.76, duas ? -deita2 * 0.8 - curva * 0.2 * Math.min(1.4, (vel / m.vel) ** 2) : -vx * 0.055 - curva * 0.2 * Math.min(1, vel / 14))) : 0) - inclina) * Math.min(1, dt * (duas ? 14 : 7));
+        inclina += ((algema >= 0 || (prende > 0 && vel < 1) ? 0.13 : vai ? Math.max(-0.76, Math.min(0.76, duas ? -deita2 * 0.8 : -vx * 0.055)) : 0) - inclina) * Math.min(1, dt * (duas ? 14 : 7));
         // Turbo levanta a frente e freio forte alivia a traseira, girando sobre a roda que fica no chão.
         empina += ((mb ? mb.empina : !vai || duelo?.tombo ? 0 : alta || (freia && vel > 8 ? -0.05 : turbo ? 0.13 * Math.max(0, 1 - Math.abs(inclina) * 2) : embalo > 0 ? 0.05 : troca * 0.018)) - empina) * Math.min(1, dt * (mb ? 12 : empina > 0.03 && !turbo ? 7 : 4.5));
         eu.casca.rotation.set(duas ? empina : freia && vel > 3 ? -0.026 : turbo ? 0.02 : 0, 0, (duas ? inclina : -rolagem * 0.05) + (mb?.inclina ?? 0)); eu.casca.position.y = (duas ? 0.7 * Math.abs(Math.sin(empina)) : 0) + 0.2 * deita(duelo?.tombo ?? 0) + balanco(t, vel) + salto * 0.002;
@@ -582,15 +582,15 @@ export function Perseguicao() {
       else if (!vai) { const k = Math.max(0, largada - 0.6) / 2.6; pCam.set(x + Math.sin(k * 2.1) * 6.4, 1.1 + (1 - k) * 1.3, Math.cos(k * 2.1) * (dist - 0.4)); pOl.set(x, 1, -8 * (1 - k)); }
       else if (deFrente && visaoRef.current === 2) { pCam.set(x * 0.6, van ? 3.1 : duas ? 1.9 : 2.5, -(van ? 11 : duas ? 6 : 8.6) - (retrato ? 3.4 : 0) - (turbo ? 1 : 0)); pOl.set(x * 0.86, duas ? 0.75 : 0.7, 1.5); }
       else if (deFrente) { if (Math.abs(curva) > 0.25) ladoCam = Math.sign(curva); const r0 = van ? 9.4 : duas ? 4 : 7; pCam.set(x + ladoCam * r0 * 0.62, duas ? 0.72 : 0.92, -r0 - (retrato ? 2.6 : 0) + Math.sin(t / 2300) * 1.5); pOl.set(x + ladoCam * 0.5, duas ? 0.85 : 0.72, 0.4); }
-      else { pCam.set(camX, (van ? 3.2 : duas ? 1.72 : 2.35) + (retrato ? 1 : 0), dist); pOl.set(camX * 0.9 + vx * 0.13 + curva * 0.8, van ? 1.5 : duas ? 0.6 : 1.25, -13); }
+      else { pCam.set(camX, (van ? 3.2 : duas ? 1.72 : 2.35) + (retrato ? 1 : 0), dist); pOl.set(camX * 0.9 + (vx + saida) * 0.13, van ? 1.5 : duas ? 0.6 : 1.25, -13); }
       const q = 1 - Math.exp(-dt * (vai && !fimCena ? (duas ? 12 : 7) : 3.2)); if (deFrente !== eraDeFrente) { eraDeFrente = deFrente; cam.copy(pCam); olhar.copy(pOl); } cam.lerp(pCam, q); olhar.lerp(pOl, q);
       const aos = Math.min(1, dt * 7); recua += ((turbo ? 0.04 : freia ? -0.07 : 0) - recua) * aos; mergulha += ((freia ? -0.35 : 0) + (turbo && !duas ? 0.15 : 0) - mergulha) * aos;
-      if (naCabine && !cab) { const o = (eu!.quem!.geometry.userData.olhos as T.Vector3).clone(); eu!.no.updateMatrixWorld(true); eu!.casca.localToWorld(o); cam.copy(o); cam.y += (retrato ? 0.16 : 0.04) + salto * 0.002; cam.z += retrato ? 0.72 : 0.34; olhar.set(cam.x + vx * 0.3 + curva * 1.5, cam.y - (retrato ? 6.6 : 7.4) + mergulha, cam.z - 20); }
-      else if (naCabine) { const alto = van ? 1.95 : cr0?.olho ?? 1.5; cam.set(x - 0.36 - rolagem * 0.012, alto + salto * 0.003 + balanco(t, vel) * 0.8, -0.2 + recua); olhar.set(cam.x + vx * 0.42 + curva * 1.5, cam.y - 2.1 + mergulha, -20.2); }
+      if (naCabine && !cab) { const o = (eu!.quem!.geometry.userData.olhos as T.Vector3).clone(); eu!.no.updateMatrixWorld(true); eu!.casca.localToWorld(o); cam.copy(o); cam.y += (retrato ? 0.16 : 0.04) + salto * 0.002; cam.z += retrato ? 0.72 : 0.34; olhar.set(cam.x + (vx + saida) * 0.3, cam.y - (retrato ? 6.6 : 7.4) + mergulha, cam.z - 20); }
+      else if (naCabine) { const alto = van ? 1.95 : cr0?.olho ?? 1.5; cam.set(x - 0.36 - rolagem * 0.012, alto + salto * 0.003 + balanco(t, vel) * 0.8, -0.2 + recua); olhar.set(cam.x + (vx + saida) * 0.42, cam.y - 2.1 + mergulha, -20.2); }
       camera.position.copy(cam);
       const treme = tremor * (naCabine ? 0.07 : 0.5) + (vai && !fimCena && !naCabine && (cx.corta || cx.afoga) ? 0.028 : 0); if (treme > 0) { camera.position.x += abalo(t, treme); camera.position.y += abalo(t, treme * 0.6, 1); }
       const perto = naCabine && !cab ? 0.08 : 0.3; if (camera.near !== perto) { camera.near = perto; camera.updateProjectionMatrix(); }
-      camera.lookAt(olhar); if (vai && !fimCena) camera.rotation.z += deFrente ? 0 : duas ? inclina * (naCabine ? 0.5 : 0.2) : -vx * (naCabine ? 0.0022 : 0.0034) - curva * 0.012;
+      camera.lookAt(olhar); if (vai && !fimCena) camera.rotation.z += deFrente ? 0 : duas ? inclina * (naCabine ? 0.5 : 0.2) : -vx * (naCabine ? 0.0022 : 0.0034);
       const pressa = vai && !fimCena ? Math.min(1, vel / (m.vel + 18)) ** 2 : 0; // a sensação de velocidade cresce aos poucos, não só no turbo
       const fov = algema >= 0 ? (retrato ? 58 : 44) : naCabine ? (retrato ? 80 : cab ? 62 : 74) + (turbo ? 7 : 0) + pressa * 4 : (retrato ? 64 : 53) + (turbo ? 13 : embalo > 0 ? 8 : 0) + pressa * 9; if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3.2); camera.updateProjectionMatrix(); }
       const kmh = vai ? Math.round((vel / (m.vel + ve.extra + 15 * esc)) * ve.max) : 0, mc = cx.marcha, rpm = Math.min(1, cx.giro + (cx.corta ? (Math.sin(t / 45) - 1) * 0.02 : cx.afoga ? Math.sin(t / 24) * 0.012 : 0));
@@ -745,12 +745,12 @@ export function Perseguicao() {
           <header><h2 id="gg-janela-titulo">Como jogar</h2><button type="button" aria-label="Fechar" onClick={() => ajudaRef.current?.close()}><X size={22} /></button></header>
         <div className="gg-ajuda">
           {corrida
-            ? <ul><li><b>Vácuo</b><span>Todos largam na mesma linha. Cole atrás de um rival para recarregar o turbo.</span></li>{motos && <li><b>Derrube</b><span>Emparelhe e empurre com o pé. Rival com o nome piscando vai te empurrar: saia, freie ou revide na hora, que ele cai direto.</span></li>}<li><b>Vitória</b><span>Vence quem cruzar a linha primeiro. Na copa, os pontos de quatro corridas se somam.</span></li><li><b>Batidas</b><span>Só pancada de rival tira força, e pouca: ela volta sozinha ou no reparo verde. {motos ? '' : 'Jogue o carro de lado para tirar um rival da pista.'}</span></li></ul>
+            ? <ul><li><b>Vácuo</b><span>Todos largam na mesma linha. Cole atrás de um rival para recarregar o turbo.</span></li>{motos && <li><b>Derrube</b><span>Emparelhe e empurre com o pé. Rival com o nome piscando vai te empurrar: saia, freie ou revide na hora, que ele cai direto.</span></li>}<li><b>Vitória</b><span>Vence quem cruzar a linha primeiro. Na copa, os pontos de quatro corridas se somam.</span></li><li><b>Curvas</b><span>Quem guia é você: sem virar, o veículo sai da pista e raspar na defensa tira velocidade. Na curva fechada, solte o turbo.</span></li><li><b>Batidas</b><span>Só pancada de rival tira força, e pouca: ela volta sozinha ou no reparo verde. {motos ? '' : 'Jogue o carro de lado para tirar um rival da pista.'}</span></li></ul>
             : <ul><li><b>1. Aproxime</b><span>Chegue a menos de 50 m. Ele joga tachinhas que furam o pneu.</span></li><li><b>2. Quebre a defesa</b><span>Acerte os foguetes de perto e cuidado com o gás.</span></li><li><b>3. Prenda</b><span>Cole nele ou acerte o último foguete. Só acaba se você prender ou a viatura quebrar.</span></li></ul>}
           <ul><li><b>Derrapagem</b><span>Vire segurando o freio. Ao soltar, o veículo sai embalado e ganha turbo.</span></li>{!corrida && <li><b>Finas</b><span>Passe rente aos carros, um atrás do outro: cada fina seguida rende mais turbo.</span></li>}</ul>
           <ul>
             {corrida && <li><b>Dois jogadores</b><span>Jogador 1: seta para cima acelera, para baixo freia, dos lados vira, Enter dá turbo{motos ? ', ponto empurra' : ''}. Jogador 2: W acelera, S freia, A e D viram, Espaço dá turbo{motos ? ', F empurra' : ''}. Vírgula e C trocam a visão, M e G fazem um gesto. Quem não acelera fica parado.</span></li>}
-            <li><b>Mouse</b><span>Mova para dirigir. Botão esquerdo {motos ? 'empurra o rival' : corrida ? gasNaMao ? 'acelera' : 'solta o turbo' : 'lança o foguete'}, direito freia, {cambio ? 'a roda troca as marchas' : 'roda para cima dá turbo'}.</span></li>
+            <li><b>Mouse</b><span>Funciona como volante: no meio vai reto, para os lados vira. Botão esquerdo {motos ? 'empurra o rival' : corrida ? gasNaMao ? 'acelera' : 'solta o turbo' : 'lança o foguete'}, direito freia, {cambio ? 'a roda troca as marchas' : 'roda para cima dá turbo'}.</span></li>
             <li><b>Teclado</b><span>Setas ou A e D viram, {gasNaMao ? 'seta para cima acelera, Espaço solta o turbo' : 'Espaço solta o turbo'}, seta para baixo freia{motos ? ', F empurra o rival' : corrida ? '' : ', F lança o foguete, E liga a sirene'}, B faz um gesto, H buzina, C troca a câmera, P pausa.</span></li>
             {motos && <li><b>Empinar</b><span>De vez em quando a moto empina ao arrancar ou soltar o turbo em linha reta. Quem vence comemora com manobras.</span></li>}
             <li><b>Câmeras</b><span>Dentro, Fora, Frente e Curva. Nas duas últimas, a janela embaixo mostra a pista adiante.</span></li>

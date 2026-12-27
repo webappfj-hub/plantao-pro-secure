@@ -1,7 +1,7 @@
 import { LEVANTA } from './duelo';
 import { forcaDe, sofrer } from './disputa';
 import { criarTurbo } from './passo';
-import { empurra } from './tracados';
+import { paraFora } from './tracados';
 
 /** Pilotagem da corrida de dois jogadores: o mesmo jeito de dirigir da corrida de um, sem tela nem som, para cada jogador ter a sua. */
 export interface Comando { esq: boolean; dir: boolean; gas: boolean; nitro: boolean; freio: boolean; ultima: number }
@@ -14,7 +14,7 @@ export function criarPiloto(q: Ficha) {
   const { esc, duas } = q, maxima = q.maxima ?? 0.84, sopra = criarTurbo();
   const p = {
     x: q.x, vx: 0, s: 0, vel: 0, leme: 0, nitro: 1, curva: 0, /** Força do motor, de 40 a 100. */ vida: 100, semDano: 0, protege: 0,
-    desliza: 0, carga: 0, embalo: 0, deita: 0, raspa: 0, /** Tempo rodando depois de uma pancada. */ roda: 0, ladoRoda: 1, tombo: 0, ladoTombo: 1, turbo: false, freia: false, /** Sem acelerar: o motor segura até parar. */ solto: true, fim: null as number | null,
+    desliza: 0, carga: 0, /** Para onde a curva está levando, em metros por segundo: soma com `vx`. */ sai: 0, embalo: 0, deita: 0, raspa: 0, /** Tempo rodando depois de uma pancada. */ roda: 0, ladoRoda: 1, tombo: 0, ladoTombo: 1, turbo: false, freia: false, /** Sem acelerar: o motor segura até parar. */ solto: true, fim: null as number | null,
     /** Pancada de um competidor: tira um pouco de força e solta a traseira. */
     ferir(dano: number, lado: number) { p.vida = sofrer(p.vida, dano); p.semDano = 0; p.protege = 1.3; p.roda = duas ? 0.6 : 1; p.ladoRoda = lado; p.vx += lado * 5; p.vel *= 0.94; p.carga = 0; },
     passo(dt: number, comando: Comando): Aviso[] {
@@ -34,9 +34,10 @@ export function criarPiloto(q: Ficha) {
         if (!tecla) p.leme -= p.leme * Math.min(1, dt * 14); else { if (p.leme * tecla < 0.5) p.leme = tecla * 0.5; p.leme = Math.max(-1, Math.min(1, p.leme + tecla * dt * 2.6)); }
         p.vx += (p.leme * 10.6 * solta * q.giro * pega - p.vx) * Math.min(1, dt * (tecla ? 6.8 : 8.5) * (q.chuva ? 0.75 : 1));
       }
+      p.sai = acabou ? 0 : -paraFora(p.curva, p.vel / q.vel);
       if (acabou) p.x -= p.x * Math.min(1, dt * 0.6);
-      else p.x += (p.vx - empurra(p.curva) * (duas ? 2.7 * Math.min(1.7, (p.vel / q.vel) ** 2) : 1.5 * (p.vel / q.vel))) * dt;
-      if (Math.abs(p.x) > LIMITE) { const s = Math.sign(p.x); p.x = s * LIMITE; p.vx = -s * 2.2; if (p.raspa <= 0) { p.raspa = 0.45; l.push('defensa'); if (p.roda > 0.2) p.vel *= 0.74; } }
+      else p.x += (p.vx + p.sai) * dt;
+      if (Math.abs(p.x) > LIMITE) { const s = Math.sign(p.x); p.x = s * LIMITE; p.vx = -s * 2.2; if (!acabou) p.vel *= 1 - dt * 0.9; /* raspar custa caro */ if (p.raspa <= 0) { p.raspa = 0.45; l.push('defensa'); if (p.roda > 0.2) p.vel *= 0.74; } }
       return l;
     },
   };
