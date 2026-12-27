@@ -4,7 +4,7 @@ import caminhonete from '@/assets/jogos2/of-caminhonete.webp';
 import van from '@/assets/jogos2/of-van.webp';
 import suv from '@/assets/jogos2/of-suv.webp';
 import motoPolicia from '@/assets/jogos2/mt-policia.webp';
-import retrato from '@/assets/jogos2/franc-retrato.webp';
+import retrato from '@/assets/jogos2/franc-bracos.webp';
 import { CENARIOS, type CenarioId } from './cenarios';
 import { CARROS, CIDADE, fotoDe, mesmaCor, MOTOS, nomesRivais, paisagem, PROVAS } from './garagem';
 import type { Leitura } from './lcd';
@@ -646,7 +646,7 @@ export function Perseguicao() {
                   {i === 0 && <button type="button" data-forte={meu} onClick={meu ? confirmar : () => { play('escolher'); setVez(0); }}>{meu ? 'Confirmar' : 'Trocar'}</button>}</div>}
               </div>
             </section>); })}</div> : <>
-          {corrida && <figure className="gg-franc"><img src={retrato} alt="Franc D'nis, de óculos escuros, em selfie" /><figcaption>Patrocínio <b>Franc D'nis</b></figcaption></figure>}
+          {corrida && <figure className="gg-franc"><img src={retrato} alt="Franc D'nis de braços abertos, com os polegares para cima" /><figcaption>Patrocínio <b>Franc D'nis</b></figcaption></figure>}
           <div className="gg-carro" key={v.src}><img src={v.src} alt={v.nome} /></div>
           <button type="button" className="gg-passa" data-lado="-1" aria-label="Veículo anterior" onClick={() => passar(-1)}><ChevronLeft size={26} /></button><button type="button" className="gg-passa" data-lado="1" aria-label="Próximo veículo" onClick={() => passar(1)}><ChevronRight size={26} /></button>
           <div className="gg-ficha">
