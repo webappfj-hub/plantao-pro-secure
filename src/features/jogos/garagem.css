@@ -64,7 +64,7 @@
 .gg-garagem img { position: absolute; max-width: none; } .gg-garagem img:first-child { inset: 0; width: 100%; height: 100%; }
 .gg-garagem .gg-telao { left: 57.82%; top: 13.17%; width: 27.91%; height: 27.92%; object-fit: cover; animation: gg-fundo .4s ease-out; }
 .gg-garagem .gg-veiculo { left: 60%; bottom: 14%; width: 43%; height: auto; translate: -50% 0; filter: drop-shadow(0 6px 5px rgb(0 0 0 / .55)); animation: gg-surge .35s cubic-bezier(.2, .8, .2, 1); } @keyframes gg-surge { from { opacity: 0; transform: translateY(-3%); } }
-.gg-garagem .gg-piloto { left: 84%; bottom: 17%; width: auto; height: 31%; filter: drop-shadow(-3px 5px 4px rgb(0 0 0 / .5)); }
+.gg-garagem .gg-piloto { left: 83.4%; bottom: 15.5%; width: auto; /* 1,76 m ao lado de um carro de 1,45 m */ height: 41%; filter: drop-shadow(-3px 5px 4px rgb(0 0 0 / .5)); }
 .gg .gg-palco:not(:has(.gg-par))::before { background: linear-gradient(100deg, rgb(6 9 14 / .72), rgb(6 9 14 / 0) 46%); }
 .gg-palco:not(:has(.gg-par))::after { content: ''; position: absolute; inset: 0; border-radius: 12px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .14); pointer-events: none; }
 /* Cada cartão mostra o veículo na mesma plataforma acesa. */
@@ -79,7 +79,7 @@
 
 /* Janela da pista adiante, nas câmeras de frente. */
 .pg-adiante { position: absolute; z-index: 1; border: 2px solid rgb(255 255 255 / .85); border-radius: 4px; box-shadow: 0 6px 22px rgb(0 0 0 / .5); pointer-events: none; } .pg-adiante span { position: absolute; top: 0; left: 0; padding: 2px 8px; background: rgb(8 11 17 / .8); color: #fff; font-size: .75rem; font-weight: 650; }
-.gg-garagem[data-duas='true'] .gg-telao { left: 57.28%; top: 5.71%; width: 25.97%; height: 25.98%; } .gg-garagem[data-duas='true'] .gg-veiculo { width: 34%; bottom: 17%; } .gg-garagem[data-duas='true'] .gg-piloto { left: 83%; bottom: 13%; height: 48%; }
+.gg-garagem[data-duas='true'] .gg-telao { left: 57.28%; top: 5.71%; width: 25.97%; height: 25.98%; } .gg-garagem[data-duas='true'] .gg-veiculo { width: 34%; bottom: 17%; } .gg-garagem[data-duas='true'] .gg-piloto { left: 82.6%; bottom: 12.5%; height: 53%; }
 .gg-frota .gg-certo { top: auto; bottom: 8px; }
 
 /* Abertura das corridas: a arte inteira, com o botão sobre o asfalto. No celular em pé, o botão desce para baixo dela. */

@@ -8,7 +8,7 @@ import asfaltoImg from '@/assets/jogos3d/asfalto.webp';
 import gramaImg from '@/assets/jogos3d/grama.webp';
 import terraImg from '@/assets/jogos3d/terra.webp';
 import tijoloImg from '@/assets/jogos3d/rua-tijolo.webp';
-import { juntarParadas } from './malhas';
+import { fatiar, juntarParadas } from './malhas';
 import { torcida, type Canteiro } from './pistas3d';
 import { T, pintar, tex } from './tres';
 
@@ -208,7 +208,7 @@ export function montarSetores(k: Canteiro, ordem: readonly Setor[], em: (g: T.Gr
     if (qual === 'escola') { fila(-1, ['muro'], -1, -L + 1, 0); poe(new T.BoxGeometry(7, 6, 70), -(frente + 13), 3, -56, 0xf0f1f3, 0, true); poe(new T.BoxGeometry(8, 0.3, 71), -(frente + 13), 6.1, -56, 0xa8a49c); poe(new T.BoxGeometry(7.1, 1, 70.1), -(frente + 13), 0.9, -56, 0x2f6fb4); fila(1, ['escola', 'rua', 'casas7', 'cerca', 'pedra', 'portao', 'casa1', 'grades', 'cerca', 'moto'], -4); fundo(-1, 7); fundo(1, 10); }
     if (qual === 'bairro') { fila(-1, ['murovelho', 'casa1', 'portao', 'casa2', 'murovelho', 'casas7', 'cerca', 'sitio', 'murovelho']); fila(1, ['casas7', 'murobranco', 'cerca', 'obra', 'casa2', 'sitio', 'casa1', 'portao', 'garagem']); fundo(-1); fundo(1); }
     if (qual === 'galpoes') { fila(-1, ['ads', 'portaog', 'facem', 'monit', 'refri', 'portao', 'ads'], -1, -L + 1, 0.1); poe(new T.BoxGeometry(14, 6.4, 60), -(frente + 12), 3.2, -54, 0xc4cad0, 0, true); poe(new T.CylinderGeometry(7.4, 7.4, 60, 14, 1, false, -Math.PI / 2, Math.PI).rotateX(-Math.PI / 2).scale(1, 0.4, 1), -(frente + 12), 6.3, -54, 0xb3bac2); fila(1, ['gal8', 'garagem', 'rua', 'esquina', 'casa1', 'obra', 'portao', 'vermelha', 'amarelo']); fundo(-1, 5); }
-    juntarParadas(g); g.visible = false; return g;
+    juntarParadas(g); fatiar(g); g.visible = false; return g;
   };
   return ordem.map((q) => { let g = prontos.get(q); if (!g) prontos.set(q, g = faz(q)); return g; });
 }

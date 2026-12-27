@@ -1,6 +1,7 @@
 import { forcaDe } from './disputa';
 import { cair } from './duelo';
 import { FAIXA, novoVeic, type Obra, type Veic } from './transito';
+import { criarTracado, DOBRA, TRACADOS } from './tracados';
 
 /** Corrida em circuito: voltas, rivais e classificação. Distâncias em metros. */
 export const VOLTA = 1400, LINHA = 46, PONTOS = [10, 7, 5, 3, 2, 1], VOLTAS = [3, 5, 8] as const;
@@ -61,12 +62,15 @@ export const naVolta = (s: number, voltas: number) => { const q = Math.max(0, s 
 export const posicao = (rivais: Rival[], s: number) => 1 + rivais.filter((r) => r.s > s).length;
 /** Tabela final; quem ainda não chegou entra com o tempo estimado. */
 export const tabela = (rivais: Rival[], tempo: number, fimS: number, jogadores: { nome: string; tempo: number }[] = [{ nome: 'Você', tempo }]) => [...jogadores.map((q) => ({ ...q, eu: true })), ...rivais.map((r) => ({ nome: r.nome, tempo: r.fim ?? tempo + Math.max(0.1, (fimS - r.s) / Math.max(12, r.ritmo)), eu: false }))].sort((a, b) => a.tempo - b.tempo);
-/** A curva do traçado: igual em toda volta, para dar para aprender a pista. */
-export const tracado = (s: number, nivel: number) => { const a = ((s - LINHA) / VOLTA) * Math.PI * 2; return 0.62 * Math.sin(a * 2 + nivel) + 0.42 * Math.sin(a * 5 + nivel * 2.1) + 0.25 * Math.sin(a * 9 + 1); };
+const feitos = new Map<number, ReturnType<typeof criarTracado>>(), feito = (nivel: number) => { const n = nivel % TRACADOS.length; let q = feitos.get(n); if (!q) feitos.set(n, q = criarTracado(TRACADOS[n], VOLTA)); return q; };
+/** A força da curva em cada ponto da pista. */
+export const tracado = (s: number, nivel: number) => feito(nivel).curva(s - LINHA);
+/** Para onde a pista aponta, em radianos: o céu gira junto. */
+export const rumo = (s: number, nivel: number) => feito(nivel).rumo(s - LINHA) * DOBRA * 2;
 /** Desenho da pista para o mapa: segue as mesmas curvas de `tracado` e fecha em si mesmo. Pontos de 0 a 100. */
 export function mapa(nivel: number, n = 160) {
-  const p: [number, number][] = []; let x = 0, y = 0, a = 0;
-  for (let i = 0; i < n; i++) { p.push([x, y]); a += ((Math.PI * 2) / n) * (1 + tracado(LINHA + ((i + 0.5) / n) * VOLTA, nivel) * 1.9); x += Math.cos(a); y += Math.sin(a); }
+  const p: [number, number][] = [], meio = feito(nivel).rumo(VOLTA) / VOLTA; let x = 0, y = 0, a = 0;
+  for (let i = 0; i < n; i++) { p.push([x, y]); a += (Math.PI * 2) / n + (tracado(LINHA + ((i + 0.5) / n) * VOLTA, nivel) - meio) * (VOLTA / n) * 0.0062; x += Math.cos(a); y += Math.sin(a); }
   const q = p.map(([u, v], i): [number, number] => [u - (x * i) / n, v - (y * i) / n]), xs = q.map((k) => k[0]), ys = q.map((k) => k[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, h = Math.max(...ys) - y0, e = 84 / Math.max(w, h);
   return q.map(([u, v]): [number, number] => [50 + (u - x0 - w / 2) * e, 50 + (v - y0 - h / 2) * e]);
 }

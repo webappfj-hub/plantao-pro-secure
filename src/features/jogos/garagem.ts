@@ -53,9 +53,9 @@ export const PROVAS: Prova[] = [
   { unidade: 'Grande Prêmio', nome: 'Autódromo de dia', cena: 'dia', lados: 'mata', tema: 'gp', transito: 1, vel: 34, curva: 0.6 },
   { unidade: 'Costa Azul', nome: 'Pista à beira-mar', cena: 'dia', lados: 'mata', tema: 'litoral', transito: 1, vel: 35, curva: 0.8 },
   { unidade: 'Rua em Festa', nome: 'Centro da cidade fechado', cena: 'dia', lados: 'vila', tema: 'rua', transito: 1, vel: 35, curva: 0.75 },
-  { unidade: 'Trilha da Mata', nome: 'Barro e mata fechada', cena: 'amanhecer', lados: 'mata', tema: 'trilha', transito: 1, vel: 35, curva: 1.05 },
+  { unidade: 'Trilha da Mata', nome: 'Barro, só curvas', cena: 'amanhecer', lados: 'mata', tema: 'trilha', transito: 1, vel: 35, curva: 1.05 },
   { unidade: 'Avenida Neon', nome: 'Centro à noite', cena: 'luar', lados: 'cidade', tema: 'neon', transito: 1, vel: 37, curva: 0.75 },
-  { unidade: 'Pôr do Sol', nome: 'Serra, túnel e mar', cena: 'rio', lados: 'mata', tema: 'serra', transito: 1, vel: 38, curva: 0.95 },
+  { unidade: 'Pôr do Sol', nome: 'Serra, só curvas', cena: 'rio', lados: 'mata', tema: 'serra', transito: 1, vel: 38, curva: 0.95 },
   { unidade: 'Costa Molhada', nome: 'Chuva à beira-mar', cena: 'temporal', lados: 'mata', tema: 'litoral', transito: 1, vel: 39, curva: 1 },
   { unidade: 'Verde e Amarelo', nome: 'Autódromo de zebra brasileira', cena: 'ramal', lados: 'mata', tema: 'gp', brasil: true, transito: 1, vel: 40, curva: 1.15 },
   { unidade: 'Neon na Chuva', nome: 'Avenida molhada', cena: 'noite', lados: 'cidade', tema: 'neon', transito: 1, vel: 41, curva: 1.05 },
@@ -66,7 +66,7 @@ export const PROVAS: Prova[] = [
   { unidade: 'Rua de Tijolo', nome: 'Bairro antigo de manhã', cena: 'amanhecer', lados: 'vila', tema: 'feijo', setores: ['bairro', 'vila', 'escola', 'palafitas', 'estadio', 'ramal'], transito: 1, vel: 36, curva: 0.9 },
   { unidade: 'Beira do Rio', nome: 'Porto e ponte ao pôr do sol', cena: 'rio', lados: 'vila', tema: 'feijo', setores: ['rio', 'ponte', 'palafitas', 'mercado', 'bairro', 'saida'], transito: 1, vel: 38, curva: 1 },
   { unidade: 'Volta da Cidade', nome: 'Doze lugares de Feijó', cena: 'nublado', lados: 'vila', tema: 'feijo', setores: ['prefeitura', 'centro', 'mercado', 'igreja', 'avenida', 'posto', 'rodoviaria', 'estadio', 'escola', 'bairro', 'rio', 'ponte'], transito: 1, vel: 40, curva: 1.1 },
-  { unidade: 'Ramal do Interior', nome: 'Terra, ponte e mata', cena: 'ramal', lados: 'vila', tema: 'feijo', setores: ['ramal', 'palafitas', 'ponte', 'saida', 'bairro', 'galpoes'], transito: 1, vel: 38, curva: 1.15 },
+  { unidade: 'Ramal do Interior', nome: 'Terra, só curvas', cena: 'ramal', lados: 'vila', tema: 'feijo', setores: ['ramal', 'palafitas', 'ponte', 'saida', 'bairro', 'galpoes'], transito: 1, vel: 38, curva: 1.15 },
   { unidade: 'Temporal na Cidade', nome: 'Avenida, posto e estrada', cena: 'temporal', lados: 'vila', tema: 'feijo', setores: ['avenida', 'posto', 'saida', 'centro', 'galpoes', 'rodoviaria'], transito: 1, vel: 40, curva: 1.05 },
 ];
 const TONS = ['verde', 'azul', 'laranja', 'vermelh', 'amarel', 'bege', 'cinza', 'prata', 'branc', 'pret'];

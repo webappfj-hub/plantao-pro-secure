@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { abalo, balanco, criarRelogio, emPassos } from './passo';
+import { abalo, balanco, criarRelogio, criarTurbo, emPassos } from './passo';
 
 describe('Relógio dos jogos', () => {
   it('a 10 quadros por segundo a corrida anda o mesmo tempo que a 60', () => {
@@ -20,4 +20,10 @@ describe('Corrida sem tremer', () => {
     for (const v of [30, 90]) { let viradas = 0, sobe = false, antes = balanco(0, v); for (let t = 8; t < 5000; t += 8) { const b = balanco(t, v); if (b > antes !== sobe) { viradas++; sobe = !sobe; } antes = b; expect(Math.abs(b)).toBeLessThan(0.005); } expect(viradas / 10).toBeLessThan(2); }
     expect(abalo(123, 0)).toBe(0); for (let t = 0; t < 500; t++) expect(Math.abs(abalo(t, 1))).toBeLessThanOrEqual(0.5);
   });
+});
+
+describe('Turbo no fim do tanque', () => {
+  const segurar = (quadros: number, solta = -1) => { const sopra = criarTurbo(); let tanque = 1, trocas = 0, antes = false, religou = 0; for (let i = 0; i < quadros; i++) { const on = sopra(i !== solta, tanque); tanque = Math.max(0, Math.min(1, tanque + (on ? -0.36 : 0.055) / 60)); if (on !== antes) { trocas++; if (on && i) religou = tanque; } antes = on; } return { trocas, religou }; };
+  it('segurar o botão com o tanque vazio não liga e desliga sem parar', () => { const { trocas, religou } = segurar(600); expect(trocas).toBeLessThanOrEqual(4); expect(religou === 0 || religou > 0.3).toBe(true); });
+  it('soltar e apertar de novo usa o que já recarregou', () => { expect(segurar(260, 250).religou).toBeGreaterThan(0.02); });
 });

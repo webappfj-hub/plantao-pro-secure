@@ -6,12 +6,13 @@ import { desenharQuadro, INTERIORES } from './interiores';
 import { juntarParadas } from './malhas';
 import { abalo } from './passo';
 import type { Modelo } from './carros3d';
-import { carregarBracos, type Bracos } from './bracos';
+import { carregarBracos, gesticular, type Bracos, type Pega } from './bracos';
+import type { Gesto } from './festa';
 
 /** O que a cabine precisa saber do carro a cada quadro. */
 export interface Painel {
   volta: number; vx: number; vel: number; topo: number; nitro: number; vida: number; sirene: boolean; bate: number; turbo: boolean; freia: boolean;
-  x: number; alvo: { x: number; d: number }; carros: Veic[]; obras: Obra[]; cerco: number; salto: number; rolagem: number; tremor: number; aspecto: number; fov: number;
+  x: number; alvo: { x: number; d: number }; carros: Veic[]; obras: Obra[]; cerco: number; salto: number; rolagem: number; tremor: number; aspecto: number; fov: number; /** A mão que sai do volante para acenar. */ gesto?: Gesto;
   /** Na corrida, as telas mostram posição e volta em vez do alvo. */
   metros?: number; marcha: number; /** Giro do motor, de 0 a 1. */ giro: number; mil?: number; kmh?: number;
   corrida?: { pos: number; volta: number; voltas: number };
@@ -184,12 +185,13 @@ export function criarCabine(modelo: keyof typeof CAPO, escuro: boolean, chuva: b
   let bracos: Bracos | null = null, fechada = false, marchaAntes = 1, toque = 0; eixo.updateMatrixWorld(true); const noEixo = eixo.matrixWorld.clone().invert(), ombros = [-1, 1].map((q) => prova ? V(q * 0.24, -0.42, 0.04) : V(q * 0.2, -0.3, 0.05)), pega = prova ? 0.14 : 0.42;
   const pronta = carregarBracos(I?.manga ?? 0x101f42).then((b) => { if (fechada) { b.fechar(); return; } bracos = b; eixo.add(b.no); b.material.envMapIntensity = escuro ? 0.35 : 0.8; }).catch(() => { /* sem os braços, o volante continua funcionando */ });
   /** As mãos acompanham o aro; o cotovelo do lado de fora da curva sobe e o outro desce. */
-  const segura = (g: number, dt: number, marcha: number, balanco: number) => {
+  const segura = (g: number, dt: number, marcha: number, balanco: number, gesto?: Gesto) => {
     if (!bracos) return; if (marcha !== marchaAntes) { marchaAntes = marcha; toque = 0.26; } toque = Math.max(0, toque - dt); const t = Math.sin(Math.min(1, toque / 0.26) * Math.PI);
     for (const lado of [0, 1] as const) {
       const q = lado ? 1 : -1, a = (lado ? pega : Math.PI - pega) + g, c = V(Math.cos(a) * R, Math.sin(a) * R, 0), tg = V(-Math.sin(a) * q, Math.cos(a) * q, 0), dentro = V(-Math.cos(a), -Math.sin(a), 0), sobe = Math.sin(a);
       const om = ombros[lado].clone(); om.y += balanco + sobe * 0.03; om.z -= Math.max(0, sobe) * 0.05; om.applyMatrix4(noEixo);
-      bracos.pegar(lado, { em: c, polegar: tg, frente: V(0, 0, -1).addScaledVector(dentro, 0.12).addScaledVector(V(0, 1, 0), 0.25), ombro: om, cotovelo: V(q * (0.5 + sobe * 0.3), -0.95 + sobe * 0.2, 0.15), dedos: lado ? [1 - t * 0.75, 1 - t * 0.2, 1, 1] : undefined });
+      const p: Pega = { em: c, polegar: tg, frente: V(0, 0, -1).addScaledVector(dentro, 0.12).addScaledVector(V(0, 1, 0), 0.25), ombro: om, cotovelo: V(q * (0.5 + sobe * 0.3), -0.95 + sobe * 0.2, 0.15), dedos: lado ? [1 - t * 0.75, 1 - t * 0.2, 1, 1] : undefined };
+      if (!lado && gesto?.ergue) gesticular(bracos, p, { em: V(-R * 0.75, R + 0.1, 0.02), ombro: om }, gesto); else bracos.pegar(lado, p);
     }
   };
 
@@ -213,10 +215,10 @@ export function criarCabine(modelo: keyof typeof CAPO, escuro: boolean, chuva: b
   { const g = new T.PlaneGeometry(1.66, 1.35, 40, 24).rotateX(-Math.PI / 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const u = p.getX(i) / 0.83, w = (0.675 - p.getZ(i)) / 1.35; p.setY(i, -0.085 * u ** 4 - 0.13 * w ** 3 + 0.016 * T.MathUtils.smoothstep(0.075 - Math.abs(Math.abs(u) - 0.52), 0, 0.06)); } g.computeVertexNormals(); const van = modelo === 'van'; por(g, new T.MeshPhysicalMaterial({ color: pinta0, roughness: 0.36, metalness: 0.15, clearcoat: 1, clearcoatRoughness: 0.06, side: T.DoubleSide }), 0.38, van ? -0.5 : -0.292, -1.92); }
 
   /* Retrovisor com a imagem de verdade de quem vem atrás */
-  const alvo = new T.WebGLRenderTarget(384, 112, { samples: 0 }), ZOOM = 0.2, atras = new T.PerspectiveCamera(2 * T.MathUtils.radToDeg(Math.atan(Math.tan(T.MathUtils.degToRad(12)) * ZOOM)), 384 / 112, 0.3, 95), retro = new T.Group(); corpo.add(retro);
+  let alvo = new T.WebGLRenderTarget(384, 112, { samples: 0 }), esboco = alvo.clone(); const reflete = new T.MeshBasicMaterial({ map: alvo.texture, color: 0xe4ecf2 }), ZOOM = 0.2, atras = new T.PerspectiveCamera(2 * T.MathUtils.radToDeg(Math.atan(Math.tan(T.MathUtils.degToRad(12)) * ZOOM)), 384 / 112, 0.3, 95), retro = new T.Group(); corpo.add(retro);
   // Mesmo enquadramento de 24 graus; o zoom menor faz os carros usarem a versão leve no espelho, que é pequeno.
   atras.zoom = ZOOM; atras.updateProjectionMatrix();
-  por(bloco(0.252, 0.075, 0.016, 0.014), liso, 0, 0, -0.0095, 0, 0, 0, retro); { const g = new T.PlaneGeometry(0.244, 0.067), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i)); por(g, new T.MeshBasicMaterial({ map: alvo.texture, color: 0xe4ecf2 }), 0, 0, 0.0005, 0, 0, 0, retro); } por(new T.CylinderGeometry(0.009, 0.012, 0.13, 12), liso, 0, 0.1, -0.03, 0.2, 0, 0, retro);
+  por(bloco(0.252, 0.075, 0.016, 0.014), liso, 0, 0, -0.0095, 0, 0, 0, retro); { const g = new T.PlaneGeometry(0.244, 0.067), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i)); por(g, reflete, 0, 0, 0.0005, 0, 0, 0, retro); } por(new T.CylinderGeometry(0.009, 0.012, 0.13, 12), liso, 0, 0.1, -0.03, 0.2, 0, 0, retro);
 
   /* Para-brisa: gotas, limpador e trincas conforme o dano */
   const vidro = new T.Group(); vidro.position.set(0.38, -0.262, -1.16); vidro.rotation.x = 0.76; corpo.add(vidro);
@@ -244,7 +246,7 @@ export function criarCabine(modelo: keyof typeof CAPO, escuro: boolean, chuva: b
       const retrato = p.aspecto < 1; camera.aspect = p.aspecto; camera.fov = p.fov; camera.updateProjectionMatrix(); camera.rotation.x = retrato ? -0.105 : -0.14; retro.scale.setScalar(retrato ? 0.8 : 1); retro.position.set(retrato ? 0.085 : 0.31, retrato ? 0.17 : 0.15, -0.56); retro.rotation.set(0.12, retrato ? -0.16 : -0.3, 0);
       // O corpo do motorista sente a curva, a freada e o buraco; a cabine se mexe em volta dele.
       bal += ((p.freia ? 0.012 : p.turbo ? -0.012 : 0) - bal) * Math.min(1, dt * 6); const viva = Math.min(1, p.vel / 30), tr = p.tremor * 0.02; corpo.position.set(p.rolagem * 0.007 + abalo(t, tr), p.salto * -0.0012 + Math.sin(t / 190) * 0.0009 * viva + abalo(t, tr, 1), bal); corpo.rotation.set(0, -p.vx * 0.0035, p.rolagem * 0.006);
-      giro += (-(p.volta * 0.5 + p.vx * 0.035) - giro) * Math.min(1, dt * 8); acender(p.giro, t); volante.rotation.z = giro + Math.sin(t / 170) * 0.004 * viva; segura(volante.rotation.z, dt, p.marcha, p.salto * 0.0006 + Math.sin(t / 420) * 0.002 - (p.freia ? 0.012 : 0)); corpo.updateMatrixWorld(true);
+      giro += (-(p.volta * 0.5 + p.vx * 0.035) - giro) * Math.min(1, dt * 8); acender(p.giro, t); volante.rotation.z = giro + Math.sin(t / 170) * 0.004 * viva; segura(volante.rotation.z, dt, p.marcha, p.salto * 0.0006 + Math.sin(t / 420) * 0.002 - (p.freia ? 0.012 : 0), p.gesto); corpo.updateMatrixWorld(true);
       const v = p.sirene && p.bate % 2 === 1, a = p.sirene && p.bate % 2 === 0, forca = escuro ? 2.6 : 1.6; luzes[0].intensity = v ? forca : 0; luzes[1].intensity = a ? forca * 1.4 : 0; clarao.color.set(v ? 0xff2b22 : 0x2a6bff); clarao.opacity = p.sirene ? (escuro ? 0.035 : 0.016) : 0;
       trincas.forEach((m, i) => { m.opacity += ((p.vida < [72, 46, 22][i] ? 0.85 : 0) - m.opacity) * Math.min(1, dt * 18); });
       // Limpador e gotas
@@ -279,12 +281,20 @@ export function criarCabine(modelo: keyof typeof CAPO, escuro: boolean, chuva: b
       rotulo(p.corrida ? 'Prova' : 'Sirene', 138); const liga = p.sirene && !p.corrida; xt.fillStyle = liga ? (p.bate % 2 ? '#ff4b3c' : '#4ea8ff') : '#3b4753'; xt.beginPath(); xt.arc(453, 159, 7, 0, 7); xt.fill(); xt.fillStyle = '#e6ebf0'; xt.font = '700 24px Archivo, Arial, sans-serif'; xt.fillText(p.corrida ? `Volta ${p.corrida.volta}` : p.sirene ? 'Ligada' : 'Desligada', 470, 167, 140);
       rotulo(p.corrida ? 'Pista' : 'Unidade', 214); xt.fillStyle = '#e6ebf0'; xt.font = '700 24px Archivo, Arial, sans-serif'; xt.fillText(unidade.replace('CS ', ''), 446, 244, 164); tt.needsUpdate = true;
     },
-    /** Imagem do retrovisor, um quadro a cada três para não pesar. */
+    /** Imagem do retrovisor em três etapas, uma por quadro (chão, prédios, carros): assim nenhum quadro pesa mais que o outro e a pista não engasga. A imagem só troca quando fica pronta. */
     espelho(r: T.WebGLRenderer, pista: T.Scene, mundo: Mundo, x: number, cada = LEVE ? 6 : 3, vez = 1) {
-      vezEspelho = (vezEspelho + 1) % cada; if (vezEspelho !== vez) return; atras.position.set(x + 0.1, 1.55, 1.6); atras.lookAt(x + 0.1, 1.25, 30); mundo.olharAtras(true); const sombra = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false; r.setRenderTarget(alvo); r.clear(); r.render(pista, atras); r.setRenderTarget(null); r.shadowMap.autoUpdate = sombra; mundo.olharAtras(false);
+      vezEspelho = (vezEspelho + 1) % cada; const etapa = (vezEspelho - vez + cada) % cada; if (etapa > 2) return;
+      atras.position.set(x + 0.1, 1.55, 1.6); atras.lookAt(x + 0.1, 1.25, 30); mundo.olharAtras(true);
+      const sombra = r.shadowMap.autoUpdate, limpa = r.autoClear, ceu = pista.background, fora: T.Object3D[] = [], some = (o: T.Object3D) => { if (o.visible) { o.visible = false; fora.push(o); } };
+      if (etapa < 2) { for (const o of pista.children) if (o !== mundo.no && !temLuz(o)) some(o); for (const o of mundo.no.children) if (!temLuz(o) && mundo.longe(o) !== (etapa === 1)) some(o); } else for (const o of mundo.no.children) if (!temLuz(o)) some(o);
+      r.shadowMap.autoUpdate = false; r.setRenderTarget(esboco); if (etapa) { r.autoClear = false; pista.background = null; } else r.clear();
+      r.render(pista, atras); r.setRenderTarget(null); r.shadowMap.autoUpdate = sombra; r.autoClear = limpa; pista.background = ceu; for (const o of fora) o.visible = true; mundo.olharAtras(false);
+      if (etapa === 2) { [alvo, esboco] = [esboco, alvo]; reflete.map = alvo.texture; }
     },
-    fechar() { fechada = true; bracos?.fechar(); alvo.dispose(); faixa.geometry.dispose(); cena.environment = null; cena.traverse((o) => { const m = o as T.Mesh; m.geometry?.dispose(); for (const k of ([] as T.Material[]).concat(m.material ?? [])) { (k as T.MeshStandardMaterial).map?.dispose(); k.dispose(); } }); grao.dispose(); escova.dispose(); },
+    fechar() { fechada = true; bracos?.fechar(); alvo.dispose(); esboco.dispose(); faixa.geometry.dispose(); cena.environment = null; cena.traverse((o) => { const m = o as T.Mesh; m.geometry?.dispose(); for (const k of ([] as T.Material[]).concat(m.material ?? [])) { (k as T.MeshStandardMaterial).map?.dispose(); k.dispose(); } }); grao.dispose(); escova.dispose(); },
   };
 }
+/** Luz escondida mudaria todos os materiais da cena: quem tem luz fica sempre à vista. */
+const luzes = new WeakMap<T.Object3D, boolean>(), temLuz = (o: T.Object3D) => { let q = luzes.get(o); if (q === undefined) { q = false; o.traverse((k) => { if ((k as T.Light).isLight) q = true; }); luzes.set(o, q); } return q; };
 /** Sorteio repetível, para o risco escuro e o claro da trinca caírem no mesmo lugar. */
 const rndFixo = (a: number, b: number, c: number) => { const v = Math.sin(a * 12.9 + b * 78.2 + c * 37.7) * 43758.5; return v - Math.floor(v); };

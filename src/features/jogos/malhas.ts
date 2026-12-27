@@ -16,6 +16,19 @@ export function juntarParadas(raiz: T.Object3D, fora: T.Object3D[] = []) {
   }
 }
 
+/** Corta as peças compridas ao longo da pista, para paredes, cercas e fios dobrarem junto com a rua na curva. Só cria pontos onde a aresta passa de `passo` metros. */
+export function fatiar(raiz: T.Object3D, passo = 4) {
+  for (const o of raiz.children) {
+    const m = o as T.Mesh; if (!m.isMesh || (m as T.InstancedMesh).isInstancedMesh || m.name || Object.keys(m.geometry.morphAttributes).length || Math.abs(m.rotation.x) + Math.abs(m.rotation.y) + Math.abs(m.rotation.z) > 0.001) continue;
+    const g0 = m.geometry; g0.computeBoundingBox(); if (g0.boundingBox!.max.z - g0.boundingBox!.min.z < passo) continue;
+    const g = g0.index ? g0.toNonIndexed() : g0, nomes = Object.keys(g.attributes), tam = nomes.map((n) => g.attributes[n].itemSize), de = nomes.map((n) => g.attributes[n].array), sai = nomes.map(() => [] as number[]), iz = nomes.indexOf('position'), n = g.attributes.position.count;
+    type Ponto = number[][]; const ler = (i: number): Ponto => nomes.map((_, k) => Array.from({ length: tam[k] }, (_, e) => de[k][i * tam[k] + e])), meio = (a: Ponto, b: Ponto): Ponto => a.map((v, k) => v.map((q, e) => (q + b[k][e]) / 2)), dz = (a: Ponto, b: Ponto) => Math.abs(a[iz][2] - b[iz][2]);
+    let cortou = false; const corta = (a: Ponto, b: Ponto, c: Ponto) => { const ab = dz(a, b), bc = dz(b, c), ca = dz(c, a), maior = Math.max(ab, bc, ca); if (maior <= passo) { for (const q of [a, b, c]) q.forEach((v, k) => sai[k].push(...v)); return; } cortou = true; if (maior === ab) { const q = meio(a, b); corta(a, q, c); corta(q, b, c); } else if (maior === bc) { const q = meio(b, c); corta(a, b, q); corta(a, q, c); } else { const q = meio(c, a); corta(a, b, q); corta(q, b, c); } };
+    for (let i = 0; i < n; i += 3) corta(ler(i), ler(i + 1), ler(i + 2)); if (!cortou) continue;
+    const f = new T.BufferGeometry(); nomes.forEach((k, j) => { const q = g.attributes[k]; f.setAttribute(k, new T.BufferAttribute(new (q.array.constructor as Float32ArrayConstructor)(sai[j]), q.itemSize, q.normalized)); }); m.geometry = f; g0.dispose();
+  }
+}
+
 /** Malha para ver de longe: os mesmos vértices, com um só por cubinho de `cel` metros. A pintura continua no lugar. */
 export function deLonge(g: T.BufferGeometry, cel: number) {
   const p = g.attributes.position, no = g.attributes.normal, uv = g.attributes.uv, n = g.index ? g.index.count : p.count, casa = new Map<string, number>(), vez = new Int32Array(p.count).fill(-1), ix: number[] = [];

@@ -13,6 +13,8 @@ if (!T.ShaderChunk.common.includes('uCurva')) {
   T.ShaderChunk.project_vertex = T.ShaderChunk.project_vertex.replace('gl_Position =', 'float zc = mvPosition.z * mvPosition.z; mvPosition.x += uCurva.x * zc; mvPosition.y -= uCurva.y * zc;\ngl_Position =');
   T.Material.prototype.onBeforeCompile = (s) => { s.uniforms.uCurva = curva; };
 }
+// A sombra é medida pela luz, no mundo reto: dobrada, sairia de baixo do carro.
+T.MeshDepthMaterial.prototype.onBeforeCompile = (s) => { s.uniforms.uCurva = { value: new T.Vector2() }; };
 /** Fundo distante: não acompanha a curva. */
 export const semCurva = <M extends T.Material>(m: M) => { m.onBeforeCompile = (s) => { s.uniforms.uCurva = { value: new T.Vector2() }; }; return m; };
 

@@ -12,6 +12,11 @@ export function criarRelogio() {
     media += (s - media) * 0.08; falta += s; const d = Math.max(0, Math.min(falta, media + (falta - media) * 0.12)); falta -= d; return d;
   };
 }
+/** Turbo com trava: esvaziou com o botão apertado, só religa ao soltar ou com um terço do tanque. Sem ela, o pouco que recarrega liga e desliga o turbo várias vezes por segundo e o carro parece falhar. */
+export function criarTurbo() {
+  let seco = false;
+  return (aperta: boolean, tanque: number) => { if (!aperta || tanque >= 0.33) seco = false; if (tanque <= 0.02) seco = aperta; return aperta && !seco && tanque > 0.02; };
+}
 /** Balanço do carro no asfalto, em metros: ondas lentas, que não viram tremedeira em alta velocidade. */
 export const balanco = (t: number, vel: number) => (Math.sin(t / 210) * 0.6 + Math.sin(t / 137 + 1) * 0.4) * 0.0045 * Math.min(1, vel / 20);
 /** Tremor de batida: ondas curtas com fim suave no lugar de um sorteio a cada quadro. `eixo` separa um lado do outro. */

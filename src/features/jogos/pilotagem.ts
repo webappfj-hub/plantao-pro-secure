@@ -1,5 +1,7 @@
 import { LEVANTA } from './duelo';
 import { forcaDe, sofrer } from './disputa';
+import { criarTurbo } from './passo';
+import { empurra } from './tracados';
 
 /** Pilotagem da corrida de dois jogadores: o mesmo jeito de dirigir da corrida de um, sem tela nem som, para cada jogador ter a sua. */
 export interface Comando { esq: boolean; dir: boolean; gas: boolean; nitro: boolean; freio: boolean; ultima: number }
@@ -9,7 +11,7 @@ export type Aviso = 'embalo' | 'defensa' | 'volta';
 const LIMITE = 7;
 
 export function criarPiloto(q: Ficha) {
-  const { esc, duas } = q, maxima = q.maxima ?? 0.84;
+  const { esc, duas } = q, maxima = q.maxima ?? 0.84, sopra = criarTurbo();
   const p = {
     x: q.x, vx: 0, s: 0, vel: 0, leme: 0, nitro: 1, curva: 0, /** Força do motor, de 40 a 100. */ vida: 100, semDano: 0, protege: 0,
     desliza: 0, carga: 0, embalo: 0, deita: 0, raspa: 0, /** Tempo rodando depois de uma pancada. */ roda: 0, ladoRoda: 1, tombo: 0, ladoTombo: 1, turbo: false, freia: false, /** Sem acelerar: o motor segura até parar. */ solto: true, fim: null as number | null,
@@ -18,7 +20,7 @@ export function criarPiloto(q: Ficha) {
     passo(dt: number, comando: Comando): Aviso[] {
       const l: Aviso[] = [], acabou = p.fim !== null, caido = p.tombo > 0, c = acabou || caido ? PARADO : comando, topo = q.vel * forcaDe(p.vida);
       p.protege -= dt; p.raspa -= dt; p.embalo -= dt; p.semDano += dt; p.roda = Math.max(0, p.roda - dt); if (p.semDano > 6) p.vida = Math.min(100, p.vida + dt * 1.2);
-      p.turbo = c.nitro && p.nitro > 0.02 && !c.freio; p.freia = c.freio || acabou; p.solto = !acabou && !p.turbo && (!c.gas || c.freio); p.nitro = Math.max(0, Math.min(1, p.nitro + (p.turbo ? (-dt * 0.36) / q.nitro : dt * 0.055)));
+      p.turbo = sopra(c.nitro, p.nitro) && !c.freio; p.freia = c.freio || acabou; p.solto = !acabou && !p.turbo && (!c.gas || c.freio); p.nitro = Math.max(0, Math.min(1, p.nitro + (p.turbo ? (-dt * 0.36) / q.nitro : dt * 0.055)));
       const deriva = c.freio && Math.abs(p.leme) > 0.34 && p.vel > 19 * esc && p.roda <= 0; p.desliza += ((deriva ? Math.sign(p.leme) : 0) - p.desliza) * Math.min(1, dt * 7);
       if (deriva) p.carga = Math.min(1, p.carga + dt * 0.95); else if (p.carga > 0) { if (p.carga >= 0.45 && !c.freio) { p.embalo = 0.5 + p.carga * 0.9; p.nitro = Math.min(1, p.nitro + p.carga * 0.24); l.push('embalo'); } p.carga = 0; }
       if (caido) { p.vel = Math.max(0, p.vel - 17 * dt); p.leme = 0; p.tombo += dt; if (Math.abs(p.x) < 6) p.x += p.ladoTombo * p.vel * 0.12 * dt; if (p.tombo >= LEVANTA) { p.tombo = 0; p.protege = 2; p.vel = 9 * esc; l.push('volta'); } }
@@ -33,7 +35,7 @@ export function criarPiloto(q: Ficha) {
         p.vx += (p.leme * 10.6 * solta * q.giro * pega - p.vx) * Math.min(1, dt * (tecla ? 6.8 : 8.5) * (q.chuva ? 0.75 : 1));
       }
       if (acabou) p.x -= p.x * Math.min(1, dt * 0.6);
-      else p.x += (p.vx - p.curva * (duas ? 2.7 * Math.min(1.7, (p.vel / q.vel) ** 2) : 1.5 * (p.vel / q.vel))) * dt;
+      else p.x += (p.vx - empurra(p.curva) * (duas ? 2.7 * Math.min(1.7, (p.vel / q.vel) ** 2) : 1.5 * (p.vel / q.vel))) * dt;
       if (Math.abs(p.x) > LIMITE) { const s = Math.sign(p.x); p.x = s * LIMITE; p.vx = -s * 2.2; if (p.raspa <= 0) { p.raspa = 0.45; l.push('defensa'); if (p.roda > 0.2) p.vel *= 0.74; } }
       return l;
     },
