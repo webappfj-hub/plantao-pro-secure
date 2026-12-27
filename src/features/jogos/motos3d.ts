@@ -30,7 +30,7 @@ export type Pintura = { tinta: number };
 /** Carrega a moto e quem vai em cima. Mesmo formato dos carros, para o jogo tratar os dois igual. */
 export async function carregarMoto(nome: ModeloMoto, pinturas: Pintura[], pilotos: Parameters<typeof montado>[0][], leve = false, briga = false) {
   const q = await real(nome), p = PLANTAS[nome], d = q.d;
-  const malhaDe = (k: (typeof pilotos)[number]) => leve ? (LEVE ? 0.026 : k.macacao !== undefined ? 0.017 : 0.022) : LEVE ? 0.014 : 0.0095, gente = await Promise.all(pilotos.map((k) => montado(k, p.postura, malhaDe(k)))), chutes = briga ? await Promise.all(pilotos.map((k) => montado(k, p.postura, malhaDe(k), true))) : [];
+  const malhaDe = (k: (typeof pilotos)[number]) => leve ? (LEVE ? 0.026 : k.macacao !== undefined ? 0.017 : 0.022) : LEVE ? 0.014 : 0.0095, gente = await Promise.all(pilotos.map((k) => montado(k, p.postura, malhaDe(k), briga)));
   const geo = { corpo: q.corpo.clone(), vidro: q.vidro?.clone() }, rodas = q.rodas.map((g) => g.clone()), tintas = pinturas.map((k) => lataria(q, k.tinta, 1.55)), mRoda = lataria(q, null, 1.7), mGente = pilotos.map((k) => {
     const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: k.macacao !== undefined ? 0.46 : 0.78 }); if (k.macacao === undefined) return m;
     // Macacão: a cor chega como distância até o recorte, e a borda é traçada no pixel, reta e com filete branco.
@@ -43,9 +43,12 @@ export async function carregarMoto(nome: ModeloMoto, pinturas: Pintura[], piloto
   // Moto oficial: faixa e nome nos baús.
   const nomeBau = (w: number, t: string, f = 58) => new T.MeshStandardMaterial({ roughness: 0.45, map: pintar(w, 128, (c) => { c.fillStyle = '#14285a'; c.fillRect(0, 0, w, 128); c.fillStyle = '#d9a72c'; c.fillRect(0, 112, w, 10); c.fillStyle = '#fff'; c.font = `850 ${f}px Archivo, Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, w / 2, 60, w - 24); }) });
   // O corpo pende para dentro da curva e se abaixa na reta; as mãos, os pés e o banco ficam no lugar.
-  const pendes = pilotos.map((_, i) => { const u = { value: new T.Vector2() }; for (const m of [mGente[i], mElmo[i], mCostas[i]]) if (m) {
+  const chutes = pilotos.map(() => ({ value: new T.Vector4() })), pendes = pilotos.map((_, i) => { const u = { value: new T.Vector2() }; for (const m of [mGente[i], mElmo[i], mCostas[i]]) if (m) {
     const antes = m.onBeforeCompile, chave = m.customProgramCacheKey(); m.customProgramCacheKey = () => `${chave.length > 40 ? 'gente' : chave}-pende`;
-    m.onBeforeCompile = (s, rd) => { antes.call(m, s, rd); s.uniforms.uPende = u; s.uniforms.uPega = { value: new T.Vector4(...p.postura.mao, p.postura.banco[1]) }; s.vertexShader = s.vertexShader.replace('void main() {', 'uniform vec2 uPende; uniform vec4 uPega;\nvoid main() {').replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat pw = smoothstep(uPega.w - .04, uPega.w + .55, transformed.y) * smoothstep(.06, .34, distance(vec3(abs(transformed.x), transformed.yz), uPega.xyz)); transformed += pw * vec3(uPende.x, -uPende.y - abs(uPende.x) * .3, -uPende.y * .5);'); };
+    m.onBeforeCompile = (s, rd) => { antes.call(m, s, rd); s.uniforms.uPende = u; s.uniforms.uPega = { value: new T.Vector4(...p.postura.mao, p.postura.banco[1]) }; s.vertexShader = s.vertexShader.replace('void main() {', 'uniform vec2 uPende; uniform vec4 uPega;\nvoid main() {').replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat pw = smoothstep(uPega.w - .04, uPega.w + .55, transformed.y) * smoothstep(.06, .34, distance(vec3(abs(transformed.x), transformed.yz), uPega.xyz)); transformed += pw * vec3(uPende.x, -uPende.y - abs(uPende.x) * .3, -uPende.y * .5);');
+      // A perna do lado `uChute.z` sobe (x) e estica (y); na visão de quem pilota (w) o pé vai mais alto e à frente, para entrar no quadro; os pontos do resto do corpo têm deslocamento zero.
+      if (briga && m === mGente[i]) { s.uniforms.uChute = chutes[i]; s.vertexShader = s.vertexShader.replace('void main() {', 'uniform vec4 uChute; attribute vec3 aArma; attribute vec3 aEstica; attribute vec3 nArma; attribute vec3 nEstica;\nvoid main() {\nfloat perna = step(0., position.x * uChute.z);').replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = normalize(objectNormal + perna * (nArma * uChute.x + nEstica * uChute.y));').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += perna * (aArma * uChute.x + aEstica * uChute.y + uChute.w * uChute.y * smoothstep(.05, .85, length(aEstica)) * vec3(.1 * uChute.z, .34, -.6));'); }
+    };
   } return u; });
   const placas = nome === 'policia' ? [{ g: new T.PlaneGeometry(0.4, 0.12).rotateY(-Math.PI / 2).translate(-0.472, 0.72, 0.63), m: nomeBau(430, 'SOCIOEDUCATIVO', 46) }, { g: new T.PlaneGeometry(0.4, 0.12).rotateY(Math.PI / 2).translate(0.472, 0.72, 0.63), m: nomeBau(430, 'SOCIOEDUCATIVO', 46) }, { g: new T.PlaneGeometry(0.36, 0.13).translate(0, 1.17, 1.052), m: nomeBau(360, 'AGENTE', 74) }] : [];
   // O guidão da elétrica de carga é fino demais para o modelo leve: vai desenhado aqui, com os espelhos.
@@ -58,9 +61,11 @@ export async function carregarMoto(nome: ModeloMoto, pinturas: Pintura[], piloto
     const poe = (g: T.BufferGeometry, m: T.Material, em: T.Object3D = casca) => { const o = new T.Mesh(g, m); o.castShadow = true; o.receiveShadow = mGente.includes(m as T.MeshStandardMaterial); em.add(o); return o; };
     const lata = poe(geo.corpo, tintas[i % tintas.length]); lata.receiveShadow = true; casca.add(comDistancia(lata, corpoLonge, 28)); if (geo.vidro) poe(geo.vidro, mVidro).castShadow = false;
     if (guidao) poe(guidao, mGuidao).name = 'guidao'; for (const k of placas) poe(k.g, k.m);
-    const chute = chutes[i % Math.max(1, chutes.length)], quem = gente.length ? poe(gente[i % gente.length], mGente[i % gente.length]) : null; if (quem) { const u = quem.geometry.userData as { elmo?: T.BufferGeometry; dorsal?: T.BufferGeometry }, mc = mCostas[i % gente.length]; if (u.elmo) poe(u.elmo, mElmo[i % gente.length], quem); if (u.dorsal && mc) { const o = poe(u.dorsal, mc, quem); o.castShadow = false; o.name = 'dorsal'; } }
-    /** Estica a perna para um lado (-1 ou 1); 0 volta à pose de pilotar. */
-    let pose = 0; const chutar = (lado: number) => { if (!quem || !chute || lado === pose) return; pose = lado; quem.geometry = lado ? chute : gente[i % gente.length]; quem.scale.x = lado < 0 ? -1 : 1; for (const o of quem.children) if (o.name === 'dorsal') o.visible = !lado; };
+    const quem = gente.length ? poe(gente[i % gente.length], mGente[i % gente.length]) : null; if (quem) { const u = quem.geometry.userData as { elmo?: T.BufferGeometry; dorsal?: T.BufferGeometry }, mc = mCostas[i % gente.length]; if (u.elmo) poe(u.elmo, mElmo[i % gente.length], quem); if (u.dorsal && mc) { const o = poe(u.dorsal, mc, quem); o.castShadow = false; o.name = 'dorsal'; } }
+    /** Perna do empurrão, para um lado (-1 ou 1): `arma` levanta o joelho e `estica` empurra, os dois de 0 a 1. */
+    const golpe = chutes[i % Math.max(1, chutes.length)]; const chutar = (lado: number, arma: number, estica: number) => { golpe?.value.set(arma, estica, lado, golpe.value.w); };
+    /** Na visão de quem pilota, só a perna que empurra aparece. */
+    const soPerna = (v: boolean) => { if (!quem) return; const g = quem.geometry, [e, d2] = g.userData.pernas as number[], k = golpe.value; k.w = v ? 1 : 0; if (!v) g.setDrawRange(0, Infinity); else if (k.x + k.y < 0.02) g.setDrawRange(0, 0); else if (k.z < 0) g.setDrawRange(0, e); else g.setDrawRange(e, d2); for (const o of quem.children) o.visible = !v; };
     const eixo = d.rodas.map(([x, y, z], k) => { const e = new T.Group(), w: T.Object3D = poe(rodas[k], mRoda, e); e.position.set(x, y, z); casca.add(e); return { e, w, frente: false }; });
     const l = new T.Sprite(new T.SpriteMaterial({ map: brilho, color: 0xff2a1c, blending: T.AdditiveBlending, depthWrite: false, opacity: 0.6 })); l.position.set(p.lanterna[0], p.lanterna[1], p.lanterna[2] + 0.05); l.scale.setScalar(0.3); casca.add(l);
     const corrente = p.corrente && !leve ? criarCorrente(p.corrente) : null; if (corrente) casca.add(corrente.no);
@@ -73,6 +78,6 @@ export async function carregarMoto(nome: ModeloMoto, pinturas: Pintura[], piloto
       painel = (k) => { const chave = `${Math.round(k.vel)}|${Math.round(k.giro * 25)}|${k.marcha}|${k.aviso}|${Math.ceil(k.tanque * 7)}|${k.turbo}|${k.freio}`; const agora = performance.now(); if (chave === velha || agora - pintou < 60) return; velha = chave; pintou = agora; if (nome === 'mtb') desenharCiclo(c, k); else desenharLcd(c, k, cor); tl.needsUpdate = true; };
       painel({ vel: 0, giro: 0, marcha: 0, tanque: 1, metros: 0, aviso: '' });
     }
-    return { no, casca, rodas: eixo, lanternas: [l], h, corrente, brilho, quem, painel, chutar, postura: p.postura, pender: (lado: number, baixo: number) => { const u = pendes[i % Math.max(1, pendes.length)]; if (u) u.value.set(lado, baixo); } };
+    return { no, casca, rodas: eixo, lanternas: [l], h, corrente, brilho, quem, painel, chutar, soPerna, postura: p.postura, pender: (lado: number, baixo: number) => { const u = pendes[i % Math.max(1, pendes.length)]; if (u) u.value.set(lado, baixo); } };
   } };
 }

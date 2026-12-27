@@ -2,8 +2,10 @@ import { instrumentos } from '@/lib/som';
 import { quieto } from './pausa';
 import { LINHA, VOLTA, type Rival } from './circuito';
 import { volteia } from './derrota';
-import { disparos, roncoDe } from './roncos';
+import { caixaDe, limites } from './cambio';
+import { roncoDe } from './roncos';
 import { isMuted, mixer } from './sfx';
+import { criarVoz } from './sintese';
 
 export interface Ouvinte { s: number; x: number; v: number }
 /** Quanto da torcida se ouve: cheia na reta de chegada, um fundo no resto da volta. */
@@ -12,8 +14,8 @@ export const torcidaEm = (s: number) => { const r = (((s - LINHA) % VOLTA) + VOL
 export const doppler = (d: number, vMeu: number, vDele: number) => Math.max(0.8, Math.min(1.25, 1 + (Math.sign(d) * (vMeu - vDele) * 2.2) / 340));
 
 /** Som em volta da corrida: o motor do rival mais perto de cada jogador, com lado e distância, o vento da ultrapassagem, a torcida e a chuva. */
-export function criarPista(id: string, lados: number[], chuva: boolean, topo: number) {
-  const m = mixer(), R = roncoDe(id);
+export function criarPista(modelos: string[], lados: number[], chuva: boolean, topo: number) {
+  const m = mixer();
   if (!m) return { passo: (_: Ouvinte[], __: Rival[]) => {}, vibrar: () => {}, parar: () => {} };
   const { ctx, out, eco, ruido } = m, geral = new GainNode(ctx, { gain: 0 }); geral.connect(out);
   const alvo = (p: AudioParam, v: number, t = 0.08) => p.setTargetAtTime(v, ctx.currentTime, t), fontes: AudioScheduledSourceNode[] = [];
@@ -26,9 +28,10 @@ export function criarPista(id: string, lados: number[], chuva: boolean, topo: nu
   const gente = chiado('bandpass', 620, 0.9), gritos = chiado('bandpass', 1350, 1.6), agua = chuva ? chiado('highpass', 2600, 0.4) : null;
   const sala = new GainNode(ctx, { gain: 0.5 }); gente.connect(sala); gritos.connect(sala); sala.connect(eco);
   const vozes = lados.map(() => {
-    const p = lado(0), g = new GainNode(ctx, { gain: 0 }), f = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 900, Q: 0.8 }); f.connect(g).connect(p ?? geral);
-    const os = R.tipo === 'pedal' ? [] : [1, R.banco === 1 ? 1.01 : R.banco].map((k, n) => { const o = new OscillatorNode(ctx, { type: R.tipo === 'queima' ? 'sawtooth' : 'triangle', frequency: 90 }), q = new GainNode(ctx, { gain: n ? 0.6 : 1 }); o.connect(q).connect(f); o.start(); fontes.push(o); return { o, k }; });
-    return { p, g, f, os };
+    const p = lado(0), g = new GainNode(ctx, { gain: 0 }), f = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 900, Q: 0.5 }); f.connect(g).connect(p ?? geral);
+    // Uma voz por modelo que está na corrida; só a do rival mais perto soa.
+    const todas = new Map([...new Set(modelos)].map((id) => { const R = roncoDe(id); if (R.tipo === 'queima') return [id, { queima: criarVoz(ctx, id, f, true), zumbe: null }] as const; if (!R.zumbe) return [id, { queima: null, zumbe: null }] as const; const o = new OscillatorNode(ctx, { type: 'triangle', frequency: 90 }), q = new GainNode(ctx, { gain: 0 }); o.connect(q).connect(f); o.start(); fontes.push(o); return [id, { queima: null, zumbe: { o, q } }] as const; }));
+    return { p, g, f, todas };
   });
   const antes = new Map<string, number>(); let ultimo = -1, animo = 0;
   return {
@@ -40,12 +43,11 @@ export function criarPista(id: string, lados: number[], chuva: boolean, topo: nu
       if (agua) alvo(agua.gain, 0.016, 0.4);
       quem.forEach((q, i) => {
         const voz = vozes[i], o = rivais.reduce<Rival | null>((a, b) => (!a || Math.abs(volteia(b.s - q.s)) < Math.abs(volteia(a.s - q.s)) ? b : a), null); if (!o || !voz) return;
-        const d = volteia(o.s - q.s), longe = Math.hypot(d, o.x - q.x), rel = Math.max(0, Math.min(1, o.v / topo)), giro = rel < 0.05 ? 0.2 : 0.42 + 0.45 * ((rel * 4) % 1);
-        const f = (R.tipo === 'queima' ? disparos(id, giro) : R.zumbe ? R.zumbe[0] + (R.zumbe[1] - R.zumbe[0]) * rel : 0) * doppler(d, q.v, o.v);
-        for (const { o: osc, k } of voz.os) alvo(osc.frequency, Math.max(20, f * k), 0.06);
+        const d = volteia(o.s - q.s), longe = Math.hypot(d, o.x - q.x), rel = Math.max(0, Math.min(1, o.v / topo)), dele = modelos[rivais.indexOf(o) % modelos.length], R = roncoDe(dele), n = Math.max(1, caixaDe(dele).marchas), lim = limites(n), i1 = lim.findIndex((k) => rel < k * 0.84), marcha = i1 < 0 ? n : i1 + 1, giro = Math.max(0.16, Math.min(0.92, (rel / lim[marcha - 1]) * 0.9)), dop = doppler(d, q.v, o.v);
+        for (const [id, w] of voz.todas) { w.queima?.toca({ giro: giro * dop, carga: 1, marcha, nivel: id === dele ? 1 : 0, muda: 0.06 }); if (w.zumbe) { alvo(w.zumbe.q.gain, id === dele ? 1 : 0, 0.06); alvo(w.zumbe.o.frequency, (R.zumbe ? R.zumbe[0] + (R.zumbe[1] - R.zumbe[0]) * rel : 90) * dop, 0.06); } }
         // De longe só o grave chega; atrás soa mais abafado que na frente.
-        alvo(voz.f.frequency, Math.min(4200, (R.tipo === 'queima' ? 260 + f * 3 : 2400) / (1 + longe / 30) * (d < 0 ? 0.75 : 1) + 180));
-        alvo(voz.g.gain, ((R.tipo === 'queima' ? 0.02 : 0.009) * R.vol) / (1 + (longe / 11) ** 2), 0.1);
+        alvo(voz.f.frequency, (5200 / (1 + longe / 16)) * (d < 0 ? 0.7 : 1) + 220);
+        alvo(voz.g.gain, ((R.tipo === 'queima' ? 0.065 : 0.009) * (R.tipo === 'queima' ? 1 : R.vol)) / (1 + (longe / 11) ** 2), 0.1);
         if (voz.p) alvo(voz.p.pan, Math.max(-1, Math.min(1, lados[i] * 0.6 + (o.x - q.x) / (4 + Math.abs(d) * 0.5))), 0.08);
         // Passou ao lado: o vento cruza de um lado, na força da diferença de velocidade.
         for (const r of rivais) {
@@ -59,6 +61,6 @@ export function criarPista(id: string, lados: number[], chuva: boolean, topo: nu
     calar() { if (fontes.length) alvo(geral.gain, 0, 0.05); },
     /** A torcida levanta: largada, volta completa e chegada. */
     vibrar() { animo = 1; },
-    parar() { if (!fontes.length) return; geral.gain.cancelScheduledValues(ctx.currentTime); alvo(geral.gain, 0, 0.25); fontes.splice(0).forEach((s) => s.stop(ctx.currentTime + 1.4)); window.setTimeout(() => { geral.disconnect(); sala.disconnect(); }, 1500); },
+    parar() { if (!fontes.length) return; geral.gain.cancelScheduledValues(ctx.currentTime); alvo(geral.gain, 0, 0.25); for (const v of vozes) for (const w of v.todas.values()) w.queima?.parar(ctx.currentTime + 1.4); fontes.splice(0).forEach((s) => s.stop(ctx.currentTime + 1.4)); window.setTimeout(() => { geral.disconnect(); sala.disconnect(); }, 1500); },
   };
 }
