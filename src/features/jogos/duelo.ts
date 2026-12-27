@@ -1,4 +1,5 @@
 import type { Rival } from './circuito';
+import { machucar } from './disputa';
 
 /** Disputa corpo a corpo nas motos: empurrão, equilíbrio e tombo, dos dois lados. Tempos em segundos. */
 export const TOMBO = 2.5, LEVANTA = 3.1, ALCANCE = 2.7, VAO = 2.5;
@@ -14,7 +15,7 @@ export function criarDuelo(nivel: number, sorte: () => number = Math.random) {
     /** Tira equilíbrio de um rival; se zerar, ele cai para o lado de fora. */
     abalar(o: Rival, forca: number, lado: number): Lance | null {
       if (o.queda || o.imune) return null;
-      o.equil -= forca; o.tonto = Math.max(o.tonto, 0.35); o.mira = 0;
+      o.equil -= forca; machucar(o, 5); o.tonto = Math.max(o.tonto, 0.35); o.mira = 0;
       if (o.equil > 0) return { que: 'acertou', quem: o, lado };
       o.queda = 0.001; o.caca = 0; o.ladoQueda = lado; d.derrubados++; return { que: 'derrubou', quem: o, lado };
     },
@@ -31,7 +32,7 @@ export function criarDuelo(nivel: number, sorte: () => number = Math.random) {
       d.equil = 0; d.tombo = 0.001; d.ladoTombo = lado; return { que: 'caiu', quem, lado };
     },
     passo(rivais: Rival[], x: number, dt: number): Lance[] {
-      const l: Lance[] = []; d.recarga -= dt; d.chute = Math.max(0, d.chute - dt); d.imune = Math.max(0, d.imune - dt); if (!d.tombo) d.equil = Math.min(1, d.equil + dt * 0.03);
+      const l: Lance[] = []; d.recarga -= dt; d.chute = Math.max(0, d.chute - dt); d.imune = Math.max(0, d.imune - dt); if (!d.tombo) d.equil = Math.min(1, d.equil + dt * 0.07);
       // Um rival por vez vem atrás de quem joga: o mais perto entre os que já descansaram.
       if (!d.tombo && !d.imune && !rivais.some((o) => o.caca > 0 || o.mira > 0)) { const o = rivais.filter((q) => !q.queda && !q.imune && q.fim === null && q.descanso <= 0 && q.z > -45 && q.z < 30).sort((p, q) => Math.abs(p.z) - Math.abs(q.z))[0]; if (o) o.caca = 7; }
       for (const o of rivais) {
@@ -55,5 +56,5 @@ export function criarDuelo(nivel: number, sorte: () => number = Math.random) {
 /** Rival caído: escorrega para fora da pista, para, levanta e volta a acelerar. */
 export function cair(o: Rival, dt: number) {
   o.queda += dt; o.v = Math.max(0, o.v - 15 * dt); o.s += o.v * dt; const lado = o.ladoQueda; if (Math.abs(o.x) < 6.3 || o.x * lado < 0) o.x += lado * Math.min(3.2, o.v * 0.2) * dt; o.alvoX = o.x; o.giro = 0;
-  if (o.queda >= LEVANTA) { o.queda = 0; o.equil = 1; o.imune = 2.5; o.arranca = 2; o.v = 8; o.descanso = 6; o.alvoX = Math.max(-3.4, Math.min(3.4, o.x)); }
+  if (o.queda >= LEVANTA) { o.queda = 0; o.equil = 1; o.imune = 2.5; o.v = 9; o.descanso = 6; o.alvoX = Math.max(-3.4, Math.min(3.4, o.x)); }
 }

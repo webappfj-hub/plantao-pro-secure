@@ -36,12 +36,23 @@ describe('batida', () => {
   });
 });
 describe('competição', () => {
-  it('quem só acelera não ganha no médio; quem usa bem o turbo disputa a frente', () => {
-    const correr = (turbo: boolean, ajuste: number) => { const r = largar(45, 0, ajuste), p = criarPiloto({ ...ficha, curvaDe: (s) => tracado(s, 0) * 0.6 }), fim = LINHA + VOLTA * 3; for (let t = 0; p.s < fim && t < 300; t += DT) { p.passo(DT, { ...ACELERA, dir: p.x < -0.4, esq: p.x > 0.4, nitro: turbo && (p.nitro > 0.5 || p.turbo) }); guiarRivais(r, { s: p.s, x: p.x, v: p.vel }, [], fim, t, DT); } return posicao(r, p.s); };
-    expect(correr(false, DIFICULDADE[1].ritmo)).toBeGreaterThan(3); expect(correr(true, DIFICULDADE[1].ritmo)).toBeLessThanOrEqual(3); expect(correr(true, DIFICULDADE[0].ritmo)).toBeLessThanOrEqual(correr(true, DIFICULDADE[2].ritmo));
+  /** Corrida inteira; devolve a colocação de quem joga. */
+  const correr = (turbo: boolean, pericia: number, fase = 0, vel = 45) => { const esc = vel / 34, r = largar(vel, fase, pericia, [], esc), p = criarPiloto({ ...ficha, vel, esc, curvaDe: (s) => tracado(s, fase) * 0.6 }), fim = LINHA + VOLTA * 3; for (let t = 0; p.s < fim && t < 300; t += DT) { p.passo(DT, { ...ACELERA, dir: p.x < -0.4, esq: p.x > 0.4, nitro: turbo && (p.nitro > 0.5 || p.turbo) }); guiarRivais(r, { s: p.s, x: p.x, v: p.vel }, [], fim, t, DT); } return posicao(r, p.s); };
+  const media = (turbo: boolean, n: number) => { let q = 0; for (let f = 0; f < 10; f++) q += correr(turbo, DIFICULDADE[n].pericia, f, f % 2 ? 45 : 65) / 10; return q; };
+  it('a dificuldade só muda a habilidade: no médio há chance até sem turbo, e com turbo se disputa a vitória', () => {
+    expect(media(false, 1)).toBeLessThan(5.6); expect(media(true, 1)).toBeLessThan(2.5); expect(media(true, 2)).toBeLessThan(3.5); expect(media(true, 0)).toBeLessThanOrEqual(media(true, 2));
+  });
+  it('todos largam na mesma linha, com o mesmo carro e o tanque cheio', () => { for (const dupla of [false, true]) for (const o of largar(45, 0, 1, [], 1.3, dupla)) { expect(o.s).toBe(0); expect(o.motor).toBe(45); expect(o.nitro).toBe(1); expect(o.ritmo).toBeLessThanOrEqual(45); } });
+  it('rival nenhum passa da velocidade que quem joga também alcança, nem quando fica para trás', () => {
+    const v = 45, esc = v / 34, p = criarPiloto({ ...ficha, vel: v, esc }); let topo = 0; for (let t = 0; t < 12; t += DT) { p.passo(DT, { ...ACELERA, nitro: true }); topo = Math.max(topo, p.vel); }
+    const r = largar(v, 0, 1, [], esc), eu = { s: 400, x: 0, v }; let gasto = 0, maior = 0; for (let t = 0; t < 90; t += DT) { eu.s += v * DT; const antes = r.map((o) => o.nitro); guiarRivais(r, eu, [], 1e9, t, DT); r.forEach((o, i) => { maior = Math.max(maior, o.v); gasto += Math.max(0, antes[i] - o.nitro); }); }
+    expect(maior).toBeLessThan(topo + 3); expect(gasto).toBeGreaterThan(2);
+  });
+  it('rival que leva pancada também perde força, e eles brigam entre si', () => {
+    const r = largar(45, 0), d = criarDisputa(1, () => 0.9); r.forEach((o) => { o.z = 0; }); for (let t = 0; t < 12; t += DT) d.passo(r, DT); expect(r.some((o) => o.caca > 0)).toBe(false); expect(r.some((o) => o.vida < 100)).toBe(true);
   });
   it('com dois jogadores, cada rival disputa com o mais perto e a tabela tem os sete', () => {
-    const r = largar(45, 0); r[0].s = 500; r[1].s = 10; r[0].caca = r[1].caca = 5; for (let i = 0; i < 200; i++) guiarRivais(r, { s: 0, x: -4, v: 0 }, [], 1e9, 1, 0.0001, [{ s: 500, x: 4, v: 0 }]);
+    const r = largar(45, 0); r[0].s = 500; r[1].s = 10; r[0].x = r[1].x = 0; r[0].caca = r[1].caca = 5; for (let i = 0; i < 200; i++) guiarRivais(r, { s: 0, x: -4, v: 45 }, [], 1e9, 1, 0.0001, [{ s: 500, x: 4, v: 45 }]);
     expect(r[0].alvoX).toBeGreaterThan(0); expect(r[1].alvoX).toBeLessThan(0);
     const t = tabela(r, 100, 4000, [{ nome: 'Jogador 1', tempo: 90 }, { nome: 'Jogador 2', tempo: 95 }]); expect(t).toHaveLength(7); expect(t.slice(0, 2).map((l) => l.nome)).toEqual(['Jogador 1', 'Jogador 2']);
   });

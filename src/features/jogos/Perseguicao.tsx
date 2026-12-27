@@ -35,7 +35,7 @@ import { criarCombate, MUNICAO, type Evento } from './combate';
 import { criarEfeitos } from './efeitos3d';
 import { acabouCopa, classificacao, CORRIDAS, novaCopa, somar, type Copa } from './copa';
 import { CorridaDupla } from './CorridaDupla';
-import { contato, criarDisputa, forcaDe, rodopio, sofrer } from './disputa';
+import { contato, criarDisputa, forcaDe, machucar, rodopio, sofrer } from './disputa';
 import { carregarMeu, carregarRivais, criarPortico, etiqueta, type Escolha } from './frotaCorrida';
 import { guardarNomes, lerNomes, MAX_NOME, nomear } from './jogadores';
 import { cronometro, DIFICULDADE, EQUIPES, guiarRivais, largar, LINHA, mapa, naVolta, PONTOS, posicao, relogio, tabela, tracado, VOLTA, VOLTAS, type Rival } from './circuito';
@@ -165,7 +165,7 @@ export function Perseguicao() {
     let vivo = true, eu: Rodante | null = null, alvoC: Rodante | null = null;
     // Quem aparece na abordagem: agente, parceiro, quem fugia e o cão.
     let gente: { agente: Awaited<ReturnType<typeof criarAgente>>; parceiro: Awaited<ReturnType<typeof criarAgente>>; fuga: Awaited<ReturnType<typeof criarFugitivo>>; cao: ReturnType<typeof criarCao>; prisao: ReturnType<typeof criarPrisao> } | null = null;
-    const frota: Rodante[][] = [], frotaR: Rodante[] = [], rivais: Rival[] = corrida ? largar(m.vel, fase, DIFICULDADE[nivel].ritmo, comp ? nomesRivais(motos ? MOTOS : CARROS, comp, LEVE) : []) : [], fimS = LINHA + VOLTA * voltas;
+    const frota: Rodante[][] = [], frotaR: Rodante[] = [], rivais: Rival[] = corrida ? largar(m.vel, fase, DIFICULDADE[nivel].pericia, comp ? nomesRivais(motos ? MOTOS : CARROS, comp, LEVE) : [], esc) : [], fimS = LINHA + VOLTA * voltas;
     const duelo = motos ? criarDuelo(fase) : null, disputa = corrida && !motos ? criarDisputa(nivel) : null, combate = corrida ? null : criarCombate(fase), efeitos = criarEfeitos(cena, escuro);
     // Luz de cinema: um preenchimento atrás da câmera para a traseira dos carros não ficar preta.
     const enche = new T.DirectionalLight(escuro ? 0xa9c0ff : 0xffffff, (escuro ? 0.8 : 1.1) * (duas ? 1.7 : 1)); enche.position.set(3, duas ? 3.4 : 5, 12); cena.add(enche);
@@ -450,11 +450,11 @@ export function Perseguicao() {
         guiarRivais(rivais, { s: andou, x, v: vel }, obras, fimS, tempo, dt);
         for (const o of rivais) {
           if (o.queda || caido) continue; const volta = o.s - andou - o.z, b = contato({ s: andou, x, vx }, { s: o.s - volta, x: o.x, vx: o.giro }, duas); if (!b) continue; const { lado } = b;
-          if (b.tipo === 'lado') { x -= lado * b.recuo; o.x += lado * b.recuo; vx = -lado * 2.4; } else if (b.tipo === 'frente') { o.s = andou + volta + (duas ? 2.25 : 4.45); vel = Math.min(vel, o.v - 1.5); o.v += 1.5; } else { o.s = andou + volta - (duas ? 2.25 : 4.45); o.v = Math.max(0, Math.min(o.v, vel - 2)); o.tonto = 0.5; }
+          if (b.tipo === 'lado') { x -= lado * b.recuo; o.x += lado * b.recuo; vx = -lado * 2.4; } else if (b.tipo === 'frente') { o.s = andou + volta + (duas ? 2.25 : 4.45); vel = Math.min(vel, o.v - 1.5); o.v += 1.5; } else { o.s = andou + volta - (duas ? 2.25 : 4.45); o.v = Math.max(0, Math.min(o.v, vel - 2)); vel += 1.5; o.tonto = 0.5; }
           if (protege > 0) continue; protege = 0.6; tremor = b.culpa === 'outro' ? 0.6 : 0.3; motor.batida(); faisca(lado, b.culpa === 'outro' ? 34 : 16);
           if (duelo) lances([duelo.abalar(o, 0.22, lado)]);
           if (b.culpa === 'outro') ferir(o.nome, duas ? 5 : b.tipo === 'tras' ? 6 : 9, -lado);
-          else if (!duas && b.tipo === 'lado') { o.tonto = 0.9; o.roda = 1; o.ladoRoda = lado; o.alvoX = Math.max(-6, Math.min(6, o.x + lado * 2.4)); o.reage = 0.8; dizer(`Você jogou ${o.nome} para fora`, 'bom'); }
+          else if (!duas && b.tipo === 'lado') { machucar(o, 9); o.tonto = 0.9; o.roda = 1; o.ladoRoda = lado; o.alvoX = Math.max(-6, Math.min(6, o.x + lado * 2.4)); o.reage = 0.8; dizer(`Você jogou ${o.nome} para fora`, 'bom'); }
           disputa?.bateu(o);
         }
         const vem = disputa?.passo(rivais, dt); if (vem) dizer(`${vem.nome} vem para cima de você`, 'alerta');

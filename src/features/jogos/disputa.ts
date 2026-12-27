@@ -9,6 +9,9 @@ export const forcaDe = (vida: number) => 1 - (100 - vida) * 0.0014;
 /** Balanço da traseira de quem levou a pancada; `t` cai de 1 a 0. */
 export const rodopio = (t: number) => (t > 0 ? Math.sin(t * 8.5) * t * 0.55 : 0);
 
+/** Rival que levou a pancada perde força como quem joga. */
+export const machucar = (o: Rival, dano: number) => { o.vida = sofrer(o.vida, dano); o.semDano = 0; };
+
 export interface Corpo { s: number; x: number; /** Velocidade para os lados. */ vx: number }
 export interface Batida { tipo: 'lado' | 'frente' | 'tras'; /** Lado em que está o outro: 1 é a direita. */ lado: number; /** Quanto cada um recua para não se atravessarem. */ recuo: number; /** Quem jogou o veículo em cima. */ culpa: 'eu' | 'outro' }
 export function contato(eu: Corpo, o: Corpo, duas: boolean): Batida | null {
@@ -26,6 +29,11 @@ export function criarDisputa(nivel: number, sorte: () => number = Math.random) {
       paz -= dt;
       for (const o of rivais) { o.descanso -= dt; if (o.caca > 0) { o.caca -= dt; if (o.caca <= 0) { o.caca = 0; o.descanso = 4; } } }
       if (paz > 0 || rivais.some((o) => o.caca > 0)) return null;
+      // Os rivais também batem entre si: quem joga não é o único alvo.
+      if (sorte() > 0.5) {
+        for (const a of rivais) { const b = rivais.find((q) => q !== a && a.fim === null && q.fim === null && !q.queda && Math.abs(q.s - a.s) < 9 && Math.abs(q.x - a.x) < 3.2); if (!b) continue; const lado = Math.sign(b.x - a.x) || 1; machucar(b, 9); b.tonto = 0.9; b.roda = 1; b.ladoRoda = lado; b.alvoX = Math.max(-6, Math.min(6, b.x + lado * 2)); b.reage = 0.8; a.alvoX = Math.max(-6, Math.min(6, a.x + lado * 0.8)); break; }
+        paz = 3; return null;
+      }
       const o = rivais.filter((q) => q.fim === null && q.descanso <= 0 && q.tonto <= 0 && q.z > -26 && q.z < 22).sort((p, q) => Math.abs(p.z) - Math.abs(q.z))[0];
       if (!o) return null; o.caca = 4.5; return o;
     },
