@@ -11,7 +11,7 @@ import { LEVE, T, criarPalco, pintar } from './tres';
 import { montarMundo, type Local } from './mundo3d';
 import { carregarCarro, reflexos, type Carro, type Modelo } from './carros3d';
 import { criarCabine } from './cabine';
-import { carregarMoto, type ModeloMoto } from './motos3d';
+import { carregarMoto } from './motos3d';
 import { carregarBracos, guiar, type Bracos } from './bracos';
 import type { Postura } from './piloto';
 import { emPe, type Quem } from './piloto';
@@ -27,7 +27,11 @@ import { CREDITOS, LICENCA } from './creditos';
 import { criarDuelo, LEVANTA, TOMBO, type Lance } from './duelo';
 import { criarCombate, MUNICAO, type Evento } from './combate';
 import { criarEfeitos } from './efeitos3d';
-import { cronometro, EQUIPES, guiarRivais, largar, LINHA, mapa, naVolta, PONTOS, posicao, relogio, tabela, tracado, VOLTA, VOLTAS, type Rival } from './circuito';
+import { acabouCopa, classificacao, CORRIDAS, novaCopa, somar, type Copa } from './copa';
+import { CorridaDupla } from './CorridaDupla';
+import { contato, criarDisputa, forcaDe, rodopio, sofrer } from './disputa';
+import { carregarMeu, carregarRivais, criarPortico, etiqueta, type Escolha } from './frotaCorrida';
+import { cronometro, DIFICULDADE, EQUIPES, guiarRivais, largar, LINHA, mapa, naVolta, PONTOS, posicao, relogio, tabela, tracado, VOLTA, VOLTAS, type Rival } from './circuito';
 
 /** Uma missão por unidade socioeducativa do Acre e duas estradas, cada uma com cenário próprio. */
 const MISSOES: { unidade: string; nome: string; cena: CenarioId; lados: Local['lados']; transito: number; vel: number; curva: number }[] = [
@@ -62,7 +66,7 @@ const KEY = 'plantaopro_perseguicao_v1', KEY_CARRO = 'plantaopro_perseguicao_car
 const chaveMarcas = (modo: Modo, classe: number) => `${KEY_CORRIDA}_${(modo === 'motos' ? MOTOS : CARROS)[classe].id}`;
 type Marca = { pos: number; volta: number } | null;
 const lerMarcas = (chave: string): Marca[] => { try { return JSON.parse(localStorage.getItem(chave) || '[]'); } catch { return []; } };
-const lerModo = (): Modo => { try { const v = localStorage.getItem(KEY_MODO); return v === 'corrida' || v === 'motos' ? v : 'perseguicao'; } catch { return 'perseguicao'; } };
+const lerModo = (): Modo => { try { const v = localStorage.getItem(KEY_MODO); return v === 'perseguicao' || v === 'motos' ? v : 'corrida'; } catch { return 'corrida'; } };
 const lerManual = () => { try { return localStorage.getItem(KEY_ACELERA) === 'manual'; } catch { return false; } };
 const lerCambio = () => { try { return localStorage.getItem(KEY_CAMBIO) === 'manual'; } catch { return false; } };
 const lerDentro = () => { try { return localStorage.getItem(KEY_VISAO) !== 'fora'; } catch { return true; } };
@@ -84,7 +88,6 @@ const TINTAS = {
 } satisfies Partial<Record<Modelo, ([number, number, number] | null)[]>>;
 /** Trânsito de cada missão: além do hatch e do sedã, um carro pequeno, um maior e um pesado, que se revezam. */
 const transitoDe = (k: number) => ({ pequeno: (['compacto', 'superesportivo'] as const)[k % 2], maior: (['crossover', 'kombi'] as const)[k % 2], pesado: (['caminhao', 'onibus'] as const)[k % 2], beira: (['biz', 'eletrica', 'gts'] as const)[k % 3] });
-const linearDe = (hex: number): [number, number, number] => { const c = new T.Color(hex); return [c.r, c.g, c.b]; };
 
 /** Alavanca de câmbio em H. */
 const Alavanca = () => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M5 7v10M12 7v10M19 7v5H5" /><circle cx="5" cy="4.6" r="1.9" /><circle cx="12" cy="4.6" r="1.9" /><circle cx="19" cy="4.6" r="1.9" /><circle cx="5" cy="19.4" r="1.9" /><circle cx="12" cy="19.4" r="1.9" /></svg>;
@@ -98,9 +101,12 @@ export function Perseguicao() {
   const [estrelas, setEstrelas] = useState<number[]>(ler);
   // Perseguição (três fases) ou corrida (voltas contra cinco rivais).
   const [modo, setModo] = useState(lerModo), [classe, setClasse] = useState(0), [pintura, setPintura] = useState(0), corrida = modo !== 'perseguicao', motos = modo === 'motos', [voltas, setVoltas] = useState<number>(VOLTAS[0]), [marcas, setMarcas] = useState<Marca[]>(() => lerMarcas(chaveMarcas(lerModo(), 0)));
-  const trocarModo = (v: Modo) => { setModo(v); setClasse(0); setPintura(0); setMarcas(lerMarcas(chaveMarcas(v, 0))); try { localStorage.setItem(KEY_MODO, v); } catch { /* vale até fechar */ } };
-  const trocarClasse = (i: number) => { setClasse(i); setPintura(0); setMarcas(lerMarcas(chaveMarcas(modo, i))); };
+  const trocarModo = (v: Modo) => { setModo(v); setClasse(0); setPintura(0); setParceiro(0); setMarcas(lerMarcas(chaveMarcas(v, 0))); try { localStorage.setItem(KEY_MODO, v); } catch { /* vale até fechar */ } };
+  const trocarClasse = (i: number) => { setClasse(i); setPintura(0); setParceiro(0); setMarcas(lerMarcas(chaveMarcas(modo, i))); };
   const [circuito, setCircuito] = useState(0);
+  // Disputa: força dos rivais, corrida avulsa ou copa de quatro corridas, um ou dois jogadores.
+  const [nivel, setNivel] = useState(1), [emCopa, setEmCopa] = useState(false), [dupla, setDupla] = useState(false), [parceiro, setParceiro] = useState(0), [copa, setCopa] = useState<Copa | null>(null), copaRef = useRef<Copa | null>(null);
+  const fecharCorrida = (linhas: { nome: string }[]) => { if (copaRef.current) { copaRef.current = somar(copaRef.current, linhas.map((l) => l.nome)); setCopa(copaRef.current); } };
   const gasRef = useRef<HTMLDivElement>(null), fogoRef = useRef<HTMLButtonElement>(null), palcoRef = useRef<HTMLDivElement>(null);
   // Mouse: a posição na tela é a posição na pista. Vale até alguém usar as setas.
   const mouse = useRef({ on: false, x: 0, turboAte: 0 });
@@ -130,10 +136,10 @@ export function Perseguicao() {
   trocarSirene.current = () => { const n = (toque + 1) % 3; setToque(n); acao.current.sirene(n); };
   const [carroEscolhido, setCarro] = useState(lerCarro);
   const escolher = (i: number) => { setCarro(i); try { localStorage.setItem(KEY_CARRO, VEICULOS[i].id); } catch { /* vale até fechar */ } };
-  const comecar = (k: number) => { comando.current = { ...SOLTO }; setFim(null); setPronto(false); setToque(0); setLigada(!corrida); setCircuito(k); mouse.current = { on: false, x: 0, turboAte: 0 }; setFase(k); setRun((r) => r + 1); };
+  const comecar = (k: number, segue = false) => { if (!segue) { copaRef.current = corrida && emCopa ? novaCopa() : null; setCopa(copaRef.current); } comando.current = { ...SOLTO }; setFim(null); setPronto(false); setToque(0); setLigada(!corrida); setCircuito(k); mouse.current = { on: false, x: 0, turboAte: 0 }; setFase(k); setRun((r) => r + 1); };
 
   useEffect(() => {
-    if (fase === null) return;
+    if (fase === null || (corrida && dupla)) return;
     const cv = canvas.current!;
     const mt0 = motos ? MOTOS[classe] : null, cr0 = modo === 'corrida' ? CARROS[classe] : null, comp = mt0 ?? cr0, esc = comp?.esc ?? 1, ve = comp ?? VEICULOS[carroEscolhido], duas = ve.id === 'moto' || !!mt0, prova = corrida ? PROVAS[fase] : null, base = prova ?? MISSOES[fase], m = { ...base, vel: base.vel * esc, curva: base.curva * (motos ? 1.35 : 1) }, alvo = alvoDa(fase), alvoMoto = !corrida && alvo.tipo === 'moto';
     let palco: ReturnType<typeof criarPalco>;
@@ -147,29 +153,25 @@ export function Perseguicao() {
     let vivo = true, eu: Rodante | null = null, alvoC: Rodante | null = null;
     // Quem aparece na abordagem: agente, parceiro, quem fugia e o cão.
     let gente: { agente: Awaited<ReturnType<typeof criarAgente>>; parceiro: Awaited<ReturnType<typeof criarAgente>>; fuga: Awaited<ReturnType<typeof criarFugitivo>>; cao: ReturnType<typeof criarCao>; prisao: ReturnType<typeof criarPrisao> } | null = null;
-    const frota: Rodante[][] = [], frotaR: Rodante[] = [], rivais: Rival[] = corrida ? largar(m.vel, fase) : [], fimS = LINHA + VOLTA * voltas;
-    const duelo = motos ? criarDuelo(fase) : null, combate = corrida ? null : criarCombate(fase), efeitos = criarEfeitos(cena, escuro);
+    const frota: Rodante[][] = [], frotaR: Rodante[] = [], rivais: Rival[] = corrida ? largar(m.vel, fase, DIFICULDADE[nivel].ritmo) : [], fimS = LINHA + VOLTA * voltas;
+    const duelo = motos ? criarDuelo(fase) : null, disputa = corrida && !motos ? criarDisputa(nivel) : null, combate = corrida ? null : criarCombate(fase), efeitos = criarEfeitos(cena, escuro);
     // Luz de cinema: um preenchimento atrás da câmera para a traseira dos carros não ficar preta.
     const enche = new T.DirectionalLight(escuro ? 0xa9c0ff : 0xffffff, (escuro ? 0.8 : 1.1) * (duas ? 1.7 : 1)); enche.position.set(3, duas ? 3.4 : 5, 12); cena.add(enche);
     const luzR = new T.PointLight(0xff2b22, 0, 24, 1.5), luzB = new T.PointLight(0x2a6bff, 0, 24, 1.5); cena.add(luzR, luzB);
     const farol = new T.SpotLight(0xfff2d8, escuro ? (motos ? 260 : 520) : 0, 80, 0.46, 0.85, 1.45); cena.add(farol, farol.target);
     const flashes: { f: T.Sprite; l: T.Mesh; m: T.MeshBasicMaterial; cor: T.Color }[] = [], piscas: T.Sprite[][][] = [];
-    const linear = (q: [number, number, number]) => new T.Color(...q).getHex(), vf = fugitivoDa(fase);
-    const daVez = transitoDe(fase), equipes = EQUIPES.map((q) => q.cor), motoneta = !!mt0?.passeio, corMinha = comp?.cores[pintura].hex ?? 0xffffff, tracadoMapa = corrida ? mapa(fase) : [];
-    const piloto = (cor: number, nome: string, numero: string, i: number): Quem => ({ corpo: 'camisa', capacete: cor, nome, numero, ...(motoneta ? { cores: { camisa: cor, calca: [0x17191e, 0x23252b, 0x2b2320][i % 3], tenis: 0x111214 } } : { macacao: cor }) });
-    // Rivais em motos diferentes: cada modelo traz só os pilotos que vão nele.
-    const deRivais = async () => { const l: ModeloMoto[] = [mt0!.id, ...mt0!.rivais.slice(0, LEVE ? 1 : 2)], n = l.length, q = await Promise.all(l.map((id, k) => { const meus = EQUIPES.filter((_, i) => i % n === k); return carregarMoto(id, meus.map((e) => ({ tinta: linear(e.cor) })), meus.map((e, i) => piloto(linear(e.cor), e.nome, e.numero, i)), true, true); })); return EQUIPES.map((_, i) => q[i % n].novo(Math.floor(i / n)) as Rodante); };
-    const dosCarros = async () => { const q = await Promise.all([cr0!.id, ...cr0!.rivais.slice(0, LEVE ? 1 : 2)].map((id) => carregarCarro(id, equipes, EQUIPES.map((e) => e.numero)))); return EQUIPES.map((_, i) => q[i % q.length].novo(i) as Rodante); };
+    const vf = fugitivoDa(fase);
+    const minha = comp ? ({ moto: motos, q: comp, cor: pintura } as Escolha) : null, daVez = transitoDe(fase), tracadoMapa = corrida ? mapa(fase) : [];
     void Promise.all([
-      mt0 ? carregarMoto(mt0.id, [{ tinta: corMinha }], [motoneta ? { corpo: 'camisa', capacete: 0xffc22e, cores: { camisa: 0x1d2a44, calca: 0x23262c, tenis: 0xe8e8e4 } } : { corpo: 'camisa', capacete: 0xffc22e, risco: 0x15171b, macacao: 0xe8a90c, nome: 'Agente', numero: '10' }], false, true) : duas ? carregarMoto('policia', [{ tinta: 0x24406e }], [{ corpo: 'agente', capacete: 0xf1f3f5 }]) : carregarCarro(ve.id as Modelo, cr0 ? [cr0.id === 'gt3' && pintura === 0 ? null : linearDe(corMinha)] : undefined, ['1']),
-      motos ? deRivais() : corrida ? dosCarros() : null,
+      minha ? carregarMeu(minha) : duas ? carregarMoto('policia', [{ tinta: 0x24406e }], [{ corpo: 'agente', capacete: 0xf1f3f5 }]) : carregarCarro(ve.id as Modelo, undefined, ['1']),
+      minha ? carregarRivais(minha) as Promise<Rodante[]> : null,
       corrida ? null : Promise.all([carregarCarro('serie3', [[0.42, 0.02, 0.02], ...TINTAS.serie3]), carregarCarro('popular', TINTAS.popular), carregarCarro(daVez.pequeno, TINTAS[daVez.pequeno]), carregarCarro(daVez.maior, TINTAS[daVez.maior]), carregarCarro(daVez.pesado, TINTAS[daVez.pesado])]),
       alvoMoto ? carregarMoto('naked', [{ tinta: 0xe8b400 }], [{ corpo: vf.m ? 'camisa' : 'moletom', capacete: 0x0e0f12, cores: vf.c }]) : null,
       corrida ? null : carregarMoto('titan', [{ tinta: 0xb3141c }, { tinta: 0x59616a }, { tinta: 0x1a1c20 }], NA_MOTO, true), corrida ? null : carregarMoto(daVez.beira, [{ tinta: 0xc01722 }, { tinta: 0xf1f0ec }, { tinta: 0x3a78c8 }, { tinta: 0x2fae7a }], NA_MOTONETA, true),
       corrida ? null : Promise.all(([{ corpo: 'camisa' }, { corpo: 'moletom', altura: 0.9 }, { corpo: 'camisa', cores: { camisa: 0xffc22e, calca: 0x23252b } }] as Quem[]).map((q) => emPe(q))),
       corrida ? null : new Promise((ok) => { setTimeout(() => ok(prepararCao()), 0); }),
       // Braços de quem dirige; sem eles o jogo abre do mesmo jeito.
-      duas ? carregarBracos(mt0 && !motoneta ? 0xc98f08 : mt0 ? 0x1d2a44 : 0x101f42).then((b) => { if (vivo) bracos = b; else b.fechar(); }).catch(() => undefined) : cabine?.pronta,
+      duas ? carregarBracos(mt0 && !mt0.passeio ? 0xc98f08 : mt0 ? 0x1d2a44 : 0x101f42).then((b) => { if (vivo) bracos = b; else b.fechar(); }).catch(() => undefined) : cabine?.pronta,
     ]).then(([a, dasEquipes, civis, am, mr, el, povo]) => {
       if (!vivo) return;
       eu = a.novo() as Rodante; cena.add(eu.no); if (roncoDe(ve.id).tipo === 'queima') { chama = new T.Sprite(new T.SpriteMaterial({ map: eu.brilho, color: 0xff8a2a, blending: T.AdditiveBlending, depthWrite: false })); chama.position.set(duas ? 0.16 : 0.52, duas ? 0.42 : 0.34, eu.h.L / 2 - (duas ? 0.12 : 0.02)); chama.visible = false; eu.casca.add(chama); } if (bracos) { bracos.material.envMapIntensity = escuro ? 0.35 : 0.8; eu.casca.add((bracos as Bracos).no); } if (!corrida) { alvoC = (am ?? civis![alvo.tipo === 'popular' ? 1 : 0]).novo(alvo.tipo === 'popular' ? 1 : 0) as Rodante; cena.add(alvoC.no); }
@@ -185,7 +187,7 @@ export function Perseguicao() {
       }
       const monta = (q: { novo: (i?: number) => Rodante }, n: number, de: number) => Array.from({ length: n }, (_, i) => { const k = q.novo(de + i); k.no.visible = false; cena.add(k.no); return k; });
       if (dasEquipes) for (const [i, q] of EQUIPES.entries()) {
-        const k = dasEquipes[i], nome = new T.Sprite(new T.SpriteMaterial({ map: pintar(256, 64, (x) => { x.fillStyle = 'rgba(8,11,17,.8)'; x.beginPath(); x.roundRect(4, 6, 248, 52, 12); x.fill(); x.fillStyle = q.css; x.fillRect(18, 18, 10, 28); x.fillStyle = '#fff'; x.font = '750 32px Archivo, Arial, sans-serif'; x.textBaseline = 'middle'; x.fillText(q.nome, 42, 34, 200); }), depthWrite: false, toneMapped: false, fog: false })); nome.scale.set(1.7, 0.425, 1); nome.position.y = 2.05; nome.name = 'nome'; k.no.add(nome); cena.add(k.no); frotaR.push(k);
+        const k = dasEquipes[i]; k.no.add(etiqueta(q.nome, q.css)); cena.add(k.no); frotaR.push(k);
       } else {
       const [sedan, hatch, pequeno, maior, pesado] = civis!;
       frota.push([...monta(hatch, 3, 0), ...monta(pequeno, 3, 0)], [...monta(sedan, 2, 1), ...monta(maior, 2, 0)], monta(pesado, 3, 0), monta(mr!, 3, 0), monta(el!, 4, 0));
@@ -211,20 +213,14 @@ export function Perseguicao() {
     const bonus = ([0x3aa0ff, 0x35d07f] as const).map((cor, i) => { const g = new T.Group(), mt = new T.MeshStandardMaterial({ color: cor, emissive: cor, emissiveIntensity: 0.75, roughness: 0.3 }); g.add(new T.Mesh(new T.TorusGeometry(0.72, 0.065, 12, 40), mt)); if (i) g.add(new T.Mesh(new T.BoxGeometry(0.72, 0.22, 0.14), mt), new T.Mesh(new T.BoxGeometry(0.22, 0.72, 0.14), mt)); else { const f = new T.Shape([[0.1, 0.46], [-0.3, -0.06], [-0.03, -0.06], [-0.1, -0.46], [0.3, 0.08], [0.03, 0.08]].map(([x, y]) => new T.Vector2(x, y))); g.add(new T.Mesh(new T.ExtrudeGeometry(f, { depth: 0.12, bevelEnabled: false }).translate(0, 0, -0.06), mt)); } g.visible = false; cena.add(g); return { g, z: -99, x: 0 }; });
 
     // Largada e chegada: pórtico e faixa quadriculada que voltam a cada volta.
-    const portico = new T.Group(); portico.visible = false; cena.add(portico);
-    if (corrida) {
-      const xadrez = (w: number, h: number, q: number) => pintar(w, h, (c) => { for (let y = 0; y * q < h; y++) for (let k = 0; k * q < w; k++) { c.fillStyle = (k + y) % 2 ? '#14171c' : '#f5f5f3'; c.fillRect(k * q, y * q, q, q); } });
-      const chao = new T.Mesh(new T.PlaneGeometry(MEIA * 2, 2.4).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ map: xadrez(768, 128, 32), roughness: 0.8 })); chao.position.y = 0.025; chao.receiveShadow = true;
-      const faixa = new T.Mesh(new T.BoxGeometry(MEIA * 2 + 2.6, 1.25, 0.3), [0, 1, 2, 3, 4, 5].map((k) => new T.MeshStandardMaterial(k > 3 ? { map: pintar(1024, 80, (c) => { c.fillStyle = '#10131a'; c.fillRect(0, 0, 1024, 80); c.drawImage(xadrez(160, 80, 20).image as HTMLCanvasElement, 0, 0); c.drawImage(xadrez(160, 80, 20).image as HTMLCanvasElement, 864, 0); c.fillStyle = '#ffc93c'; c.font = '850 46px Archivo, Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(`CIRCUITO ${m.unidade.replace('CS ', '').toUpperCase()}`, 512, 43, 660); }), roughness: 0.5, emissive: 0xffffff, emissiveIntensity: 0 } : { color: 0x10131a }))); faixa.position.y = 5.6; faixa.castShadow = true;
-      portico.add(chao, faixa); for (const q of [-1, 1]) { const p = new T.Mesh(new T.CylinderGeometry(0.16, 0.2, 6.2, 18).translate(0, 3.1, 0), new T.MeshStandardMaterial({ color: 0xc9ced6, metalness: 0.7, roughness: 0.35 })); p.position.x = q * (MEIA + 1.15); p.castShadow = true; portico.add(p); }
-    }
+    const portico = corrida ? criarPortico(MEIA, m.unidade) : new T.Group(); cena.add(portico);
     /** Quanto a moto está deitada, de 0 a 1, conforme o tempo desde o tombo. */
     const deita = (t: number) => (!t ? 0 : t < 0.4 ? (t / 0.4) ** 2 : t < TOMBO ? 1 : Math.max(0, 1 - (t - TOMBO) / (LEVANTA - TOMBO)));
     let quadro = 0, antes = performance.now();
     /** Finas seguidas e a janela para emendar a próxima; carga da derrapagem e o embalo que ela solta. */
     let serie = 0, serieT = 0, maiorSerie = 0, desliza = 0, carga = 0, embalo = 0;
     let x = 0, vx = 0, vel = 0, vida = 100, nitro = 1, tempo = 0, andou = 0, tremor = 0, curva = 0, alvoCurva = 0, acabou = false, largada = 3.2, contagem = 4;
-    let placar = 0, estouro = 0, corteT = 0, avisoQuente = false, rodaT = 0;
+    let placar = 0, estouro = 0, corteT = 0, rodaT = 0;
     const cx = criarCambio(ve.id);
     /** Troca na mão, com o resultado de cada tentativa. */
     marchaRef.current = (s) => {
@@ -237,7 +233,7 @@ export function Perseguicao() {
       else if (r === 'direta') dizer('Este veículo não tem marcha');
     };
     let camX = 0, rolagem = 0, rolagemV = 0, salto = 0, saltoV = 0, sirene = !corrida, protege = 0, raspa = 0, sai = 0, giroE = 0;
-    let deita2 = 0, empina = 0, inclina = 0, inclinaF = 0, algema = -1, proxBike = 60, leme = 0, furo = 0, puxa = 1, giraF = 0, chegou = 0, voltaAntes = 1, inicioVolta = 0, melhorVolta = 0, posAntes = 6, colado = 0, motivo = '';
+    let deita2 = 0, empina = 0, inclina = 0, inclinaF = 0, algema = -1, rodada = 0, ladoRodada = 1, semDano = 0, proxBike = 60, leme = 0, furo = 0, puxa = 1, giraF = 0, chegou = 0, voltaAntes = 1, inicioVolta = 0, melhorVolta = 0, posAntes = 6, colado = 0, motivo = '';
     let prox = 8, proxObra = 420 + Math.random() * 200, proxBonus = 260, cerco = 0, prende = 0, recado = 0, avisouPerto = false, semBuzina = 0;
     const carros: Veic[] = [], obras: Obra[] = [];
     const f = { d: corrida ? 1 : 125, x: corrida ? 0 : FAIXA, alvoX: FAIXA, v: 30, arranca: 0, pensa: 1, giro: 0, esquiva: 0, desvio: 0, tonto: 0, escudo: 0 };
@@ -309,7 +305,7 @@ export function Perseguicao() {
     const bandeirada = () => {
       acabou = true; motor.parar(); const linhas = tabela(rivais, tempo, fimS), pos = 1 + linhas.findIndex((l) => l.eu), antes = lerMarcas(chaveMarcas(modo, classe)), velha = antes[fase], recorde = !velha || melhorVolta < velha.volta;
       const novas = Array.from({ length: PROVAS.length }, (_, i) => antes[i] ?? null); novas[fase] = { pos: Math.min(pos, velha?.pos ?? 6), volta: recorde ? melhorVolta : velha!.volta }; setMarcas(novas); try { localStorage.setItem(chaveMarcas(modo, classe), JSON.stringify(novas)); } catch { /* vale até fechar */ }
-      play(pos <= 3 ? 'win' : 'lose'); setFim({ venceu: pos <= 3, estrelas: Math.max(0, 4 - pos), motivo: `${pos}º lugar, ${PONTOS[pos - 1]} pontos no campeonato.${duelo?.derrubados ? ` ${duelo.derrubados} derrubado${duelo.derrubados > 1 ? 's' : ''}.` : ''}`, corrida: { linhas, volta: melhorVolta, recorde } });
+      fecharCorrida(linhas); play(pos <= 3 ? 'win' : 'lose'); setFim({ venceu: pos <= 3, estrelas: Math.max(0, 4 - pos), motivo: `${pos}º lugar, ${PONTOS[pos - 1]} pontos.${duelo?.derrubados ? ` ${duelo.derrubados} derrubado${duelo.derrubados > 1 ? 's' : ''}.` : ''}`, corrida: { linhas, volta: melhorVolta, recorde } });
     };
     const reagir = (ev: Evento[]) => {
       for (const v of ev) {
@@ -333,13 +329,15 @@ export function Perseguicao() {
         if (v.que === 'mira') { dizer(`${nome} vai te empurrar: saia ou revide`, 'alerta'); motor.buzina(); }
         else if (v.que === 'acertou') { play('batida'); tremor = 0.3; nitro = Math.min(1, nitro + 0.08); }
         else if (v.que === 'derrubou') { play('batida'); play('win'); tremor = 0.45; nitro = Math.min(1, nitro + 0.4); navigator.vibrate?.(60); dizer(`Você derrubou ${nome}: +40% de turbo`, 'bom'); }
-        else if (v.que === 'levou') { play('batida'); vx += v.lado * 7; rolagemV -= v.lado * 2; tremor = 0.6; navigator.vibrate?.(140); faisca(-v.lado, 10); dizer(`${nome} te acertou`, 'alerta'); }
-        else if (v.que === 'caiu') { play('batida'); play('lose'); tremor = 0.9; carga = desliza = embalo = 0; navigator.vibrate?.([120, 60, 200]); faisca(-v.lado, 40); dizer(nome ? `${nome} te derrubou` : 'Você caiu', 'alerta'); }
+        else if (v.que === 'levou') { play('batida'); vx += v.lado * 7; rolagemV -= v.lado * 2; tremor = 0.6; navigator.vibrate?.(140); faisca(-v.lado, 10); vida = sofrer(vida, 5); semDano = 0; rodada = 0.5; ladoRodada = v.lado; dizer(`${nome} te acertou: força em ${Math.round(vida)}%`, 'alerta'); }
+        else if (v.que === 'caiu') { play('batida'); play('lose'); tremor = 0.9; carga = desliza = embalo = 0; vida = sofrer(vida, 10); semDano = 0; navigator.vibrate?.([120, 60, 200]); faisca(-v.lado, 40); dizer(nome ? `${nome} te derrubou` : 'Você caiu', 'alerta'); }
         else dizer('Escapou do empurrão', 'bom');
       }
     };
+    /** Pancada de um competidor, a única coisa que tira força: pouca, e a traseira sai do lugar. */
+    const ferir = (nome: string, dano: number, lado: number) => { vida = sofrer(vida, dano); semDano = 0; protege = 1.3; rodada = duas ? 0.6 : 1; ladoRodada = lado; vx += lado * 5; vel *= 0.94; carga = 0; dizer(`${nome} bateu em você: força em ${Math.round(vida)}%`, 'alerta'); navigator.vibrate?.(120); };
     const passo = (dt: number) => {
-      if (!eu) return;
+      if (!eu || acabou) return;
       if (largada > 0) {
         largada -= dt; const n = Math.ceil(largada);
         if (n < contagem) { contagem = n; motor.bip(n <= 0); }
@@ -360,9 +358,10 @@ export function Perseguicao() {
         if (prende <= 0) { if (gente) { algema = 0; vel = f.v = 0; if (recadoRef.current) recadoRef.current.dataset.on = 'false'; } else terminar(true, `${motivo || 'Cerco fechado.'} Veículo preso em ${relogio(tempo)}, com a viatura em ${Math.round(vida)}%.${maiorSerie > 1 ? ` Maior sequência: ${maiorSerie} finas.` : ''}`); } return;
       }
       if (chegou > 0) { chegou -= dt; vel = Math.max(9, vel - 11 * dt); andou += vel * dt; x += (0 - x) * dt; vx = -x; guiarRivais(rivais, { s: andou, x, v: vel }, obras, fimS, tempo + 2.6 - chegou, dt); f.x = x; f.d = 1; for (const o of obras) o.z -= vel * dt; motor.atualizar(vel / 60, false, 0, 0.3); if (chegou <= 0) bandeirada(); return; }
-      const caido = !!duelo?.tombo, v0 = vel, c = caido ? SOLTO : comando.current, empurra = !caido && performance.now() < mouse.current.turboAte, turbo = (c.nitro || empurra) && nitro > 0.02 && !c.freio, solto = manualRef.current && !turbo && (!c.gas || c.freio), topo = m.vel + ve.extra;
+      const caido = !!duelo?.tombo, v0 = vel, c = caido ? SOLTO : comando.current, empurra = !caido && performance.now() < mouse.current.turboAte, turbo = (c.nitro || empurra) && nitro > 0.02 && !c.freio, solto = manualRef.current && !turbo && (!c.gas || c.freio), topo = (m.vel + ve.extra) * (corrida ? forcaDe(vida) : 1);
+      rodada = Math.max(0, rodada - dt); semDano += dt; if (corrida && semDano > 6) vida = Math.min(100, vida + dt * 1.2);
       nitro = Math.max(0, Math.min(1, nitro + (turbo ? (-dt * 0.36) / ve.nitro : dt * 0.055)));
-      const fora = Math.abs(x) > 5.5;
+      const fora = !corrida && Math.abs(x) > 5.5;
       // Derrapagem: freio com a direção virada solta a traseira. Quanto mais longa, mais forte o embalo na saída.
       const deriva = c.freio && Math.abs(leme) > 0.34 && vel > 19 * esc && !fora && protege <= 0.9; serieT -= dt; if (serieT <= 0) serie = 0; embalo -= dt;
       desliza += ((deriva ? Math.sign(leme) : 0) - desliza) * Math.min(1, dt * (deriva ? 6 : 8));
@@ -371,11 +370,10 @@ export function Perseguicao() {
       const naMao = cambioRef.current && cx.marchas > 1, buscaT = deriva ? topo * 0.84 : topo; if (caido) cx.primeira();
       cx.passo(dt, { vel, topo: topo + 15 * esc, acelera: !c.freio && !solto, freia: c.freio, manual: naMao });
       const puxaM = naMao && !c.freio && !deriva && vel < buscaT + 20 ? cx.forca : c.freio && naMao && !deriva ? 1 + cx.giro * 0.18 : 1;
-      vel += ((deriva ? topo * 0.84 : c.freio ? 15 * esc : topo + ((turbo ? 15 : 0) + (embalo > 0 ? 9 : 0) - (fora ? 9 : 0) - (furo > 0 ? 9 : 0)) * esc) - vel) * Math.min(1, dt * (solto && !deriva ? 0 : deriva ? 0.7 : c.freio ? 1.9 : embalo > 0 ? 1.8 : turbo ? 1.1 : 0.75) * puxaM);
+      vel += ((deriva ? topo * 0.84 : c.freio ? 15 * esc : topo + ((turbo ? 15 : 0) + (embalo > 0 ? 9 : 0) - (fora ? 9 : 0) - (furo > 0 ? 9 : 0)) * esc) - vel) * Math.min(1, dt * (solto && !deriva ? 0 : deriva ? 0.7 : c.freio ? 1.9 : embalo > 0 ? 1.8 : turbo ? 1.1 : corrida && vel > topo ? 0.45 : 0.75) * puxaM);
       // Passou do limite da marcha: o próprio motor segura. No corte, o escapamento estala.
       if (naMao && !caido && vel > cx.limite) vel += (cx.limite - vel) * Math.min(1, dt * 3);
       if (cx.corta) { corteT -= dt; if (corteT <= 0) { corteT = 0.13 + Math.random() * 0.1; estouro = 0.07; motor.estalo(0.55); } } estouro = Math.max(0, estouro - dt);
-      if (cx.quente !== avisoQuente) { avisoQuente = cx.quente; dizer(cx.quente ? 'Motor quente: suba a marcha ou alivie' : 'Motor frio de novo', cx.quente ? 'alerta' : 'bom'); }
       // No manual, sem acelerador o motor segura o carro, e o freio leva até parar.
       if (solto && !deriva) vel = Math.max(0, vel - (c.freio ? 17 : 2.4 + vel * 0.06) * dt);
       // Tombo: a moto escorrega até parar, quem pilota levanta e volta com um instante de proteção.
@@ -389,7 +387,7 @@ export function Perseguicao() {
       else if (!tecla) leme -= leme * Math.min(1, dt * 14);
       else { if (leme * tecla < 0.5) leme = tecla * 0.5; leme = Math.max(-1, Math.min(1, leme + tecla * dt * 2.6)); }
       const pega = Math.min(1, vel / (22 * esc)) * (cn.chuva ? 0.88 : 1);
-      if (!duas) vx += (leme * 10.6 * (1 + Math.abs(desliza) * 0.22) * ve.giro * pega * (caido ? 0 : 1) - vx) * Math.min(1, dt * (tecla || rato ? 6.8 : 8.5) * (cn.chuva ? 0.75 : 1));
+      if (!duas) vx += (leme * 10.6 * (1 + Math.abs(desliza) * 0.22) * ve.giro * pega * (1 - rodada * 0.45) * (caido ? 0 : 1) - vx) * Math.min(1, dt * (tecla || rato ? 6.8 : 8.5) * (cn.chuva ? 0.75 : 1));
       if (duas) {
         // Moto vira deitando: o guidão pede uma inclinação, ela chega aos poucos, e é ela que leva a moto para o lado.
         const maxima = mt0?.categoria === 'Bicicletas' ? 0.62 : 0.84;
@@ -399,7 +397,7 @@ export function Perseguicao() {
       // Na corrida de motos a curva joga para fora com o quadrado da velocidade: entrar rápido demais abre a trajetória.
       const fora2 = duas && corrida ? 2.7 * Math.min(1.7, (vel / m.vel) ** 2) : (corrida ? 1.5 : 0.9) * (vel / m.vel);
       x += (vx - curva * fora2 + (furo > 0 ? puxa * (1.7 + Math.sin(tempo * 17) * 0.7) : 0)) * dt;
-      if (Math.abs(x) > LIMITE) { const s = Math.sign(x); x = s * LIMITE; if (raspa <= 0) { raspa = 0.45; if (!corrida) vida = Math.max(0, vida - 3); tremor = 0.3; faisca(s, 18); play('bloqueio'); } vx = -s * 2.2; vel *= 1 - dt * 0.9; } raspa -= dt;
+      if (Math.abs(x) > LIMITE) { const s = Math.sign(x); x = s * LIMITE; if (raspa <= 0) { raspa = 0.45; if (!corrida) vida = Math.max(0, vida - 3); tremor = 0.3; faisca(s, 18); play('bloqueio'); if (corrida && rodada > 0.2) { vel *= 0.74; tremor = 0.7; motor.batida(); dizer('Bateu na defensa', 'alerta'); } } vx = -s * 2.2; if (!corrida) vel *= 1 - dt * 0.9; } raspa -= dt;
       camX += (x * (duas ? 0.94 : 0.74) + (duas ? vx * 0.13 : 0) - camX) * Math.min(1, dt * (duas ? 8 : 4.5));
       rolagemV += ((-vx * 0.13 - rolagem) * 90 - rolagemV * 11) * dt; rolagem += rolagemV * dt;
       if (c.freio && !deriva && vel > 22) saltoV -= dt * 260; saltoV += (-salto * 160 - saltoV * 11) * dt; salto += saltoV * dt;
@@ -413,8 +411,8 @@ export function Perseguicao() {
       // Motonetas passam devagar, sempre rente à defensa.
       proxBike -= vel * dt; if (!corrida && proxBike <= 0) { proxBike = 110 + Math.random() * 130; const s = Math.random() < 0.7 ? 1 : -1, n = Math.random() < 0.35 ? 2 : 1; for (let i = 0; i < n; i++) { const o = novoVeic(150 + i * 4.5, 0, 6.5 + Math.random() * 1.5 - i * 0.2, MOTONETA, Math.floor(Math.random() * 4)); o.x = o.alvoX = s * BEIRA; carros.push(o); } }
       proxObra -= vel * dt; if (fase > 0 && !corrida && proxObra <= 0 && obras.length < 2) { proxObra = 520 - fase * 26 + Math.random() * 260; const q = (Math.random() < 0.5 ? -1 : 1) * (Math.random() < 0.3 ? 0 : 1) * FAIXA; if (!carros.some((o) => o.z > 135 && Math.abs(o.x - q) < 2)) { obras.push({ z: 165, x: q, batida: false }); const i = obras.length - 1; canteiros[i].cones.forEach((k) => { k.rotation.set(0, 0, 0); k.position.y = 0; }); dizer(`Obra na faixa ${q < -1 ? 'da esquerda' : q > 1 ? 'da direita' : 'do meio'}`, 'alerta'); } }
-      proxBonus -= vel * dt; if (proxBonus <= 0) { proxBonus = 330 + Math.random() * 200; const b = bonus[vida < 60 && Math.random() < 0.7 ? 1 : 0]; if (b.z < -10) { b.z = 150; b.x = (Math.floor(Math.random() * 3) - 1) * FAIXA; } }
-      for (const [i, b] of bonus.entries()) { if (b.z < -10) continue; b.z -= vel * dt; if (Math.abs(b.z) < 2.4 && Math.abs(b.x - x) < 1.7) { b.z = -99; play('target'); if (i) { vida = Math.min(100, vida + 25); dizer('Reparo: +25%', 'bom'); } else { nitro = Math.min(1, nitro + 0.5); dizer('Turbo recarregado', 'bom'); } } }
+      proxBonus -= vel * dt; if (proxBonus <= 0) { proxBonus = 330 + Math.random() * 200; const b = bonus[vida < (corrida ? 92 : 60) && Math.random() < 0.7 ? 1 : 0]; if (b.z < -10) { b.z = 150; b.x = (Math.floor(Math.random() * 3) - 1) * FAIXA; } }
+      for (const [i, b] of bonus.entries()) { if (b.z < -10) continue; b.z -= vel * dt; if (Math.abs(b.z) < 2.4 && Math.abs(b.x - x) < 1.7) { b.z = -99; play('target'); if (i) { vida = Math.min(100, vida + 25); dizer(corrida ? 'Reparo: força de volta' : 'Reparo: +25%', 'bom'); } else { nitro = Math.min(1, nitro + 0.5); dizer('Turbo recarregado', 'bom'); } } }
 
       guiarTransito(carros, obras, x, sirene, vel, dt);
       for (let i = carros.length - 1; i >= 0; i--) {
@@ -431,17 +429,22 @@ export function Perseguicao() {
       if (corrida) {
         guiarRivais(rivais, { s: andou, x, v: vel }, obras, fimS, tempo, dt);
         for (const o of rivais) {
-          if (o.queda || caido) continue; const dz = o.z, dx = o.x - x, lado = Math.sign(dx) || 1; if (Math.abs(dz) > (duas ? 2.2 : 4.4) || Math.abs(dx) > (duas ? 0.86 : 1.86)) continue;
-          if (Math.abs(dz) < (duas ? 1.5 : 3) || Math.abs(dx) > (duas ? 0.6 : 1.3)) { const k = ((duas ? 0.88 : 1.88) - Math.abs(dx)) / 2; x -= lado * k; o.x += lado * k; vx = -lado * 2.4; } else if (dz > 0) { o.s = andou + (duas ? 2.25 : 4.45); vel = Math.min(vel, o.v - 1.5); o.v += 1.5; } else { o.s = andou - (duas ? 2.25 : 4.45); o.v = Math.min(o.v, vel - 2); o.tonto = 0.5; }
-          if (protege <= 0) { protege = 0.6; tremor = 0.3; motor.batida(); faisca(lado, 16); if (duelo) lances([duelo.abalar(o, 0.22, lado)]); }
+          if (o.queda || caido) continue; const b = contato({ s: andou, x, vx }, { s: o.s, x: o.x, vx: o.giro }, duas); if (!b) continue; const { lado } = b;
+          if (b.tipo === 'lado') { x -= lado * b.recuo; o.x += lado * b.recuo; vx = -lado * 2.4; } else if (b.tipo === 'frente') { o.s = andou + (duas ? 2.25 : 4.45); vel = Math.min(vel, o.v - 1.5); o.v += 1.5; } else { o.s = andou - (duas ? 2.25 : 4.45); o.v = Math.min(o.v, vel - 2); o.tonto = 0.5; }
+          if (protege > 0) continue; protege = 0.6; tremor = b.culpa === 'outro' ? 0.6 : 0.3; motor.batida(); faisca(lado, b.culpa === 'outro' ? 34 : 16);
+          if (duelo) lances([duelo.abalar(o, 0.22, lado)]);
+          if (b.culpa === 'outro') ferir(o.nome, duas ? 5 : b.tipo === 'tras' ? 6 : 9, -lado);
+          else if (!duas && b.tipo === 'lado') { o.tonto = 0.9; o.roda = 1; o.ladoRoda = lado; o.alvoX = Math.max(-6, Math.min(6, o.x + lado * 2.4)); o.reage = 0.8; dizer(`Você jogou ${o.nome} para fora`, 'bom'); }
+          disputa?.bateu(o);
         }
+        const vem = disputa?.passo(rivais, dt); if (vem) dizer(`${vem.nome} vem para cima de você`, 'alerta');
         if (duelo) lances(duelo.passo(rivais, x, dt));
         // Vácuo: colado atrás de um rival, o ar abre caminho e o turbo recarrega.
         const vacuo = rivais.some((o) => o.z > 4 && o.z < 24 && Math.abs(o.x - x) < 1.3); colado = vacuo ? colado + dt : 0; if (vacuo) { nitro = Math.min(1, nitro + dt * 0.24); vel += dt * 1.4; if (colado > 0.6 && colado - dt <= 0.6) dizer('No vácuo: turbo recarregando', 'bom'); }
         const { volta } = naVolta(andou, voltas), chega = andou >= fimS;
         if (volta > voltaAntes || chega) { const t = tempo - inicioVolta, bate = !melhorVolta || t < melhorVolta; if (bate) melhorVolta = t; inicioVolta = tempo; voltaAntes = volta; if (!chega) { motor.bip(true); dizer(volta === voltas ? `Última volta. Anterior: ${cronometro(t)}` : `Volta ${volta} de ${voltas}. Anterior: ${cronometro(t)}`, 'bom'); } }
         const pos = posicao(rivais, andou); if (pos !== posAntes) { if (tempo > 1.5) { dizer(pos < posAntes ? `Você passou para ${pos}º` : `Caiu para ${pos}º`, pos < posAntes ? 'bom' : 'alerta'); if (pos < posAntes) play('target'); } posAntes = pos; }
-        const perto = rivais.filter((o) => o.z > 0).sort((a, b) => a.z - b.z)[0]; f.x = perto?.x ?? x; f.d = perto?.z ?? 0; vida = 100;
+        const perto = rivais.filter((o) => o.z > 0).sort((a, b) => a.z - b.z)[0]; f.x = perto?.x ?? x; f.d = perto?.z ?? 0;
         if (chega) { chegou = 2.6; obras.length = 0; dizer(`Bandeirada: ${pos}º lugar`, 'bom'); motor.bip(true); }
       } else {
       // Quem foge: dirige de verdade, desvia do trânsito, arranca quando encurralado.
@@ -459,7 +462,7 @@ export function Perseguicao() {
       const noCerco = f.d < 15; cerco = Math.max(0, Math.min(1, cerco + (noCerco && combate!.etapa > 1 ? dt / (sirene ? 2.8 : 5) : -dt * 0.22)));
       if (f.d < 45 && !avisouPerto) { avisouPerto = true;  }
       }
-      motor.atualizar(Math.min(0.999, vel / (m.vel + 18)), turbo, fora ? 0.6 : Math.abs(vx) > 7 ? (Math.abs(vx) - 7) * 0.4 : 0, c.freio && vel > 19 ? 1 : 0, cx);
+      motor.atualizar(Math.min(0.999, vel / (m.vel + 18)), turbo, fora ? 0.6 : rodada > 0 ? 1 : Math.abs(vx) > 7 ? (Math.abs(vx) - 7) * 0.4 : 0, c.freio && vel > 19 ? 1 : 0, cx);
       if (corrida) return;
       if (vida <= 0) terminar(false, `A viatura parou na fase ${combate!.etapa} de 3. Pegue o reparo verde quando o dano subir.`);
       // Na fase 2 o cerco vale como um acerto: ele perde a defesa e arranca. Na fase 3, prende.
@@ -479,7 +482,7 @@ export function Perseguicao() {
           const mc = cx.marcha; if (mc !== marchaAntes) { marchaAntes = mc; troca = 1; } troca = Math.max(0, troca - dt * 4.5); gas += ((freia || !vai ? 0 : turbo ? 1 : 0.6) - gas) * Math.min(1, dt * 9); aperta2 += ((freia ? 1 : 0) - aperta2) * Math.min(1, dt * 12);
           eu.pender?.(-inclina * 0.3, (turbo ? 0.1 : freia ? -0.03 : 0.02) * Math.min(1, vel / 20)); if (bracos) { bracos.no.visible = naCabine; if (naCabine && eu.postura) guiar(bracos, eu.postura, { gas, freio: aperta2, troca: Math.sin(troca * Math.PI), pende: inclina, salto: salto * 0.0015 + Math.sin(t / 60) * 0.0012 * Math.min(1, vel / 20) }); }
         }
-        giroE += (-vx * 0.021 - curva * 0.04 - (vai && !fimCena ? desliza * (duas ? 0.2 : 0.36) : 0) - giroE) * Math.min(1, dt * 9); eu.no.position.set(x, 0, 0); eu.no.rotation.y = giroE;
+        giroE += (-vx * 0.021 - curva * 0.04 - (vai && !fimCena ? desliza * (duas ? 0.2 : 0.36) : 0) - giroE) * Math.min(1, dt * 9); eu.no.position.set(x, 0, 0); eu.no.rotation.y = giroE + (vai && !fimCena ? rodopio(rodada) * ladoRodada * (duas ? 0.5 : 1) : 0);
         inclina += ((algema >= 0 || (prende > 0 && vel < 1) ? 0.13 : vai ? Math.max(-0.76, Math.min(0.76, duas ? -deita2 * 0.8 - curva * 0.2 * Math.min(1.4, (vel / m.vel) ** 2) : -vx * 0.055 - curva * 0.2 * Math.min(1, vel / 14))) : 0) - inclina) * Math.min(1, dt * (duas ? 14 : 7));
         // Turbo levanta a frente e freio forte alivia a traseira, girando sobre a roda que fica no chão.
         empina += ((!vai || duelo?.tombo ? 0 : freia && vel > 8 ? -0.05 : turbo ? 0.13 * Math.max(0, 1 - Math.abs(inclina) * 2) : embalo > 0 ? 0.05 : troca * 0.018) - empina) * Math.min(1, dt * (empina > 0.03 && !turbo ? 7 : 4.5));
@@ -494,13 +497,13 @@ export function Perseguicao() {
         farol.position.set(x, 0.95, duas ? -0.9 : -2.4); farol.target.position.set(x + vx * 0.5 + curva * 3, 0, -30);
         sai -= dt * (vel / 30); if (vai && vel > 6 && sai <= 0) { sai = Math.abs(desliza) > 0.4 ? 0.02 : 0.045; for (const lado of [-1, 1]) { const g = nuvem.find((q) => q.t <= 0); if (g) { g.t = 0.55; g.p.visible = true; g.p.position.set(x + lado * eu.h.Lg * 0.43, 0.2, eu.h.L * 0.36); g.p.scale.setScalar(0.35); g.v.set(lado * 0.9 + (Math.random() - 0.5), 1 + Math.random(), 7 + Math.random() * 5); } } }
       }
-      for (const g of nuvem) { if (g.t <= 0) continue; g.t -= dt; g.p.position.addScaledVector(g.v, dt); g.p.scale.addScalar(dt * 3); g.p.material.opacity = Math.max(0, g.t) * (cn.chuva ? 0.55 : Math.abs(x) > 5.5 || freia || Math.abs(desliza) > 0.4 || Math.abs(vx) > 7 ? 0.6 : 0.08); if (g.t <= 0) g.p.visible = false; }
+      for (const g of nuvem) { if (g.t <= 0) continue; g.t -= dt; g.p.position.addScaledVector(g.v, dt); g.p.scale.addScalar(dt * 3); g.p.material.opacity = Math.max(0, g.t) * (cn.chuva ? 0.55 : Math.abs(x) > 5.5 || freia || rodada > 0 || Math.abs(desliza) > 0.4 || Math.abs(vx) > 7 ? 0.6 : 0.08); if (g.t <= 0) g.p.visible = false; }
       for (const g of fagulhas) { if (g.t <= 0) continue; g.t -= dt; g.v.y -= 13 * dt; g.p.position.addScaledVector(g.v, dt); g.p.lookAt(g.p.position.clone().add(g.v)); if (g.t <= 0 || g.p.position.y < 0) { g.t = 0; g.p.visible = false; } }
       efeitos.quadro(dt, t, vai ? vel : 0, combate, f, combate ? (combate.etapa === 3 ? 1 : (combate.defesa - combate.resta) / combate.defesa * 0.8) : 0);
       if (gasRef.current) gasRef.current.style.opacity = String((combate?.cego ?? 0) * 0.97);
       if (corrida) {
         const s = ((andou - LINHA) % VOLTA + VOLTA) % VOLTA; let zp = s < 40 ? -s : VOLTA - s; if (andou < LINHA) zp = LINHA - andou; portico.visible = zp < 150; portico.position.z = -zp;
-        frotaR.forEach((c, i) => { const o = rivais[i]; c.no.visible = o.z < 135 && o.z > (naCabine ? -60 : duas && Math.abs(o.x - cam.x) < 1.8 ? -1.9 : -15); /* quem vem colado atrás não tapa a câmera */ const etiqueta = c.no.getObjectByName('nome') as T.Sprite | undefined; if (etiqueta) etiqueta.material.opacity = Math.max(0, Math.min(1, (o.z - 6) / 5)); c.no.position.set(o.x, 0, -o.z); c.no.rotation.y = -o.giro * 0.03 - curva * 0.03; c.casca.rotation.z = duas ? Math.max(-0.66, Math.min(0.66, -o.giro * 0.085 - curva * 0.2)) : o.giro * 0.008; if (duelo) { const q = deita(o.queda); c.casca.position.y = 0.2 * q; if (q) { c.casca.rotation.z = -o.ladoQueda * 1.32 * q; c.no.rotation.y = -o.ladoQueda * 1.1 * q; } c.chutar?.(o.chute > 0 ? o.ladoChute : 0); c.pender?.(-c.casca.rotation.z * 0.2 * (1 - q), o.v > 30 ? 0.07 : 0.02); if (etiqueta) etiqueta.material.color.setHex(o.mira > 0 && Math.floor(t / 90) % 2 ? 0xff5a4f : 0xffffff); } gira(c, vai ? o.v : 0, -o.giro * 0.03); const freando = o.tonto > 0 || o.v < o.ritmo - 6; c.lanternas.forEach((q) => { q.material.opacity = freando ? 1 : 0.35 + cn.noite * 0.4; q.scale.setScalar((freando ? 0.95 : 0.5) * (duas ? 0.45 : 1)); }); });
+        frotaR.forEach((c, i) => { const o = rivais[i]; c.no.visible = o.z < 135 && o.z > (naCabine ? -60 : duas && Math.abs(o.x - cam.x) < 1.8 ? -1.9 : -15); /* quem vem colado atrás não tapa a câmera */ const etiqueta = c.no.getObjectByName('nome') as T.Sprite | undefined; if (etiqueta) etiqueta.material.opacity = Math.max(0, Math.min(1, (o.z - 6) / 5)); c.no.position.set(o.x, 0, -o.z); c.no.rotation.y = -o.giro * 0.03 - curva * 0.03 + rodopio(o.roda) * o.ladoRoda; c.casca.rotation.z = duas ? Math.max(-0.66, Math.min(0.66, -o.giro * 0.085 - curva * 0.2)) : o.giro * 0.008; if (duelo) { const q = deita(o.queda); c.casca.position.y = 0.2 * q; if (q) { c.casca.rotation.z = -o.ladoQueda * 1.32 * q; c.no.rotation.y = -o.ladoQueda * 1.1 * q; } c.chutar?.(o.chute > 0 ? o.ladoChute : 0); c.pender?.(-c.casca.rotation.z * 0.2 * (1 - q), o.v > 30 ? 0.07 : 0.02); if (etiqueta) etiqueta.material.color.setHex(o.mira > 0 && Math.floor(t / 90) % 2 ? 0xff5a4f : 0xffffff); } gira(c, vai ? o.v : 0, -o.giro * 0.03); const freando = o.tonto > 0 || o.v < o.ritmo - 6; c.lanternas.forEach((q) => { q.material.opacity = freando ? 1 : 0.35 + cn.noite * 0.4; q.scale.setScalar((freando ? 0.95 : 0.5) * (duas ? 0.45 : 1)); }); });
       }
       for (const l of frota) for (const c of l) c.no.visible = false;
       const aceso = Math.floor(t / 280) % 2 === 0;
@@ -551,14 +554,15 @@ export function Perseguicao() {
       else { const { volta, parte } = naVolta(andou, voltas), pos = posicao(rivais, andou); por('pos', String(pos)); por('volta', String(volta)); por('melhor', melhorVolta ? cronometro(melhorVolta) : '–');
         const noMapa = (k: string, u: number) => { const e = partes[k]; if (!e) return; const n = tracadoMapa.length, i = Math.floor(u * n) % n, [a, b] = tracadoMapa[i], [c, d] = tracadoMapa[(i + 1) % n], w = (u * n) % 1; e.setAttribute('transform', `translate(${(a + (c - a) * w).toFixed(2)} ${(b + (d - b) * w).toFixed(2)})`); }; noMapa('eu', parte); rivais.forEach((o, i) => noMapa(`r${i}`, naVolta(o.s, voltas).parte));
         if (t - placar > 250) { placar = t; const seg = (q?: Rival) => (q ? Math.abs(q.s - andou) / Math.max(12, vel) : 0), af = [...rivais].sort((a, b) => a.s - b.s), fr = af.find((q) => q.s > andou), tr = af.filter((q) => q.s <= andou).pop(); por('vao', fr ? `+${seg(fr).toFixed(1)} s` : `−${seg(tr).toFixed(1)} s`); if (partes.vao) partes.vao.dataset.lider = String(!fr); const linhas = [...rivais.map((o, i) => ({ nome: o.nome, s: o.s, css: EQUIPES[i].css })), { nome: 'Você', s: andou, css: '#ffc93c' }].sort((a, b) => b.s - a.s); linhas.forEach((l, i) => { const e = partes[`l${i}`]; if (!e) return; const d = (l.s - andou) / Math.max(12, vel); e.dataset.eu = String(l.nome === 'Você'); e.dataset.perto = String(Math.abs(i - linhas.findIndex((q) => q.nome === 'Você')) < 2); e.style.setProperty('--cor', l.css); const txt = `${i + 1} ${l.nome}|${l.nome === 'Você' ? '' : `${d > 0 ? '−' : '+'}${Math.abs(d).toFixed(1)}`}`; if (e.dataset.t !== txt) { e.dataset.t = txt; const [a, b] = txt.split('|'); e.children[0].textContent = a; e.children[1].textContent = b; } }); } }
+      if (partes.forca) { partes.forca.style.transform = `scaleX(${vida / 100})`; partes.forca.dataset.pouco = String(vida < 70); }
       if (duelo) { if (partes.equil) { partes.equil.style.transform = `scaleX(${duelo.equil})`; partes.equil.dataset.pouco = String(duelo.equil < 0.5); } const bt = fogoRef.current; if (bt) { bt.dataset.on = String(duelo.recarga <= 0 && !duelo.tombo); bt.dataset.perto = String(!!duelo.vizinho(rivais, x)); } }
       if (duas && naCabine) eu?.painel?.({ mil: cx.mil, vel: kmh, giro: rpm, marcha: vai ? mc : 0, tanque: nitro, metros: andou, aviso: corrida ? `${posicao(rivais, andou)}º` : `${Math.round(vida)}%`, turbo, freio: freia });
       por('dano', `${Math.round(vida)}%`); por('kmh', String(kmh)); por('marcha', !vai ? 'N' : cx.marchas < 2 ? 'D' : String(mc));
       if (partes.troca) {
-        const naMao = cambioRef.current && cx.marchas > 1, sinal = !vai || fimCena ? '' : cx.quente ? 'quente' : cx.corta ? 'corte' : cx.dica > 0 ? 'suba' : cx.dica < 0 ? 'reduza' : '', q = partes.troca;
-        if (q.dataset.sinal !== sinal) { q.dataset.sinal = sinal; if (palcoRef.current) palcoRef.current.dataset.dica = sinal === 'corte' || sinal === 'quente' ? 'suba' : sinal; }
-        por('mc', !vai ? 'N' : cx.marchas < 2 ? 'D' : `${mc}ª`); por('rpm', `${(Math.round((rpm * cx.mil * 1000) / 100) * 100).toLocaleString('pt-BR')} rpm`); por('dica', sinal === 'quente' ? 'Motor quente' : sinal === 'corte' ? 'No limite: suba' : sinal === 'suba' ? 'Suba a marcha' : sinal === 'reduza' ? 'Reduza a marcha' : cx.marchas < 2 ? 'Tração direta' : naMao ? 'Câmbio manual' : 'Automático');
-        partes.leds.style.clipPath = `inset(0 ${(100 - Math.ceil(rpm * 14) / 14 * 100).toFixed(1)}% 0 0)`; partes.calor.style.transform = `scaleX(${cx.calor.toFixed(3)})`;
+        const naMao = cambioRef.current && cx.marchas > 1, sinal = !vai || fimCena ? '' : cx.corta ? 'corte' : cx.dica > 0 ? 'suba' : cx.dica < 0 ? 'reduza' : '', q = partes.troca;
+        if (q.dataset.sinal !== sinal) { q.dataset.sinal = sinal; if (palcoRef.current) palcoRef.current.dataset.dica = sinal === 'corte' ? 'suba' : sinal; }
+        por('mc', !vai ? 'N' : cx.marchas < 2 ? 'D' : `${mc}ª`); por('rpm', `${(Math.round((rpm * cx.mil * 1000) / 100) * 100).toLocaleString('pt-BR')} rpm`); por('dica', sinal === 'corte' ? 'No limite: suba' : sinal === 'suba' ? 'Suba a marcha' : sinal === 'reduza' ? 'Reduza a marcha' : cx.marchas < 2 ? 'Tração direta' : naMao ? 'Câmbio manual' : 'Automático');
+        partes.leds.style.clipPath = `inset(0 ${(100 - Math.ceil(rpm * 14) / 14 * 100).toFixed(1)}% 0 0)`;
       }
       if (partes.agulha) { partes.agulha.style.transform = `rotate(${-120 + rpm * 240}deg)`; partes.agulha.parentElement!.dataset.alto = String(rpm > 0.86); } if (partes.nitro) partes.nitro.style.transform = `scaleX(${nitro})`; if (partes.vida) partes.vida.style.transform = `scaleX(${vida / 100})`;
       if (partes.alvo) partes.alvo.style.left = `${Math.max(3, Math.min(97, 8 + (f.d / 200) * 89))}%`; if (partes.cerco) { partes.cerco.parentElement!.dataset.on = String(cerco > 0.01 && !acabou); partes.cerco.style.transform = `scaleX(${cerco})`; }
@@ -589,15 +593,17 @@ export function Perseguicao() {
   const vira = (e: React.PointerEvent<HTMLDivElement>, ativo: boolean) => { const b = e.currentTarget.getBoundingClientRect(), dir = e.clientX > b.left + b.width / 2; comando.current.esq = ativo && !dir; comando.current.dir = ativo && dir; e.currentTarget.dataset.lado = ativo ? (dir ? 'dir' : 'esq') : ''; if (ativo) mouse.current.on = false; };
   const Estrelas = ({ n, size = 16 }: { n: number; size?: number }) => <span className="pg-stars" aria-label={`${n} de 3 estrelas`}>{[0, 1, 2].map((i) => <Star key={i} size={size} data-on={i < n} />)}</span>;
 
+  // Jogador 2 escolhe entre os veículos da mesma categoria, sem repetir o do jogador 1.
+  const comps = motos ? MOTOS : CARROS, doGrupo = (corrida ? comps.filter((q) => q.categoria === comps[classe].categoria) : []), opcoes2 = doGrupo.flatMap((q) => q.cores.map((c, cor) => ({ id: q.id, nome: q.nome, cor, tom: c.nome, i: comps.findIndex((k) => k.id === q.id) }))).filter((q) => q.i !== classe || q.cor !== pintura);
   if (fase === null) {
-    const lista = corrida ? PROVAS : MISSOES, m = lista[circuito], comps = motos ? MOTOS : CARROS, frota: { id: string; nome: string; dica: string; src: string; giro: number; nitro: number }[] = corrida ? comps.map((q, i) => ({ ...q, src: fotoDe(q.id, i === classe ? pintura : 0) })) : [...VEICULOS], qual = corrida ? classe : carroEscolhido, v = frota[qual], trocar = corrida ? trocarClasse : escolher, pontos = marcas.reduce((t, q) => t + (q ? PONTOS[q.pos - 1] : 0), 0);
+    const lista = corrida ? PROVAS : MISSOES, m = lista[circuito], frota: { id: string; nome: string; dica: string; src: string; giro: number; nitro: number }[] = corrida ? comps.map((q, i) => ({ ...q, src: fotoDe(q.id, i === classe ? pintura : 0) })) : [...VEICULOS], qual = corrida ? classe : carroEscolhido, v = frota[qual], trocar = corrida ? trocarClasse : escolher, pontos = marcas.reduce((t, q) => t + (q ? PONTOS[q.pos - 1] : 0), 0);
     const faixa = (n: number, de: number, ate: number) => Math.round(28 + ((n - de) / (ate - de)) * 72);
     const dados: [string, number, string?][] = [['Velocidade', corrida ? faixa(comps[classe].max, 0, 330) : faixa(VEICULOS[carroEscolhido].max, 60, 215), `${corrida ? comps[classe].max : VEICULOS[carroEscolhido].max} km/h`], ['Curva', faixa(v.giro, 0.75, 1.2)], ['Turbo', faixa(v.nitro, 0.6, 1.45)]];
     return (
       <div className="gg">
         <div className="gg-topo">
           <div className="gg-modos" role="radiogroup" aria-label="Modo de jogo">
-            {([['perseguicao', 'Perseguição', Siren], ['corrida', 'Corrida de carros', Car], ['motos', 'Corrida de motos', Bike]] as const).map(([k, nome, Icone]) => (
+            {([['corrida', 'Corrida de carros', Car], ['motos', 'Corrida de motos', Bike], ['perseguicao', 'Perseguição', Siren]] as const).map(([k, nome, Icone]) => (
               <label key={k} data-on={modo === k}><input type="radio" name="modo" checked={modo === k} onChange={() => trocarModo(k)} /><Icone size={18} aria-hidden /><span>{nome}</span></label>
             ))}
           </div>
@@ -606,7 +612,7 @@ export function Perseguicao() {
 
         <section className="gg-palco" aria-label="Veículo escolhido">
           <img key={`${modo}${circuito}`} className="gg-fundo" src={corrida ? paisagem(circuito) : CENARIOS[m.cena].fundo} alt="" />
-          <header><small>{corrida ? m.nome : TEMPO[m.cena]}</small><h2>{m.unidade}</h2><p>{corrida ? `${voltas} voltas contra cinco rivais` : `${m.nome}. Alvo: ${alvoDa(circuito).nome.slice(2)}`}</p></header>
+          <header><small>{corrida ? m.nome : TEMPO[m.cena]}</small><h2>{m.unidade}</h2><p>{corrida ? `${emCopa ? `Copa de ${CORRIDAS} corridas, ` : ''}${voltas} voltas, ${dupla ? 'dois jogadores e cinco rivais' : 'cinco rivais'}` : `${m.nome}. Alvo: ${alvoDa(circuito).nome.slice(2)}`}</p></header>
           <div className="gg-carro" key={v.src}><img src={v.src} alt={v.nome} /></div>
           <div className="gg-ficha">
             <div><b>{v.nome}</b><small>{v.dica}{corrida ? `. Categoria: ${comps[classe].categoria}` : ''}</small></div>
@@ -631,20 +637,27 @@ export function Perseguicao() {
 
         <div className="gg-ajustes">
           {corrida && <fieldset><legend>Voltas</legend><div>{VOLTAS.map((n) => <label key={n} data-on={voltas === n}><input type="radio" name="voltas" checked={voltas === n} onChange={() => setVoltas(n)} />{n}</label>)}</div></fieldset>}
+          {corrida && <>
+            <fieldset><legend>Rivais</legend><div>{DIFICULDADE.map((q, i) => <label key={q.nome} data-on={nivel === i}><input type="radio" name="nivel" checked={nivel === i} onChange={() => setNivel(i)} />{q.nome}</label>)}</div></fieldset>
+            <fieldset><legend>Jogadores</legend><div>{([[false, '1'], [true, '2']] as const).map(([n, nome]) => <label key={nome} data-on={dupla === n}><input type="radio" name="jogadores" checked={dupla === n} onChange={() => setDupla(n)} />{nome}</label>)}</div></fieldset>
+            <fieldset><legend>Competição</legend><div>{([[false, 'Corrida'], [true, 'Copa']] as const).map(([n, nome]) => <label key={nome} data-on={emCopa === n}><input type="radio" name="copa" checked={emCopa === n} onChange={() => setEmCopa(n)} />{nome}</label>)}</div></fieldset>
+          </>}
+          {corrida && dupla ? <fieldset className="gg-dois"><legend>{motos ? 'Moto do jogador 2' : 'Carro do jogador 2'}</legend><div>{opcoes2.map((q, i) => <label key={`${q.id}${q.cor}`} data-on={i === parceiro} title={`${q.nome}, ${q.tom}`}><input type="radio" name="jogador2" checked={i === parceiro} onChange={() => setParceiro(i)} /><img src={fotoDe(q.id, q.cor)} alt={`${q.nome}, ${q.tom}`} /></label>)}</div></fieldset> : <>
           <fieldset><legend>Aceleração</legend><div>{([[false, 'Auto'], [true, 'Manual']] as const).map(([n, nome]) => <label key={nome} data-on={manual === n}><input type="radio" name="aceleracao" checked={manual === n} onChange={() => trocarManual.current(n)} />{nome}</label>)}</div></fieldset>
-          <fieldset disabled={caixaDe(v.id).marchas < 2}><legend>{caixaDe(v.id).marchas < 2 ? 'Câmbio: sem marcha' : `Câmbio de ${caixaDe(v.id).marchas} marchas`}</legend><div>{([[false, 'Auto'], [true, 'Manual']] as const).map(([n, nome]) => <label key={nome} data-on={cambio === n}><input type="radio" name="cambio" checked={cambio === n} onChange={() => trocarCambio.current(n)} />{nome}</label>)}</div></fieldset>
+          <fieldset disabled={caixaDe(v.id).marchas < 2}><legend>{caixaDe(v.id).marchas < 2 ? 'Câmbio: sem marcha' : `Câmbio de ${caixaDe(v.id).marchas} marchas`}</legend><div>{([[false, 'Auto'], [true, 'Manual']] as const).map(([n, nome]) => <label key={nome} data-on={cambio === n}><input type="radio" name="cambio" checked={cambio === n} onChange={() => trocarCambio.current(n)} />{nome}</label>)}</div></fieldset></>}
         </div>
-        <button type="button" className="gg-ir" onClick={() => comecar(circuito)}>{corrida ? <Flag size={22} aria-hidden /> : <Siren size={22} aria-hidden />}{corrida ? 'Correr' : 'Iniciar perseguição'}</button>
+        <button type="button" className="gg-ir" onClick={() => comecar(circuito)}>{corrida ? <Flag size={22} aria-hidden /> : <Siren size={22} aria-hidden />}{corrida ? (emCopa ? 'Começar a copa' : 'Correr') : 'Iniciar perseguição'}</button>
 
         <div className="gg-ajuda">
           {corrida
-            ? <ul><li><b>Vácuo</b><span>Você larga em último. Cole atrás de um rival para recarregar o turbo.</span></li>{motos && <li><b>Derrube</b><span>Emparelhe e empurre com o pé. Rival com o nome piscando vai te empurrar: saia, freie ou revide na hora, que ele cai direto.</span></li>}<li><b>Vitória</b><span>Sem limite de tempo: vence quem cruzar a linha primeiro.</span></li></ul>
+            ? <ul><li><b>Vácuo</b><span>Você larga em último. Cole atrás de um rival para recarregar o turbo.</span></li>{motos && <li><b>Derrube</b><span>Emparelhe e empurre com o pé. Rival com o nome piscando vai te empurrar: saia, freie ou revide na hora, que ele cai direto.</span></li>}<li><b>Vitória</b><span>Vence quem cruzar a linha primeiro. Na copa, os pontos de quatro corridas se somam.</span></li><li><b>Batidas</b><span>Só pancada de rival tira força, e pouca: ela volta sozinha ou no reparo verde. {motos ? '' : 'Jogue o carro de lado para tirar um rival da pista.'}</span></li></ul>
             : <ul><li><b>1. Aproxime</b><span>Chegue a menos de 50 m. Ele joga tachinhas que furam o pneu.</span></li><li><b>2. Quebre a defesa</b><span>Acerte os foguetes de perto e cuidado com o gás.</span></li><li><b>3. Prenda</b><span>Cole nele ou acerte o último foguete. Só acaba se você prender ou a viatura quebrar.</span></li></ul>}
           <ul><li><b>Derrapagem</b><span>Vire segurando o freio. Ao soltar, o veículo sai embalado e ganha turbo.</span></li>{!corrida && <li><b>Finas</b><span>Passe rente aos carros, um atrás do outro: cada fina seguida rende mais turbo.</span></li>}</ul>
           <ul>
+            {corrida && <li><b>Dois jogadores</b><span>Jogador 1: setas viram, cima dá turbo, baixo freia{motos ? ', Enter empurra' : ''}. Jogador 2: A e D viram, W dá turbo, S freia{motos ? ', F empurra' : ''}. Os dois aceleram sozinhos.</span></li>}
             <li><b>Mouse</b><span>Mova para dirigir. Botão esquerdo {motos ? 'empurra o rival' : corrida ? 'solta o turbo' : 'lança o foguete'}, direito freia, {cambio ? 'a roda troca as marchas' : 'roda para cima dá turbo'}.</span></li>
             <li><b>Teclado</b><span>Setas ou A e D viram, {manual ? 'seta para cima acelera, Espaço solta o turbo' : 'Espaço solta o turbo'}, seta para baixo freia{motos ? ', F empurra o rival' : corrida ? '' : ', F lança o foguete, E liga a sirene'}, C muda a visão.</span></li>
-            {cambio && <li><b>Marchas</b><span>X sobe e Z reduz, ou a roda do mouse. No celular, os botões + e −. Suba quando a barra ficar vermelha: na hora certa rende turbo. Forçar no limite esquenta o motor, e marcha alta em baixa velocidade engasga.</span></li>}
+            {cambio && <li><b>Marchas</b><span>X sobe e Z reduz, ou a roda do mouse. No celular, os botões + e −. Suba quando a barra ficar vermelha: na hora certa rende turbo. Se esquecer no limite, a próxima marcha entra sozinha.</span></li>}
             <li><b>Celular</b><span>Deslize o polegar entre as setas da tela.</span></li>
           </ul>
         </div>
@@ -655,6 +668,30 @@ export function Perseguicao() {
         </details>
       </div>
     );
+  }
+
+  const fechou = !!copa && acabouCopa(copa), tabelaCopa = copa && copa.corrida > 0 ? classificacao(copa) : [], humano = (n: string) => n === 'Você' || n.startsWith('Jogador');
+  const painelFim = fim && (
+    <div className="pg-over" role="alertdialog" aria-label={corrida ? 'Fim da corrida' : 'Fim da missão'}>
+      <div data-copa={tabelaCopa.length > 0}>
+        {fim.venceu && !dupla && !fechou && <Estrelas n={fim.estrelas} size={40} />}
+        {fechou && <Trophy size={44} className="pc-taca" aria-hidden />}
+        <h2>{fechou ? (humano(tabelaCopa[0].nome) ? (dupla ? `${tabelaCopa[0].nome} é campeão da copa` : 'Você é campeão da copa') : `${tabelaCopa[0].nome} levou a copa`) : fim.corrida ? (dupla ? `${fim.corrida.linhas.find((l) => l.eu)!.nome} ganhou o duelo` : fim.corrida.linhas[0].eu ? 'Vitória' : fim.venceu ? 'No pódio' : 'Fim da corrida') : fim.venceu ? 'Missão completa' : 'Fim da missão'}</h2>
+        <p>{fim.motivo}</p>
+        {fim.corrida && <div className="pc-placares">
+          <ol className="pc-final">{fim.corrida.linhas.map((l, i) => <li key={l.nome} data-eu={l.eu}><b>{i + 1}º</b><span>{l.nome}</span><em>{cronometro(l.tempo)}</em></li>)}</ol>
+          {tabelaCopa.length > 0 && <ol className="pc-final" aria-label="Pontos da copa">{tabelaCopa.map((l, i) => <li key={l.nome} data-eu={humano(l.nome)}><b>{i + 1}º</b><span>{l.nome}</span><em>{l.pontos} pts</em></li>)}</ol>}
+        </div>}
+        {fim.corrida && <p>{copa ? `Copa: corrida ${copa.corrida} de ${CORRIDAS}. ` : ''}Melhor volta: {cronometro(fim.corrida.volta)}{fim.corrida.recorde ? ', novo recorde' : ''}</p>}
+        {copa ? !fechou && <button type="button" autoFocus onClick={() => comecar((fase + 1) % PROVAS.length, true)}>Próxima corrida da copa</button> : (fim.venceu || dupla) && fase < (corrida ? PROVAS : MISSOES).length - 1 && <button type="button" autoFocus onClick={() => comecar(fase + 1)}>{corrida ? 'Próximo circuito' : 'Próxima missão'}</button>}
+        {(!copa || fechou) && <button type="button" onClick={() => comecar(fechou ? circuito : fase)}><RotateCcw size={18} aria-hidden />{fechou ? 'Nova copa' : 'Repetir'}</button>}
+        <button type="button" onClick={() => setFase(null)}>{copa && !fechou ? 'Sair da copa' : corrida ? 'Ver circuitos' : 'Ver missões'}</button>
+      </div>
+    </div>
+  );
+  if (corrida && dupla) {
+    const seg = opcoes2[Math.min(parceiro, opcoes2.length - 1)], um = { moto: motos, q: comps[classe], cor: pintura } as Escolha, dois = { moto: motos, q: comps[seg.i], cor: seg.cor } as Escolha;
+    return <CorridaDupla key={run} fase={fase} voltas={voltas} nivel={nivel} escolhas={[um, dois]} aoFim={(linhas, volta) => { fecharCorrida(linhas); const eu = linhas.filter((l) => l.eu); setFim({ venceu: linhas[0].eu, estrelas: 0, motivo: eu.map((l) => `${l.nome}: ${linhas.indexOf(l) + 1}º lugar`).join('. ') + '.', corrida: { linhas, volta, recorde: false } }); }}>{painelFim}</CorridaDupla>;
   }
 
   const caixa = caixaDe(corrida ? (motos ? MOTOS : CARROS)[classe].id : VEICULOS[carroEscolhido].id), escala = caixa.mil || 10, naMao = cambio && caixa.marchas > 1;
@@ -676,7 +713,7 @@ export function Perseguicao() {
             <svg viewBox="0 0 100 100" role="img" aria-label="Mapa da pista"><polygon points={mapa(fase).map((q) => q.map((n) => n.toFixed(1)).join()).join(' ')} /><polygon points={mapa(fase).map((q) => q.map((n) => n.toFixed(1)).join()).join(' ')} />{EQUIPES.map((q, i) => <circle key={q.nome} data-k={`r${i}`} r="3.4" fill={q.css} />)}<circle data-k="eu" r="4.8" /></svg>
             <b data-k="vao" />
           </div>
-          {motos && <div className="pc-equil"><span>Equilíbrio</span><i><u data-k="equil" /></i></div>}
+          <div className="pc-equil"><span>Força</span><i><u data-k="forca" /></i>{motos && <><span>Equilíbrio</span><i><u data-k="equil" /></i></>}</div>
         </> : <>
           <div className="pc-topo">
             <span className="pc-tempo">Tempo<b data-k="tempo" /></span>
@@ -688,7 +725,7 @@ export function Perseguicao() {
         </>}
         {!corrida && <div className="pc-serie" data-k="serie" data-on="false"><b data-k="finas" /><span>Finas seguidas</span><i><u data-k="janela" /></i></div>}
         <div className="pc-deriva" data-k="deriva" data-on="false"><span>Derrapagem</span><i><u data-k="carga" /></i></div>
-        {caixa.marchas > 0 && <div className="pc-troca" data-k="troca" data-sinal=""><i><u data-k="leds" /></i><p><b data-k="mc" /><span data-k="rpm" /><em data-k="dica" /></p><s><u data-k="calor" /></s></div>}
+        {caixa.marchas > 0 && <div className="pc-troca" data-k="troca" data-sinal=""><i><u data-k="leds" /></i><p><b data-k="mc" /><span data-k="rpm" /><em data-k="dica" /></p></div>}
         <div className="pc-painel">
           <svg viewBox="0 0 160 160" aria-hidden>
             <circle cx="80" cy="80" r="77" /><path className="pc-aro" d={arco(0, 0.8)} /><path className="pc-aro pc-quente" d={arco(0.8, 1)} />
@@ -722,19 +759,7 @@ export function Perseguicao() {
           <button type="button" className="pg-nitro" aria-label="Turbo" {...segurar('nitro')}><Zap size={30} /></button>
         </div>
       )}
-      {fim && (
-        <div className="pg-over" role="alertdialog" aria-label="Fim da missão">
-          <div>
-            {fim.venceu && <Estrelas n={fim.estrelas} size={40} />}
-            <h2>{fim.corrida ? (fim.corrida.linhas[0].eu ? 'Vitória' : fim.venceu ? 'No pódio' : 'Fim da corrida') : fim.venceu ? 'Missão completa' : 'Fim da missão'}</h2>
-            <p>{fim.motivo}</p>
-            {fim.corrida && <><ol className="pc-final">{fim.corrida.linhas.map((l, i) => <li key={l.nome} data-eu={l.eu}><b>{i + 1}º</b><span>{l.nome}</span><em>{cronometro(l.tempo)}</em></li>)}</ol><p>Melhor volta: {cronometro(fim.corrida.volta)}{fim.corrida.recorde ? ', novo recorde' : ''}</p></>}
-            {fim.venceu && fase < (corrida ? PROVAS : MISSOES).length - 1 && <button type="button" autoFocus onClick={() => comecar(fase + 1)}>{corrida ? 'Próximo circuito' : 'Próxima missão'}</button>}
-            <button type="button" onClick={() => comecar(fase)}><RotateCcw size={18} aria-hidden />Repetir</button>
-            <button type="button" onClick={() => setFase(null)}>{corrida ? 'Ver circuitos' : 'Ver missões'}</button>
-          </div>
-        </div>
-      )}
+      {painelFim}
     </div>
   );
 }
