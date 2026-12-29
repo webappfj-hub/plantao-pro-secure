@@ -8,6 +8,7 @@ import { RoundLogbook } from './RoundLogbook';
 import { RoundRing } from './RoundRing';
 import { LinhaRonda } from '@/features/objetos3d/LinhaRonda';
 import { MaqueteRonda } from '@/features/objetos3d/MaqueteRonda';
+import { UnidadeMini } from '@/features/objetos3d/UnidadeMini';
 
 const Jogos = lazy(() => import('@/features/jogos/Jogos').then((m) => ({ default: m.Jogos })));
 const p2 = (n: number) => String(n).padStart(2, '0');
@@ -60,33 +61,38 @@ export function QuickRoundHero({ team, unitName, names, phase, now, triggerMs, p
     <div className="gr-live">
       <section className="gr-panel gr-live-main" data-state={state} data-photo aria-label={running ? 'Ronda em andamento' : 'Ronda programada'}>
         <img src={ronda} alt="" className="gr-photo" />
-        <MaqueteRonda
-          vivo={running} rotulo={running ? `${names[cur]} em ronda, faltam ${fmtClock(left)}` : `Começa em ${fmtClock(left)}`}
-          inicio={Math.round(minuteOfDay(triggerMs))} duracao={totalMs / 60_000} nomes={names} ativo={hover} agora={Math.floor(minuteOfDay(now) * 60) / 60} unidade={unitName} aoPassar={setHover}
-          reserva={(
-        <RoundRing radar start={minuteOfDay(triggerMs)} duration={totalMs / 60_000} now={minuteOfDay(now)} count={n} progress={running ? elapsed / perAgentMs : 0} active={hover >= 0 ? hover : cur} onHover={setHover} label={running ? `${names[cur]} em ronda, faltam ${fmtClock(left)}` : `Começa em ${fmtClock(left)}`}>
-          <b className="gr-big">{fmtClock(left)}</b>
-          <span>{running ? (last ? 'para encerrar' : 'para a rendição') : 'para assumir'}</span>
-        </RoundRing>
-          )}
-        >
-          <p className="mq-conta"><b className="gr-big">{fmtClock(left)}</b><span>{running ? (last ? 'para encerrar' : 'para a rendição') : 'para assumir'}</span></p>
-        </MaqueteRonda>
+        <div className="lv-topo">
+          <div className="gr-live-now">
+            <p className="gr-live-k">{running ? 'Na ronda agora' : 'Ronda programada'}</p>
+            <p className="gr-live-name" key={cur}>{running ? names[cur] : `Começa às ${hm(triggerMs)}`}</p>
+            <p className="gr-live-msg" role="status">
+              {!running ? `${names[0]} é o primeiro. A contagem começa sozinha.`
+                : last ? `Último agente. A ronda termina às ${hm(triggerMs + totalMs)}.`
+                  : state === 'ok' ? `${names[cur + 1]} assume às ${hm(triggerMs + (cur + 1) * perAgentMs)}.`
+                    : `Acione ${names[cur + 1]}. A rendição é agora, às ${hm(triggerMs + (cur + 1) * perAgentMs)}.`}
+            </p>
+          </div>
+          <p className="lv-conta"><b className="gr-big">{fmtClock(left)}</b><span>{running ? (last ? 'para encerrar' : 'para a rendição') : 'para assumir'}</span></p>
+        </div>
         <LinhaRonda nomes={names} inicio={minuteOfDay(triggerMs)} duracao={totalMs / 60_000} feito={elapsed / totalMs} andando={running} falta={running ? `Fim em ${fmtClock(totalMs - elapsed)}` : `${fmtDuration(perAgentMs)} para cada`} ativo={hover} aoPassar={setHover} />
-        <div className="gr-live-now">
-          <p className="gr-live-k">{running ? 'Na ronda agora' : 'Ronda programada'}</p>
-          <p className="gr-live-name" key={cur}>{running ? names[cur] : `Começa às ${hm(triggerMs)}`}</p>
-          <p className="gr-live-msg" role="status">
-            {!running ? `${names[0]} é o primeiro. A contagem começa sozinha.`
-              : last ? `Último agente. A ronda termina às ${hm(triggerMs + totalMs)}.`
-                : state === 'ok' ? `${names[cur + 1]} assume às ${hm(triggerMs + (cur + 1) * perAgentMs)}.`
-                  : `Acione ${names[cur + 1]}. A rendição é agora, às ${hm(triggerMs + (cur + 1) * perAgentMs)}.`}
-          </p>
+        <div className="lv-pe">
           <div className="gr-live-act">
             {actions}
             <button type="button" className="gr-stop" onClick={onStop}><Square size={14} fill="currentColor" aria-hidden />{running ? 'Parar ronda' : 'Cancelar programação'}</button>
             <button type="button" className="gr-play" disabled={state !== 'ok'} onClick={() => setGame(true)}><Gamepad2 size={18} aria-hidden />Jogar</button>
           </div>
+          <UnidadeMini unidade={unitName} descricao="Acompanhe quem está na ronda ao redor da unidade.">
+            <MaqueteRonda
+              vivo={running} rotulo={running ? `${names[cur]} em ronda, faltam ${fmtClock(left)}` : `Começa em ${fmtClock(left)}`}
+              inicio={Math.round(minuteOfDay(triggerMs))} duracao={totalMs / 60_000} nomes={names} ativo={hover} agora={Math.floor(minuteOfDay(now) * 60) / 60} unidade={unitName} aoPassar={setHover}
+              reserva={(
+            <RoundRing radar start={minuteOfDay(triggerMs)} duration={totalMs / 60_000} now={minuteOfDay(now)} count={n} progress={running ? elapsed / perAgentMs : 0} active={hover >= 0 ? hover : cur} onHover={setHover} label={running ? `${names[cur]} em ronda, faltam ${fmtClock(left)}` : `Começa em ${fmtClock(left)}`}>
+              <b className="gr-big">{fmtClock(left)}</b>
+              <span>{running ? (last ? 'para encerrar' : 'para a rendição') : 'para assumir'}</span>
+            </RoundRing>
+              )}
+            />
+          </UnidadeMini>
         </div>
       </section>
 
